@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Path, Response, UploadFile, status
-from returns.result import Failure
+from returns.result import Failure, Success
 
 from app.config import get_settings
 from app.features.documents.domain.errors import DocumentValidationError
@@ -15,9 +15,13 @@ from app.utils import APIResponse
 from .dependencies import (
     DocumentAuthorizationDep,
     DocumentCommandServiceDep,
+    DocumentDeletionServiceDep,
     DocumentQueryServiceDep,
 )
 from .dto import (
+    DeletionPolicyState,
+    DocumentDeletionResponse,
+    DocumentDeletionStatusResponse,
     DocumentStatusResponse,
     DocumentUploadResponse,
     UnifiedAskRequest,
@@ -33,6 +37,12 @@ router = APIRouter(tags=["documents"])
 limit_document_upload = get_rate_limiter(3, 3, 300, scope="document-upload")
 limit_document_search = get_rate_limiter(20, 20, 60, scope="document-search")
 limit_document_qa = get_rate_limiter(5, 5, 60, scope="document-qa")
+# Deletion is a destructive, gated operation: a tight per-principal quota
+# (5 actions per 5 minutes, scoped so this quota is this endpoint's alone).
+limit_document_delete = get_rate_limiter(5, 5, 300, scope="document-delete")
+# The status read is content-free but tenant-scoped; a light scoped quota
+# keeps polling honest without starving the delete quota.
+limit_document_delete_status = get_rate_limiter(30, 30, 60, scope="document-delete-status")
 
 
 def _narrow_document_scope(
@@ -115,6 +125,96 @@ async def get_document_status(
         document_id=doc_id,
     )
     return render_result(result, response, message="Document ingestion status")
+
+
+@router.delete(
+    "/documents/{doc_id}",
+    dependencies=[Depends(limit_document_delete)],
+)
+async def delete_document(
+    doc_id: Annotated[str, Path(min_length=1)],
+    service: DocumentDeletionServiceDep,
+    authorization: DocumentAuthorizationDep,
+    response: Response,
+) -> APIResponse[DocumentDeletionResponse]:
+    """Initiate a policy-gated, tenant-scoped, idempotent deletion (harden 7.2).
+
+    Authorization rides the tenant boundary (`tenancy.py`: a tenant is the
+    ownership boundary; ``user_id`` remains an audit identity): the machinery's
+    tenant-scoped load answers an unknown or cross-tenant id with the same
+    typed not-found, so existence never leaks across tenants. While
+    ``DELETION_POLICY_APPROVED`` is closed, the gate returns the typed
+    ``deletion_policy_not_approved`` refusal and removes nothing; once open,
+    the removal sequence runs (Graphiti episodes, original object, Postgres
+    rows, caches, idempotency records) and the tombstone makes retries answer
+    ``already_deleted`` with zero further removals.
+    """
+    result = await service.delete_document(
+        tenant_id=authorization.tenant_id,
+        document_id=doc_id,
+        actor_id=authorization.user_id,
+    )
+    if isinstance(result, Failure):
+        return render_result(result, response, message="Document deletion processed")
+    outcome = result.unwrap()
+    return render_result(
+        Success(
+            DocumentDeletionResponse(
+                doc_id=outcome.document_id,
+                tenant_id=outcome.tenant_id,
+                outcome=outcome.outcome,
+                actor_id=outcome.actor_id,
+                removed=dict(outcome.removed),
+            )
+        ),
+        response,
+        message="Document deletion processed",
+    )
+
+
+@router.get(
+    "/documents/{doc_id}/deletion-status",
+    dependencies=[Depends(limit_document_delete_status)],
+)
+async def get_document_deletion_status(
+    doc_id: Annotated[str, Path(min_length=1)],
+    service: DocumentDeletionServiceDep,
+    authorization: DocumentAuthorizationDep,
+    response: Response,
+) -> APIResponse[DocumentDeletionStatusResponse]:
+    """Read the content-free deletion status the machinery tracks (harden 7.2).
+
+    A status read is NOT a delete attempt: the policy gate's typed refusal
+    blocks removals, never this question — a closed gate still reports its
+    named constants so a client can see why deletion is disabled. The
+    tombstone lookup is tenant-scoped by the store, so a foreign tenant sees
+    only an honest ``deleted: false``.
+    """
+    deletion_status = await service.deletion_status(
+        tenant_id=authorization.tenant_id,
+        document_id=doc_id,
+    )
+    tombstone = deletion_status.tombstone
+    return render_result(
+        Success(
+            DocumentDeletionStatusResponse(
+                doc_id=deletion_status.document_id,
+                deleted=tombstone is not None,
+                policy_gate=DeletionPolicyState(
+                    approved=deletion_status.policy_approved,
+                    soft_window_days=deletion_status.soft_window_days,
+                    tombstone_retention_days=deletion_status.tombstone_retention_days,
+                ),
+                event_type=tombstone.event_type if tombstone is not None else None,
+                actor_id=tombstone.actor_id if tombstone is not None else None,
+                deleted_at=tombstone.timestamp if tombstone is not None else None,
+                version_range=(list(tombstone.version_range) if tombstone is not None else None),
+                retention_days=(tombstone.retention_days if tombstone is not None else None),
+            )
+        ),
+        response,
+        message="Document deletion status",
+    )
 
 
 @router.post(

@@ -213,6 +213,26 @@ class DocumentDeletionOutcome(BaseModel):
     removed: dict[str, int]
 
 
+class DocumentDeletionStatus(BaseModel):
+    """The content-free deletion status the machinery tracks for one document.
+
+    Deletion executes synchronously inside one request — there is no in-flight
+    state to expose. What the machinery retains is exactly: the policy gate's
+    named constants and whether it is open, plus the tombstone when a deletion
+    has happened. Like the tombstone itself, none of this carries document
+    content, so the status read is safe to serve regardless of gate state.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    document_id: str
+    tenant_id: str
+    policy_approved: bool
+    soft_window_days: int
+    tombstone_retention_days: int
+    tombstone: DeletionTombstone | None = None
+
+
 class OriginalObjectRemover(Protocol):
     """Removes the original artifact behind an object-store URI.
 
@@ -282,6 +302,14 @@ class DeletionTombstoneStore(Protocol):
     async def record(self, tombstone: DeletionTombstone) -> DocumentResult[None]: ...
 
     async def exists(self, *, tenant_id: str, document_id: str) -> bool: ...
+
+    async def latest(self, *, tenant_id: str, document_id: str) -> DeletionTombstone | None:
+        """The most recent tombstone for the tenant-scoped document, or None.
+
+        `None` is an honest absence: no deletion has been tombstoned (or the
+        lookup degraded — adapters mirror `exists`' failure semantics). This is
+        the read behind `DocumentDeletionService.deletion_status`.
+        """
 
 
 class DocumentDeletionRepository(Protocol):
@@ -480,6 +508,35 @@ class DocumentDeletionService:
                 policy="deletion_policy_d1",
                 outcome=outcome.outcome,
             )
+        )
+
+    async def deletion_status(
+        self,
+        *,
+        tenant_id: str,
+        document_id: str,
+    ) -> DocumentDeletionStatus:
+        """Read the content-free deletion status the machinery tracks.
+
+        A status read is NOT a delete attempt: the policy gate's typed refusal
+        blocks removals, never the question of whether one happened — a closed
+        gate still reports its constants so a client can see why deletion is
+        disabled. The tombstone lookup is tenant-scoped by the store, and a
+        degraded lookup answers `tombstone=None` (not-deleted) with the same
+        failure semantics `DeletionTombstoneStore.exists` already pins, rather
+        than failing the read.
+        """
+        tombstone = await self._tombstones.latest(
+            tenant_id=tenant_id,
+            document_id=document_id,
+        )
+        return DocumentDeletionStatus(
+            document_id=document_id,
+            tenant_id=tenant_id,
+            policy_approved=self._gate.approved,
+            soft_window_days=self._gate.soft_window_days,
+            tombstone_retention_days=self._gate.tombstone_retention_days,
+            tombstone=tombstone,
         )
 
 

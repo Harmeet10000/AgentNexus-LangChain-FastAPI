@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.config import get_settings
 from app.connections import get_postgres_db, get_redis
 from app.connections.postgres import independent_session
+from app.features.audit.repository import AuditLogRepository
 from app.features.auth.api.http.dependencies import (
     AuthorizationContext,
     CurrentAuthorizationContext,
@@ -18,6 +19,21 @@ from app.features.auth.api.http.dependencies import (
 )
 from app.features.documents.adapters.persistence.postgres.document_repository import (
     DocumentRepository,
+)
+from app.features.documents.application.commands.delete_adapters import (
+    AuditLogDeletionTombstoneStore,
+    DocumentDeletionRepositoryAdapter,
+    DriverGraphitiEpisodeRemover,
+    RedisIdempotencyRecordPurger,
+    RedisRetrievalCachePurger,
+    StorageOriginalObjectRemover,
+    UnavailableGraphitiEpisodeRemover,
+    UnavailableOriginalObjectRemover,
+    UnavailableRetrievalCachePurger,
+)
+from app.features.documents.application.commands.delete_document import (
+    DeletionPolicyGate,
+    DocumentDeletionService,
 )
 from app.features.documents.application.commands.upload_document import DocumentCommandService
 from app.features.documents.application.queries.documents import DocumentQueryService
@@ -89,6 +105,58 @@ async def get_document_query_service(
         # lifespan) stays ``None`` and the service fails closed with a typed
         # unavailability — it never falls back to another answering path.
         retrieval_engine=getattr(request.app.state, "retrieval_engine", None),
+    )
+
+
+async def get_document_deletion_service(
+    repo: Annotated[DocumentRepository, Depends(get_document_repository)],
+    request: Request,
+) -> DocumentDeletionService:
+    """Compose the D1 deletion machinery behind its policy gate (harden 7.2).
+
+    Composition is deliberately inert: the service checks the gate BEFORE any
+    store or remover is touched, so a closed ``DELETION_POLICY_APPROVED``
+    answers the typed ``deletion_policy_not_approved`` refusal even while a
+    backend is degraded — the refusal must not depend on infrastructure
+    availability. Adapters are wired from the request's provisioned state; a
+    backend the lifespan degraded to ``None`` composes the matching typed
+    ``Unavailable*`` adapter, so an approved gate fails the sequence with a
+    feature error instead of an untyped 500.
+    """
+    settings = get_settings()
+    state = request.app.state
+    redis_client = getattr(state, "redis", None)
+    object_store = getattr(state, "object_store", None)
+    neo4j_driver = getattr(getattr(state, "graphiti", None), "driver", None)
+    neo4j_driver = getattr(neo4j_driver, "client", None)
+    recorder = getattr(getattr(state, "evidence_service", None), "audit_recorder", None)
+    return DocumentDeletionService(
+        policy_gate=DeletionPolicyGate.from_settings(settings),
+        repository=DocumentDeletionRepositoryAdapter(repo),
+        tombstones=AuditLogDeletionTombstoneStore(AuditLogRepository(repo.session)),
+        original_remover=(
+            StorageOriginalObjectRemover(object_store)
+            if object_store is not None
+            else UnavailableOriginalObjectRemover()
+        ),
+        episode_remover=(
+            DriverGraphitiEpisodeRemover(
+                neo4j_driver,
+                database=settings.NEO4J_DATABASE,
+            )
+            if neo4j_driver is not None
+            else UnavailableGraphitiEpisodeRemover()
+        ),
+        cache_purger=(
+            RedisRetrievalCachePurger(redis_client)
+            if redis_client is not None
+            else UnavailableRetrievalCachePurger()
+        ),
+        idempotency_purger=RedisIdempotencyRecordPurger(
+            db_engine=getattr(state, "db_engine", None),
+            redis=redis_client,
+        ),
+        access_audit=cast("DocumentAccessAuditRecorder | None", recorder),
     )
 
 
@@ -175,6 +243,9 @@ async def get_document_authorization_ws(
 
 DocumentCommandServiceDep = Annotated[DocumentCommandService, Depends(get_document_command_service)]
 DocumentQueryServiceDep = Annotated[DocumentQueryService, Depends(get_document_query_service)]
+DocumentDeletionServiceDep = Annotated[
+    DocumentDeletionService, Depends(get_document_deletion_service)
+]
 UserIdDep = Annotated[str, Depends(get_current_user_id)]
 DocumentAuthorizationDep = Annotated[AuthorizationContext, Depends(get_document_authorization)]
 DocumentAuthorizationWsDep = Annotated[AuthorizationContext, Depends(get_document_authorization_ws)]
