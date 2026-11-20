@@ -3,12 +3,16 @@
 Each adapter implements one port from `delete_document.py` against a real
 backend and MUST translate backend failures into a `Failure` wrapping a typed
 `FeatureError` from `app.features.documents.domain.errors` so the deletion
-sequence fails typed. They are composed at the policy-approval wiring point —
-nothing instantiates them until `DELETION_POLICY_APPROVED` opens the gate.
+sequence fails typed. They are composed per request by the documents HTTP
+dependency (`api/http/dependencies.py`) — composition is inert: the service's
+policy gate is checked FIRST, so while `DELETION_POLICY_APPROVED` is closed no
+adapter is ever called, and the `Unavailable*` adapters keep a degraded
+backend a typed failure instead of an untyped 500 once the gate opens.
 """
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from neo4j.exceptions import Neo4jError
@@ -21,6 +25,11 @@ from app.features.audit.public import (
     AuditRecorder,
     ListAuditEntriesInput,
     RecordAuditEntryInput,
+    RecordAuditEntryOutput,
+)
+from app.features.documents.application.commands.delete_document import (
+    DELETION_TOMBSTONE_ACTION,
+    DeletionTombstone,
 )
 from app.features.documents.domain.errors import (
     DocumentDatabaseError,
@@ -37,9 +46,6 @@ if TYPE_CHECKING:
     from redis.asyncio import Redis
     from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-    from app.features.documents.application.commands.delete_document import (
-        DeletionTombstone,
-    )
     from app.features.documents.domain.errors import DocumentResult
     from app.utils.storage import StorageService
 
@@ -249,6 +255,70 @@ class RedisIdempotencyRecordPurger:
         return Success(removed)
 
 
+class UnavailableOriginalObjectRemover:
+    """Degraded-provisioning stand-in when no object store was provisioned.
+
+    The wiring point composes this instead of `StorageOriginalObjectRemover`
+    when the lifespan left `app.state.object_store` absent. Removal must never
+    silently skip an artifact, and an `AttributeError` would surface as an
+    untyped 500, so the port contract's typed-failure rule is honoured even in
+    the degenerate case: the sequence fails HERE, before anything downstream
+    runs.
+    """
+
+    async def delete_original(self, *, object_uri: str) -> DocumentResult[int]:  # noqa: PLR6301 — the port surface, not a backend handle
+        del object_uri
+        return Failure(
+            DocumentStorageError(
+                message="Object store is unavailable; the original cannot be removed",
+                details={"capability": "object_store"},
+                source="unavailable_original_object_remover",
+            )
+        )
+
+
+class UnavailableGraphitiEpisodeRemover:
+    """Degraded-provisioning stand-in when no Neo4j driver was provisioned.
+
+    Episodes are the FIRST removal step, so a degraded graph stops the whole
+    sequence here — no original, row, cache, or idempotency purge happens on
+    this path, which is the safest possible degraded outcome.
+    """
+
+    async def delete_document_episodes(  # noqa: PLR6301 — the port surface, not a backend handle
+        self,
+        *,
+        tenant_id: str,
+        document_id: str,
+        episode_ids: Sequence[str],
+        group_ids: Sequence[str],
+    ) -> DocumentResult[int]:
+        del tenant_id, document_id, episode_ids, group_ids
+        return Failure(
+            DocumentGraphWriteError(
+                message="Knowledge graph is unavailable; the document's episodes cannot be removed",
+                details={"capability": "neo4j_driver"},
+                source="unavailable_graphiti_episode_remover",
+            )
+        )
+
+
+class UnavailableRetrievalCachePurger:
+    """Degraded-provisioning stand-in when no Redis client was provisioned."""
+
+    async def purge_document_caches(  # noqa: PLR6301 — the port surface, not a backend handle
+        self, *, tenant_id: str, document_id: str
+    ) -> DocumentResult[int]:
+        del tenant_id, document_id
+        return Failure(
+            DocumentStorageError(
+                message="Cache store is unavailable; the retrieval cache namespace cannot be purged",
+                details={"capability": "redis"},
+                source="unavailable_retrieval_cache_purger",
+            )
+        )
+
+
 class AuditLogDeletionTombstoneStore:
     """Records deletion tombstones as append-only `audit_logs` rows.
 
@@ -267,7 +337,7 @@ class AuditLogDeletionTombstoneStore:
             RecordAuditEntryInput(
                 entity_type="document",
                 entity_id=tombstone.document_id,
-                action="document.deleted",
+                action=DELETION_TOMBSTONE_ACTION,
                 user_id=tombstone.actor_id,
                 changes={},
                 metadata_={
@@ -290,25 +360,73 @@ class AuditLogDeletionTombstoneStore:
         return Success(None)
 
     async def exists(self, *, tenant_id: str, document_id: str) -> bool:
+        return bool(
+            await self._tenant_tombstone_entries(tenant_id=tenant_id, document_id=document_id)
+        )
+
+    async def latest(self, *, tenant_id: str, document_id: str) -> DeletionTombstone | None:
+        """Rebuild the newest tombstone for the tenant-scoped document.
+
+        The audit reader orders entries `created_at` descending, so the first
+        surviving entry is the most recent deletion event. A degraded lookup
+        or a row whose payload no longer parses answers `None` — the same
+        honest-absence semantics `exists` pins — rather than failing the read.
+        """
+        entries = await self._tenant_tombstone_entries(tenant_id=tenant_id, document_id=document_id)
+        if not entries:
+            return None
+        entry = entries[0]
+        metadata = entry.metadata_
+        try:
+            version_range = tuple(int(value) for value in metadata["version_range"])
+            timestamp = datetime.fromisoformat(str(metadata["timestamp"]))
+        except (KeyError, TypeError, ValueError):
+            logger.bind(
+                document_id=document_id,
+                entry_id=str(entry.id),
+            ).warning("deletion_tombstone_payload_unreadable")
+            return None
+        return DeletionTombstone(
+            document_id=document_id,
+            tenant_id=tenant_id,
+            event_type=str(metadata["event_type"]),
+            actor_id=str(entry.user_id),
+            version_range=(version_range[0], version_range[-1]),
+            retention_days=int(metadata["retention_days"]),
+            timestamp=timestamp,
+        )
+
+    async def _tenant_tombstone_entries(
+        self, *, tenant_id: str, document_id: str
+    ) -> list[RecordAuditEntryOutput]:
+        """The document's tombstone rows for THIS tenant, newest first.
+
+        Shared lookup behind `exists` and `latest`. A lookup failure must not
+        silently skip the idempotency fence (the tenant-scoped document load
+        below still refuses an already-deleted document — its row is gone), so
+        it degrades to "no tombstones found" with a warning, never an error.
+        """
         result = await self._reader.list(
-            ListAuditEntriesInput(entity_type="document", entity_id=document_id)
+            ListAuditEntriesInput(
+                entity_type="document",
+                entity_id=document_id,
+                action=DELETION_TOMBSTONE_ACTION,
+                limit=1000,
+            )
         )
         if isinstance(result, Failure):
-            # A tombstone lookup failure must not silently skip the idempotency
-            # fence; the tenant-scoped document load below still refuses an
-            # already-deleted document (its row is gone), so the deletion stays
-            # idempotent even on this path.
             logger.bind(
                 document_id=document_id,
                 error=str(result.failure()),
             ).warning("deletion_tombstone_lookup_failed")
-            return False
+            return []
+        entries: list[RecordAuditEntryOutput] = []
         for entry in result.unwrap().entries:
             metadata = entry.metadata_
             if (
-                entry.action == "document.deleted"
+                entry.action == DELETION_TOMBSTONE_ACTION
                 and isinstance(metadata, dict)
                 and metadata.get("tenant_id") == tenant_id
             ):
-                return True
-        return False
+                entries.append(entry)
+        return entries

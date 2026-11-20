@@ -64,7 +64,10 @@ async def create_crawl4ai_crawler(*, proxy_url: str | None = None) -> AsyncWebCr
     config: CrawlerConfig = get_crawler_config()
     browser_config = config.to_browser_config()
     if proxy_url is not None:
-        browser_config["proxy"] = {"server": proxy_url}
+        # crawl4ai 0.9.x parses the `proxy` key via ProxyConfig.from_string,
+        # which requires the URL string — the {"server": ...} dict form is a
+        # newer-version convention this build rejects with AttributeError.
+        browser_config["proxy"] = proxy_url
     crawler = AsyncWebCrawler(
         config=BrowserConfig(**browser_config),
     )
