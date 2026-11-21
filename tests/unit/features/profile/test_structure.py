@@ -1,5 +1,6 @@
 """Structural and behavioral tests for the profile slice."""
 
+import ast
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -65,6 +66,22 @@ def test_profile_imports_auth_only_through_the_public_seam() -> None:
 
     assert public_imports > 0
     assert violations == []
+
+
+def _ast_auth_import_modules(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return {
+        node.module
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
+        and node.module is not None
+        and node.module.startswith("app.features.auth")
+    }
+
+
+def test_profile_auth_imports_are_statically_public_only() -> None:
+    for path in _PROFILE_ROOT.rglob("*.py"):
+        assert _ast_auth_import_modules(path) <= {"app.features.auth.public"}
 
 
 def test_profile_router_keeps_its_wiring_with_the_local_principal_dependency(
