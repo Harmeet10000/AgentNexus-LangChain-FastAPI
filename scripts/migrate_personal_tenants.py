@@ -32,7 +32,14 @@ from app.config import get_settings
 from app.connections.mongodb import close_mongo_client, create_mongo_client
 from app.connections.postgres import close_db_engine, init_db
 from app.features.auth.adapters.persistence.mongodb.models import UserDocument
+from app.features.auth.adapters.persistence.mongodb.tenancy_migration_store import (
+    build_migration_account_store,
+)
 from app.features.auth.adapters.persistence.mongodb.user_store import BeanieAuthAccountStore
+from app.features.auth.adapters.persistence.postgres.tenancy_migration_store import (
+    build_migration_tenant_store,
+    build_tenant_readiness_store,
+)
 from app.features.auth.adapters.persistence.postgres.tenancy_repository import (
     TenantMembershipService,
 )
@@ -52,14 +59,24 @@ async def _run(*, dry_run: bool, check: bool, reconcile: bool, limit: int) -> di
     engine, session_factory = await init_db()
     try:
         if check:
-            return (await check_tenant_readiness(session_factory)).as_dict()
+            readiness = await check_tenant_readiness(
+                session_factory,
+                build_migration_account_store,
+                build_tenant_readiness_store,
+            )
+            return readiness.as_dict()
         if reconcile:
             service = TenantMembershipService(session_factory, BeanieAuthAccountStore())
             reconciliation = await service.reconcile_pending_mirrors(limit=limit)
             # Machine-readable proof that reconcile is mirror repair only: it
             # never provisions missing SQL state.
             return {"mode": "mirror_repair_only", **dict(reconciliation)}
-        report = await PersonalTenantMigration(session_factory, dry_run=dry_run).run()
+        report = await PersonalTenantMigration(
+            session_factory,
+            build_migration_tenant_store,
+            build_migration_account_store,
+            dry_run=dry_run,
+        ).run()
         return report.as_dict()
     finally:
         await close_db_engine(engine)
