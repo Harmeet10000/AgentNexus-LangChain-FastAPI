@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.ai.validation.schema import ValidationOutcome
 from app.features.agent_saul.domain.budget import BudgetLedger
-from app.retrieval.graphiti.schemas import RelationshipType
+from app.features.agent_saul.domain.enums import RelationshipType
 
 # ---------------------------------------------------------------------------
 # Enums
