@@ -20,7 +20,12 @@ from app.features.documents.adapters.outbound.audit import PostgresDocumentAcces
 from app.features.documents.adapters.persistence.postgres.document_repository import (
     DocumentRepository,
 )
-from app.features.documents.api.http.dto import (
+from app.features.documents.application.access_audit import (
+    DocumentAccessAuditEvent,
+    DocumentAccessAuditRecorder,
+    InMemoryDocumentAccessAuditRecorder,
+)
+from app.features.documents.application.evidence.dto import (
     EvidenceCoverage,
     EvidencePolicy,
     EvidenceReadItem,
@@ -32,11 +37,6 @@ from app.features.documents.api.http.dto import (
     IngestionDocumentState,
     IngestionStateResponse,
     QualityWarningDTO,
-)
-from app.features.documents.application.access_audit import (
-    DocumentAccessAuditEvent,
-    DocumentAccessAuditRecorder,
-    InMemoryDocumentAccessAuditRecorder,
 )
 from app.features.documents.application.retrieval import row_hydration
 from app.features.documents.application.retrieval.service import (

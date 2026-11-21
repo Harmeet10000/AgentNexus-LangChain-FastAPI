@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Annotated
 from langchain.tools import ToolRuntime
 from langchain_core.tools import InjectedToolArg, tool
 
-from app.features.documents.api.http.dto import EvidenceSearchRequest
+from app.features.documents.application.evidence.dto import EvidenceSearchRequest
 
 from .authorization import trusted_tool_context
 

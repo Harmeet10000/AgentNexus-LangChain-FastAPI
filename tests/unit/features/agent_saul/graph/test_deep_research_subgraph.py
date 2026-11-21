@@ -41,13 +41,12 @@ from app.features.agent_saul.graph.deep_research import (
     make_deep_research_tool,
 )
 from app.features.agent_saul.graph.nodes import make_deep_research_node, make_orchestrator_node
-from app.features.documents.api.http.dto import (
+from app.features.documents.application.evidence.dto import (
     EvidenceCoverage,
     EvidenceReadItem,
     EvidenceReadResponse,
     EvidenceRef,
     EvidenceSearchItem,
-    EvidenceSearchResponse,
 )
 from app.features.documents.application.evidence.service import (
     EvidenceService,
@@ -57,6 +56,7 @@ from app.features.documents.application.retrieval import service as retrieval_se
 from app.features.documents.application.tools.portfolio import (
     make_portfolio_traversal_tools,
 )
+from app.features.documents.public import EvidenceSearchResponse
 
 if TYPE_CHECKING:
     from langchain_core.tools import BaseTool

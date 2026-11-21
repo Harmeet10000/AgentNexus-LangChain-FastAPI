@@ -46,8 +46,8 @@ from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.features.documents.api.http.dto import EvidenceSearchRequest, EvidenceSearchResponse
 from app.features.documents.application.tools.authorization import trusted_tool_context
+from app.features.documents.public import EvidenceSearchRequest, EvidenceSearchResponse
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

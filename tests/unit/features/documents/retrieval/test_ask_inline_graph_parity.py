@@ -22,12 +22,11 @@ from returns.result import Failure, Success
 import app.features.documents.application.queries.documents as documents_module
 from app.ai.generation import GeneratedStructured
 from app.features.documents.api.http.dto import (
-    EvidenceCoverage,
     LegalCitationResponse,
-    QualityWarningDTO,
     UnifiedAskRequest,
     UnifiedAskResponse,
 )
+from app.features.documents.application.evidence.dto import EvidenceCoverage, QualityWarningDTO
 from app.features.documents.application.queries.documents import (
     _FALLBACK_ANSWER,
     DocumentQueryService,

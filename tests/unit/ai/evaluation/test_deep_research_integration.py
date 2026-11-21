@@ -14,14 +14,14 @@ from app.ai.evaluation.deep_research_integration import (
 from app.ai.evaluation.process_metrics import ProcessMetricsTracker
 from app.ai.evaluation.spot_check import RetrievedChunk
 from app.features.agent_saul.graph.deep_research import compile_deep_research_subgraph
-from app.features.documents.api.http.dto import (
+from app.features.documents.application.evidence.dto import (
     EvidenceCoverage,
     EvidenceReadItem,
     EvidenceReadResponse,
     EvidenceRef,
     EvidenceSearchItem,
-    EvidenceSearchResponse,
 )
+from app.features.documents.public import EvidenceSearchResponse
 
 pytestmark = pytest.mark.unit
 

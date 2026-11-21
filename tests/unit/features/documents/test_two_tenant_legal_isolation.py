@@ -21,7 +21,7 @@ from langchain.tools import ToolRuntime
 from sqlalchemy import TextClause
 from sqlalchemy.dialects import postgresql
 
-from app.features.documents.api.http.dto import (
+from app.features.documents.application.evidence.dto import (
     EvidenceReadResponse,
     EvidenceSearchResponse,
     IngestionStateResponse,

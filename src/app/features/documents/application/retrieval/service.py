@@ -32,7 +32,7 @@ from app.config import get_settings
 from app.features.documents.adapters.persistence.postgres.document_repository import (
     build_search_filter_params,
 )
-from app.features.documents.api.http.dto import EvidenceCoverage
+from app.features.documents.application.evidence.dto import EvidenceCoverage
 from app.features.documents.application.retrieval import row_hydration
 from app.features.documents.application.retrieval.graph.state import StageWarning
 from app.features.documents.domain.constants import RRF_WEIGHT_GRAPHITI
@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Any
 
-    from app.features.documents.api.http.dto import EvidenceStatus
+    from app.features.documents.application.evidence.dto import EvidenceStatus
     from app.features.documents.application.retrieval.graph.budgets import StageBudgetTracker
     from app.features.documents.application.retrieval.graph.state import RetrievedChunk
     from app.features.documents.application.retrieval.reranking.reranker import Reranker

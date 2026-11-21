@@ -8,12 +8,12 @@ from typing import TYPE_CHECKING
 import pytest
 from returns.result import Success
 
-from app.features.documents.api.http.dto import EvidenceSearchRequest
 from app.features.documents.application.evidence.service import (
     EvidenceHandle,
     EvidenceService,
     InMemoryEvidenceHandleStore,
 )
+from app.features.documents.public import EvidenceSearchRequest
 from app.retrieval.fusion import RankedChunk
 
 if TYPE_CHECKING:

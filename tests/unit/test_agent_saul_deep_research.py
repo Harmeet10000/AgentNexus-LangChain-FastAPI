@@ -6,12 +6,12 @@ import pytest
 
 from app.features.agent_saul.domain.state import PlanActionType, PlanStep, WorkflowStatus
 from app.features.agent_saul.graph.nodes import make_deep_research_node
-from app.features.documents.api.http.dto import (
+from app.features.documents.application.evidence.dto import (
     EvidenceCoverage,
     EvidenceRef,
     EvidenceSearchItem,
-    EvidenceSearchResponse,
 )
+from app.features.documents.public import EvidenceSearchResponse
 
 pytestmark = pytest.mark.unit
 

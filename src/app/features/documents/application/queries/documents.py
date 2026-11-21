@@ -20,10 +20,7 @@ from app.features.documents.adapters.persistence.postgres.document_repository im
 )
 from app.features.documents.api.http.dto import (
     DocumentSearchResultItem,
-    EvidenceCoverage,
-    EvidencePolicy,
     LegalCitationResponse,
-    QualityWarningDTO,
     RagContextSectionResponse,
     UnifiedAskResponse,
     UnifiedRagResponse,
@@ -34,6 +31,11 @@ from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,
     InMemoryDocumentAccessAuditRecorder,
+)
+from app.features.documents.application.evidence.dto import (
+    EvidenceCoverage,
+    EvidencePolicy,
+    QualityWarningDTO,
 )
 from app.features.documents.application.retrieval import row_hydration
 from app.features.documents.application.retrieval.context_assembly import (

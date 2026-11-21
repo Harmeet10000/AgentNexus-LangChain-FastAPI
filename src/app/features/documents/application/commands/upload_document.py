@@ -51,13 +51,13 @@ from app.features.documents.adapters.persistence.postgres.document_repository im
 from app.features.documents.api.http.dto import (
     DocumentStatusResponse,
     DocumentUploadResponse,
-    QualityWarningDTO,
 )
 from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,
     InMemoryDocumentAccessAuditRecorder,
 )
+from app.features.documents.application.evidence.dto import QualityWarningDTO
 from app.features.documents.application.ingestion.adapters.graphiti.verifier import (
     write_and_verify_chunk,
 )
