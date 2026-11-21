@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from app.shared.module import Module
+from app.platform.module import Module
 
 if TYPE_CHECKING:
     from typing import Any

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.shared.module import Module
+from app.platform.module import Module
 
 from .application.commands.record import RecordAuditEntry
 from .application.queries.list import ListAuditEntries

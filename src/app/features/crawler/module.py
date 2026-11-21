@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.shared.module import Module
+from app.platform.module import Module
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
