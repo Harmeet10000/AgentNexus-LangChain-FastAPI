@@ -7,7 +7,7 @@ progress survives without trusting Celery result metadata.
 
 The three retrieval indexes (bm25 / diskann / trgm) and the GIN indexes are
 declared here, not only in the migration, for the same reason ``chunks``
-declares them (see ``features/documents/domain/chunk.py``): an index present in
+declares them (see the Documents Postgres models): an index present in
 the database and absent from the registry is one ``alembic check`` proposes to
 REMOVE — and ``search_chunks_bm25_idx`` is passed to ``to_bm25query()`` as a
 literal string, so a silent drop would make keyword retrieval match nothing

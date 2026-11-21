@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 from app.config import get_settings
 from app.features.search.adapters.outbound.embeddings import ProviderSearchEmbeddings
 from app.features.search.adapters.outbound.redis import RedisSearchCache
-from app.features.search.adapters.persistence.postgres.search_repository import (
+from app.features.search.adapters.outbound.postgres.search_repository import (
     PostgresSearchRepository,
 )
 from app.features.search.application.ingestion import (

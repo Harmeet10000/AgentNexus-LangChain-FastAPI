@@ -1,9 +1,9 @@
 """Site-search API endpoints.
 
 All endpoints require authentication (bearer token + live tenant membership),
-matching ``features/documents/api/http/router.py``. Expected failures arrive as
-``Result`` and are rendered by ``render_result``; nothing on the HTTP path
-raises a typed feature error.
+matching the documents HTTP adapter. Expected failures arrive as ``Result``
+and are rendered by ``render_result``; nothing on the HTTP path raises a typed
+feature error.
 """
 
 from typing import Annotated
