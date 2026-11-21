@@ -25,7 +25,14 @@ from returns.result import Failure
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.features.agent_saul.adapters.document_source import PostgresDocumentContentSource
+from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
+    PostgresTranscriptRepository,
+)
 from app.features.agent_saul.application.ports.document_source import DocumentContentSource
+from app.features.agent_saul.application.ports.transcript_repository import (
+    TranscriptRepository,
+    TranscriptRepositoryFactory,
+)
 from app.features.agent_saul.application.runtime import (
     WS_SESSION_REJECTED_REASON,
     AgentSaulDeps,
@@ -39,7 +46,6 @@ from app.features.agent_saul.application.runtime import (
     resolve_ws_session,
 )
 from app.features.agent_saul.application.transcript.export import TranscriptExporter
-from app.features.agent_saul.application.transcript.repository import ChatTranscriptRepository
 from app.features.auth.adapters.security.websocket import (
     WebSocketSecurityContext,
     WebSocketSecurityService,
@@ -101,13 +107,24 @@ async def get_websocket_security_service(websocket: WebSocket) -> WebSocketSecur
 
 async def get_transcript_repository(
     session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_db_session_local)],
-) -> ChatTranscriptRepository:
+) -> PostgresTranscriptRepository:
     """The transcript projector/repository singleton per request scope."""
-    return ChatTranscriptRepository(session_factory)
+    return PostgresTranscriptRepository(session_factory)
+
+
+def make_transcript_repository_factory(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> TranscriptRepositoryFactory:
+    """Bind the runtime session maker into the application-owned factory seam."""
+
+    def build() -> TranscriptRepository:
+        return PostgresTranscriptRepository(session_factory)
+
+    return build
 
 
 async def get_transcript_exporter(
-    repository: Annotated[ChatTranscriptRepository, Depends(get_transcript_repository)],
+    repository: Annotated[TranscriptRepository, Depends(get_transcript_repository)],
 ) -> TranscriptExporter:
     """Deep transcript export operation — owns pagination, cursors, schema gating."""
     return TranscriptExporter(repository)

@@ -14,6 +14,7 @@ from app.features.agent_saul.api.http.dependencies import (
     AgentSaulDepsWsAnnotated,
     AgentSaulWebSocketSecurityContextAnnotated,
     DocumentContentSourceWsDep,
+    make_transcript_repository_factory,
 )
 from app.features.agent_saul.api.http.router import router
 from app.features.agent_saul.api.dto import (
@@ -154,7 +155,9 @@ async def saul_ws_endpoint(  # noqa: PLR0917
             redis=deps.redis,
             context=context,
             transport=transport,
-            session_factory=deps.session_factory,
+            transcript_repository_factory=make_transcript_repository_factory(
+                deps.session_factory
+            ),
             document_source=document_source,
             live_authorization_reader=AuthLiveAuthorizationReader(tenant_membership_service),
         )

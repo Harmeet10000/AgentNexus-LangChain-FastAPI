@@ -6,7 +6,7 @@ that table (the drop-safety contract). Order is load-bearing: payments before
 subscriptions (cycle via subscriptions.dependencies). Adding a new model =
 one string here.
 
-The legacy shim keeps `chat_messages`/`document_vectors` on `Base.metadata`
+The registered modules keep `chat_messages`/`document_vectors` on `Base.metadata`
 until 0014-repaired tables are confirmed on all envs; remove after drop.
 """
 
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 MODEL_MODULE_NAMES: tuple[str, ...] = (
     "app.features.audit.adapters.outbound.postgres.models",
-    "app.features.agent_saul.adapters.persistence.models",
+    "app.features.agent_saul.adapters.outbound.postgres.models",
     "app.features.billing.credits.models",
     "app.features.documents.adapters.persistence.postgres.models",
     "app.features.search.adapters.persistence.models",

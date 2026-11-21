@@ -64,11 +64,13 @@ from app.features.agent_saul.application.ports.session_transport import (
     SessionTransportIdleTimeout,
     SessionTransportSecurityViolation,
 )
+from app.features.agent_saul.application.ports.transcript_repository import (
+    TranscriptRepositoryFactory,
+)
 from app.features.agent_saul.application.runtime import thread_owner_violates
 from app.features.agent_saul.application.thread_lock import ThreadLock
 from app.features.agent_saul.application.transcript.projection import PAUSE_WINDOW
 from app.features.agent_saul.application.transcript.recorder import PlanResumeEvidence, TurnRecorder
-from app.features.agent_saul.application.transcript.repository import ChatTranscriptRepository
 from app.features.agent_saul.domain.budget import BudgetLedger, BudgetLimits
 from app.features.agent_saul.domain.errors import (
     AgentSaulDocumentIngestionFailedError,
@@ -78,18 +80,20 @@ from app.features.agent_saul.domain.errors import (
     AgentSaulValidationError,
 )
 from app.features.agent_saul.domain.state import (
+    HITLInterruptType,
+    PlanStep,
+    WorkflowStatus,
+    initial_ingestion_state,
+)
+from app.features.agent_saul.graph.state import (
     _MIGRATABLE_STATE_SCHEMA_VERSIONS,
     GRAPH_NODE_NAMES,
     STATE_SCHEMA_VERSION,
-    HITLInterruptType,
-    PlanStep,
     StateSchemaVersionError,
-    WorkflowStatus,
     hydrate_state,
-    initial_ingestion_state,
     legacy_resume_update,
 )
-from app.features.auth.domain.tenancy import LegalRole
+from app.features.auth.public import LegalRole
 from app.observability.logging import logger, trace_layer
 from app.shared.result.logging import log_expected_failure
 
@@ -98,7 +102,6 @@ if TYPE_CHECKING:
     from typing import Any
 
     from redis.asyncio import Redis
-    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from app.features.agent_saul.application.dto import SessionEvent
     from app.features.agent_saul.application.ports.session_transport import SessionTransport
@@ -240,7 +243,7 @@ class AgentSaulService:
         context: SaulThreadContext,
         transport: SessionTransport,
         *,
-        session_factory: async_sessionmaker[AsyncSession],
+        transcript_repository_factory: TranscriptRepositoryFactory,
         document_source: DocumentContentSource,
         live_authorization_reader: LiveAuthorizationReader,
     ) -> None:
@@ -249,7 +252,7 @@ class AgentSaulService:
         self._context = context
         self._correlation_id = context.correlation_id
         self._transport = transport
-        self._session_factory = session_factory
+        self._transcript_repository_factory = transcript_repository_factory
         self._document_source = document_source
         self._live_authorization_reader = live_authorization_reader
         self._log = logger.bind(correlation_id=context.correlation_id)
@@ -343,7 +346,7 @@ class AgentSaulService:
 
         lock = ThreadLock(self._redis, thread_id)
         recorder = TurnRecorder(
-            repo=ChatTranscriptRepository(self._session_factory),
+            repo=self._transcript_repository_factory(),
             graph=self._graph,
             config=config,
             thread_id=thread_id,

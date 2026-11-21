@@ -2,7 +2,9 @@
 
 One cohesive seam matches the single transaction boundary implemented by the
 concrete repository. Only methods that application modules actually call belong
-here; the SQLAlchemy implementation stays in ``transcript/repository.py``.
+here; the SQLAlchemy implementation lives in the Postgres outbound adapter.
+The factory seam below lets the application obtain that repository without
+knowing which external system implements it.
 """
 
 from collections.abc import Mapping, Sequence
@@ -137,3 +139,9 @@ class TranscriptRepository(Protocol):
         after_ordinal: int | None = None,
         after_id: int | None = None,
     ) -> TranscriptResult[Sequence[TranscriptMessage]]: ...
+
+
+class TranscriptRepositoryFactory(Protocol):
+    """Narrow application-owned seam for obtaining one transcript repository."""
+
+    def __call__(self) -> TranscriptRepository: ...

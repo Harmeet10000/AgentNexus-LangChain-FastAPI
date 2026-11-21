@@ -1,7 +1,8 @@
-"""Chat session/message SQLAlchemy models — feature-owned, not database/schemas.
+"""Chat session/message SQLAlchemy models — feature-owned outbound persistence.
 
-Canonical location for chat persistence. `database/schemas/chat_messages.py` remains
-as a shim re-exporting these for one release (import path deprecation).
+Canonical location for chat persistence: this Postgres adapter. The old
+``database/schemas/chat_messages.py`` shim and the application-local repository
+are gone; neither has a compatibility re-export.
 
 These models are the autogenerate comparand for the chat tables (0014 + 0022);
 understanding this file as plain CRUD plumbing misses its second job: its column

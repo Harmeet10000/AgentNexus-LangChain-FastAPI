@@ -1,4 +1,4 @@
-"""ChatTranscriptRepository — the only writer of transcript rows (doc §10).
+"""PostgresTranscriptRepository — the only writer of transcript rows (doc §10).
 
 Every write enters through :meth:`apply_projection` from a snapshot-derived
 projection. There is deliberately no ``close_turn``: every terminal row —
@@ -35,7 +35,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.features.agent_saul.adapters.persistence.models import (
+from app.features.agent_saul.adapters.outbound.postgres.models import (
     ChatMessage,
     ChatSession,
 )
@@ -220,7 +220,7 @@ async def _load_session_for_update(
     ).scalar_one_or_none()
 
 
-class ChatTranscriptRepository:
+class PostgresTranscriptRepository:
     """Owns chat_session/chat_message persistence. No per-run state kept."""
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
