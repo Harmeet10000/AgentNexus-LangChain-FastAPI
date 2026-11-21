@@ -17,8 +17,8 @@ from app.connections.celery_producer import (
     celery_app,
 )
 from app.connections.postgres import get_database_url
-from app.events.model import DeadLetterEvent
-from app.events.outbox_adapter import PostgresOutboxAdapter
+from app.platform.outbox.model import DeadLetterEvent
+from app.platform.outbox.outbox_adapter import PostgresOutboxAdapter
 from app.observability.logging import logger
 from app.shared.jobs import DirectPublicationAdapter as DirectPublicationPort
 from app.shared.jobs import EnqueueOptions, JobBus, prepare_job, require_direct_receipt

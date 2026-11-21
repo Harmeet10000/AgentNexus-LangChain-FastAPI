@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 
 from app.ai.embeddings import EmbeddingTaskType, embed_texts
 from app.config import get_settings
-from app.events import with_outbox, with_terminal_outbox
+from app.platform.outbox import with_outbox, with_terminal_outbox
 from app.capabilities.extraction.langextract.langextract_to_graph import GraphIngestionContext
 from app.capabilities.extraction.langextract.relationships import (
     RELATIONSHIP_BUDGET_EXHAUSTED_REASON,

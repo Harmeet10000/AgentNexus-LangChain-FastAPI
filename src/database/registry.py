@@ -37,7 +37,7 @@ MODEL_MODULE_NAMES: tuple[str, ...] = (
     "app.features.billing.subscriptions.trial_extension",
     "app.features.billing.webhooks.email_template",
     "app.features.billing.webhooks.models",
-    "app.events.model",
+    "app.platform.outbox.model",
     "database.schemas.document_vectors",
 )
 

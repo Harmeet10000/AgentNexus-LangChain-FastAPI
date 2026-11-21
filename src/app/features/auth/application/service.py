@@ -1720,7 +1720,7 @@ class AuthService:
         ``with_outbox`` deliberately only stages SQL and notification work; the
         transaction context below owns commit/rollback.
         """
-        from app.events import (
+        from app.platform.outbox import (
             with_outbox,
         )
 

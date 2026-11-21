@@ -10,7 +10,7 @@ from langgraph.graph.state import CompiledStateGraph
 from returns.result import Failure
 
 from app.ai.embeddings import EmbeddingQuotaExhaustedError
-from app.events import with_terminal_outbox
+from app.platform.outbox import with_terminal_outbox
 from app.features.documents.application.ingestion.dto import IngestionJob, IngestionRuntime
 from app.features.documents.application.ports.ingestion import DocumentIngestionRepository
 from app.observability.logging import logger

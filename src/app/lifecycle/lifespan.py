@@ -46,7 +46,7 @@ from app.connections import (
     teardown_langgraph_checkpointer,
 )
 from app.connections.celery_producer import DirectPublicationAdapter
-from app.events.writer import PostgresOutboxAdapter
+from app.platform.outbox.writer import PostgresOutboxAdapter
 from app.features.auth.adapters.persistence.mongodb.account_repository import (
     RedisRefreshTokenRepository,
 )

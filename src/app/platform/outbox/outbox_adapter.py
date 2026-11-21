@@ -1,6 +1,6 @@
 """Public import seam for the PostgreSQL JobBus staging adapter."""
 
-from app.events.writer import (
+from app.platform.outbox.writer import (
     PostgresOutboxAdapter,
     PostgresTransactionalStagingAdapter,
     TransactionalOutboxAdapter,

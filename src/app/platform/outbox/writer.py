@@ -15,7 +15,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from sqlalchemy import func, insert, text
 
-from app.events.model import OutboxEvent
+from app.platform.outbox.model import OutboxEvent
 from app.shared.jobs.bus import (
     AggregateRef,
     TransactionalStagingAdapter,

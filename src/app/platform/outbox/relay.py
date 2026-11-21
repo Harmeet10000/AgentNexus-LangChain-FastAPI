@@ -13,8 +13,8 @@ from celery.exceptions import CeleryError
 from pydantic import ValidationError
 from sqlalchemy import delete, func, select, text, update
 
-from app.events.model import OutboxEvent
-from app.events.writer import with_terminal_outbox
+from app.platform.outbox.model import OutboxEvent
+from app.platform.outbox.writer import with_terminal_outbox
 from app.kernel.tenancy import personal_tenant_id
 from app.observability.logging import logger
 from app.shared.jobs import EnqueueOptions, JobBus, prepare_job, require_direct_receipt

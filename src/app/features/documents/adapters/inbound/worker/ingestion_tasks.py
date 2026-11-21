@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, override
 from returns.result import Failure
 
 from app.config import get_settings
-from app.events import with_terminal_outbox
+from app.platform.outbox import with_terminal_outbox
 from app.features.documents.adapters.inbound.worker.capability import (
     get_document_worker_resources,
     run_on_document_worker_loop,

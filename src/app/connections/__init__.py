@@ -6,7 +6,7 @@ from app.connections.graphiti import (
     setup_graphiti,
     setup_graphiti_indices,
 )
-from app.events.factory import create_outbox_relay
+from app.platform.outbox.factory import create_outbox_relay
 
 from .celery_producer import celery_app, create_celery_app
 from .cognee import (
