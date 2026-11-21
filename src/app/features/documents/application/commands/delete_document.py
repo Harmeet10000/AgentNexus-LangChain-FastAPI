@@ -47,20 +47,13 @@ from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,
 )
-from app.features.documents.domain.errors import (
-    DeletionPolicyNotApprovedError,
-    DocumentNotFoundError,
-)
+from app.features.documents.domain.errors import DeletionPolicyNotApprovedError
 from app.retrieval.graphiti.grouping import build_graphiti_group_id
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from app.config.settings import Settings
-    from app.features.documents.adapters.persistence.postgres.document_repository import (
-        DocumentDeletionInventory,
-        DocumentRepository,
-    )
     from app.features.documents.domain.errors import DocumentResult
 
 DELETION_SOFT_EVENT = "soft_delete"
@@ -180,6 +173,17 @@ class DeletionDocumentRecord(BaseModel):
     tenant_id: str
     object_uri: str
     user_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class DeletionInventory:
+    """Content-free artifact inventory captured before removal begins."""
+
+    chunk_count: int
+    min_document_version: int
+    max_document_version: int
+    graphiti_episode_ids: tuple[str, ...] = ()
+    graphiti_partitions: tuple[tuple[int, int | None], ...] = ()
 
 
 class DeletionTombstone(BaseModel):
@@ -327,7 +331,7 @@ class DocumentDeletionRepository(Protocol):
         *,
         tenant_id: str,
         document_id: str,
-    ) -> DocumentResult[DocumentDeletionInventory]: ...
+    ) -> DocumentResult[DeletionInventory]: ...
 
     async def delete_document_artifacts(
         self,
@@ -537,64 +541,4 @@ class DocumentDeletionService:
             soft_window_days=self._gate.soft_window_days,
             tombstone_retention_days=self._gate.tombstone_retention_days,
             tombstone=tombstone,
-        )
-
-
-class DocumentDeletionRepositoryAdapter:
-    """Maps the concrete `DocumentRepository` onto the deletion protocol."""
-
-    def __init__(self, repository: DocumentRepository) -> None:
-        self._repository = repository
-
-    async def load_document_for_deletion(
-        self,
-        *,
-        tenant_id: str,
-        document_id: str,
-    ) -> DocumentResult[DeletionDocumentRecord]:
-        result = await self._repository.get_document_by_id(
-            user_id=tenant_id,
-            document_id=document_id,
-            tenant_id=tenant_id,
-        )
-        if isinstance(result, Failure):
-            return result
-        document = result.unwrap()
-        if document is None:
-            return Failure(
-                DocumentNotFoundError(
-                    message="Document not found for the given tenant and document ID",
-                    details={"tenant_id": tenant_id, "document_id": document_id},
-                    source="document_deletion_repository_adapter",
-                )
-            )
-        return Success(
-            DeletionDocumentRecord(
-                document_id=str(document.id),
-                tenant_id=document.tenant_id,
-                object_uri=document.object_uri,
-                user_id=document.user_id,
-            )
-        )
-
-    async def collect_deletion_inventory(
-        self,
-        *,
-        tenant_id: str,
-        document_id: str,
-    ) -> DocumentResult[DocumentDeletionInventory]:
-        return await self._repository.collect_deletion_inventory(
-            tenant_id=tenant_id,
-            document_id=document_id,
-        )
-
-    async def delete_document_artifacts(
-        self,
-        *,
-        tenant_id: str,
-        document_id: str,
-    ) -> DocumentResult[int]:
-        return await self._repository.delete_document_artifacts(
-            tenant_id=tenant_id,
-            document_id=document_id,
         )

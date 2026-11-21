@@ -17,6 +17,9 @@ from app.features.auth.api.http.dependencies import (
     CurrentAuthorizationContext,
     WebSocketAuthorizationContext,
 )
+from app.features.documents.adapters.outbound.postgres.deletion_repository import (
+    PostgresDocumentDeletionRepository,
+)
 from app.features.documents.adapters.persistence.postgres.document_repository import (
     DocumentRepository,
 )
@@ -32,7 +35,6 @@ from app.features.documents.application.commands.delete_adapters import (
 )
 from app.features.documents.application.commands.delete_document import (
     DeletionPolicyGate,
-    DocumentDeletionRepositoryAdapter,
     DocumentDeletionService,
 )
 from app.features.documents.application.commands.upload_document import DocumentCommandService
@@ -132,7 +134,7 @@ async def get_document_deletion_service(
     recorder = getattr(getattr(state, "evidence_service", None), "audit_recorder", None)
     return DocumentDeletionService(
         policy_gate=DeletionPolicyGate.from_settings(settings),
-        repository=DocumentDeletionRepositoryAdapter(repo),
+        repository=PostgresDocumentDeletionRepository(repo),
         tombstones=AuditLogDeletionTombstoneStore(
             recorder=build_audit_recorder(repo.session),
             reader=build_audit_reader(repo.session),
