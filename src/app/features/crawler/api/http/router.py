@@ -27,7 +27,11 @@ from app.features.crawler.api.http.dto import (
 )
 from app.features.crawler.application.service import CrawlerService
 from app.features.crawler.domain.constants import CRAWLER_PREFIX, CRAWLER_TAG
-from app.features.crawler.domain.errors import CrawlerJobNotFoundError, CrawlerResult
+from app.features.crawler.domain.errors import (
+    CrawlerJobNotFoundError,
+    CrawlerResult,
+    CrawlerResultNotReadyError,
+)
 from app.features.crawler.domain.models import CrawlJob, CrawlJobStatus
 from app.shared.jobs import JobBus
 from app.shared.jobs.catalog import JOB_CATALOG
@@ -171,8 +175,8 @@ async def crawl_pages(  # noqa: PLR0917
         crawl_id, owner=get_client_identifier(request), cursor=cursor, limit=limit
     )
     if result is None:
-        message = "Crawler result is not available yet"
-        raise ServiceUnavailableException(message)
+        failure = Failure(CrawlerResultNotReadyError(message="Crawler result is not available yet"))
+        return render_result(failure, response)
     return http_response(message="Crawler pages", data=result)
 
 
@@ -193,8 +197,8 @@ async def crawl_chunks(  # noqa: PLR0917
         crawl_id, owner=get_client_identifier(request), cursor=cursor, limit=limit
     )
     if chunk_result is None:
-        message = "Crawler result is not available yet"
-        raise ServiceUnavailableException(message)
+        failure = Failure(CrawlerResultNotReadyError(message="Crawler result is not available yet"))
+        return render_result(failure, response)
     items, next_cursor = chunk_result
     return http_response(
         message="Crawler chunks",
@@ -219,8 +223,8 @@ async def crawl_search_chunks(  # noqa: PLR0917
         crawl_id, owner=get_client_identifier(request), query=query, limit=limit
     )
     if result is None:
-        message = "Crawler result is not available yet"
-        raise ServiceUnavailableException(message)
+        failure = Failure(CrawlerResultNotReadyError(message="Crawler result is not available yet"))
+        return render_result(failure, response)
     return http_response(message="Crawler chunk search", data=result)
 
 
