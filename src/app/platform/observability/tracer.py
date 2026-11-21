@@ -5,7 +5,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.sdk.trace.sampling import ParentBased, TraceIdRatioBased
 
-from app.observability.configuration import exporter_enabled
+from app.platform.observability.configuration import exporter_enabled
 
 
 def _setup_tracer_provider(

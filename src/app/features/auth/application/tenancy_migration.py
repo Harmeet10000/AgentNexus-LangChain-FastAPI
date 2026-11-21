@@ -22,7 +22,7 @@ from app.features.auth.application.ports.tenancy_migration import (
 )
 from app.features.auth.domain.tenancy import LegalRole, normalize_legal_role, personal_tenant_id
 from app.kernel.models import MutableModel
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator

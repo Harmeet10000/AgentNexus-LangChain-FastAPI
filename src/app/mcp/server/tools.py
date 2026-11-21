@@ -10,7 +10,7 @@ from opentelemetry import metrics
 
 from app.config import get_settings
 from app.mcp.common.models import MCPToolCatalogEntry, MCPToolResponse
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.utils import NotFoundException
 
 _tracer = otel_trace.get_tracer(__name__)

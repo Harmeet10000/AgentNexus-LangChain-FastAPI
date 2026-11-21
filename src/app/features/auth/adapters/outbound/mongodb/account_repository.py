@@ -35,7 +35,7 @@ from app.features.auth.domain.errors import (
     AuthResult,
     AuthValidationError,
 )
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable

@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from returns.result import Failure
 
 from app.capabilities.ai.generation import TextGenerationRequest
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 from ..schema import SemanticFinding, SemanticReport
 

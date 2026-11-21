@@ -3,7 +3,7 @@
 from opentelemetry.sdk.resources import Resource
 
 from app.config import get_settings
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 from .configuration import ObservabilityPolicy
 

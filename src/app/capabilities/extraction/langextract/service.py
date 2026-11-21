@@ -12,7 +12,7 @@ import asyncer
 import langextract as lx
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 from .config import (
     LANGEXTRACT_MODEL_ID,

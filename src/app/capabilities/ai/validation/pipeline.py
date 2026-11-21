@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ValidationError
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 from .schema import (
     GateReport,

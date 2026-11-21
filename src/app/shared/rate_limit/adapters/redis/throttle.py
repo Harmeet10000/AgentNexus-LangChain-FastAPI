@@ -6,7 +6,7 @@ import time
 from redis import RedisError
 from redis.asyncio import Redis
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.utils.exceptions import TooManyRequestsException
 
 # GCRA Leaky Bucket Algorithm (O(1) Memory, Atomic)

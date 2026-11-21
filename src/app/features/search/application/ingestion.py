@@ -24,7 +24,7 @@ from app.features.search.application.ports.embeddings import SearchEmbeddingQuot
 from app.features.search.domain.chunking import chunk_text
 from app.features.search.domain.errors import SearchInfrastructureError
 from app.features.search.domain.models import SearchChunkUpsert, SearchDocumentStatus
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.utils import ServiceUnavailableException
 from app.utils.embedding import stored_width_mismatch, width_mismatch_detail
 

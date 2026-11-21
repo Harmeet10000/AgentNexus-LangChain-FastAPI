@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict
 
 from app.config import get_settings
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

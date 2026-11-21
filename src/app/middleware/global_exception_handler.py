@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.observability.logging import execution_path, logger
+from app.platform.observability.logging import execution_path, logger
 from app.shared.jobs.errors import CircuitBreakerOpenError, IdempotencyLockError
 from app.shared.result.render import render_exception
 from app.utils import APIException, ErrorCode

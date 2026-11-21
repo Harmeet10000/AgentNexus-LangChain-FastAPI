@@ -39,7 +39,7 @@ from app.features.crawler.domain.validator import (
     validate_navigation_destination,
     validate_url_for_fetch,
 )
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from typing import Any

@@ -5,7 +5,7 @@ happy path plus two handled failures; exits 0).
 
 The standard, in five rules:
 
-1. Import once per module: ``from app.observability.logging import logger``. Never
+1. Import once per module: ``from app.platform.observability.logging import logger``. Never
    ``from loguru import logger`` (misses the redaction patch) and never
    stdlib ``logging`` (misses every sink). Never pass a logger as an
    argument — loguru is a process-global registry; per-request scoping
@@ -39,7 +39,7 @@ from typing import ClassVar  # noqa: TC003 — resolved at runtime by Pydantic
 from returns.result import Failure, Result, Success
 
 from app.kernel.errors import ErrorKind, FeatureError
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 from app.shared.result.logging import log_expected_failure
 
 

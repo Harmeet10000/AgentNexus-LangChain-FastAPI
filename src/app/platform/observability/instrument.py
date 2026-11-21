@@ -4,7 +4,7 @@ from collections.abc import Callable
 from importlib import import_module
 from typing import Any
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 _diagnostics: list[dict[str, str]] = []
 

@@ -17,7 +17,7 @@ from app.features.billing.subscriptions.models import (
     ProviderOperationRecord,
     ProviderOperationState,
 )
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 from app.shared.db.postgres.diagnostics import add_database_error_note
 
 from .dto import PlanResponse

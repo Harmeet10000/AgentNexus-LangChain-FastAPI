@@ -14,7 +14,7 @@ import asyncer
 from botocore.exceptions import BotoCoreError, ClientError
 from returns.result import Failure, Success
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 from .errors import StorageUnavailableError, StorageValidationError
 from .keys import build_s3_key, build_s3_uri, key_from_s3_uri

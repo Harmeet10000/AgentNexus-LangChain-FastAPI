@@ -19,7 +19,7 @@ from app.features.documents.adapters.outbound.postgres.document_repository impor
     DocumentRepository,
 )
 from app.features.documents.application.commands.upload_document import run_document_ingestion_task
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.shared.jobs.names import DOCUMENTS_INGEST, DOCUMENTS_INGEST_TERMINAL
 from app.utils import InfrastructureException, ServiceUnavailableException
 from app.worker.celery.app import get_worker_celery_app

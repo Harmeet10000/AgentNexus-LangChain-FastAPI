@@ -11,7 +11,7 @@ from guard import IPInfoManager, SecurityMiddleware
 from guard.models import SecurityConfig
 from nanoid import generate
 
-from app.observability.logging import execution_path, logger, request_state
+from app.platform.observability.logging import execution_path, logger, request_state
 from app.utils import RedisGuardAdapter
 
 if TYPE_CHECKING:
@@ -280,7 +280,7 @@ def build_fastapi_guard_config(settings: "Settings") -> SecurityConfig:
 
 def get_metrics() -> tuple[bytes, str]:
     """Get Prometheus metrics via OTel PrometheusMetricReader."""
-    from app.observability.integrations import (
+    from app.platform.observability.integrations import (
         get_prometheus_metrics,
     )
 

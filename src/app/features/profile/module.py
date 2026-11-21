@@ -48,7 +48,7 @@ async def build_profile_application(request: Any) -> ProfileApplication:
     from app.features.profile.application.queries.get_profile import (  # noqa: PLC0415
         GetProfileQueryHandler,
     )
-    from app.observability.logging import logger  # noqa: PLC0415
+    from app.platform.observability.logging import logger  # noqa: PLC0415
     from app.utils.storage import uri_to_location  # noqa: PLC0415
 
     auth = getattr(state, "profile_auth", None)

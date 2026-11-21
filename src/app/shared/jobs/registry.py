@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, override
 from celery.exceptions import CeleryError
 from pydantic import ValidationError
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.shared.jobs.catalog import JOB_CATALOG, get_job, payload_models, registered_names
 
 if TYPE_CHECKING:

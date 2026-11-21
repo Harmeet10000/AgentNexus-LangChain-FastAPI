@@ -37,7 +37,7 @@ from neo4j.exceptions import Neo4jError
 from pydantic import BaseModel, ConfigDict
 
 from app.capabilities.extraction.langextract.langextract_to_graph import GraphIngestionContext
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.resilience.idempotency import IdempotencyGuard, ToolResult
 
 from .schemas import ClauseEpisodeMetadata, LegalEdgeInput

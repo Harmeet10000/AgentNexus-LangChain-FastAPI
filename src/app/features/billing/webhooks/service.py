@@ -47,7 +47,7 @@ from app.features.billing.webhooks.models import (
     WebhookEventStatus,
     WebhookEventType,
 )
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 from app.shared.db.postgres.diagnostics import add_database_error_note
 
 from .exceptions import (

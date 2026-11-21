@@ -20,7 +20,7 @@ from neo4j import AsyncDriver, Query
 from neo4j.exceptions import Neo4jError
 from pydantic import BaseModel, ConfigDict
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from typing import Any, LiteralString

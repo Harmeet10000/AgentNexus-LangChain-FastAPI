@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.utils.exceptions import InfrastructureException
 
 # Imported from the leaf module rather than `app.utils`, matching 319c698: this

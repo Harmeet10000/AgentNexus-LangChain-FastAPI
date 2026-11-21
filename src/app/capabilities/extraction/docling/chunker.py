@@ -56,7 +56,7 @@ from docling_core.types.doc import DoclingDocument
 from transformers import PreTrainedTokenizerBase
 from transformers.models.auto.tokenization_auto import AutoTokenizer
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 from .models import Chunk, ChunkRequest, IngestionConfig
 

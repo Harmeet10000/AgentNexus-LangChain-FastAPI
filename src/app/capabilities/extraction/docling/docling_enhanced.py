@@ -27,7 +27,7 @@ from docling_core.types.doc import DoclingDocument
 from google import genai
 from PIL import Image
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 from .models import (
     DoclingEnhancementConfig,

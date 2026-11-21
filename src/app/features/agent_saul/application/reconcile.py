@@ -43,7 +43,7 @@ from app.features.agent_saul.application.transcript.projection import (
 from app.features.agent_saul.application.transcript.sync import apply_snapshot, prepare_snapshot
 from app.features.agent_saul.graph.graph import wire_saul_topology
 from app.kernel.models import StrictModel
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Callable

@@ -27,7 +27,7 @@ from graphiti_core.errors import GraphitiError
 from graphiti_core.nodes import EpisodeType, EpisodicNode
 from neo4j.exceptions import Neo4jError
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.capabilities.retrieval.edge_expansion import LegalEdgeRecord
 
 # The closed relationship vocabulary is owned by the pass-2 producer. Reads

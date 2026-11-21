@@ -39,7 +39,7 @@ from app.features.agent_saul.application.transcript.projection import (
 from app.features.agent_saul.application.transcript.sync import apply_snapshot, prepare_snapshot
 from app.features.agent_saul.domain.state import HITLInterruptType
 from app.kernel.models import MutableModel, StrictModel
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from typing import Any

@@ -20,7 +20,7 @@ from app.features.documents.application.commands.delete_document import (
     DeletionTombstone,
 )
 from app.features.documents.domain.errors import DocumentDatabaseError
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from app.features.documents.domain.errors import DocumentResult

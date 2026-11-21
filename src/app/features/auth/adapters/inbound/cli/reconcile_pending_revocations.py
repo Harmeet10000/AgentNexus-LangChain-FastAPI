@@ -18,7 +18,7 @@ from app.features.auth.adapters.inbound.revocation import (
     build_pending_revocation_reconciler,
     close_pending_revocation_resources,
 )
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from argparse import Namespace

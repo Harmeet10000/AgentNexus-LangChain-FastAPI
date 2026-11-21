@@ -22,7 +22,7 @@ from tenacity import (
 )
 
 from app.config import get_settings
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.utils import ExternalServiceException
 
 if TYPE_CHECKING:

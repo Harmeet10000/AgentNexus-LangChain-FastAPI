@@ -19,7 +19,7 @@
 #     build_embedding_model,
 #     build_fast_model,
 # )
-# from app.observability.logging import logger
+# from app.platform.observability.logging import logger
 
 # if TYPE_CHECKING:
 #     from collections.abc import Mapping

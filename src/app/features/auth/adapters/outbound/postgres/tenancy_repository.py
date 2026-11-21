@@ -23,7 +23,7 @@ from app.features.auth.domain.errors import (
     AuthNotFoundError,
 )
 from app.features.auth.domain.tenancy import LegalRole, normalize_legal_role
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

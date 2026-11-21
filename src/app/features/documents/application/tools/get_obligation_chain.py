@@ -27,8 +27,8 @@ from typing import TYPE_CHECKING, Annotated
 from langchain.tools import ToolRuntime
 from langchain_core.tools import InjectedToolArg, tool
 
-from app.observability.degradation import GRAPHITI_UNAVAILABLE, record_degradation
-from app.observability.logging import logger
+from app.platform.observability.degradation import GRAPHITI_UNAVAILABLE, record_degradation
+from app.platform.observability.logging import logger
 from app.resilience.idempotency import IdempotencyGuard, ToolResult
 from app.capabilities.retrieval.graphiti.schemas import GraphitiAvailability
 

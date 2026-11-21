@@ -38,7 +38,7 @@ from app.features.crawler.application.egress import (
 )
 from app.features.crawler.application.processor import get_processor
 from app.features.crawler.application.service import CrawlerService
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.shared.jobs.names import CRAWLER_CRAWL
 from app.utils import InfrastructureException, ServiceUnavailableException
 from app.worker.celery.app import get_worker_celery_app

@@ -1,7 +1,7 @@
 """Expected-failure logging at application ownership boundaries."""
 
 from app.kernel.errors import FeatureError
-from app.observability.logging import execution_path, logger
+from app.platform.observability.logging import execution_path, logger
 
 
 def log_expected_failure(error: FeatureError, *, operation: str | None = None) -> None:

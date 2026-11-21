@@ -18,7 +18,7 @@ from app.features.auth.application.ports.pending_revocation import (
     PendingRevocationMarkerWriter,
 )
 from app.features.auth.domain.errors import AuthInfrastructureError
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 
 if TYPE_CHECKING:
     from returns.result import Result

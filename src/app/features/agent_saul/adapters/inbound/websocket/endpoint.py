@@ -40,7 +40,7 @@ from app.features.auth.adapters.inbound.http.dependencies import (
     WebSocketAuthorizationContext,
 )
 from app.features.documents.adapters.inbound.http.dependencies import DocumentAuthorizationWsDep
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.utils import ErrorCode, ValidationException
 
 

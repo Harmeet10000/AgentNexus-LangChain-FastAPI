@@ -27,7 +27,7 @@ from app.features.auth.application.ports.session_index_repair import (
     SessionIndexStoreError,
 )
 from app.kernel.models import MutableModel, StrictModel
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from typing import Any

@@ -17,7 +17,7 @@ from mypy_boto3_s3 import S3Client
 from pydantic import BaseModel, ConfigDict, PrivateAttr
 
 from app.config import get_settings
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from typing import Any

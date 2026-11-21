@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from app.config import get_settings
 from app.features.search.application.dto import SearchResponse
 from app.features.search.application.ports.cache import SearchTaskOwner
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from redis.asyncio import Redis

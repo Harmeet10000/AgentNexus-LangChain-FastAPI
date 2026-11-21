@@ -35,7 +35,7 @@ from app.features.crawler.domain.errors import (
 )
 from app.features.crawler.domain.entities.job import CrawlJob
 from app.features.crawler.domain.enums import CrawlJobStatus
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.shared.jobs import JobBus
 from app.shared.jobs.catalog import JOB_CATALOG
 from app.shared.jobs.names import CRAWLER_CRAWL

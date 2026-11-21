@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.capabilities.retrieval.graphiti.client import _scoped_group_ids
 
 if TYPE_CHECKING:

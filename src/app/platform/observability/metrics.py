@@ -7,7 +7,7 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import Resource
 
-from app.observability.configuration import exporter_enabled
+from app.platform.observability.configuration import exporter_enabled
 
 if TYPE_CHECKING:
     from typing import Any

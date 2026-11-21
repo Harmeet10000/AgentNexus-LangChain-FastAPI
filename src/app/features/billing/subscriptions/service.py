@@ -21,7 +21,7 @@ from app.features.billing.providers import (
     ProviderReceipt,
 )
 from app.kernel.errors import ErrorKind
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 
 from .dto import (
     SubscriptionListResponse,

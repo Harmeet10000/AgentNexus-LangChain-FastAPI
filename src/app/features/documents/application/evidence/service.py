@@ -42,13 +42,13 @@ from app.features.documents.application.retrieval.service import (
     retrieve,
 )
 from app.features.documents.domain.errors import DocumentStatusNotFoundError
-from app.observability.degradation import (
+from app.platform.observability.degradation import (
     COMPLETED_WITH_WARNINGS,
     INDEX_NOT_READY,
     NO_EVIDENCE,
     record_degradation,
 )
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

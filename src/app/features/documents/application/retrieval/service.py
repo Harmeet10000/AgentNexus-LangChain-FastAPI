@@ -35,13 +35,13 @@ from app.features.documents.application.retrieval import row_hydration
 from app.features.documents.application.retrieval.filters import build_search_filter_params
 from app.features.documents.application.retrieval.graph.state import StageWarning
 from app.features.documents.domain.constants import RRF_WEIGHT_GRAPHITI
-from app.observability.degradation import (
+from app.platform.observability.degradation import (
     GRAPHITI_UNAVAILABLE,
     NO_EVIDENCE,
     RERANK_FALLBACK,
     record_degradation,
 )
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.capabilities.retrieval.token_counter import count_tokens as default_count_tokens
 
 if TYPE_CHECKING:

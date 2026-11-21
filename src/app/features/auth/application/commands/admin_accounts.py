@@ -14,7 +14,7 @@ from app.features.auth.domain.errors import (
     AuthNotFoundError,
 )
 from app.kernel.errors import FeatureError
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 
 if TYPE_CHECKING:
     from app.features.auth.application.ports.admin_accounts import AdminAccountRepositoryPort

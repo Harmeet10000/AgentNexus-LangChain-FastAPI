@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING, Protocol
 import httpx
 
 from app.config import get_settings
-from app.observability.degradation import RERANK_FALLBACK, record_degradation
-from app.observability.logging import logger
+from app.platform.observability.degradation import RERANK_FALLBACK, record_degradation
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from app.features.documents.application.retrieval.graph.state import RetrievedChunk

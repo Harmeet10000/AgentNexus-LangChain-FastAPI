@@ -10,7 +10,7 @@ from uuid import uuid4
 from opentelemetry import metrics
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from redis.asyncio import Redis

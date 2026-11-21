@@ -44,7 +44,7 @@ from app.features.auth.application.ports.personal_tenant import (
 from app.features.auth.domain.errors import AuthInfrastructureError
 from app.features.auth.domain.tenancy import LegalRole, personal_tenant_id
 from app.kernel.models import StrictModel
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker

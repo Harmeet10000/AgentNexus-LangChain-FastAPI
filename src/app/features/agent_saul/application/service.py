@@ -94,7 +94,7 @@ from app.features.agent_saul.graph.state import (
     legacy_resume_update,
 )
 from app.features.auth.public import LegalRole
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 from app.shared.result.logging import log_expected_failure
 
 if TYPE_CHECKING:

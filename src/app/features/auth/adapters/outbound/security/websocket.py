@@ -30,7 +30,7 @@ from app.features.auth.application.revocation.websocket import (
     REVOCATION_SUBSCRIBER_LAG,
     parse_event,
 )
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from redis.asyncio import Redis

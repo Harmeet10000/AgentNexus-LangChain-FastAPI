@@ -45,7 +45,7 @@ from app.features.billing.subscriptions.repository import (
     SqlAlchemyLifecyclePersistence,
     SubscriptionRepository,
 )
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

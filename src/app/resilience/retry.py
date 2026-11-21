@@ -47,7 +47,7 @@ from tenacity import (
 )
 
 from app.kernel.errors import FeatureError
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

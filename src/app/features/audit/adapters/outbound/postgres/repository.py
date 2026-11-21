@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.features.audit.domain.errors import AuditInfrastructureError
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 from app.shared.db.postgres.diagnostics import add_database_error_note
 
 from .mappers import to_entity, to_model

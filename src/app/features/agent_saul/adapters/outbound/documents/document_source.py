@@ -41,7 +41,7 @@ from app.features.documents.adapters.outbound.postgres.document_repository impor
 )
 from app.features.documents.adapters.outbound.postgres.models import UnifiedChunk
 from app.features.documents.domain.errors import DocumentNotFoundError
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence

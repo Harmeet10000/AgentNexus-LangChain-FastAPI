@@ -41,7 +41,7 @@ from app.lifecycle.lifespan import (
     StartupPolicy,
     _run_startup_policy,
 )
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from typing import Any

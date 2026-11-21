@@ -7,7 +7,7 @@ import langextract as lx
 from pydantic import BaseModel
 from returns.result import Failure
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.utils import APIException
 
 from .config import LANGEXTRACT_MODEL_ID, LangExtractModelId

@@ -32,7 +32,7 @@ from app.features.documents.application.tools.portfolio import (
     relationship_edges_available,
 )
 from app.features.documents.module import build_evidence_service
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.resilience.idempotency import (
     IdempotencyGuard,
 )

@@ -6,7 +6,7 @@ from opentelemetry import trace as otel_trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.trace import TraceFlags
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 from .configuration import exporter_enabled
 from .logs_compat import (

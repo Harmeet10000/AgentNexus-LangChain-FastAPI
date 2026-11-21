@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict, PrivateAttr
 from returns.result import Failure
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 from . import s3_func
 from .protocols import ObjectStoreClient

@@ -24,8 +24,8 @@ from app.config import get_settings
 from app.features.documents.application.retrieval import row_hydration
 from app.features.documents.application.retrieval.reranking.reranker import get_configured_reranker
 from app.features.documents.application.retrieval.service import _is_graphiti_branch_failure
-from app.observability.degradation import GRADER_FALLBACK, GRAPHITI_UNAVAILABLE, record_degradation
-from app.observability.logging import logger
+from app.platform.observability.degradation import GRADER_FALLBACK, GRAPHITI_UNAVAILABLE, record_degradation
+from app.platform.observability.logging import logger
 from app.capabilities.retrieval.edge_expansion import EdgeSeedChunk, expand_along_edges
 from app.capabilities.retrieval.graphiti.client import fetch_relationship_edges
 from app.capabilities.retrieval.graphiti.grouping import (

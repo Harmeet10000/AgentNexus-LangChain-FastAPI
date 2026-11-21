@@ -24,7 +24,7 @@ import aiofiles
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 from returns.result import Failure, Result, Success
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.utils.exceptions import InfrastructureException, NotFoundException
 
 from .exceptions import MalformedGoldenRowError

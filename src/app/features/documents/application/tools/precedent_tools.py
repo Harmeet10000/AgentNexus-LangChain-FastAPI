@@ -14,7 +14,7 @@ from langchain.tools import ToolRuntime
 from langchain_core.tools import InjectedToolArg, tool
 from langchain_core.tools.base import BaseTool
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.resilience.idempotency import IdempotencyGuard, ToolResult
 from app.capabilities.retrieval.graphiti.grouping import (
     GraphitiDocumentScope,

@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import get_settings
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.shared.langchain_layer import render_prompt_sections, serialize_to_toon
 
 from ..enrichment.legal_metadata import (

@@ -17,7 +17,7 @@ from returns.result import Failure, Result, Success
 
 from app.config import get_settings
 from app.kernel.errors import ErrorKind, FeatureError
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from httpx._models import Response

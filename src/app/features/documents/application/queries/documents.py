@@ -56,7 +56,7 @@ from app.features.documents.domain.constants import (
     RRF_K,
 )
 from app.features.documents.domain.errors import DocumentDatabaseError
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 from app.capabilities.retrieval.fusion import RankedChunk, RankedResultRow, reciprocal_rank_fusion
 from app.capabilities.retrieval.graphiti.retrieval_branch import fetch_ranked_chunk_ids
 from app.capabilities.retrieval.structural_navigator import navigate_tree

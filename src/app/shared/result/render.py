@@ -12,7 +12,7 @@ from returns.result import Failure
 
 from app.config import get_settings
 from app.kernel.errors import ErrorKind
-from app.observability.logging import request_state
+from app.platform.observability.logging import request_state
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

@@ -113,8 +113,8 @@ from app.features.documents.domain.fidelity import (
     IngestionFidelityMetrics,
     aggregate_relationship_states,
 )
-from app.observability.degradation import STUCK_DOCUMENTS, record_degradation
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.degradation import STUCK_DOCUMENTS, record_degradation
+from app.platform.observability.logging import logger, trace_layer
 from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
 from app.capabilities.retrieval.graphiti.write_clause_episodes import write_clause_episodes_to_graphiti
 from app.shared.jobs.names import DOCUMENTS_INGEST

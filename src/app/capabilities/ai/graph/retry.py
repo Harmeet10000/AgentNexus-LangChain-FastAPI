@@ -68,7 +68,7 @@ from tenacity import (
     wait_exponential_jitter,
 )
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

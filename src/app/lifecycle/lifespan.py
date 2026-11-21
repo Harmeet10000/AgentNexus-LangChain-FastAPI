@@ -68,8 +68,8 @@ from app.mcp.client.manager import build_mcp_client_manager
 from app.mcp.mcp import close_mcp_client_manager
 from app.mcp.server.tools import bind_mcp_client_manager
 from app.middleware import initialize_fastapi_guard
-from app.observability import shutdown_otel
-from app.observability.logging import logger
+from app.platform.observability import shutdown_otel
+from app.platform.observability.logging import logger
 from app.resilience.circuit_breaker import CircuitBreakerService, RedisCircuitBreakerStore
 from app.shared.jobs import JobBus
 from app.utils import ServiceUnavailableException

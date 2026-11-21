@@ -22,7 +22,7 @@ from app.features.crawler.application.egress import (
     POLICY_DENIAL_HEADER,
     POLICY_DENIAL_STATUS,
 )
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from app.features.crawler.application.egress import (

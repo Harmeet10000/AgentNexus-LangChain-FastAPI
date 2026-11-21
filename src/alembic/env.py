@@ -8,7 +8,7 @@ from sqlalchemy.schema import SchemaItem
 
 from alembic import context
 from app.connections import init_db
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from database import Base
 
 # ---------------------------------------------------------------------------

@@ -12,7 +12,7 @@ from kombu.exceptions import OperationalError
 
 from app.config import get_settings
 from app.features.auth.adapters.inbound.revocation import close_pending_revocation_resources
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.shared.jobs.topology import declare_dead_letter_topology
 from app.worker.celery.task import ResilientTask
 from app.worker.execution import runtime

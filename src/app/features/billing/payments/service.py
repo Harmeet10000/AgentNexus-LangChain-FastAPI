@@ -11,7 +11,7 @@ from returns.result import Failure, Success
 from app.features.audit.public import AuditAction, RecordAuditEntryInput
 from app.features.billing.money import paisa_to_rupees
 from app.features.billing.providers import CreateRefundOperation, ProviderReceipt
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 
 from .clients.razorpay_client import (
     CircuitOpenError,

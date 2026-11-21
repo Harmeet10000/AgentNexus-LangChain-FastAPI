@@ -18,8 +18,8 @@ from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
 from redis_fastapi import FastAPIRedis
 from returns.result import Success
 
-from app.observability import setup_otel
-from app.observability.logging import logger, setup_logging
+from app.platform.observability import setup_otel
+from app.platform.observability.logging import logger, setup_logging
 from app.shared.result.render import APIResponse, http_error, render_result
 
 from .api import v1_router, v2_router

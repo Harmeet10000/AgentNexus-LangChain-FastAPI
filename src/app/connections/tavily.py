@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict
 from returns.result import Failure, Result, Success
 
 from app.kernel.errors import ErrorKind, FeatureError
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 
 def _build_tavily_http_client() -> httpx.AsyncClient:

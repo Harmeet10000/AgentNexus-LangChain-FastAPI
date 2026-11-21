@@ -16,7 +16,7 @@ from langchain_core.tools import ToolException
 from langgraph.config import get_store
 from mcp import McpError
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from typing import Any

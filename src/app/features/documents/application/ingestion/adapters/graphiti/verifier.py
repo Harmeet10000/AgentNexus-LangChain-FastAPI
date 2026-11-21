@@ -13,7 +13,7 @@ from graphiti_core.nodes import EpisodeType
 from neo4j.exceptions import Neo4jError
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
 
 _GRAPHITI_TRANSPORT_ERRORS = (GraphitiError, Neo4jError, AsyncTimeoutError, OSError)

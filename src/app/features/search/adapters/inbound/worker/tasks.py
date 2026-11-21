@@ -30,7 +30,7 @@ from app.features.search.application.ingestion import (
     SearchIngestTerminalError,
     process_search_ingestion_document,
 )
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.shared.jobs.names import SEARCH_INGEST
 from app.utils import InfrastructureException, ServiceUnavailableException
 from app.worker.celery.app import get_worker_celery_app

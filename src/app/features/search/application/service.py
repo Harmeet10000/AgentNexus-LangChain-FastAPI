@@ -30,7 +30,7 @@ from app.features.search.domain.errors import (
     SearchNotFoundError,
 )
 from app.features.search.domain.models import SearchDocumentStatus
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 from app.capabilities.retrieval.fusion import RankedChunk, reciprocal_rank_fusion
 from app.shared.result.logging import log_expected_failure
 from app.utils.embedding import stored_width_mismatch, width_mismatch_detail

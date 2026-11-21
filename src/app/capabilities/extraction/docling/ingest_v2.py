@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_texts
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 from .chunker import chunk_document, chunk_document_simple, create_hybrid_chunker, get_tokenizer
 from .docling_enhanced import create_document_converter

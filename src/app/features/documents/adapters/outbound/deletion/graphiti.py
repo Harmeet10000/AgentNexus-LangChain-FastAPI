@@ -8,7 +8,7 @@ from neo4j.exceptions import Neo4jError
 from returns.result import Failure, Success
 
 from app.features.documents.domain.errors import DocumentGraphWriteError
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

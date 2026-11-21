@@ -74,7 +74,7 @@ from app.features.agent_saul.domain.state import (
 )
 from app.features.agent_saul.graph.state import GRAPH_NODE_NAMES, LegalAgentState, hydrate_state
 from app.features.documents.public import ToolRuntimeContext
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.shared.langchain_layer.messages import make_delegation_pair
 
 from .deep_research import make_deep_research_tool

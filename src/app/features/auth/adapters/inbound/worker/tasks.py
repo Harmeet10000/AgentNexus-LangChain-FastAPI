@@ -26,7 +26,7 @@ from app.connections.mailer import (
     send_template,
 )
 from app.features.auth.adapters.inbound.revocation import build_pending_revocation_reconciler
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.shared.jobs.names import (
     AUTH_PENDING_REVOCATION_RECONCILE,
     SEND_PASSWORD_RESET_EMAIL,

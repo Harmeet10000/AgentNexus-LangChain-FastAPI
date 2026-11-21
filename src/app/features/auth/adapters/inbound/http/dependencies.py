@@ -59,7 +59,7 @@ from app.features.auth.domain.errors import (
 )
 from app.features.auth.domain.enums import Permission, UserRole
 from app.features.auth.domain.tenancy import LegalRole
-from app.observability.logging import set_request_actor
+from app.platform.observability.logging import set_request_actor
 from app.utils import (
     ConflictException,
     ForbiddenException,

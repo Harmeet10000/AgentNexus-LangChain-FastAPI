@@ -19,7 +19,7 @@ from app.features.crawler.application.contracts import (
 from app.features.crawler.domain.entities.job import CrawlJob
 from app.features.crawler.domain.enums import CrawlJobStatus
 from app.kernel.clock import utc_now
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 
 def _stable_page_id(crawl_id: str, page_url: str | None) -> str:

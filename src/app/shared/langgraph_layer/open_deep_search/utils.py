@@ -26,7 +26,7 @@ from app.connections.tavily import (
     SearchResponse,
     search,
 )
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.shared.langchain_layer import build_chat_model
 from app.utils import ExternalServiceException
 

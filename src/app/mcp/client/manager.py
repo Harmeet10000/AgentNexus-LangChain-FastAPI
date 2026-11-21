@@ -14,7 +14,7 @@ from app.config import get_settings
 from app.mcp.client.settings import load_mcp_client_server_configs
 from app.mcp.common.errors import McpErrorCode
 from app.mcp.common.models import MCPClientCircuitState
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.utils import ExternalServiceException, ServiceUnavailableException
 
 _tracer = otel_trace.get_tracer(__name__)

@@ -34,7 +34,7 @@ from pydantic import Field
 from redis.exceptions import RedisError
 
 from app.kernel.models import MutableModel
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from redis.asyncio import Redis

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, cast
 
 from app.connections.postgres import get_database_url
 from app.platform.outbox import OutboxRelay
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.shared.jobs import JobBus
 
 if TYPE_CHECKING:

@@ -15,7 +15,7 @@ from app.capabilities.ai.memory.agent_memory_service import (
     AgentMemoryError,
     memory_partition,
 )
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

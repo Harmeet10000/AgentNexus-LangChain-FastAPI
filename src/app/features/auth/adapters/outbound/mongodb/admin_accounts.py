@@ -28,7 +28,7 @@ from app.features.auth.domain.errors import (
     AuthConflictError,
     AuthInfrastructureError,
 )
-from app.observability.logging import logger, trace_layer
+from app.platform.observability.logging import logger, trace_layer
 
 if TYPE_CHECKING:
     from app.features.auth.domain.entities.user import User

@@ -12,7 +12,7 @@ from uuid import UUID  # noqa: TC003 — UUID used at runtime in callback metada
 from langchain_core.callbacks import AsyncCallbackHandler, BaseCallbackHandler
 
 from app.config import get_settings
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 try:
     from langsmith import Client

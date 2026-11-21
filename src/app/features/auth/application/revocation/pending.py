@@ -20,7 +20,7 @@ from returns.result import Failure
 
 from app.features.auth.application.ports.pending_revocation import RetryState
 from app.kernel.models import ConfigModel, StrictModel
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from typing import Any

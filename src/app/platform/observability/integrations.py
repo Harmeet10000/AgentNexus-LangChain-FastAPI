@@ -1,6 +1,6 @@
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from app.observability.metrics import get_prometheus_reader
+from app.platform.observability.metrics import get_prometheus_reader
 
 
 def get_prometheus_metrics() -> tuple[bytes, str]:

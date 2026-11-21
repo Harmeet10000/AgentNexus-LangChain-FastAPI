@@ -49,7 +49,7 @@ from app.features.billing.providers import (
     ProviderUnexpectedError,
     ResumeSubscriptionOperation,
 )
-from app.observability.logging import trace_layer
+from app.platform.observability.logging import trace_layer
 from app.shared.db.postgres.diagnostics import add_database_error_note
 
 from ..exceptions import (

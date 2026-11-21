@@ -26,7 +26,7 @@ from app.connections.redis import create_redis_client
 from app.capabilities.extraction.langextract.service import AsyncExtractionService
 from app.features.documents.application.commands.upload_document import process_document_ingestion
 from app.lifecycle.graphs import graphiti_service, provide_document_ingestion_graph
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 from app.resilience.idempotency import IdempotencyGuard
 from app.utils import ServiceUnavailableException
 from app.utils.storage import StorageService

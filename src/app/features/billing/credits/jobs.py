@@ -11,7 +11,7 @@ from app.features.audit.public import RecordAuditEntryInput
 from app.features.billing.credits.models import UserCredit
 from app.features.billing.credits.repository import ConsumptionRepository, CreditRepository
 from app.features.billing.credits.service import CreditService
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 
 async def expire_credits_job() -> dict[str, int]:
