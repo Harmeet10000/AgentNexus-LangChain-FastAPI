@@ -30,12 +30,12 @@ from app.features.agent_saul.adapters.live_authorization import AuthLiveAuthoriz
 from app.features.agent_saul.application.dto import ResumeCommand, StartSessionCommand
 from app.features.agent_saul.application.runtime import SaulThreadContext
 from app.features.agent_saul.application.service import AgentSaulService
-from app.features.auth.adapters.security.websocket import (
+from app.features.auth.adapters.outbound.security.websocket import (
     WebSocketIdleTimeout,
     WebSocketSecurityViolation,
 )
 from app.features.agent_saul.application.ports.session_transport import SessionTransportSecurityViolation
-from app.features.auth.api.http.dependencies import (
+from app.features.auth.adapters.inbound.http.dependencies import (
     TenantMembershipServiceDep,
     WebSocketAuthorizationContext,
 )

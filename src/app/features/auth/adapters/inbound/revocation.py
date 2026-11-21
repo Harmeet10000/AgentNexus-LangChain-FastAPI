@@ -10,24 +10,24 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from app.connections.mongodb import close_mongo_client, create_mongo_client
-from app.features.auth.adapters.persistence.mongodb.account_repository import (
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RedisRefreshTokenRepository,
 )
-from app.features.auth.adapters.persistence.mongodb.models import UserDocument
-from app.features.auth.adapters.persistence.mongodb.pending_revocation_accounts import (
+from app.features.auth.adapters.outbound.mongodb.models import UserDocument
+from app.features.auth.adapters.outbound.mongodb.pending_revocation_accounts import (
     MongoPendingRevocationAccountStore,
 )
-from app.features.auth.adapters.persistence.redis.pending_revocation_cursor import (
+from app.features.auth.adapters.outbound.redis.pending_revocation_cursor import (
     RedisPendingRevocationCursorStore,
 )
-from app.features.auth.adapters.persistence.redis.pending_revocation_leases import (
+from app.features.auth.adapters.outbound.redis.pending_revocation_leases import (
     RedisPendingRevocationLeaseStore,
 )
-from app.features.auth.adapters.persistence.redis.pending_revocation_retry_states import (
+from app.features.auth.adapters.outbound.redis.pending_revocation_retry_states import (
     RedisPendingRevocationRetryGcStore,
     RedisPendingRevocationRetryStateStore,
 )
-from app.features.auth.adapters.persistence.redis.pending_revocation_sessions import (
+from app.features.auth.adapters.outbound.redis.pending_revocation_sessions import (
     RedisPendingRevocationSessionRevoker,
 )
 from app.features.auth.application.revocation.pending import (

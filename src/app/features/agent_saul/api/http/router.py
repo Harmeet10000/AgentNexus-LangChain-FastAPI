@@ -32,7 +32,7 @@ from app.features.agent_saul.api.http.dependencies import (
 from app.features.agent_saul.application.dto import CreateSessionResponse
 from app.features.agent_saul.application.service import AgentSaulService
 from app.features.agent_saul.application.transcript.export import ExportTranscript
-from app.features.auth.api.http.dependencies import CurrentAuthorizationContext, CurrentClaims
+from app.features.auth.adapters.inbound.http.dependencies import CurrentAuthorizationContext, CurrentClaims
 from app.features.documents.api.http.dependencies import DocumentAuthorizationDep
 from app.observability.logging import logger
 from app.shared.rate_limit import get_rate_limiter

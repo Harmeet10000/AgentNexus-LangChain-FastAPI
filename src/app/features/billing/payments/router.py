@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Path, Query, Response, status
 from returns.result import Failure
 
-from app.features.auth.api.http.dependencies import CurrentVerifiedUser
+from app.features.auth.adapters.inbound.http.dependencies import CurrentVerifiedUser
 from app.features.billing.subscriptions.dependencies import SubscriptionServiceDep
 from app.shared.rate_limit import get_rate_limiter
 from app.shared.result.render import APIResponse, render_result

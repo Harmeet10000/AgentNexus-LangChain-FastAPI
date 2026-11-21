@@ -31,16 +31,16 @@ import sys
 from app.config import get_settings
 from app.connections.mongodb import close_mongo_client, create_mongo_client
 from app.connections.postgres import close_db_engine, init_db
-from app.features.auth.adapters.persistence.mongodb.models import UserDocument
-from app.features.auth.adapters.persistence.mongodb.tenancy_migration_store import (
+from app.features.auth.adapters.outbound.mongodb.models import UserDocument
+from app.features.auth.adapters.outbound.mongodb.tenancy_migration_store import (
     build_migration_account_store,
 )
-from app.features.auth.adapters.persistence.mongodb.user_store import BeanieAuthAccountStore
-from app.features.auth.adapters.persistence.postgres.tenancy_migration_store import (
+from app.features.auth.adapters.outbound.mongodb.user_store import BeanieAuthAccountStore
+from app.features.auth.adapters.outbound.postgres.tenancy_migration_store import (
     build_migration_tenant_store,
     build_tenant_readiness_store,
 )
-from app.features.auth.adapters.persistence.postgres.tenancy_repository import (
+from app.features.auth.adapters.outbound.postgres.tenancy_repository import (
     TenantMembershipService,
 )
 from app.features.auth.application.tenancy_migration import (

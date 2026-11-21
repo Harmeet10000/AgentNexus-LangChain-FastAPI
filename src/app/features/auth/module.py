@@ -11,6 +11,17 @@ if TYPE_CHECKING:
     from typing import Any
 
 
+def build_routes() -> Sequence[Any]:
+    """Bind auth-owned HTTP routers only in an API process."""
+    from .adapters.inbound.http.admin_users_router import (  # noqa: PLC0415
+        router as admin_users_router,
+    )
+    from .adapters.inbound.http.router import router as auth_router  # noqa: PLC0415
+    from .adapters.inbound.http.tenant_router import router as tenant_router  # noqa: PLC0415
+
+    return (auth_router, tenant_router, admin_users_router)
+
+
 def build_consumers() -> Sequence[Any]:
     """Bind auth-owned Celery consumers only in a worker process."""
     from .adapters.inbound.worker.tasks import (  # noqa: PLC0415
@@ -43,6 +54,7 @@ def build_schedules() -> Mapping[str, Any]:
 
 MODULE = Module(
     name="auth",
+    routes=(build_routes,),
     consumers=(build_consumers,),
     schedules=(build_schedules,),
 )

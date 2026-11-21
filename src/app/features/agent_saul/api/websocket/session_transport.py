@@ -21,7 +21,7 @@ from app.features.agent_saul.application.ports.session_transport import (
     SessionTransportIdleTimeout,
     SessionTransportSecurityViolation,
 )
-from app.features.auth.adapters.security.websocket import (
+from app.features.auth.adapters.outbound.security.websocket import (
     WebSocketIdleTimeout,
     WebSocketSecurityViolation,
 )
@@ -29,7 +29,7 @@ from app.features.auth.adapters.security.websocket import (
 if TYPE_CHECKING:
     from fastapi import WebSocket
 
-    from app.features.auth.adapters.security.websocket import (
+    from app.features.auth.adapters.outbound.security.websocket import (
         WebSocketSecurityContext,
         WebSocketSecurityService,
     )

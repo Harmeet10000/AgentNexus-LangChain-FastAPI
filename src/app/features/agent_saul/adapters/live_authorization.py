@@ -3,7 +3,7 @@
 from returns.result import Failure
 
 from app.features.agent_saul.application.ports.live_authorization import LiveAuthorization
-from app.features.auth.adapters.persistence.postgres.tenancy_repository import TenantMembershipService
+from app.features.auth.adapters.outbound.postgres.tenancy_repository import TenantMembershipService
 
 
 class AuthLiveAuthorizationReader:

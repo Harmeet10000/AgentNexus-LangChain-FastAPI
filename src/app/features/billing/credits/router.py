@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 from returns.result import Failure, Success
 
-from app.features.auth.api.http.dependencies import CurrentVerifiedUser, require_role
+from app.features.auth.adapters.inbound.http.dependencies import CurrentVerifiedUser, require_role
 from app.features.auth.public import AuthorizationContext, UserRole
 from app.shared.result.render import APIResponse, render_result
 

@@ -18,8 +18,8 @@ from redis.asyncio import Redis
 from redis_fastapi import get_async_redis
 from starlette.requests import Request
 
-from app.ai.generation import LangChainTextGenerator
-from app.ai.llm import build_chat_model
+from app.capabilities.ai.generation import LangChainTextGenerator
+from app.capabilities.ai.llm import build_chat_model
 from app.config import get_settings
 from app.connections import (
     CogneeDimensionMismatchError,
@@ -47,11 +47,11 @@ from app.connections import (
 )
 from app.connections.celery_producer import DirectPublicationAdapter
 from app.platform.outbox.writer import PostgresOutboxAdapter
-from app.features.auth.adapters.persistence.mongodb.account_repository import (
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RedisRefreshTokenRepository,
 )
-from app.features.auth.adapters.persistence.mongodb.models import UserDocument
-from app.features.auth.adapters.security.websocket import build_websocket_security_service
+from app.features.auth.adapters.outbound.mongodb.models import UserDocument
+from app.features.auth.adapters.outbound.security.websocket import build_websocket_security_service
 from app.features.auth.application.token_audit_log import TokenAuditLog
 from app.features.billing.providers import RazorpayBillingProvider
 from app.features.documents.module import build_evidence_service
@@ -251,11 +251,11 @@ def _setup_profile_auth_state(app: FastAPI) -> None:
     is the only place that binds auth's persistence, security, and HTTP
     transport adapters for that slice.
     """
-    from app.features.auth.adapters.persistence.mongodb.user_store import (
+    from app.features.auth.adapters.outbound.mongodb.user_store import (
         BeanieAuthAccountStore,
     )
-    from app.features.auth.adapters.security.passwords import Argon2PasswordHasher
-    from app.features.auth.api.http.dependencies import (
+    from app.features.auth.adapters.outbound.security.passwords import Argon2PasswordHasher
+    from app.features.auth.adapters.inbound.http.dependencies import (
         resolve_profile_principal,
     )
 

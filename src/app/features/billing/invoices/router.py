@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response
 
-from app.features.auth.api.http.dependencies import CurrentVerifiedUser
+from app.features.auth.adapters.inbound.http.dependencies import CurrentVerifiedUser
 from app.shared.rate_limit import get_rate_limiter
 from app.shared.result.render import APIResponse, render_result
 
