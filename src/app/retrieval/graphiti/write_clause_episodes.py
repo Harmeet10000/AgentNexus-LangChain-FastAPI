@@ -36,7 +36,7 @@ from graphiti_core.errors import GraphitiError
 from neo4j.exceptions import Neo4jError
 from pydantic import BaseModel, ConfigDict
 
-from app.extraction.langextract.langextract_to_graph import GraphIngestionContext
+from app.capabilities.extraction.langextract.langextract_to_graph import GraphIngestionContext
 from app.observability.logging import logger
 from app.resilience.idempotency import IdempotencyGuard, ToolResult
 

@@ -13,8 +13,8 @@ from typing import TYPE_CHECKING
 import asyncer
 from docling.document_converter import DocumentConverter, DocumentStream
 
-from app.extraction.docling import create_document_converter
-from app.extraction.docling.docling_enhanced import table_markdown
+from app.capabilities.extraction.docling import create_document_converter
+from app.capabilities.extraction.docling.docling_enhanced import table_markdown
 from app.features.documents.application.ingestion.chunking.classification import ParsedDocument
 
 if TYPE_CHECKING:

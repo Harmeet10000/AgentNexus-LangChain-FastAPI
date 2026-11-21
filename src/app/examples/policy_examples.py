@@ -21,11 +21,11 @@ from typing import TYPE_CHECKING
 from fastapi import FastAPI
 from returns.result import Failure, Success
 
-from app.extraction.docling.docling_enhanced import (
+from app.capabilities.extraction.docling.docling_enhanced import (
     EXTRACTION_STAGES,
     ExtractionStage,
 )
-from app.extraction.docling.models import DoclingEnhancementConfig
+from app.capabilities.extraction.docling.models import DoclingEnhancementConfig
 from app.features.documents.application.retrieval.filters import (
     build_search_filter_params,
 )

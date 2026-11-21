@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
     from app.config.settings import Settings
-    from app.extraction.langextract.service import AsyncExtractionService
+    from app.capabilities.extraction.langextract.service import AsyncExtractionService
     from app.features.documents.application.evidence.service import EvidenceService
     from app.features.documents.application.retrieval.graph.engine import RetrievalEngine
     from app.features.documents.application.tools.portfolio import RelationshipEdgeProbe

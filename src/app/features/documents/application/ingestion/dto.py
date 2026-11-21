@@ -10,7 +10,7 @@ from graphiti_core.graphiti import Graphiti
 from langchain_core.language_models import BaseChatModel
 from pydantic import BaseModel, ConfigDict, Field, SkipValidation
 
-from app.extraction.langextract.service import AsyncExtractionService
+from app.capabilities.extraction.langextract.service import AsyncExtractionService
 from app.features.documents.application.ports.ingestion import (
     DocumentIngestionRepository,
     TransactionCheckpoint,

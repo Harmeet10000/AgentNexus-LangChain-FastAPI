@@ -1,12 +1,12 @@
 """Document processing utilities."""
 
-from app.extraction.docling.chunker import (
+from app.capabilities.extraction.docling.chunker import (
     chunk_document,
     chunk_document_simple,
     create_hybrid_chunker,
     get_tokenizer,
 )
-from app.extraction.docling.docling_enhanced import (
+from app.capabilities.extraction.docling.docling_enhanced import (
     DoclingEnhancementConfig,
     DoclingExtractionResult,
     ExtractedCodeBlock,
@@ -18,7 +18,7 @@ from app.extraction.docling.docling_enhanced import (
     extract_images,
     extract_tables,
 )
-from app.extraction.docling.entity_extractor import (
+from app.capabilities.extraction.docling.entity_extractor import (
     Entity,
     ExtractionResult,
     Relationship,
@@ -28,7 +28,7 @@ from app.extraction.docling.entity_extractor import (
     extract_with_fallback,
     extract_with_graphiti,
 )
-from app.extraction.docling.models import (
+from app.capabilities.extraction.docling.models import (
     AgentDependencies,
     Chunk,
     ChunkRequest,

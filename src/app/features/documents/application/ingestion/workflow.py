@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from langchain_core.language_models import BaseChatModel
     from langchain_core.runnables import RunnableConfig
 
-    from app.extraction.langextract.service import AsyncExtractionService
+    from app.capabilities.extraction.langextract.service import AsyncExtractionService
     from app.features.documents.domain.errors import DocumentResult
     from app.utils.storage import StorageService
 

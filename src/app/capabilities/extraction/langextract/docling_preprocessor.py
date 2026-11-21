@@ -7,7 +7,7 @@ import asyncer
 from pydantic import BaseModel, Field
 from returns.result import Failure, Success
 
-from app.extraction.docling import create_document_converter
+from app.capabilities.extraction.docling import create_document_converter
 from app.retrieval.errors import RagValidationError
 
 if TYPE_CHECKING:

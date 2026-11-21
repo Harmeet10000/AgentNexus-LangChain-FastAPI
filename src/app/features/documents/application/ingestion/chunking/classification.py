@@ -10,8 +10,8 @@ from docling_core.types.doc.document import DoclingDocument
 from docling_core.types.doc.labels import DocItemLabel
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.extraction.docling import IngestionConfig
-from app.extraction.docling.chunker import (
+from app.capabilities.extraction.docling import IngestionConfig
+from app.capabilities.extraction.docling.chunker import (
     DEFAULT_TOKENIZER_MODEL_ID,
     create_hybrid_chunker,
     get_tokenizer,

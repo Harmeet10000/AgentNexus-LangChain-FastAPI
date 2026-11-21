@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict
 
-from app.extraction.docling.chunker import get_tokenizer
+from app.capabilities.extraction.docling.chunker import get_tokenizer
 from app.features.documents.application.ingestion.chunking.classification import (
     PreparedChunk,
     QualityWarning,
