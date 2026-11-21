@@ -11,7 +11,7 @@ from typing import Any, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.features.crawler.domain.constants import CrawlMode, SchemaType
-from app.features.crawler.domain.models import CrawlChunk, CrawlResultItem
+from app.features.crawler.domain.entities.result import CrawlChunk, CrawlResultItem
 from app.features.crawler.domain.validator import sanitize_url, validate_url
 
 

@@ -16,7 +16,9 @@ from app.features.crawler.application.contracts import (
     CrawlJobSearchResponse,
     CrawlResponse,
 )
-from app.features.crawler.domain.models import CrawlJob, CrawlJobStatus, utc_now
+from app.features.crawler.domain.entities.job import CrawlJob
+from app.features.crawler.domain.enums import CrawlJobStatus
+from app.kernel.clock import utc_now
 from app.observability.logging import logger
 
 

@@ -29,7 +29,7 @@ from app.features.crawler.domain.errors import (
     CrawlerSearchError,
     CrawlerValidationError,
 )
-from app.features.crawler.domain.models import CrawlChunk, CrawlResultItem
+from app.features.crawler.domain.entities.result import CrawlChunk, CrawlResultItem
 from app.observability.logging import logger, trace_layer
 from app.shared.rate_limit import RateLimiter, RateLimitScope
 
