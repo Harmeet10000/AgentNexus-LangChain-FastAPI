@@ -1,10 +1,17 @@
-"""Token claim types and JWT encode/decode. No domain imports.
+"""Token claim types, concrete JWT/OAuth adapters, and shared JWT decode.
 
 Role and permissions travel as plain strings (the JWT wire format), so this
 module never imports the auth feature's `UserRole`/`Permission` enums —
 callers pass `.value`. The default role below is the token contract's default,
 not auth policy.
+
+`AuthService` receives the adapter classes below through application-owned
+ports. The module-level `decode_token` remains the read-only decoder used by
+HTTP/WebSocket and shared-rate-limit dependencies; it delegates to the same
+internal validator as `JwtRefreshTokenDecoder`.
 """
+
+from __future__ import annotations
 
 import hmac
 import time
@@ -22,6 +29,14 @@ from joserfc.jwt import encode as jwt_encode
 from pydantic import BaseModel, ConfigDict
 
 from app.config import get_settings
+from app.features.auth.application.ports.oauth_state import OAuthStateSigner, OAuthStateVerifier
+from app.features.auth.application.ports.session_tokens import (
+    AccessTokenIssuer,
+    DecodedRefreshToken,
+    RefreshTokenDecoder,
+    RefreshTokenIssuer,
+    RefreshTokenMaterialDeriver,
+)
 from app.utils import UnauthorizedException
 
 if TYPE_CHECKING:
@@ -30,6 +45,8 @@ if TYPE_CHECKING:
 _JWT_HEADER: dict[str, str] = {"alg": "HS256"}
 
 _DEFAULT_ROLE = "user"
+
+OAUTH_STATE_COOKIE = "oauth_state"
 
 
 class TokenClaims(BaseModel):
@@ -60,7 +77,7 @@ def _jwt_oct_key() -> OctKey:
     return OctKey(k, k)
 
 
-def create_access_token(
+def _issue_access_token(
     user_id: str,
     session_id: str,
     role: str,
@@ -69,7 +86,6 @@ def create_access_token(
     authz_revision: int = 0,
     expire_minutes: int | None = None,
 ) -> tuple[str, int]:
-    """Return (encoded_jwt, expires_in_seconds)."""
     settings = get_settings()
     expire_mins = expire_minutes or settings.ACCESS_TOKEN_EXPIRE_MINUTES
     now = int(time.time())
@@ -92,7 +108,7 @@ def create_access_token(
     return token, expire_secs
 
 
-def create_refresh_token(
+def _issue_refresh_token(
     user_id: str,
     session_id: str,
     device_id: str,
@@ -106,7 +122,6 @@ def create_refresh_token(
     expire_seconds: int | None = None,
     authz_revision: int | None = None,
 ) -> tuple[str, int]:
-    """Create a legacy or family-bound refresh token."""
     settings = get_settings()
     expire_d = expire_days or settings.REFRESH_TOKEN_EXPIRE_DAYS
     now = int(time.time())
@@ -137,8 +152,7 @@ def create_refresh_token(
     return token, expire_secs
 
 
-def derive_refresh_token_material(family_id: str, generation: int) -> tuple[str, str]:
-    """Derive token id/secret without persisting raw token material."""
+def _derive_refresh_material(family_id: str, generation: int) -> tuple[str, str]:
     key = _jwt_key()
     context = f"refresh-family:{family_id}:{generation}".encode()
     secret = hmac.new(key, context, sha256).hexdigest()
@@ -146,40 +160,7 @@ def derive_refresh_token_material(family_id: str, generation: int) -> tuple[str,
     return token_id, secret
 
 
-def create_impersonation_token(
-    target_user_id: str,
-    target_role: str,
-    target_permissions: frozenset[str],
-    admin_user_id: str,
-    expire_minutes: int = 15,
-) -> tuple[str, int]:
-    """Short-lived access token embedding who impersonated whom.
-
-    No refresh token is issued. No session is stored in Redis.
-    The 15-minute TTL IS the revocation mechanism — no blacklist needed.
-    """
-    settings = get_settings()
-    now = int(time.time())
-    expire_secs = int(timedelta(minutes=expire_minutes).total_seconds())
-
-    claims = {
-        "sub": target_user_id,
-        "iss": settings.JWT_ISSUER,
-        "iat": now,
-        "exp": now + expire_secs,
-        "jti": str(uuid4()),
-        "sid": None,
-        "role": target_role,
-        "permissions": list(target_permissions),
-        "type": "access",
-        "impersonated_by": admin_user_id,
-    }
-    token = jwt_encode(_JWT_HEADER, claims, _jwt_oct_key())
-    return token, expire_secs
-
-
-def decode_token(token: str) -> TokenClaims:
-    """Decode and validate a JWT. Raises UnauthorizedException on any failure."""
+def _decode_token(token: str) -> TokenClaims:
     try:
         token_obj = jwt_decode(token, _jwt_oct_key())
         JWTClaimsRegistry().validate(token_obj.claims)
@@ -217,20 +198,52 @@ def decode_token(token: str) -> TokenClaims:
     )
 
 
-# ── OAuth2 state signing (stateless signed cookie) ────────────────────────────
+def decode_token(token: str) -> TokenClaims:
+    """Decode and validate a JWT. Raises UnauthorizedException on any failure."""
+    return _decode_token(token)
 
-OAUTH_STATE_COOKIE = "oauth_state"
+
+def create_impersonation_token(
+    target_user_id: str,
+    target_role: str,
+    target_permissions: frozenset[str],
+    admin_user_id: str,
+    expire_minutes: int = 15,
+) -> tuple[str, int]:
+    """Short-lived access token embedding who impersonated whom.
+
+    No refresh token is issued. No session is stored in Redis.
+    The 15-minute TTL IS the revocation mechanism — no blacklist needed.
+    """
+    settings = get_settings()
+    now = int(time.time())
+    expire_secs = int(timedelta(minutes=expire_minutes).total_seconds())
+
+    claims = {
+        "sub": target_user_id,
+        "iss": settings.JWT_ISSUER,
+        "iat": now,
+        "exp": now + expire_secs,
+        "jti": str(uuid4()),
+        "sid": None,
+        "role": target_role,
+        "permissions": list(target_permissions),
+        "type": "access",
+        "impersonated_by": admin_user_id,
+    }
+    token = jwt_encode(_JWT_HEADER, claims, _jwt_oct_key())
+    return token, expire_secs
 
 
 def _state_signer() -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(get_settings().OAUTH_STATE_SECRET.get_secret_value())
 
 
-def sign_oauth_state(state: str, provider: str) -> str:
+def _sign_oauth_state(state: str, provider: str) -> str:
     return _state_signer().dumps({"state": state, "provider": provider})
 
 
-def verify_oauth_state(
+def _verify_oauth_state(
     signed: str,
     state: str,
     provider: str,
@@ -241,3 +254,99 @@ def verify_oauth_state(
         return data.get("state") == state and data.get("provider") == provider
     except (BadSignature, SignatureExpired):
         return False
+
+
+class JwtAccessTokenIssuer(AccessTokenIssuer):
+    """Concrete HS256 access-token issuer."""
+
+    def issue(
+        self,
+        user_id: str,
+        session_id: str,
+        role: str,
+        permissions: frozenset[str],
+        *,
+        authz_revision: int = 0,
+        expire_minutes: int | None = None,
+    ) -> tuple[str, int]:
+        return _issue_access_token(
+            user_id,
+            session_id,
+            role,
+            permissions,
+            authz_revision=authz_revision,
+            expire_minutes=expire_minutes,
+        )
+
+
+class JwtRefreshTokenIssuer(RefreshTokenIssuer):
+    """Concrete HS256 refresh-token issuer."""
+
+    def issue(
+        self,
+        *,
+        user_id: str,
+        session_id: str,
+        device_id: str,
+        family_id: str | None = None,
+        token_id: str | None = None,
+        token_secret: str | None = None,
+        generation: int | None = None,
+        parent_jti: str | None = None,
+        expire_seconds: int | None = None,
+        authz_revision: int | None = None,
+    ) -> tuple[str, int]:
+        return _issue_refresh_token(
+            user_id,
+            session_id,
+            device_id,
+            family_id=family_id,
+            token_id=token_id,
+            token_secret=token_secret,
+            generation=generation,
+            parent_jti=parent_jti,
+            expire_seconds=expire_seconds,
+            authz_revision=authz_revision,
+        )
+
+
+class HmacRefreshTokenMaterialDeriver(RefreshTokenMaterialDeriver):
+    """Concrete HMAC-SHA256 refresh material derivation."""
+
+    def derive(self, family_id: str, generation: int) -> tuple[str, str]:
+        return _derive_refresh_material(family_id, generation)
+
+
+class JwtRefreshTokenDecoder(RefreshTokenDecoder):
+    """Concrete refresh-token decoder/validator."""
+
+    def decode(self, token: str) -> DecodedRefreshToken:
+        return _decode_token(token)
+
+
+class ItsDangerousOAuthStateSigner(OAuthStateSigner):
+    """Concrete stateless OAuth state signer."""
+
+    def sign(self, state: str, provider: str) -> str:
+        return _sign_oauth_state(state, provider)
+
+
+class ItsDangerousOAuthStateVerifier(OAuthStateVerifier):
+    """Concrete stateless OAuth state verifier."""
+
+    def verify(self, signed: str, state: str, provider: str) -> bool:
+        return _verify_oauth_state(signed, state, provider)
+
+
+__all__ = [
+    "HmacRefreshTokenMaterialDeriver",
+    "ItsDangerousOAuthStateSigner",
+    "ItsDangerousOAuthStateVerifier",
+    "JwtAccessTokenIssuer",
+    "JwtRefreshTokenDecoder",
+    "JwtRefreshTokenIssuer",
+    "OAUTH_STATE_COOKIE",
+    "TokenClaims",
+    "create_impersonation_token",
+    "decode_token",
+]

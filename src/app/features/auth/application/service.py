@@ -43,16 +43,18 @@ if TYPE_CHECKING:
         OneTimeTokenIssuer,
         PasswordHasher,
     )
+    from app.features.auth.application.ports.oauth_state import (
+        OAuthStateSigner,
+        OAuthStateVerifier,
+    )
+    from app.features.auth.application.ports.session_tokens import (
+        AccessTokenIssuer,
+        RefreshTokenDecoder,
+        RefreshTokenIssuer,
+        RefreshTokenMaterialDeriver,
+    )
     from app.features.auth.domain.errors import AuthResult
 
-from app.features.auth.adapters.security.tokens import (
-    create_access_token,
-    create_refresh_token,
-    decode_token,
-    derive_refresh_token_material,
-    sign_oauth_state,
-    verify_oauth_state,
-)
 from app.features.auth.application.dto.authentication import (
     NewAuthAccount,
     OAuthAccountInput,
@@ -132,6 +134,12 @@ class AuthService:
         password_hasher: PasswordHasher,
         token_issuer: OneTimeTokenIssuer,
         token_digester: OneTimeTokenDigester,
+        access_token_issuer: AccessTokenIssuer,
+        refresh_token_issuer: RefreshTokenIssuer,
+        refresh_token_material_deriver: RefreshTokenMaterialDeriver,
+        refresh_token_decoder: RefreshTokenDecoder,
+        oauth_state_signer: OAuthStateSigner,
+        oauth_state_verifier: OAuthStateVerifier,
         provisioner: PersonalTenantProvisioner | None = None,
     ) -> None:
         self._account_store = account_store
@@ -140,6 +148,12 @@ class AuthService:
         self._password_hasher = password_hasher
         self._token_issuer = token_issuer
         self._token_digester = token_digester
+        self._access_token_issuer = access_token_issuer
+        self._refresh_token_issuer = refresh_token_issuer
+        self._refresh_token_material_deriver = refresh_token_material_deriver
+        self._refresh_token_decoder = refresh_token_decoder
+        self._oauth_state_signer = oauth_state_signer
+        self._oauth_state_verifier = oauth_state_verifier
         # Deep provisioning collaborator owning SQL transactions, idempotency,
         # lifecycle state and mirror sync.  Production wiring always supplies
         # it; without it the session-issuance invariant fails closed.
@@ -326,7 +340,7 @@ class AuthService:
 
     @trace_layer("service")
     async def logout(self, refresh_token: str) -> AuthResult[None]:
-        claims = decode_token(refresh_token)
+        claims = self._refresh_token_decoder.decode(refresh_token)
         if claims.token_type != "refresh":
             return Failure(
                 AuthAuthenticationError(message="Not a refresh token", source="auth_service")
@@ -357,7 +371,7 @@ class AuthService:
     async def refresh(  # noqa: PLR0912, PLR0914
         self, refresh_token: str
     ) -> AuthResult[TokenResponse]:
-        claims = decode_token(refresh_token)
+        claims = self._refresh_token_decoder.decode(refresh_token)
         if claims.token_type != "refresh":
             return Failure(
                 AuthAuthenticationError(message="Not a refresh token", source="auth_service")
@@ -447,7 +461,9 @@ class AuthService:
                     session_id=session_id,
                 )
                 return Failure(attach_result.failure())
-        child_id, child_secret = derive_refresh_token_material(family_id, generation + 1)
+        child_id, child_secret = self._refresh_token_material_deriver.derive(
+            family_id, generation + 1
+        )
         rotation_result = await self._token_repo.rotate_refresh_token(
             family_id=family_id,
             token_id=claims.jti,
@@ -500,9 +516,11 @@ class AuthService:
                     source="auth_service",
                 )
             )
-        child_id, child_secret = derive_refresh_token_material(family_id, rotation.generation)
+        child_id, child_secret = self._refresh_token_material_deriver.derive(
+            family_id, rotation.generation
+        )
         remaining_seconds = max(1, int(session.expires_at.timestamp() - time.time()))
-        refresh_token, _ = create_refresh_token(
+        refresh_token, _ = self._refresh_token_issuer.issue(
             user_id=account.id,
             session_id=session_id,
             device_id=session.device_id,
@@ -514,7 +532,7 @@ class AuthService:
             expire_seconds=remaining_seconds,
         )
         _REFRESH_ROTATIONS.add(1, {"outcome": "rotated"})
-        access_token, expires_in = create_access_token(
+        access_token, expires_in = self._access_token_issuer.issue(
             user_id=account.id,
             session_id=session_id,
             role=account.role,
@@ -684,9 +702,8 @@ class AuthService:
         logger.bind(user_id=account.id).info("Password reset — all sessions revoked")
         return Success(None)
 
-    @staticmethod
     @trace_layer("service")
-    async def oauth_get_authorization_url(provider: str) -> AuthResult[tuple[str, str]]:
+    async def oauth_get_authorization_url(self, provider: str) -> AuthResult[tuple[str, str]]:
         """Return (authorization_url, signed_state_for_cookie)."""
 
         config = get_oauth_config(provider)
@@ -700,7 +717,7 @@ class AuthService:
                 scope=config.scope,
             )
 
-        return Success((str(url), sign_oauth_state(state, provider)))
+        return Success((str(url), self._oauth_state_signer.sign(state, provider)))
 
     @trace_layer("service")
     async def oauth_link_get_authorization_url(
@@ -767,7 +784,7 @@ class AuthService:
                 state=state,
                 scope=config.scope,
             )
-        return Success((str(url), sign_oauth_state(state, provider)))
+        return Success((str(url), self._oauth_state_signer.sign(state, provider)))
 
     async def _validate_oauth_link_session(
         self, intent: OAuthLinkIntent
@@ -1048,7 +1065,7 @@ class AuthService:
         ip: str | None = None,
         user_agent: str | None = None,
     ) -> AuthResult[TokenResponse | OAuthLinkConfirmationResponse]:
-        if not verify_oauth_state(signed_state, state, provider):
+        if not self._oauth_state_verifier.verify(signed_state, state, provider):
             return Failure(
                 AuthAuthenticationError(
                     message="Invalid OAuth state — possible CSRF attack", source="auth_service"
@@ -1573,16 +1590,16 @@ class AuthService:
         device_id = str(uuid4())
         family_id = str(uuid4())
         now = datetime.now(UTC)
-        token_id, token_secret = derive_refresh_token_material(family_id, 0)
+        token_id, token_secret = self._refresh_token_material_deriver.derive(family_id, 0)
 
-        access_token, expires_in = create_access_token(
+        access_token, expires_in = self._access_token_issuer.issue(
             user_id=user_id,
             session_id=session_id,
             role=role,
             permissions=permissions,
             authz_revision=role_revision,
         )
-        refresh_token, refresh_ttl = create_refresh_token(
+        refresh_token, refresh_ttl = self._refresh_token_issuer.issue(
             user_id=user_id,
             session_id=session_id,
             device_id=device_id,

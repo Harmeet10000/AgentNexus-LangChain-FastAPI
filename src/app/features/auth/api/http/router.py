@@ -15,7 +15,15 @@ from app.features.auth.adapters.security.passwords import (
     Sha256OneTimeTokenDigester,
     UrlSafeOneTimeTokenIssuer,
 )
-from app.features.auth.adapters.security.tokens import OAUTH_STATE_COOKIE
+from app.features.auth.adapters.security.tokens import (
+    HmacRefreshTokenMaterialDeriver,
+    ItsDangerousOAuthStateSigner,
+    ItsDangerousOAuthStateVerifier,
+    JwtAccessTokenIssuer,
+    JwtRefreshTokenDecoder,
+    JwtRefreshTokenIssuer,
+    OAUTH_STATE_COOKIE,
+)
 from app.features.auth.application.dto.authentication import (
     LoginRequest,
     OAuthLinkConfirmationResponse,
@@ -368,6 +376,12 @@ async def oauth_callback(
         password_hasher=Argon2PasswordHasher(),
         token_issuer=UrlSafeOneTimeTokenIssuer(),
         token_digester=Sha256OneTimeTokenDigester(),
+        access_token_issuer=JwtAccessTokenIssuer(),
+        refresh_token_issuer=JwtRefreshTokenIssuer(),
+        refresh_token_material_deriver=HmacRefreshTokenMaterialDeriver(),
+        refresh_token_decoder=JwtRefreshTokenDecoder(),
+        oauth_state_signer=ItsDangerousOAuthStateSigner(),
+        oauth_state_verifier=ItsDangerousOAuthStateVerifier(),
         provisioner=provisioner,
     )
 
