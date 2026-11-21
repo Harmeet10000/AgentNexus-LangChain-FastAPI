@@ -21,7 +21,7 @@ from returns.result import Failure, Success
 
 import app.features.documents.application.queries.documents as documents_module
 from app.ai.generation import GeneratedStructured
-from app.features.documents.api.http.dto import (
+from app.features.documents.application.dto import (
     LegalCitationResponse,
     UnifiedAskRequest,
     UnifiedAskResponse,

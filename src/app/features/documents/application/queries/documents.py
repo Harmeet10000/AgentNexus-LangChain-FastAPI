@@ -18,19 +18,21 @@ from app.features.documents.adapters.persistence.postgres.document_repository im
     DocumentRepository,
     build_search_filter_params,
 )
-from app.features.documents.api.http.dto import (
-    DocumentSearchResultItem,
-    LegalCitationResponse,
-    RagContextSectionResponse,
-    UnifiedAskResponse,
-    UnifiedRagResponse,
-    UnifiedSearchRequest,
-    UnifiedSearchResponse,
-)
 from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,
     InMemoryDocumentAccessAuditRecorder,
+)
+from app.features.documents.application.dto import (
+    DocumentSearchResultItem,
+    LegalCitationResponse,
+    RagContextSectionResponse,
+    UnifiedAskRequest,
+    UnifiedAskResponse,
+    UnifiedRagRequest,
+    UnifiedRagResponse,
+    UnifiedSearchRequest,
+    UnifiedSearchResponse,
 )
 from app.features.documents.application.evidence.dto import (
     EvidenceCoverage,
@@ -70,7 +72,6 @@ if TYPE_CHECKING:
     from redis.asyncio import Redis
 
     from app.ai.generation import TextGenerationStructuredResult
-    from app.features.documents.api.http import dto as documents_dto
     from app.features.documents.application.ingestion.chunking.classification import QualityWarning
     from app.features.documents.application.ingestion.enrichment.legal_metadata import (
         LegalMetadataExtraction,
@@ -749,7 +750,7 @@ class DocumentQueryService:
         user_id: str,
         tenant_id: str | None = None,
         allowed_doc_ids: tuple[str, ...] | None = None,
-        payload: documents_dto.UnifiedRagRequest,
+        payload: UnifiedRagRequest,
     ) -> DocumentResult[UnifiedRagResponse]:
         tenant_id = _resolve_tenant_id(tenant_id, user_id)
         # ``UnifiedSearchRequest`` is a strict (extra="forbid") schema while ``UnifiedRagRequest``
@@ -813,7 +814,7 @@ class DocumentQueryService:
         user_id: str,
         tenant_id: str | None = None,
         allowed_doc_ids: tuple[str, ...] | None = None,
-        payload: documents_dto.UnifiedAskRequest,
+        payload: UnifiedAskRequest,
         require_graphiti_verified: bool,
     ) -> DocumentResult[UnifiedAskResponse]:
         resolved_tenant = _resolve_tenant_id(tenant_id, user_id)
@@ -846,7 +847,7 @@ class DocumentQueryService:
         user_id: str,
         tenant_id: str | None = None,
         allowed_doc_ids: tuple[str, ...] | None = None,
-        payload: documents_dto.UnifiedAskRequest,
+        payload: UnifiedAskRequest,
         require_graphiti_verified: bool,
     ) -> DocumentResult[UnifiedAskResponse]:
         """Answer through the compile-once retrieval graph (mount-retrieval-graph 4.x).

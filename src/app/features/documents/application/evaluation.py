@@ -6,7 +6,7 @@ from returns.result import Failure
 
 from app.ai.evaluation.runner import RetrievalEvaluation, run_retrieval_eval
 from app.ai.evaluation.schema import GoldenDocumentKind, GoldenQuery
-from app.features.documents.api.http.dto import SearchMetadataFilter, UnifiedSearchRequest
+from app.features.documents.application.dto import SearchMetadataFilter, UnifiedSearchRequest
 from app.features.documents.application.queries.documents import DocumentQueryService
 from app.utils.exceptions import InfrastructureException
 

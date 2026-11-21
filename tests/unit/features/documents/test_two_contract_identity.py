@@ -20,7 +20,6 @@ from typing import TYPE_CHECKING, override
 from transformers import PreTrainedTokenizerBase
 
 from app.extraction.langextract.service import ExtractionFailureCode
-from app.features.documents.api.http.dto import IngestionJob
 from app.features.documents.application.commands.upload_document import (
     _aggregate_contract_classifications,
     _annotate_contract_chunks,
@@ -37,6 +36,7 @@ from app.features.documents.application.ingestion.chunking.classification import
     establish_contract_boundaries,
     segment_chunks,
 )
+from app.features.documents.application.ingestion.dto import IngestionJob
 from app.features.documents.application.ingestion.enrichment.legal_metadata import (
     extract_legal_metadata,
 )

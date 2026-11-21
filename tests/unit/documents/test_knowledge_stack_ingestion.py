@@ -15,7 +15,6 @@ from app.extraction.langextract.service import (
     ExtractionBudget,
     ExtractionSucceeded,
 )
-from app.features.documents.api.http.dto import IngestionJob
 from app.features.documents.application.commands import upload_document as document_ingest
 from app.features.documents.application.commands.upload_document import (
     _extract_clause_segments,
@@ -27,6 +26,7 @@ from app.features.documents.application.ingestion.chunking.classification import
     ParsedDocument,
     PreparedChunk,
 )
+from app.features.documents.application.ingestion.dto import IngestionJob
 from app.features.documents.application.queries.documents import (
     DocumentQueryService,
 )

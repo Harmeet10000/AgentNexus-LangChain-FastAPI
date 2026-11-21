@@ -33,10 +33,10 @@ from typing import TYPE_CHECKING
 import pytest
 from returns.result import Success
 
-from app.features.documents.api.http.dto import DocumentStatusResponse
 from app.features.documents.application.commands.upload_document import (
     _fidelity_metrics_from_metadata,
 )
+from app.features.documents.application.dto import DocumentStatusResponse
 from app.features.documents.application.evidence.service import EvidenceService
 from app.features.documents.application.ingestion.chunking.classification import (
     ParsedDocument,

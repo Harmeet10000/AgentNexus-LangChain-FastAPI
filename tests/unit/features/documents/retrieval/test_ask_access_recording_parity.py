@@ -16,10 +16,10 @@ import pytest
 from returns.result import Failure, Success
 
 import app.features.documents.application.queries.documents as documents_module
-from app.features.documents.api.http.dto import UnifiedAskRequest
 from app.features.documents.application.access_audit import (
     InMemoryDocumentAccessAuditRecorder,
 )
+from app.features.documents.application.dto import UnifiedAskRequest
 from app.features.documents.application.queries.documents import DocumentQueryService
 from app.features.documents.application.retrieval.graph import RetrievalEngine
 from app.features.documents.application.retrieval.graph.state import GeneratedAnswer, QueryPlan

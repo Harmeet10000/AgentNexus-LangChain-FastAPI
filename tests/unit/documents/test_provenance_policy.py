@@ -14,7 +14,7 @@ from app.features.documents.adapters.persistence.postgres.document_repository im
     build_chunk_rows,
     build_chunk_upsert_statement,
 )
-from app.features.documents.api.http.dto import UnifiedAskResponse
+from app.features.documents.application.dto import UnifiedAskResponse
 from app.features.documents.application.queries.documents import _build_answer_cache_key
 from app.features.documents.application.retrieval.graph.nodes import make_graph_retrieval_node
 from app.features.documents.application.retrieval.graph.state import (

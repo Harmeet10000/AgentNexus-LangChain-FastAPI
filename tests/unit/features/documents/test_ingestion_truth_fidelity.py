@@ -24,7 +24,6 @@ from app.extraction.langextract.service import (
     ExtractionFailureCode,
     ExtractionSucceeded,
 )
-from app.features.documents.api.http.dto import IngestionJob
 from app.features.documents.application.commands import upload_document as document_ingest
 from app.features.documents.application.commands.upload_document import (
     _write_extracted_clause_episodes,
@@ -44,6 +43,7 @@ from app.features.documents.application.ingestion.chunking.fidelity import (
     measure_source_coverage,
     measure_table_preservation,
 )
+from app.features.documents.application.ingestion.dto import IngestionJob
 from app.features.documents.domain.errors import DocumentGraphWriteError
 from app.features.documents.domain.fidelity import (
     ChunkPlausibilityVerdict,

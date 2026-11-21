@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
-from app.features.documents.api.http.dto import UnifiedSearchRequest
+from app.features.documents.application.dto import UnifiedSearchRequest
 from app.features.documents.application.queries.documents import (
     DocumentQueryService,
     retrieve_fused,

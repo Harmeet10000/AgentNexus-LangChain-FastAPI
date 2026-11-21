@@ -22,7 +22,7 @@ from returns.result import Failure, Success
 from app.features.documents.adapters.persistence.postgres.document_repository import (
     DocumentRepository,
 )
-from app.features.documents.api.http.dto import UnifiedSearchRequest
+from app.features.documents.application.dto import UnifiedSearchRequest
 
 # `_SEARCH_BRANCHES` is private and imported deliberately: the pairing between these labels and
 # `asyncio.gather`'s positional results is the thing under test, so asserting on it through a

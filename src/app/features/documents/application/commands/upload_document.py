@@ -48,14 +48,14 @@ from app.features.documents.adapters.persistence.postgres.document_repository im
     DocumentRepository,
     build_chunk_rows,
 )
-from app.features.documents.api.http.dto import (
-    DocumentStatusResponse,
-    DocumentUploadResponse,
-)
 from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,
     InMemoryDocumentAccessAuditRecorder,
+)
+from app.features.documents.application.dto import (
+    DocumentStatusResponse,
+    DocumentUploadResponse,
 )
 from app.features.documents.application.evidence.dto import QualityWarningDTO
 from app.features.documents.application.ingestion.adapters.graphiti.verifier import (
@@ -297,8 +297,8 @@ if TYPE_CHECKING:
     from langgraph.graph.state import CompiledStateGraph
     from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, async_sessionmaker
 
-    from app.features.documents.api.http.dto import IngestionJob, IngestionRuntime
     from app.features.documents.application.ingestion.chunking.classification import PreparedChunk
+    from app.features.documents.application.ingestion.dto import IngestionJob, IngestionRuntime
     from app.features.documents.application.ingestion.enrichment.legal_metadata import (
         LegalMetadataExtraction,
     )

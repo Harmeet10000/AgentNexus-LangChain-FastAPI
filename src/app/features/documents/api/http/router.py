@@ -6,6 +6,16 @@ from fastapi import APIRouter, Depends, File, Path, Response, UploadFile, status
 from returns.result import Failure, Success
 
 from app.config import get_settings
+from app.features.documents.application.dto import (
+    DocumentStatusResponse,
+    DocumentUploadResponse,
+    UnifiedAskRequest,
+    UnifiedAskResponse,
+    UnifiedRagRequest,
+    UnifiedRagResponse,
+    UnifiedSearchRequest,
+    UnifiedSearchResponse,
+)
 from app.features.documents.domain.errors import DocumentValidationError
 from app.shared.rate_limit import get_rate_limiter
 from app.shared.result.render import APIResponse, render_result
@@ -21,14 +31,6 @@ from .dto import (
     DeletionPolicyState,
     DocumentDeletionResponse,
     DocumentDeletionStatusResponse,
-    DocumentStatusResponse,
-    DocumentUploadResponse,
-    UnifiedAskRequest,
-    UnifiedAskResponse,
-    UnifiedRagRequest,
-    UnifiedRagResponse,
-    UnifiedSearchRequest,
-    UnifiedSearchResponse,
 )
 
 if TYPE_CHECKING:

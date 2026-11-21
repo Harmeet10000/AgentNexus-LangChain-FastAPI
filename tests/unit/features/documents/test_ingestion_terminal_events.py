@@ -26,7 +26,6 @@ from app.events.writer import terminal_event_id, with_terminal_outbox
 from app.features.documents.adapters.persistence.postgres.document_repository import (
     DocumentRepository,
 )
-from app.features.documents.api.http.dto import IngestionJob
 from app.features.documents.application.commands.upload_document import (
     process_document_ingestion,
 )
@@ -36,6 +35,7 @@ from app.features.documents.application.ingestion.chunking.classification import
     PreparedChunk,
     QualityWarning,
 )
+from app.features.documents.application.ingestion.dto import IngestionJob
 from app.features.documents.application.ingestion.workflow import _record_ingestion_failure
 
 if TYPE_CHECKING:

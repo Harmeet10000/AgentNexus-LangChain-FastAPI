@@ -107,7 +107,7 @@ def test_ask_endpoints_fail_closed_without_a_provisioned_engine(
 async def test_the_service_raises_the_typed_exception_rather_than_returning_none() -> None:
     """Pinned at the function level as well as through HTTP, including the
     scoped (non-empty) request that would otherwise reach the engine."""
-    from app.features.documents.api.http.dto import UnifiedAskRequest
+    from app.features.documents.application.dto import UnifiedAskRequest
 
     service = _engineless_service()
     with pytest.raises(ServiceUnavailableException) as caught:

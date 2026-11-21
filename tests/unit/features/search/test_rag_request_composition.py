@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 import pytest
 from returns.result import Success
 
-from app.features.documents.api.http.dto import (
+from app.features.documents.application.dto import (
     DocumentSearchResultItem,
     UnifiedRagRequest,
     UnifiedSearchRequest,
@@ -28,7 +28,7 @@ from app.features.documents.api.http.dto import (
 from app.features.documents.application.queries.documents import DocumentQueryService
 
 if TYPE_CHECKING:
-    from app.features.documents.api.http.dto import UnifiedRagResponse
+    from app.features.documents.application.dto import UnifiedRagResponse
     from app.features.documents.domain.errors import DocumentResult
 
 pytestmark = pytest.mark.unit

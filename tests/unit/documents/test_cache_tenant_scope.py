@@ -9,7 +9,7 @@ text, and a cross-tenant reuse would serve another tenant's corpus.
 import pytest
 
 import app.features.documents.application.queries.documents as queries_documents
-from app.features.documents.api.http.dto import UnifiedSearchRequest
+from app.features.documents.application.dto import UnifiedSearchRequest
 from app.features.documents.application.queries.documents import (
     _build_answer_cache_key,
     _build_cache_key,
