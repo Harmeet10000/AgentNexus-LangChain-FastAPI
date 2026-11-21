@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from neo4j import AsyncGraphDatabase, basic_auth
 from pydantic import BaseModel, ConfigDict, SecretStr
 
-from app.ai.memory.agent_memory_service import (
+from app.capabilities.ai.memory.agent_memory_service import (
     AgentMemoryError,
     AgentMemoryService,
     make_neo4j_procedures_probe,

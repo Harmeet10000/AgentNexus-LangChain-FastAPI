@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, cast
 
 from returns.result import Failure
 
-from app.ai.embeddings import EmbeddingTaskType, embed_text
+from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_text
 from app.config import get_settings
 from app.features.documents.application.evidence.dto import EvidenceCoverage
 from app.features.documents.application.ports.retrieval import DocumentRetrievalRepository

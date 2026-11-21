@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 from google.api_core.exceptions import GoogleAPIError
 from openai import OpenAIError
 
-from app.ai.embeddings import EmbeddingTaskType, embed_text
+from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_text
 from app.observability.logging import logger
 
 # Load environment variables

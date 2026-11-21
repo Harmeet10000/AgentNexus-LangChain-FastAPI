@@ -20,8 +20,8 @@ from langgraph.types import Send, interrupt
 from pydantic import BaseModel, Field, ValidationError
 from returns.result import Failure, Success
 
-from app.ai.tools.policy import grants_for
-from app.ai.validation import (
+from app.capabilities.ai.tools.policy import grants_for
+from app.capabilities.ai.validation import (
     EvaluationContext,
     GateReport,
     HumanReviewSink,
@@ -1808,7 +1808,7 @@ def _analysis_tool_context(state: LegalAgentState, *, role: str) -> ToolRuntimeC
     """Project only server-owned scope into a nested specialist graph.
 
     Capability grants come from the role → grants policy
-    (``app.ai.tools.policy``) — the policy is the only author of a grant, so
+    (``app.capabilities.ai.tools.policy``) — the policy is the only author of a grant, so
     the context's capability set is exactly the policy's entry for ``role``
     (openspec ``tool-capability-catalog``); no call site assembles one ad hoc.
     """

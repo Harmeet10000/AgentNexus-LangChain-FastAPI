@@ -342,7 +342,7 @@ class PolicyToolScopeMiddleware(BaseModel):
 
     The authority decision is the server-owned runtime context's
     ``capabilities`` tuple, populated from the role → grants policy
-    (``app.ai.tools.policy``) at every context-build site. A tool is
+    (``app.capabilities.ai.tools.policy``) at every context-build site. A tool is
     selectable only when it declares no capability identifier (handoff and
     bundle tools carry no authority) or when its declared capability is in
     the grant set. The executor's grant check remains the final gate.
@@ -351,7 +351,7 @@ class PolicyToolScopeMiddleware(BaseModel):
     def build(self) -> Any:  # noqa: PLR6301 — same builder surface as the other middlewares
         # Local import: the tools package pulls the tavily connection module,
         # and guardrails is imported from the shared langchain layer.
-        from app.ai.tools.registry import get_tool_registry
+        from app.capabilities.ai.tools.registry import get_tool_registry
 
         @wrap_model_call
         async def scope_tools(

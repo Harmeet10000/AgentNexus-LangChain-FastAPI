@@ -16,9 +16,9 @@ from typing import TYPE_CHECKING, NamedTuple, Protocol, cast
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.ai.graph.retry import retry_immediate
-from app.ai.llm import serialize_to_toon
-from app.ai.validation import (
+from app.capabilities.ai.graph.retry import retry_immediate
+from app.capabilities.ai.llm import serialize_to_toon
+from app.capabilities.ai.validation import (
     EvaluationContext,
     MechanicalEvaluator,
     SemanticFinding,
@@ -30,7 +30,7 @@ from app.features.documents.application.ingestion.chunking.classification import
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from app.ai.validation import RetryFeedback
+    from app.capabilities.ai.validation import RetryFeedback
     from app.features.documents.application.ingestion.chunking.classification import (
         ClassifiedDocument,
         PreparedChunk,

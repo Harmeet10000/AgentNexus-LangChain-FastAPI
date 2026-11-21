@@ -39,8 +39,8 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict, Field
 from returns.result import Failure
 
-from app.ai.evaluation.deterministic import chunks_for_page, normalize_page_text
-from app.ai.evaluation.schema import load_ingestion_fidelity_set
+from app.capabilities.ai.evaluation.deterministic import chunks_for_page, normalize_page_text
+from app.capabilities.ai.evaluation.schema import load_ingestion_fidelity_set
 from app.features.documents.application.ingestion.chunking.classification import (
     ParsedDocument,
     PreparedChunk,
@@ -67,7 +67,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Final
 
-    from app.ai.evaluation.schema import IngestionFidelityExpectation, IngestionFidelityRow
+    from app.capabilities.ai.evaluation.schema import IngestionFidelityExpectation, IngestionFidelityRow
 
 REPORT_VERSION: Final[str] = "ingestion_fidelity_report_v1"
 

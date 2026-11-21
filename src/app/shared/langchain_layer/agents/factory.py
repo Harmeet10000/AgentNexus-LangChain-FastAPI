@@ -46,13 +46,13 @@ from langchain_core.messages import HumanMessage
 from langchain_core.tools import BaseTool
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.ai.guardrails import (
+from app.capabilities.ai.guardrails import (
     MiddlewareConfig,
     TodoAgentState,
     build_default_middleware_stack,
 )
-from app.ai.llm import build_chat_model
-from app.ai.tools.registry import get_tool_registry
+from app.capabilities.ai.llm import build_chat_model
+from app.capabilities.ai.tools.registry import get_tool_registry
 from app.config import get_settings
 
 from ..prompts import AGENT_SYSTEM_PROMPT, SystemPromptParts

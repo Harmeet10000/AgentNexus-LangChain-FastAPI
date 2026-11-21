@@ -12,7 +12,7 @@ report and its decision field say so explicitly.
 
 Usage:
 
-    uv run python -m app.ai.evaluation.context_comparison \
+    uv run python -m app.capabilities.ai.evaluation.context_comparison \
         evals/golden/legal_retrieval_v2.jsonl \
         --context-overlay evals/corpus/context_overlay_fixture.json \
         --output evals/reports/contextual_preamble_legal_retrieval_v2_wave4.json

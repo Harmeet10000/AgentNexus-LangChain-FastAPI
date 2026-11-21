@@ -17,9 +17,9 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from pydantic import ValidationError
 from returns.result import Failure
 
-from app.ai.embeddings import EmbeddingTaskType, embed_text
-from app.ai.generation import TextGenerationRequest
-from app.ai.graph.retry import TransientExternalError, retry_immediate
+from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_text
+from app.capabilities.ai.generation import TextGenerationRequest
+from app.capabilities.ai.graph.retry import TransientExternalError, retry_immediate
 from app.config import get_settings
 from app.features.documents.application.retrieval import row_hydration
 from app.features.documents.application.retrieval.reranking.reranker import get_configured_reranker
@@ -67,7 +67,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
     from typing import Any
 
-    from app.ai.generation import TextGenerationStructuredResult
+    from app.capabilities.ai.generation import TextGenerationStructuredResult
     from app.features.documents.application.ports.retrieval import (
         DocumentGraphRetrievalRepository,
     )

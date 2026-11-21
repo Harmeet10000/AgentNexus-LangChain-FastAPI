@@ -7,7 +7,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, ConfigDict
 
-from app.ai.tools.registry import (
+from app.capabilities.ai.tools.registry import (
     get_tool_registry,
     register_deep_research_tool,
     register_default_tools,

@@ -47,7 +47,7 @@ Defines the core data models for evaluation:
 #### Golden Set Models
 
 ```python
-from app.ai.evaluation.schema import (
+from app.capabilities.ai.evaluation.schema import (
     GoldenQuery,              # Individual golden set row
     GoldenSet,                # Collection of golden queries
     GoldenProvenanceManifest, # Corpus provenance metadata
@@ -81,7 +81,7 @@ class GoldenQuery:
 #### Evaluation Result Models
 
 ```python
-from app.ai.evaluation.schema import (
+from app.capabilities.ai.evaluation.schema import (
     EvaluationResult,      # Result for a single query
     EvaluationReport,      # Aggregated report
     MetricSnapshot,        # Point-in-time metrics
@@ -111,8 +111,8 @@ async def run_evaluation(
 **Usage Example:**
 
 ```python
-from app.ai.evaluation.runner import run_evaluation
-from app.ai.evaluation.schema import GoldenSet, load_golden_set
+from app.capabilities.ai.evaluation.runner import run_evaluation
+from app.capabilities.ai.evaluation.schema import GoldenSet, load_golden_set
 
 # Load golden set
 golden_set = load_golden_set("evals/golden/legal_retrieval_v2.jsonl")
@@ -138,7 +138,7 @@ Computes evaluation metrics from results.
 #### Key Metrics
 
 ```python
-from app.ai.evaluation.metrics import (
+from app.capabilities.ai.evaluation.metrics import (
     compute_precision,      # Precision: relevant retrieved / total retrieved
     compute_recall,         # Recall: relevant retrieved / total relevant
     compute_f1_score,       # F1: harmonic mean of precision and recall
@@ -165,7 +165,7 @@ Validates golden sets, provenance, and evaluation results.
 #### Key Functions
 
 ```python
-from app.ai.evaluation.validate import (
+from app.capabilities.ai.evaluation.validate import (
     validate_golden_set_schema,     # Schema validation
     validate_provenance,            # Provenance and manifest validation
     validate_ingestion_states,      # Ingestion state validation
@@ -187,7 +187,7 @@ Generates evaluation reports in multiple formats.
 #### Key Functions
 
 ```python
-from app.ai.evaluation.report import (
+from app.capabilities.ai.evaluation.report import (
     generate_report,           # Generate evaluation report
     format_report_json,        # JSON format
     format_report_markdown,    # Markdown format
@@ -207,7 +207,7 @@ from app.ai.evaluation.report import (
 Evaluation-specific exceptions.
 
 ```python
-from app.ai.evaluation.exceptions import (
+from app.capabilities.ai.evaluation.exceptions import (
     EvaluationError,              # Base exception
     GoldenSetValidationError,     # Golden set validation failure
     ProvenanceValidationError,    # Provenance validation failure
@@ -227,7 +227,7 @@ from app.ai.evaluation.exceptions import (
 #### Key Types
 
 ```python
-from app.ai.evaluation.ingestion import (
+from app.capabilities.ai.evaluation.ingestion import (
     GoldenIngestionState,         # Ingestion state enum
     ExpectedIngestionState,       # Expected state for a document
     IngestionValidationResult,    # Validation result for one document
@@ -259,7 +259,7 @@ async def validate_ingestion_states(
 **Usage Example:**
 
 ```python
-from app.ai.evaluation.ingestion import validate_ingestion_states
+from app.capabilities.ai.evaluation.ingestion import validate_ingestion_states
 
 # Load golden set
 golden_set = load_golden_set("evals/golden/ingestion_v1.jsonl")
@@ -285,7 +285,7 @@ print(f"Passed: {passed}/{len(results)}")
 #### Key Types
 
 ```python
-from app.ai.evaluation.coverage import (
+from app.capabilities.ai.evaluation.coverage import (
     CoverageAuditReport,        # Coverage audit results
     CoverageGap,                # Gap in case type coverage
     IngestionCaseTemplate,      # Template for candidate queries
@@ -313,7 +313,7 @@ class IngestionCoverageAuditor:
 **Usage Example:**
 
 ```python
-from app.ai.evaluation.coverage import IngestionCoverageAuditor
+from app.capabilities.ai.evaluation.coverage import IngestionCoverageAuditor
 
 auditor = IngestionCoverageAuditor()
 
@@ -338,7 +338,7 @@ print(f"Generated {len(candidates)} candidate queries")
 #### Key Types
 
 ```python
-from app.ai.evaluation.process_metrics import (
+from app.capabilities.ai.evaluation.process_metrics import (
     NodeTransition,           # Single node transition record
     ProcessMetrics,           # Computed metrics
     ProcessMetricsTracker,    # Instrumentation tracker
@@ -384,7 +384,7 @@ class ProcessMetricsTracker:
 **Usage Example:**
 
 ```python
-from app.ai.evaluation.process_metrics import ProcessMetricsTracker
+from app.capabilities.ai.evaluation.process_metrics import ProcessMetricsTracker
 
 tracker = ProcessMetricsTracker()
 
@@ -415,7 +415,7 @@ print(f"Follow-up depth: {metrics.follow_up_depth:.2f}")
 #### Key Types
 
 ```python
-from app.ai.evaluation.spot_check import (
+from app.capabilities.ai.evaluation.spot_check import (
     SpotCheckResult,           # Single check result
     ClaimConsistencyResult,    # Claim consistency analysis
     ClaimPairAnalysis,         # Pairwise claim comparison
@@ -454,7 +454,7 @@ async def compute_claim_consistency(
 **Usage Example:**
 
 ```python
-from app.ai.evaluation.spot_check import run_spot_checks
+from app.capabilities.ai.evaluation.spot_check import run_spot_checks
 
 # Run spot checks
 results = await run_spot_checks(
@@ -480,7 +480,7 @@ if errors:
 #### Key Types
 
 ```python
-from app.ai.evaluation.signal_ingestion import (
+from app.capabilities.ai.evaluation.signal_ingestion import (
     SupportTicket,             # Parsed support ticket
     GoldenQueryCandidate,      # Candidate golden query from tickets
     TaxonomyCandidate,         # Taxonomy candidate from clusters
@@ -530,7 +530,7 @@ class TaxonomyCandidateGenerator:
 **Usage Example:**
 
 ```python
-from app.ai.evaluation.signal_ingestion import (
+from app.capabilities.ai.evaluation.signal_ingestion import (
     TicketParser,
     TicketClusterer,
     TaxonomyCandidateGenerator,
@@ -584,7 +584,7 @@ class TaxonomyCandidateFeeder:
 **Usage Example:**
 
 ```python
-from app.ai.evaluation.taxonomy_feeding import TaxonomyCandidateFeeder
+from app.capabilities.ai.evaluation.taxonomy_feeding import TaxonomyCandidateFeeder
 
 feeder = TaxonomyCandidateFeeder()
 
@@ -617,7 +617,7 @@ The evaluation infrastructure includes CI gates to catch regressions before merg
 
 ```bash
 # Validate golden set provenance
-uv run python -m app.ai.evaluation.validate_provenance \
+uv run python -m app.capabilities.ai.evaluation.validate_provenance \
   --golden-set evals/golden/ingestion_v1.jsonl \
   --manifest evals/golden/ingestion_v1.manifest.json
 ```
@@ -632,7 +632,7 @@ uv run python -m app.ai.evaluation.validate_provenance \
 
 ```bash
 # Audit golden set coverage
-uv run python -m app.ai.evaluation.audit_coverage \
+uv run python -m app.capabilities.ai.evaluation.audit_coverage \
   --golden-set evals/golden/legal_retrieval_v2.jsonl \
   --minimum-per-type 5 \
   --report evals/reports/coverage_audit.json
@@ -648,7 +648,7 @@ uv run python -m app.ai.evaluation.audit_coverage \
 
 ```bash
 # Run ingestion validation
-uv run python -m app.ai.evaluation.validate_ingestion \
+uv run python -m app.capabilities.ai.evaluation.validate_ingestion \
   --golden-set evals/golden/ingestion_v1.jsonl \
   --manifest evals/golden/ingestion_v1.manifest.json \
   --report evals/reports/ingestion_validation.json
@@ -667,7 +667,7 @@ uv run python -m app.ai.evaluation.validate_ingestion \
 ### Basic Evaluation Workflow
 
 ```python
-from app.ai.evaluation import (
+from app.capabilities.ai.evaluation import (
     load_golden_set,
     run_evaluation,
     generate_report,
@@ -691,8 +691,8 @@ print(markdown_report)
 ### Ingestion Quality Audit
 
 ```python
-from app.ai.evaluation.ingestion import validate_ingestion_states
-from app.ai.evaluation.coverage import IngestionCoverageAuditor
+from app.capabilities.ai.evaluation.ingestion import validate_ingestion_states
+from app.capabilities.ai.evaluation.coverage import IngestionCoverageAuditor
 
 # 1. Load golden set
 golden_set = load_golden_set("evals/golden/ingestion_v1.jsonl")
@@ -715,8 +715,8 @@ print(f"Coverage gaps: {gaps}")
 ### Deep Research Process Metrics
 
 ```python
-from app.ai.evaluation.process_metrics import ProcessMetricsTracker
-from app.ai.evaluation.spot_check import run_spot_checks
+from app.capabilities.ai.evaluation.process_metrics import ProcessMetricsTracker
+from app.capabilities.ai.evaluation.spot_check import run_spot_checks
 
 # 1. Start tracking
 tracker = ProcessMetricsTracker()
@@ -744,12 +744,12 @@ print(f"Spot check issues: {len([r for r in spot_check_results if r.severity == 
 ### Signal Ingestion Pipeline
 
 ```python
-from app.ai.evaluation.signal_ingestion import (
+from app.capabilities.ai.evaluation.signal_ingestion import (
     TicketParser,
     TicketClusterer,
     TaxonomyCandidateGenerator,
 )
-from app.ai.evaluation.taxonomy_feeding import TaxonomyCandidateFeeder
+from app.capabilities.ai.evaluation.taxonomy_feeding import TaxonomyCandidateFeeder
 
 # 1. Parse tickets
 parser = TicketParser()
@@ -858,7 +858,7 @@ EvaluationError (Base)
 ### Error Handling Patterns
 
 ```python
-from app.ai.evaluation.exceptions import (
+from app.capabilities.ai.evaluation.exceptions import (
     GoldenSetValidationError,
     IngestionValidationError,
     ProcessMetricsError,

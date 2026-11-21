@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from returns.result import Failure
 
-from app.ai.generation import (  # noqa: TC001 — FastAPI resolves get_type_hints at runtime
+from app.capabilities.ai.generation import (  # noqa: TC001 — FastAPI resolves get_type_hints at runtime
     TextGenerationRequest,
     TextGenerator,
 )

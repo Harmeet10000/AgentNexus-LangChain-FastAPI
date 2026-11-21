@@ -46,7 +46,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import langextract as lx
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.ai.validation import (
+from app.capabilities.ai.validation import (
     EvaluationContext,
     MechanicalEvaluator,
     SemanticFinding,
@@ -71,7 +71,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from typing import Final
 
-    from app.ai.validation import RetryFeedback
+    from app.capabilities.ai.validation import RetryFeedback
 
     from .service import AsyncExtractionService, ExtractionFailed
 

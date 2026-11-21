@@ -7,14 +7,14 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
 from uuid import uuid4
 
-from app.ai.evaluation.process_metrics import NodeTransition, ProcessMetricsTracker
-from app.ai.evaluation.spot_check import Citation, ReportSection, run_spot_checks
+from app.capabilities.ai.evaluation.process_metrics import NodeTransition, ProcessMetricsTracker
+from app.capabilities.ai.evaluation.spot_check import Citation, ReportSection, run_spot_checks
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from app.ai.evaluation.process_metrics import ProcessMetricSnapshot
-    from app.ai.evaluation.spot_check import AsyncIndexClient, RetrievedChunk, SpotCheckResult
+    from app.capabilities.ai.evaluation.process_metrics import ProcessMetricSnapshot
+    from app.capabilities.ai.evaluation.spot_check import AsyncIndexClient, RetrievedChunk, SpotCheckResult
 
 
 class DeepResearchInstrumentation:

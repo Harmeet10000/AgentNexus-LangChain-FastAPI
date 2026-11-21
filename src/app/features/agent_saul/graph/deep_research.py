@@ -58,7 +58,7 @@ if TYPE_CHECKING:
     from langchain_core.tools import BaseTool
     from langgraph.graph.state import CompiledStateGraph
 
-    from app.ai.evaluation.deep_research_integration import DeepResearchInstrumentation
+    from app.capabilities.ai.evaluation.deep_research_integration import DeepResearchInstrumentation
 
 #: Stage-granularity step bound: search, read, and synthesize each consume one
 #: step; ``plan`` is deterministic and free. The default leaves one spare step.

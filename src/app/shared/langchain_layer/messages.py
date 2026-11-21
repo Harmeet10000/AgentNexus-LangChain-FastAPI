@@ -22,7 +22,7 @@ from langchain_core.messages import (
     trim_messages,
 )
 
-from app.ai.llm import ainvoke_text
+from app.capabilities.ai.llm import ainvoke_text
 from app.config import get_settings
 
 if TYPE_CHECKING:

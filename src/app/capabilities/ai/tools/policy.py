@@ -79,7 +79,7 @@ def validate_policy(registry: ToolRegistry) -> None:
         msg = (
             "tool capability policy grants capability identifiers no registered "
             f"tool declares: {unknown}; fix ROLE_CAPABILITY_GRANTS in "
-            "app.ai.tools.policy"
+            "app.capabilities.ai.tools.policy"
         )
         raise ValueError(msg)
 

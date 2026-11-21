@@ -13,7 +13,7 @@ hash on the same report shape when the quota-blocked live run resumes (see
 
 Usage:
 
-    uv run python -m app.ai.evaluation.entailment evals/golden/answer_golden_v1.jsonl \
+    uv run python -m app.capabilities.ai.evaluation.entailment evals/golden/answer_golden_v1.jsonl \
         --output evals/reports/<name>.json
 """
 

@@ -16,8 +16,8 @@ from sqlalchemy import (
     select,
 )
 
-from app.ai.llm import build_chat_model
-from app.ai.memory import AgentMemoryService
+from app.capabilities.ai.llm import build_chat_model
+from app.capabilities.ai.memory import AgentMemoryService
 from app.connections.checkpointer import (
     setup_langgraph_checkpointer,
 )

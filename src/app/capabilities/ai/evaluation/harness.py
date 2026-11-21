@@ -8,7 +8,7 @@ threshold named.
 
 Usage:
 
-    uv run python -m app.ai.evaluation.harness evals/golden/legal_retrieval_v2.jsonl \
+    uv run python -m app.capabilities.ai.evaluation.harness evals/golden/legal_retrieval_v2.jsonl \
         --output evals/reports/<name>.json \
         --thresholds evals/reports/<name>.thresholds.json
 """

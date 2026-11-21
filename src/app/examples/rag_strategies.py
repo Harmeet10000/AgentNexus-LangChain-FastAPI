@@ -13,7 +13,7 @@
 # from pydantic import BaseModel, ConfigDict, PrivateAttr
 # from sqlalchemy import bindparam, text
 
-# from app.ai.llm import (
+# from app.capabilities.ai.llm import (
 #     ainvoke_text,
 #     build_chat_model,
 #     build_embedding_model,

@@ -52,7 +52,7 @@ def ndcg_at_k(ranked_ids: Sequence[str], expected_ids: Set[str], k: int) -> floa
 # Ordinal scale of the retrieval-relevance dimension, from strongest to weakest
 # evidence claim.  Adjacency on this scale defines the coarse agreement
 # patterns reported by the wave-3 IAA tooling.  Mirrors the
-# ``RetrievalRelevance`` literal in ``app.ai.evaluation.schema`` (redeclared so
+# ``RetrievalRelevance`` literal in ``app.capabilities.ai.evaluation.schema`` (redeclared so
 # this module stays import-free of the schema layer).
 RELEVANCE_AGREEMENT_SCALE: Final[tuple[str, ...]] = (
     "relevant",

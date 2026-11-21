@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING, NamedTuple, Protocol, cast, runtime_checkable
 
 from returns.result import Failure, Success
 
-from app.ai.embeddings import EmbeddingTaskType, embed_text
-from app.ai.generation import TextGenerationRequest
+from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_text
+from app.capabilities.ai.generation import TextGenerationRequest
 from app.kernel.tenancy import personal_tenant_id
 from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
@@ -72,7 +72,7 @@ if TYPE_CHECKING:
     from langchain_core.language_models import BaseChatModel
     from redis.asyncio import Redis
 
-    from app.ai.generation import TextGenerationStructuredResult
+    from app.capabilities.ai.generation import TextGenerationStructuredResult
     from app.features.documents.application.ingestion.chunking.classification import QualityWarning
     from app.features.documents.application.ingestion.enrichment.legal_metadata import (
         LegalMetadataExtraction,

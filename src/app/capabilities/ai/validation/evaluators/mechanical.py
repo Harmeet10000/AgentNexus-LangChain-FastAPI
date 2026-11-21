@@ -24,7 +24,7 @@ class MechanicalEvaluator[T: BaseModel]:
     """Runs pure predicates in order; any finding rejects, otherwise pass.
 
     No model calls, ever — this evaluator is free on the happy path and gives
-    :class:`~app.ai.validation.evaluators.composite.CompositeEvaluator` its
+    :class:`~app.capabilities.ai.validation.evaluators.composite.CompositeEvaluator` its
     short-circuit gate.
     """
 

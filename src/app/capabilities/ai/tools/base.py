@@ -241,7 +241,7 @@ def register_tool(
     Decorator to register a @tool-decorated function in the global registry.
 
     Authority metadata is optional here; the explicit registrations in
-    :mod:`app.ai.tools.registry` carry it for the default tool set. When both
+    :mod:`app.capabilities.ai.tools.registry` carry it for the default tool set. When both
     are given they must agree — disagreement is a registration error.
 
     Usage::

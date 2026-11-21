@@ -25,7 +25,7 @@ from app.observability.logging import logger
 if TYPE_CHECKING:
     from typing import Any, LiteralString
 
-    from app.ai.memory.memory_scope import MemoryScope
+    from app.capabilities.ai.memory.memory_scope import MemoryScope
 
 
 class BoundLogger(Protocol):

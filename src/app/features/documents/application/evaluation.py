@@ -4,8 +4,8 @@ from collections.abc import Awaitable, Callable
 
 from returns.result import Failure
 
-from app.ai.evaluation.runner import RetrievalEvaluation, run_retrieval_eval
-from app.ai.evaluation.schema import GoldenDocumentKind, GoldenQuery
+from app.capabilities.ai.evaluation.runner import RetrievalEvaluation, run_retrieval_eval
+from app.capabilities.ai.evaluation.schema import GoldenDocumentKind, GoldenQuery
 from app.features.documents.application.dto import SearchMetadataFilter, UnifiedSearchRequest
 from app.features.documents.application.queries.documents import DocumentQueryService
 from app.utils.exceptions import InfrastructureException

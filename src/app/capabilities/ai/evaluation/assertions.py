@@ -13,7 +13,7 @@ on an absent measurement.
 
 Usage:
 
-    uv run python -m app.ai.evaluation.assertions \
+    uv run python -m app.capabilities.ai.evaluation.assertions \
         --retrieval-report evals/reports/<retrieval>.json \
         --entailment-report evals/reports/<entailment>.json \
         --process-metrics evals/reports/<process>.json \

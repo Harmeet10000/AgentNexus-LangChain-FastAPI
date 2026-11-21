@@ -2,7 +2,7 @@
 
 The evaluator owns a bounded output schema (the grading model may only answer
 ``pass``/``reject`` with findings), respects the caller's budget via the same
-:class:`~app.ai.validation.pipeline.BudgetLedger` port, and maps the generation
+:class:`~app.capabilities.ai.validation.pipeline.BudgetLedger` port, and maps the generation
 seam's typed failures to the ``unavailable`` verdict, which the pipeline fails
 closed on (ADR-1). An unexpected raise propagates and the pipeline converts it
 to the same typed state.
@@ -15,13 +15,13 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from returns.result import Failure
 
-from app.ai.generation import TextGenerationRequest
+from app.capabilities.ai.generation import TextGenerationRequest
 from app.observability.logging import logger
 
 from ..schema import SemanticFinding, SemanticReport
 
 if TYPE_CHECKING:
-    from app.ai.generation import TextGenerator
+    from app.capabilities.ai.generation import TextGenerator
 
     from ..pipeline import BudgetLedger
     from ..schema import EvaluationContext

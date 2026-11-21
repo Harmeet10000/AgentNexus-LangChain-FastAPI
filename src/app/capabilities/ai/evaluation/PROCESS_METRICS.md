@@ -20,7 +20,7 @@ Create a tracker at the start of one bounded deep-research run with its initial 
 ```python
 from datetime import UTC, datetime
 
-from app.ai.evaluation.process_metrics import NodeTransition, ProcessMetricsTracker
+from app.capabilities.ai.evaluation.process_metrics import NodeTransition, ProcessMetricsTracker
 
 tracker = ProcessMetricsTracker()
 tracker.start_tracking("Compare the vendor agreements", node_limit=8)

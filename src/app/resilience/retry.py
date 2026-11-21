@@ -18,13 +18,13 @@ Design rules this module enforces repo-wide:
 3. **Reraise, never wrap.** ``reraise=True`` everywhere: type-preservation is
    the property callers depend on (a degradation branch matches on type;
    ``raise ... from`` changes neither the type nor the caller's match). See
-   ``app.ai.graph.retry`` for the full worked example of why wrapping fails.
+   ``app.capabilities.ai.graph.retry`` for the full worked example of why wrapping fails.
 4. **Result-aware retries stop on the failure's own verdict.** For
    ``returns.result`` callables the kernel ``retryable`` flag decides — a
    non-retryable ``Failure`` fails fast even when the budget is unspent.
 
 Feature-local policies with stricter contracts (e.g. the LangGraph
-boundary module ``app.ai.graph.retry``, which additionally excludes
+boundary module ``app.capabilities.ai.graph.retry``, which additionally excludes
 graph control-flow pauses) stay where they are; they may adopt the
 predicates here rather than re-deriving them.
 """
@@ -97,7 +97,7 @@ def is_transient(exc: BaseException | FeatureError) -> bool:
     type. Control-flow signals that
     descend from ``Exception`` (LangGraph pauses) are NOT members here — a
     boundary that can observe a pause must exclude it explicitly, the way
-    ``app.ai.graph.retry`` does.
+    ``app.capabilities.ai.graph.retry`` does.
     """
     if isinstance(exc, TRANSIENT_EXCEPTION_TYPES):
         return True

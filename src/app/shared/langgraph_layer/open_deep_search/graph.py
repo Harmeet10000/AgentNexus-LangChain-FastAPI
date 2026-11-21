@@ -20,7 +20,7 @@ from langchain_core.messages import (
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 
-from app.ai.llm import build_chat_model
+from app.capabilities.ai.llm import build_chat_model
 from app.observability.logging import logger
 from app.utils import ExternalServiceException
 

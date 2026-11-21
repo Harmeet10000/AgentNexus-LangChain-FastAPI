@@ -187,7 +187,7 @@ WALL_CLOCK_DIMENSION = BudgetDimension.WALL_CLOCK
 class PipelineLedgerAdapter:
     """Saul's frozen ledger behind the validation pipeline's budget port (D7).
 
-    The pipeline's :class:`~app.ai.validation.BudgetLedger` port asks for
+    The pipeline's :class:`~app.capabilities.ai.validation.BudgetLedger` port asks for
     ``charge() -> bool`` — exhaustion is an expected answer — while Saul's
     :class:`BudgetLedger.consume` raises. This adapter translates between the
     two without replacing either: an accepted charge advances the very ledger

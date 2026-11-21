@@ -17,7 +17,7 @@ from typing import Annotated, Any, Final, TypedDict, get_args, get_origin, get_t
 from langchain_core.messages import BaseMessage
 from langgraph.graph.message import add_messages
 
-from app.ai.validation.schema import ValidationOutcome
+from app.capabilities.ai.validation.schema import ValidationOutcome
 from app.features.agent_saul.domain.budget import BudgetLedger
 from app.features.agent_saul.domain.state import (
     AgentError,

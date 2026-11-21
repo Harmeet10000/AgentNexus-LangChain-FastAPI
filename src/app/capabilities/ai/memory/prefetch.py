@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.ai.memory.agent_memory_service import (
+from app.capabilities.ai.memory.agent_memory_service import (
     AgentMemoryError,
     memory_partition,
 )
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
     from typing import Any
 
-    from app.ai.memory.agent_memory_service import (
+    from app.capabilities.ai.memory.agent_memory_service import (
         AgentMemoryService,
     )
 

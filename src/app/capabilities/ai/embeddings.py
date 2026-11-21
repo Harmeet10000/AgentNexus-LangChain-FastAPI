@@ -170,7 +170,7 @@ _DAILY_QUOTA_MARKERS: Final[tuple[str, ...]] = (
 def _provider_status_of(exc: BaseException) -> int | None:
     """Recover an HTTP-ish status from a provider exception without importing its SDK.
 
-    The same three-shape recognition as ``app.ai.graph.retry._status_code_of`` — a
+    The same three-shape recognition as ``app.capabilities.ai.graph.retry._status_code_of`` — a
     status attribute, a numeric ``code``, a status on an attached response — kept
     local so the embedding path does not couple to the retrieval-graph retry
     module's privates. Only ``int`` values count: several libraries use ``code``
