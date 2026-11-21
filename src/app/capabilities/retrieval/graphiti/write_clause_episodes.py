@@ -38,7 +38,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.capabilities.extraction.langextract.langextract_to_graph import GraphIngestionContext
 from app.platform.observability.logging import logger
-from app.resilience.idempotency import IdempotencyGuard, ToolResult
+from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
 
 from .schemas import ClauseEpisodeMetadata, LegalEdgeInput
 

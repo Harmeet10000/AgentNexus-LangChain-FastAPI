@@ -9,7 +9,7 @@ collided with an unrelated, since-deleted tool registry and was retired.)
 
 Lifespan wiring (in src/app/lifecycle/graphs.py):
     from app.features.documents.application.tools.bundle import AgentToolBundle, build_tool_bundle
-    from app.resilience.idempotency import IdempotencyGuard
+    from app.platform.resilience.idempotency import IdempotencyGuard
 
     idempotency_guard = IdempotencyGuard(
         redis=app.state.redis,
@@ -61,7 +61,7 @@ from app.features.documents.application.tools.search_legal_precedents import (
 )
 
 if TYPE_CHECKING:
-    from app.resilience.idempotency import IdempotencyGuard
+    from app.platform.resilience.idempotency import IdempotencyGuard
     from app.capabilities.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
 
 

@@ -70,7 +70,7 @@ from app.mcp.server.tools import bind_mcp_client_manager
 from app.middleware import initialize_fastapi_guard
 from app.platform.observability import shutdown_otel
 from app.platform.observability.logging import logger
-from app.resilience.circuit_breaker import CircuitBreakerService, RedisCircuitBreakerStore
+from app.platform.resilience.circuit_breaker import CircuitBreakerService, RedisCircuitBreakerStore
 from app.shared.jobs import JobBus
 from app.utils import ServiceUnavailableException
 from app.utils.storage import create_object_store

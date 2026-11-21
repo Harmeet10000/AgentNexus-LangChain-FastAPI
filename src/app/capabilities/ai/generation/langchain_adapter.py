@@ -28,7 +28,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict
 from returns.result import Failure, Success
 
-from app.resilience.circuit_breaker import (
+from app.platform.resilience.circuit_breaker import (
     CircuitBreakerBackendError,
     CircuitBreakerOpenError,
 )
@@ -47,7 +47,7 @@ if TYPE_CHECKING:
     from langchain_core.language_models import BaseChatModel
     from langchain_core.messages import BaseMessage
 
-    from app.resilience.circuit_breaker import CircuitBreakerService
+    from app.platform.resilience.circuit_breaker import CircuitBreakerService
 
     from .exceptions import TextGenerationError
     from .models import TextGenerationRequest

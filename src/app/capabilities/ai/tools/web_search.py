@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict
 from returns.result import Failure
 
 from app.connections.tavily import _TavilyClient, get_tavily_client
-from app.resilience.idempotency import ToolResult
+from app.platform.resilience.idempotency import ToolResult
 from app.utils import ExternalServiceException
 
 from .base import require_capability

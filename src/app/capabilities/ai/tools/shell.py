@@ -27,7 +27,7 @@ from langchain_core.tools import InjectedToolArg, tool
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
-from app.resilience.idempotency import ToolResult
+from app.platform.resilience.idempotency import ToolResult
 
 from .base import register_tool
 

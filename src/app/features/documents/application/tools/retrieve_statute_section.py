@@ -27,7 +27,7 @@ from app.features.documents.application.ports.legal_corpus import (
     LegalCorpusUnavailableError,
 )
 from app.platform.observability.logging import logger
-from app.resilience.idempotency import IdempotencyGuard, ToolResult
+from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
 
 from .authorization import trusted_tool_context
 

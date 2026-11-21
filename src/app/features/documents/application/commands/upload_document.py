@@ -307,7 +307,7 @@ if TYPE_CHECKING:
         LegalMetadataExtraction,
     )
     from app.features.documents.domain.errors import DocumentResult
-    from app.resilience.idempotency import IdempotencyGuard
+    from app.platform.resilience.idempotency import IdempotencyGuard
     from app.capabilities.retrieval.graphiti.write_clause_episodes import (
         GraphitiService as ClauseWriterService,
     )

@@ -5,7 +5,7 @@ Domain tools live with their data owners (`features/documents/tools`,
 `app.capabilities.retrieval.graphiti.registry` — never re-exported here.
 """
 
-from app.resilience.idempotency import IdempotencyGuard, ToolResult
+from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
 
 from .base import ToolRegistry
 from .registry import (

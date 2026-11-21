@@ -31,7 +31,7 @@ from app.features.documents.application.ports.legal_corpus import (
 )
 from app.platform.observability.degradation import GRAPHITI_UNAVAILABLE, record_degradation
 from app.platform.observability.logging import logger
-from app.resilience.idempotency import IdempotencyGuard, ToolResult
+from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
 from app.capabilities.retrieval.graphiti.schemas import GraphitiAvailability, GraphitiSearchOutcome
 
 from .authorization import trusted_tool_context
