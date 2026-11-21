@@ -252,28 +252,16 @@ def _setup_profile_auth_state(app: FastAPI) -> None:
     from app.features.auth.adapters.persistence.mongodb.user_store import (
         BeanieAuthAccountStore,
     )
-    from app.features.auth.adapters.security.passwords import (
-        hash_password,
-        verify_password,
-    )
+    from app.features.auth.adapters.security.passwords import Argon2PasswordHasher
     from app.features.auth.api.http.dependencies import (
         resolve_profile_principal,
     )
-
-    class _ProfilePasswordHasher:
-        @staticmethod
-        def verify(hashed: str, plain: str) -> bool:
-            return verify_password(hashed, plain)
-
-        @staticmethod
-        def hash(password: str) -> str:
-            return hash_password(password)
 
     redis_client = getattr(app.state, "redis", None)
     app.state.profile_auth = SimpleNamespace(
         account_store=BeanieAuthAccountStore(),
         session_port=RefreshTokenRepository(redis_client) if redis_client is not None else None,
-        password_hasher=_ProfilePasswordHasher(),
+        password_hasher=Argon2PasswordHasher(),
     )
     app.state.profile_principal_resolver = resolve_profile_principal
 

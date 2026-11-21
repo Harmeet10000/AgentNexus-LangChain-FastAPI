@@ -16,6 +16,7 @@ from app.features.auth.application.dto.public import (
     ImpersonationToken,
     SessionRevocation,
 )
+from app.features.auth.application.ports.credentials import PasswordHasher
 from app.features.auth.domain.errors import (
     AuthAuthenticationError,
     AuthAuthorizationError,
@@ -116,12 +117,6 @@ class SessionPort(Protocol):
         reason: str = "revoke_all",
         authz_revision: int | None = None,
     ) -> Result[list[str], AuthError]: ...
-
-
-class PasswordHasher(Protocol):
-    def verify(self, hashed: str, plain: str) -> bool: ...
-
-    def hash(self, password: str) -> str: ...
 
 
 class AccountAdministrationPort(Protocol):

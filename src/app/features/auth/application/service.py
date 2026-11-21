@@ -38,15 +38,13 @@ if TYPE_CHECKING:
     from app.features.auth.application.personal_tenant_provisioning import (
         PersonalTenantProvisioner,
     )
+    from app.features.auth.application.ports.credentials import (
+        OneTimeTokenDigester,
+        OneTimeTokenIssuer,
+        PasswordHasher,
+    )
     from app.features.auth.domain.errors import AuthResult
 
-from app.features.auth.adapters.security.passwords import (
-    generate_token,
-    hash_password,
-    hash_token,
-    needs_rehash,
-    verify_password,
-)
 from app.features.auth.adapters.security.tokens import (
     create_access_token,
     create_refresh_token,
@@ -131,11 +129,17 @@ class AuthService:
         token_repo: RefreshTokenRepository,
         session_factory: async_sessionmaker[AsyncSession] | None = None,
         *,
+        password_hasher: PasswordHasher,
+        token_issuer: OneTimeTokenIssuer,
+        token_digester: OneTimeTokenDigester,
         provisioner: PersonalTenantProvisioner | None = None,
     ) -> None:
         self._account_store = account_store
         self._token_repo = token_repo
         self._session_factory = session_factory
+        self._password_hasher = password_hasher
+        self._token_issuer = token_issuer
+        self._token_digester = token_digester
         # Deep provisioning collaborator owning SQL transactions, idempotency,
         # lifecycle state and mirror sync.  Production wiring always supplies
         # it; without it the session-issuance invariant fails closed.
@@ -151,12 +155,12 @@ class AuthService:
         if email_exists_result.unwrap():
             return await self._retry_or_reject_existing_registration(dto)
 
-        verification_token = generate_token()
+        verification_token = self._token_issuer.issue()
         new_account = NewAuthAccount(
             email=dto.email.lower(),
-            password_hash=hash_password(dto.password),
+            password_hash=self._password_hasher.hash(dto.password),
             full_name=dto.full_name,
-            verification_token_hash=hash_token(verification_token),
+            verification_token_hash=self._token_digester.digest(verification_token),
             # Registration is not complete until the authoritative SQL personal
             # tenant and membership exist; the account starts explicitly pending.
             provisioning_state=ProvisioningState.PENDING,
@@ -203,7 +207,7 @@ class AuthService:
             log_expected_failure(error, operation="register_existing_lookup")
             return Failure(error)
         existing = existing_result.unwrap()
-        # Ownership proof.  ``verify_password`` is called exactly once per
+        # Ownership proof.  The password hasher verifies exactly once per
         # request, against the real credential only when a pending account
         # with a password exists, and against ``_DUMMY_HASH`` in every other
         # branch — one constant-time argon2 verify shapes the timing identically
@@ -215,7 +219,7 @@ class AuthService:
             and existing.password_hash is not None
         )
         credential_hash = existing.password_hash if provable else _DUMMY_HASH
-        if not verify_password(credential_hash, dto.password):
+        if not self._password_hasher.verify(credential_hash, dto.password):
             return Failure(
                 AuthConflictError(message="Email already registered", source="auth_service")
             )
@@ -278,12 +282,12 @@ class AuthService:
         account = find_result.unwrap()
         if account is None or account.password_hash is None:
             # Use dummy hash for constant-time comparison to prevent timing attacks
-            verify_password(_DUMMY_HASH, dto.password)
+            self._password_hasher.verify(_DUMMY_HASH, dto.password)
             return Failure(
                 AuthAuthenticationError(message="Invalid credentials", source="auth_service")
             )
 
-        if not verify_password(account.password_hash, dto.password):
+        if not self._password_hasher.verify(account.password_hash, dto.password):
             return Failure(
                 AuthAuthenticationError(message="Invalid credentials", source="auth_service")
             )
@@ -301,9 +305,9 @@ class AuthService:
             )
 
         # Transparent rehash: argon2 params may have been upgraded since this hash was created
-        if needs_rehash(account.password_hash):
+        if self._password_hasher.needs_rehash(account.password_hash):
             rehash_result = await self._account_store.replace_password_hash(
-                account.id, hash_password(dto.password)
+                account.id, self._password_hasher.hash(dto.password)
             )
             if isinstance(rehash_result, Failure):
                 error = rehash_result.failure()
@@ -528,7 +532,8 @@ class AuthService:
 
     @trace_layer("service")
     async def verify_email(self, token: str) -> AuthResult[None]:
-        verify_result = await self._account_store.find_by_verification_token_hash(hash_token(token))
+        token_hash = self._token_digester.digest(token)
+        verify_result = await self._account_store.find_by_verification_token_hash(token_hash)
         if isinstance(verify_result, Failure):
             error = verify_result.failure()
             log_expected_failure(error, operation="verify_email")
@@ -571,8 +576,8 @@ class AuthService:
                 )
             )
 
-        new_token = generate_token()
-        token_hash = hash_token(new_token)
+        new_token = self._token_issuer.issue()
+        token_hash = self._token_digester.digest(new_token)
         set_result = await self._account_store.set_verification_token_hash(account.id, token_hash)
         if isinstance(set_result, Failure):
             log_expected_failure(set_result.failure(), operation="set_verification_token")
@@ -611,8 +616,8 @@ class AuthService:
             return Success(None)  # silent — identical response regardless of outcome
 
         settings = get_settings()
-        reset_token = generate_token()
-        token_hash = hash_token(reset_token)
+        reset_token = self._token_issuer.issue()
+        token_hash = self._token_digester.digest(reset_token)
         expires_at = datetime.now(UTC) + timedelta(
             minutes=settings.PASSWORD_RESET_EXPIRE_MINUTES,
         )
@@ -638,7 +643,7 @@ class AuthService:
 
     @trace_layer("service")
     async def reset_password(self, token: str, new_password: str) -> AuthResult[None]:
-        token_hash = hash_token(token)
+        token_hash = self._token_digester.digest(token)
         reset_result = await self._account_store.find_by_reset_token_hash(token_hash)
         if isinstance(reset_result, Failure):
             error = reset_result.failure()
@@ -661,7 +666,7 @@ class AuthService:
         consume_result = await self._account_store.consume_reset_token_and_replace_password(
             account_id=account.id,
             expected_token_hash=token_hash,
-            new_password_hash=hash_password(new_password),
+            new_password_hash=self._password_hasher.hash(new_password),
         )
         if isinstance(consume_result, Failure):
             error = consume_result.failure()

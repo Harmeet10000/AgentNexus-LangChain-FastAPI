@@ -22,6 +22,11 @@ from app.features.auth.adapters.persistence.postgres.personal_tenant_store impor
 from app.features.auth.adapters.persistence.postgres.tenancy_repository import (
     TenantMembershipService,
 )
+from app.features.auth.adapters.security.passwords import (
+    Argon2PasswordHasher,
+    Sha256OneTimeTokenDigester,
+    UrlSafeOneTimeTokenIssuer,
+)
 from app.features.auth.adapters.security.tokens import TokenClaims, decode_token
 from app.features.auth.application.personal_tenant_provisioning import (
     PersonalTenantProvisioner,
@@ -226,7 +231,13 @@ async def get_auth_service(
         else None
     )
     return AuthService(
-        account_store, token_repo, session_factory=session_factory, provisioner=provisioner
+        account_store,
+        token_repo,
+        session_factory=session_factory,
+        password_hasher=Argon2PasswordHasher(),
+        token_issuer=UrlSafeOneTimeTokenIssuer(),
+        token_digester=Sha256OneTimeTokenDigester(),
+        provisioner=provisioner,
     )
 
 

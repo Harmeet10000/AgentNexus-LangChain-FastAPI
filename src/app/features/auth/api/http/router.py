@@ -10,6 +10,11 @@ from app.features.auth.adapters.persistence.mongodb.account_repository import Re
 from app.features.auth.adapters.persistence.postgres.personal_tenant_store import (
     build_personal_tenant_store,
 )
+from app.features.auth.adapters.security.passwords import (
+    Argon2PasswordHasher,
+    Sha256OneTimeTokenDigester,
+    UrlSafeOneTimeTokenIssuer,
+)
 from app.features.auth.adapters.security.tokens import OAUTH_STATE_COOKIE
 from app.features.auth.application.dto.authentication import (
     LoginRequest,
@@ -357,7 +362,14 @@ async def oauth_callback(
         if session_factory is not None
         else None
     )
-    service = AuthService(account_store, token_repo, provisioner=provisioner)
+    service = AuthService(
+        account_store,
+        token_repo,
+        password_hasher=Argon2PasswordHasher(),
+        token_issuer=UrlSafeOneTimeTokenIssuer(),
+        token_digester=Sha256OneTimeTokenDigester(),
+        provisioner=provisioner,
+    )
 
     ip = request.client.host if request.client else None
     user_agent = request.headers.get("user-agent")

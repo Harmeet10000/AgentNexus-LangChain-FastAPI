@@ -1,12 +1,20 @@
-"""Password hashing and one-way token digests. No domain imports."""
+"""Concrete password and one-time-token credential adapters."""
+
+from __future__ import annotations
 
 import hashlib
 import secrets
 
-from argon2 import PasswordHasher
+from argon2 import PasswordHasher as Argon2Hasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
-_ph = PasswordHasher(
+from app.features.auth.application.ports.credentials import (
+    OneTimeTokenDigester,
+    OneTimeTokenIssuer,
+    PasswordHasher,
+)
+
+_hasher = Argon2Hasher(
     time_cost=2,
     memory_cost=65536,  # 64 MB
     parallelism=2,
@@ -15,29 +23,41 @@ _ph = PasswordHasher(
 )
 
 
-def hash_password(password: str) -> str:
-    return _ph.hash(password)
+class Argon2PasswordHasher(PasswordHasher):
+    """Argon2id password credential adapter."""
+
+    def hash(self, password: str) -> str:
+        return _hasher.hash(password)
+
+    def verify(self, hashed: str, plain: str) -> bool:
+        try:
+            return _hasher.verify(hashed, plain)
+        except VerifyMismatchError:
+            return False
+        except (VerificationError, InvalidHashError):
+            return False
+
+    def needs_rehash(self, hashed: str) -> bool:
+        """True when the stored hash uses weaker parameters than current config."""
+        return _hasher.check_needs_rehash(hashed)
 
 
-def verify_password(hashed: str, plain: str) -> bool:
-    try:
-        return _ph.verify(hashed, plain)
-    except VerifyMismatchError:
-        return False
-    except (VerificationError, InvalidHashError):
-        return False
+class UrlSafeOneTimeTokenIssuer(OneTimeTokenIssuer):
+    """Issue cryptographically secure URL-safe one-time tokens."""
+
+    def issue(self) -> str:
+        return secrets.token_urlsafe(32)
 
 
-def needs_rehash(hashed: str) -> bool:
-    """True when stored hash was created with weaker argon2 params than current config."""
-    return _ph.check_needs_rehash(hashed)
+class Sha256OneTimeTokenDigester(OneTimeTokenDigester):
+    """SHA-256 digest stored in DB; raw tokens travel only via email."""
+
+    def digest(self, token: str) -> str:
+        return hashlib.sha256(token.encode()).hexdigest()
 
 
-def generate_token() -> str:
-    """Cryptographically secure URL-safe token for email delivery."""
-    return secrets.token_urlsafe(32)
-
-
-def hash_token(token: str) -> str:
-    """SHA-256 digest stored in DB; the raw token travels only via email."""
-    return hashlib.sha256(token.encode()).hexdigest()
+__all__ = [
+    "Argon2PasswordHasher",
+    "Sha256OneTimeTokenDigester",
+    "UrlSafeOneTimeTokenIssuer",
+]
