@@ -18,11 +18,11 @@ through every backoff.
 
 from __future__ import annotations
 
-import traceback
 from typing import TYPE_CHECKING
 
 from app.config import get_settings
 from app.features.search.adapters.outbound.embeddings import ProviderSearchEmbeddings
+from app.features.search.adapters.outbound.redis import RedisSearchCache
 from app.features.search.adapters.persistence.postgres.search_repository import (
     PostgresSearchRepository,
 )
@@ -30,8 +30,6 @@ from app.features.search.application.ingestion import (
     SearchIngestTerminalError,
     process_search_ingestion_document,
 )
-from app.features.search.application.service import bump_tenant_cache_version
-from app.features.search.domain.models import TASK_CELERY_ID_CACHE_KEY
 from app.observability.logging import logger
 from app.shared.jobs.names import SEARCH_INGEST
 from app.utils import InfrastructureException, ServiceUnavailableException
@@ -44,45 +42,10 @@ celery_app = get_worker_celery_app()
 if TYPE_CHECKING:
     from typing import Any
 
-    from redis.asyncio import Redis as AsyncRedis
-
 
 def _redis_task_lock_enabled() -> bool:
     """Return whether the optional Redis-backed outer task lock is configured."""
     return bool(get_settings().REDIS_URL)
-
-
-async def record_celery_task_id(
-    redis_client: AsyncRedis[str],
-    *,
-    event_id: str | None,
-    task_id: str | None,
-) -> None:
-    """Bind the real Celery dispatch id to the outbox event id (best effort).
-
-    The relay lets Celery assign the task id, so the id the API returned (the
-    outbox event id) would poll as PENDING forever. The worker writes the
-    mapping once it owns the processing, so status resolution can poll the
-    real id. A write failure degrades to a log line — the durable document
-    status column, not this cache, is the terminal truth.
-    """
-    if not event_id or not task_id:
-        return
-    try:
-        # The worker client is redis.asyncio: the set MUST be awaited, or the
-        # coroutine is discarded and the mapping is never stored (which left
-        # status polling stuck on QUEUED in production review).
-        await redis_client.set(
-            TASK_CELERY_ID_CACHE_KEY.format(task_id=event_id),
-            str(task_id),
-            ex=get_settings().SEARCH_TASK_OWNER_TTL_SECONDS,
-        )
-    except Exception as exc:  # noqa: BLE001 — the mapping is an accelerator, not truth
-        exc.add_note(f"operation=search_task_celery_id_record, event_id={event_id}")
-        exc.add_note(traceback.format_exc())
-        logger.bind(event_id=event_id, task_id=task_id).warning(
-            "search_task_celery_id_record_failed"
-        )
 
 
 async def run_search_ingestion_task(
@@ -156,14 +119,11 @@ def search_ingest(
         return {"status": "skipped", "document_id": document_id, "tenant_id": tenant_id}
 
     async def _run_owned_pipeline() -> dict[str, object]:
+        cache = RedisSearchCache(self.get_redis_client()) if redis_lock_enabled else None
         # Only the worker that won the idempotency lock records its dispatch
         # id: a skipped redelivery must not overwrite the winner's mapping.
-        if redis_lock_enabled:
-            await record_celery_task_id(
-                self.get_redis_client(),
-                event_id=event_id,
-                task_id=self.request.id,
-            )
+        if cache is not None:
+            await cache.record_celery_task_id(event_id=event_id, task_id=self.request.id)
         result = await run_search_ingestion_task(
             document_id=document_id,
             tenant_id=tenant_id,
@@ -174,8 +134,8 @@ def search_ingest(
         # Fresh ingest must not serve stale cached searches for the remainder
         # of the cache TTL: bump the tenant's cache version so every digest
         # computed afterwards misses (the old keys simply expire).
-        if redis_lock_enabled:
-            await bump_tenant_cache_version(self.get_redis_client(), tenant_id=tenant_id)
+        if cache is not None:
+            await cache.bump_tenant_cache_generation(tenant_id)
         return result
 
     try:

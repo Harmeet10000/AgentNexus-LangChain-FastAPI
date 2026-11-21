@@ -19,6 +19,7 @@ from app.features.auth.api.http.dependencies import (
 )
 from app.features.search.adapters.outbound.embeddings import ProviderSearchEmbeddings
 from app.features.search.adapters.outbound.jobs import DurableSearchJobQueue
+from app.features.search.adapters.outbound.redis import RedisSearchCache
 from app.features.search.adapters.persistence.postgres.search_repository import (
     PostgresSearchRepository,
 )
@@ -43,7 +44,7 @@ async def get_search_service(
     job_queue = DurableSearchJobQueue(job_bus) if job_bus is not None else None
     return SearchService(
         repo=repo,
-        redis=redis,
+        cache=RedisSearchCache(redis),
         job_queue=job_queue,
         embeddings=ProviderSearchEmbeddings(),
     )

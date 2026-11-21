@@ -8,7 +8,6 @@ import traceback
 from typing import TYPE_CHECKING
 
 import orjson
-from pydantic import ValidationError
 from returns.result import Failure, Success
 
 from app.config import get_settings
@@ -30,12 +29,7 @@ from app.features.search.domain.errors import (
     SearchInfrastructureError,
     SearchNotFoundError,
 )
-from app.features.search.domain.models import (
-    CACHE_VERSION_KEY,
-    TASK_CELERY_ID_CACHE_KEY,
-    TASK_OWNER_CACHE_KEY,
-    SearchDocumentStatus,
-)
+from app.features.search.domain.models import SearchDocumentStatus
 from app.observability.logging import logger, trace_layer
 from app.retrieval.fusion import RankedChunk, reciprocal_rank_fusion
 from app.shared.result.logging import log_expected_failure
@@ -45,13 +39,12 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Any, TypeGuard
 
-    from redis.asyncio import Redis
-
     from app.features.search.application.dto import (
         HybridSearchRequest,
         RagSearchRequest,
         SearchIngestRequest,
     )
+    from app.features.search.application.ports.cache import SearchCache
     from app.features.search.application.ports.embeddings import SearchEmbeddings
     from app.features.search.application.ports.job_queue import SearchJobQueue
     from app.features.search.application.ports.repository import (
@@ -79,12 +72,12 @@ class SearchService:
     def __init__(
         self,
         repo: SearchRepository,
-        redis: Redis | None,
+        cache: SearchCache | None,
         job_queue: SearchJobQueue | None,
         embeddings: SearchEmbeddings,
     ):
         self.repo: SearchRepository = repo
-        self.redis: Redis | None = redis
+        self.cache = cache
         self.job_queue = job_queue
         self.embeddings = embeddings
 
@@ -201,7 +194,7 @@ class SearchService:
 
         # The transactional bus is the only enqueue path: its receipt carries
         # the outbox event id, which becomes the pollable task identity.
-        owner_recorded = await self._task_owner_set(
+        owner_recorded = self.cache is not None and await self.cache.set_task_owner(
             task_id, tenant_id=tenant_id, document_id=document_id
         )
         if not owner_recorded:
@@ -247,9 +240,9 @@ class SearchService:
     ) -> SearchResult[SearchTaskStatusResponse]:
         """Return ingest status for a task, fail-closed to the caller's tenant.
 
-        Authorization rests on the ownership record written at enqueue
-        (``TASK_OWNER_CACHE_KEY``), which exists for every task state — the
-        Celery result payload only carries the tenant once a worker has run.
+        Authorization rests on the ownership record written at enqueue, which
+        exists for every task state — the Celery result payload only carries
+        the tenant once a worker has run.
         The payload tenant and the tenant-scoped document row act as
         additional fences; a foreign tenant always gets the same answer as a
         nonexistent task.
@@ -259,13 +252,15 @@ class SearchService:
         report PENDING forever), then the durable document status column, then
         the Celery state (QUEUED while still staged).
         """
-        owner = await self._task_owner_get(task_id)
-        celery_task_id = await self._task_celery_id_get(task_id)
+        owner = await self.cache.get_task_owner(task_id) if self.cache is not None else None
+        celery_task_id = (
+            await self.cache.get_celery_task_id(task_id) if self.cache is not None else None
+        )
         state, result_payload, error = await asyncio.to_thread(
             self._celery_snapshot, celery_task_id or task_id
         )
 
-        owner_tenant = str(owner.get("tenant_id", "")) if owner else ""
+        owner_tenant = owner.tenant_id if owner else ""
         payload_tenant = str(result_payload.get("tenant_id", ""))
         # Fail closed: ownership must come from a server-written source, and
         # any source that names a different tenant ends the request here.
@@ -290,7 +285,7 @@ class SearchService:
 
         document_id_raw = None
         if owner is not None:
-            document_id_raw = owner.get("document_id")
+            document_id_raw = owner.document_id
         if not document_id_raw:
             document_id_raw = result_payload.get("document_id")
         document_id = str(document_id_raw) if document_id_raw else None
@@ -331,68 +326,6 @@ class SearchService:
                 error=error,
             )
         )
-
-    async def _task_owner_get(self, task_id: str) -> dict[str, object] | None:
-        """The ownership record written at enqueue, or ``None``.
-
-        A dead cache degrades to ``None`` (a named degradation boundary): the
-        status lookup then fails closed unless the Celery payload — available
-        only after a worker has run — can authorize the caller.
-        """
-        if self.redis is None:
-            return None
-        try:
-            raw = await self.redis.get(TASK_OWNER_CACHE_KEY.format(task_id=task_id))
-        except Exception as exc:  # noqa: BLE001 — cache is an optional accelerator
-            exc.add_note(f"operation=search_task_owner_get, task_id={task_id}")
-            exc.add_note(traceback.format_exc())
-            logger.bind(task_id=task_id).warning("search_task_owner_read_failed")
-            return None
-        if raw is None:
-            return None
-        raw_text = raw.decode("utf-8") if isinstance(raw, bytes | bytearray) else str(raw)
-        try:
-            parsed = orjson.loads(raw_text)
-        except orjson.JSONDecodeError as exc:
-            # A corrupt record authorizes nobody: treat as absent and let the
-            # fail-closed ownership checks answer.
-            exc.add_note(f"operation=search_task_owner_decode, task_id={task_id}")
-            logger.bind(task_id=task_id).warning("search_task_owner_decode_failed")
-            return None
-        return dict(parsed) if isinstance(parsed, dict) else None
-
-    async def _task_celery_id_get(self, task_id: str) -> str | None:
-        """The real dispatch id the worker recorded, or ``None`` when queued."""
-        if self.redis is None:
-            return None
-        try:
-            raw = await self.redis.get(TASK_CELERY_ID_CACHE_KEY.format(task_id=task_id))
-        except Exception as exc:  # noqa: BLE001 — cache is an optional accelerator
-            exc.add_note(f"operation=search_task_celery_id_get, task_id={task_id}")
-            exc.add_note(traceback.format_exc())
-            logger.bind(task_id=task_id).warning("search_task_celery_id_read_failed")
-            return None
-        if raw is None:
-            return None
-        return raw.decode("utf-8") if isinstance(raw, bytes | bytearray) else str(raw)
-
-    async def _task_owner_set(self, task_id: str, *, tenant_id: str, document_id: str) -> bool:
-        """Record task ownership at enqueue; ``False`` when the cache is down."""
-        if self.redis is None:
-            return False
-        record = orjson.dumps({"tenant_id": tenant_id, "document_id": document_id})
-        try:
-            await self.redis.set(
-                TASK_OWNER_CACHE_KEY.format(task_id=task_id),
-                record,
-                ex=get_settings().SEARCH_TASK_OWNER_TTL_SECONDS,
-            )
-        except Exception as exc:  # noqa: BLE001 — surfaced to the caller as a typed failure
-            exc.add_note(f"operation=search_task_owner_set, task_id={task_id}")
-            exc.add_note(traceback.format_exc())
-            logger.bind(task_id=task_id).exception("search_task_owner_write_failed")
-            return False
-        return True
 
     @staticmethod
     def _celery_snapshot(task_id: str) -> tuple[str, dict[str, object], str | None]:
@@ -435,11 +368,14 @@ class SearchService:
         # The tenant's cache version is part of the digest: the ingest worker
         # bumps it on completion, so post-ingest searches miss instead of
         # serving the pre-ingest corpus for up to the cache TTL.
-        cache_key = _build_cache_key(
-            "hybrid", tenant_id, await self._cache_version(tenant_id), payload
+        cache_generation = (
+            await self.cache.get_tenant_cache_generation(tenant_id)
+            if self.cache is not None
+            else "0"
         )
-        if not payload.bypass_cache and self.redis is not None:
-            cached = await self._cache_get(cache_key)
+        cache_key = _build_cache_key("hybrid", tenant_id, cache_generation, payload)
+        if not payload.bypass_cache and self.cache is not None:
+            cached = await self.cache.get_search_response(cache_key)
             if cached is not None:
                 # The cache-hit path is still a Result: returning the bare
                 # model here would make Success/Failure unstatable for routers.
@@ -481,8 +417,8 @@ class SearchService:
 
         items = _build_search_items(fused, chunk_lookup)
         response = SearchResponse(items=items, cache_hit=False)
-        if not payload.bypass_cache and self.redis is not None:
-            await self._cache_set(cache_key, response)
+        if not payload.bypass_cache and self.cache is not None:
+            await self.cache.set_search_response(cache_key, response)
         return Success(response)
 
     @trace_layer("service")
@@ -568,68 +504,6 @@ class SearchService:
         )
         return [("bm25", bm25), ("vector", vector), ("trigram", trigram)]
 
-    async def _cache_get(self, cache_key: str) -> SearchResponse | None:
-        """Return the cached response, or ``None`` on miss OR backend failure.
-
-        A dead cache — or a corrupt entry, which reads as a miss — must never
-        fail a search; degradation is logged and the query proceeds uncached
-        (a named degradation boundary).
-        """
-        if self.redis is None:
-            return None
-        try:
-            cached = await self.redis.get(cache_key)
-        except Exception as exc:  # noqa: BLE001 — cache is an optional accelerator
-            exc.add_note(f"operation=search_cache_get, key={cache_key}")
-            exc.add_note(traceback.format_exc())
-            logger.bind(key=cache_key).warning("search_cache_read_failed")
-            return None
-        if cached is None:
-            return None
-        raw = cached.decode("utf-8") if isinstance(cached, bytes | bytearray) else str(cached)
-        try:
-            response: SearchResponse = SearchResponse.model_validate_json(raw)
-        except ValidationError as exc:
-            # A corrupt or foreign-schema entry is a miss, not a 500: the
-            # query recomputes and the SET below overwrites the bad value.
-            exc.add_note(f"operation=search_cache_decode, key={cache_key}")
-            logger.bind(key=cache_key).warning("search_cache_decode_failed")
-            return None
-        return response.model_copy(update={"cache_hit": True})
-
-    async def _cache_set(self, cache_key: str, response: SearchResponse) -> None:
-        if self.redis is None:
-            return
-        try:
-            ttl = get_settings().SEARCH_CACHE_TTL_SECONDS
-            await self.redis.setex(cache_key, ttl, response.model_dump_json())
-        except Exception as exc:  # noqa: BLE001 — cache is an optional accelerator
-            exc.add_note(f"operation=search_cache_set, key={cache_key}")
-            exc.add_note(traceback.format_exc())
-            logger.bind(key=cache_key).warning("search_cache_write_failed")
-
-    async def _cache_version(self, tenant_id: str) -> str:
-        """The tenant's cache-version counter, ``"0"`` when absent/unavailable.
-
-        Folded into the digest so an ingest-time bump invalidates every cached
-        query for the tenant at once. A read failure degrades to ``"0"``: the
-        worst case is serving a pre-ingest cache entry until its TTL expires,
-        never cross-tenant data.
-        """
-        if self.redis is None:
-            return "0"
-        try:
-            raw = await self.redis.get(CACHE_VERSION_KEY.format(tenant_id=tenant_id))
-        except Exception as exc:  # noqa: BLE001 — cache is an optional accelerator
-            exc.add_note(f"operation=search_cache_version_get, tenant_id={tenant_id}")
-            exc.add_note(traceback.format_exc())
-            logger.bind(tenant_id=tenant_id).warning("search_cache_version_read_failed")
-            return "0"
-        if raw is None:
-            return "0"
-        return raw.decode("utf-8") if isinstance(raw, bytes | bytearray) else str(raw)
-
-
 def _width_guard_failure() -> SearchInfrastructureError | None:
     """The typed failure for a column/setting width drift, or ``None``.
 
@@ -695,24 +569,6 @@ def _build_cache_key(
         ]
     )
     return "search:" + hashlib.sha256(raw_key).hexdigest()
-
-
-async def bump_tenant_cache_version(redis_client: Any, *, tenant_id: str) -> None:
-    """Invalidate the tenant's cached searches after a successful ingest.
-
-    The version counter (not a key pattern SCAN) is the cheap correct
-    mechanism: one INCR changes every digest at once, and superseded entries
-    simply age out under the cache TTL. Best effort — a failed bump costs at
-    most TTL minutes of staleness, never wrong-tenant data.
-    """
-    key = CACHE_VERSION_KEY.format(tenant_id=tenant_id)
-    try:
-        await redis_client.incr(key)
-        await redis_client.expire(key, get_settings().SEARCH_TASK_OWNER_TTL_SECONDS)
-    except Exception as exc:  # noqa: BLE001 — invalidation is an accelerator
-        exc.add_note(f"operation=search_cache_version_bump, tenant_id={tenant_id}")
-        exc.add_note(traceback.format_exc())
-        logger.bind(tenant_id=tenant_id).warning("search_cache_version_bump_failed")
 
 
 def _build_search_items(
