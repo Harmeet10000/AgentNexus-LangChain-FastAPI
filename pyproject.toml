@@ -920,21 +920,21 @@ root_package = "app"
 [[tool.importlinter.contracts]]
 name = "Reusable runtime does not import domain implementations"
 type = "forbidden"
-source_modules = ["app.shared", "app.utils", "app.connections", "app.retrieval"]
+source_modules = ["app.shared", "app.utils", "app.connections", "app.capabilities"]
 forbidden_modules = ["app.features"]
 # Each entry below is a scheduled move with its owning task, not a blanket
 # exemption: 4.3 moves the domain legal tool, 5.2 splits the source chunking
 # engines (policy already moved).
 ignore_imports = [
-    "app.extraction.docling.chunker -> app.features.documents.application.ingestion.chunking.classification",
+    "app.capabilities.extraction.docling.chunker -> app.features.documents.application.ingestion.chunking.classification",
     # The crawl4ai connection constructs the adapter's config by design.
-    "app.connections.crawl4ai -> app.features.crawler.adapters.crawl4ai.config",
+    "app.connections.crawl4ai -> app.features.crawler.adapters.outbound.crawl4ai.config",
     # The crawl4ai connection exposes the feature's shared crawler adapter.
-    "app.connections.crawl4ai -> app.features.crawler.adapters.crawl4ai.crawler",
+    "app.connections.crawl4ai -> app.features.crawler.adapters.outbound.crawl4ai.crawler",
     # Pre-existing edge preserved through the 4.1 graph move and the shared/rag
     # relocation (clause-episode writer protocol references clause types);
     # consolidation is section 5 work.
-    "app.retrieval.graphiti.write_clause_episodes -> app.features.agent_saul.domain.state",
+    "app.capabilities.retrieval.graphiti.write_clause_episodes -> app.features.agent_saul.domain.state",
     # Shared request throttling resolves optional authenticated identity through
     # the auth-owned token adapter while retaining IP fallback for public routes.
     "app.shared.rate_limit.adapters.redis.dependencies -> app.features.auth.adapters.security.tokens",
@@ -943,12 +943,12 @@ ignore_imports = [
 [[tool.importlinter.contracts]]
 name = "Pure contracts stay free of features and workers"
 type = "forbidden"
-source_modules = ["app.retrieval"]
+source_modules = ["app.capabilities.retrieval"]
 forbidden_modules = ["app.features", "app.worker"]
 # Same scheduled move as above: the clause-episode writer binds its payload
 # types to the agent_saul state protocol; consolidation is section 5 work.
 ignore_imports = [
-    "app.retrieval.graphiti.write_clause_episodes -> app.features.agent_saul.domain.state",
+    "app.capabilities.retrieval.graphiti.write_clause_episodes -> app.features.agent_saul.domain.state",
 ]
 
 [[tool.importlinter.contracts]]
@@ -1005,18 +1005,86 @@ forbidden_modules = [
     "app.shared",
     "app.config",
     "app.utils",
-    "app.events",
+    "app.platform",
     "app.observability",
     "app.resilience",
     "app.worker",
 ]
 
 [[tool.importlinter.contracts]]
-name = "Auth user domain does not import persistence adapters"
+name = "Auth domain is framework-free"
 type = "forbidden"
-source_modules = ["app.features.auth.domain.user"]
+source_modules = ["app.features.auth.domain"]
 allow_indirect_imports = true
-forbidden_modules = ["app.features.auth.adapters"]
+forbidden_modules = [
+    "app.features.auth.adapters",
+    "app.features.auth.api",
+    "app.connections",
+    "app.shared",
+    "app.config",
+    "app.utils",
+    "app.observability",
+    "app.resilience",
+    "app.platform",
+    "app.worker",
+]
+
+[[tool.importlinter.contracts]]
+name = "Auth application does not import adapters or transport"
+type = "forbidden"
+source_modules = ["app.features.auth.application"]
+allow_indirect_imports = true
+forbidden_modules = ["app.features.auth.adapters", "app.features.auth.api"]
+
+[[tool.importlinter.contracts]]
+name = "Documents domain is framework-free"
+type = "forbidden"
+source_modules = ["app.features.documents.domain"]
+allow_indirect_imports = true
+forbidden_modules = [
+    "app.features.documents.adapters",
+    "app.features.documents.api",
+    "app.connections",
+    "app.shared",
+    "app.config",
+    "app.utils",
+    "app.observability",
+    "app.resilience",
+    "app.platform",
+    "app.worker",
+]
+
+[[tool.importlinter.contracts]]
+name = "Documents application does not import adapters or transport"
+type = "forbidden"
+source_modules = ["app.features.documents.application"]
+allow_indirect_imports = true
+forbidden_modules = ["app.features.documents.adapters", "app.features.documents.api"]
+
+[[tool.importlinter.contracts]]
+name = "Agent Saul domain is framework-free"
+type = "forbidden"
+source_modules = ["app.features.agent_saul.domain"]
+allow_indirect_imports = true
+forbidden_modules = [
+    "app.features.agent_saul.adapters",
+    "app.features.agent_saul.api",
+    "app.connections",
+    "app.shared",
+    "app.config",
+    "app.utils",
+    "app.observability",
+    "app.resilience",
+    "app.platform",
+    "app.worker",
+]
+
+[[tool.importlinter.contracts]]
+name = "Agent Saul application does not import adapters or transport"
+type = "forbidden"
+source_modules = ["app.features.agent_saul.application"]
+allow_indirect_imports = true
+forbidden_modules = ["app.features.agent_saul.adapters", "app.features.agent_saul.api"]
 
 [[tool.importlinter.contracts]]
 name = "Audit application does not import adapters or transport"
@@ -1042,7 +1110,6 @@ forbidden_modules = [
     "app.shared",
     "app.config",
     "app.utils",
-    "app.events",
     "app.observability",
     "app.resilience",
     "app.platform",
@@ -1059,7 +1126,6 @@ forbidden_modules = [
     "app.shared",
     "app.config",
     "app.utils",
-    "app.events",
     "app.observability",
     "app.resilience",
     "app.platform",
