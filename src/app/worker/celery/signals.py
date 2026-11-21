@@ -11,7 +11,7 @@ from kombu import Connection
 from kombu.exceptions import OperationalError
 
 from app.config import get_settings
-from app.features.auth.application.revocation.pending import close_production_resources
+from app.features.auth.adapters.inbound.revocation import close_pending_revocation_resources
 from app.observability.logging import logger
 from app.shared.jobs.topology import declare_dead_letter_topology
 from app.worker.celery.task import ResilientTask
@@ -65,5 +65,5 @@ def shutdown_worker(**_kwargs: object) -> None:
         exc.add_note("operation=shutdown_worker, resource=reliability_redis")
         logger.bind(error_type=type(exc).__name__).warning("worker_reliability_redis_close_failed")
     finally:
-        close_production_resources()
+        close_pending_revocation_resources()
         runtime.close()

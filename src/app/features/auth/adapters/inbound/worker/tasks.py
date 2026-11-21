@@ -25,7 +25,7 @@ from app.connections.mailer import (
     config_from_settings,
     send_template,
 )
-from app.features.auth.application.revocation.pending import build_production_reconciler
+from app.features.auth.adapters.inbound.revocation import build_pending_revocation_reconciler
 from app.observability.logging import logger
 from app.shared.jobs.names import (
     AUTH_PENDING_REVOCATION_RECONCILE,
@@ -239,7 +239,7 @@ def reconcile_pending_revocations(_self: ResilientTask) -> dict[str, object]:
         return {"status": "disabled"}
 
     async def _run() -> dict[str, object]:
-        reconciler = await build_production_reconciler(_self.get_redis_client(), settings)
+        reconciler = await build_pending_revocation_reconciler(_self.get_redis_client(), settings)
         return {"status": "ok", **await reconciler.run()}
 
     return run(_run())

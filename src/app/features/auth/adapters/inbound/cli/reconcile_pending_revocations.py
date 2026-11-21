@@ -14,9 +14,9 @@ from typing import TYPE_CHECKING
 
 from app.config import get_settings
 from app.connections.redis import close_redis_client, create_redis_client
-from app.features.auth.application.revocation.pending import (
-    build_production_reconciler,
-    close_production_resources,
+from app.features.auth.adapters.inbound.revocation import (
+    build_pending_revocation_reconciler,
+    close_pending_revocation_resources,
 )
 from app.observability.logging import logger
 
@@ -28,7 +28,7 @@ async def reconcile(args: Namespace) -> dict[str, object]:
     settings = get_settings()
     redis = create_redis_client(settings.REDIS_URL)
     try:
-        reconciler = await build_production_reconciler(redis, settings)
+        reconciler = await build_pending_revocation_reconciler(redis, settings)
         return await reconciler.run(
             user_id=args.user_id,
             dry_run=not args.apply,
@@ -36,7 +36,7 @@ async def reconcile(args: Namespace) -> dict[str, object]:
         )
     finally:
         await close_redis_client(redis)
-        close_production_resources()
+        close_pending_revocation_resources()
 
 
 def main() -> None:
