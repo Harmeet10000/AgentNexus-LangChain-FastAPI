@@ -16,7 +16,11 @@ from ....domain.errors import (
 )
 
 if TYPE_CHECKING:
-    from typing import Any
+    from app.features.auth.public import (
+        CredentialAccountPort,
+        PasswordHasher,
+        SessionPort,
+    )
 
     from ....application.dto.profile import ChangePasswordCommand
     from ....domain.errors import ProfileError, ProfileResult
@@ -45,7 +49,12 @@ def _credential_failure(error: object) -> ProfileError:
 class AuthCredentialGateway:
     """Call auth's public credential use case without exposing its adapters."""
 
-    def __init__(self, account_store: Any, session_port: Any, password_hasher: Any) -> None:
+    def __init__(
+        self,
+        account_store: CredentialAccountPort,
+        session_port: SessionPort,
+        password_hasher: PasswordHasher,
+    ) -> None:
         self._account_store = account_store
         self._session_port = session_port
         self._password_hasher = password_hasher

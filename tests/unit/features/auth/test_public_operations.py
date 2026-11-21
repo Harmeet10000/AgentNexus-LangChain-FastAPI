@@ -330,10 +330,14 @@ def test_public_surface_has_no_persistence_or_transport_names() -> None:
     assert not [name for name in names if any(part in name for part in denylist)]
     assert set(auth_public.__all__) == {
         "AccountRead",
+        "CredentialAccountPort",
         "ImpersonationToken",
         "PasswordChange",
+        "PasswordHasher",
+        "ProfileAccountPort",
         "ProfileMutation",
         "RoleAdministration",
+        "SessionPort",
         "SessionRevocation",
         "StatusAdministration",
         "change_password",

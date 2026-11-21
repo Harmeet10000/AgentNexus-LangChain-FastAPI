@@ -1,10 +1,11 @@
 """Mongo-backed profile repository using the existing auth account store."""
 
-from typing import Any, override
+from typing import override
 
 from returns.result import Failure, Success
 
 from app.features.auth.public import (
+    ProfileAccountPort,
     ProfileMutation,
     get_account_by_id,
     mutate_profile,
@@ -31,7 +32,7 @@ def _persistence_failure(error: object, *, operation: str) -> ProfileInfrastruct
 class MongoProfileRepository(ProfileRepository):
     """Adapt auth's Mongo account persistence to the profile port."""
 
-    def __init__(self, account_store: Any) -> None:
+    def __init__(self, account_store: ProfileAccountPort) -> None:
         self._account_store = account_store
 
     @override

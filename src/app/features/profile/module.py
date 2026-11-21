@@ -36,14 +36,6 @@ async def build_profile_application(request: Any) -> ProfileApplication:
         message = "Session store is unavailable"
         raise ServiceUnavailableException(message)
 
-    from app.features.auth.adapters.security.passwords import (  # noqa: PLC0415
-        hash_password,
-        verify_password,
-    )
-    from app.features.auth.api.http.dependencies import (  # noqa: PLC0415
-        get_account_store,
-        get_refresh_token_repository,
-    )
     from app.features.profile.adapters.outbound.auth.credentials import (  # noqa: PLC0415
         AuthCredentialGateway,
     )
@@ -59,18 +51,17 @@ async def build_profile_application(request: Any) -> ProfileApplication:
     from app.observability.logging import logger  # noqa: PLC0415
     from app.utils.storage import uri_to_location  # noqa: PLC0415
 
-    account_store = await get_account_store()
-    token_repo = await get_refresh_token_repository(redis)
+    auth = getattr(state, "profile_auth", None)
+    if auth is None:
+        from app.utils import ServiceUnavailableException  # noqa: PLC0415
+
+        message = "Auth collaborators are unavailable"
+        raise ServiceUnavailableException(message)
+
+    account_store = auth.account_store
+    token_repo = auth.session_port
+    password_hasher = auth.password_hasher
     storage = getattr(state, "object_store", None)
-
-    class _PasswordHasher:
-        @staticmethod
-        def verify(password_hash: str, password: str) -> bool:
-            return verify_password(password_hash, password)
-
-        @staticmethod
-        def hash(password: str) -> str:
-            return hash_password(password)
 
     class _AvatarStorage:
         def __init__(self, service: Any) -> None:
@@ -98,7 +89,7 @@ async def build_profile_application(request: Any) -> ProfileApplication:
     queries = GetProfileQueryHandler(repository, storage=storage_port)
     commands = UpdateProfileCommandHandler(
         repository,
-        credentials=AuthCredentialGateway(account_store, token_repo, _PasswordHasher()),
+        credentials=AuthCredentialGateway(account_store, token_repo, password_hasher),
         storage=storage_port,
         logger=logger,
     )

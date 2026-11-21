@@ -5,8 +5,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
 from returns.result import Failure
 
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.api.http.dependencies import CurrentVerifiedUser
+from app.features.profile.adapters.inbound.http.dependencies import CurrentProfilePrincipal
 from app.features.profile.adapters.inbound.http.dto import (
     AvatarResponse,
     ChangePasswordRequest,
@@ -41,12 +40,12 @@ async def _profile_for_user(application: ProfileApplication, user_id: str) -> An
 
 @router.get("/")
 async def get_profile(
-    user: CurrentVerifiedUser,
+    principal: CurrentProfilePrincipal,
     request: Request,
     response: Response,
 ) -> APIResponse[ProfileResponse]:
     application = await build_profile_application(request)
-    result = await _profile_for_user(application, str(user.id))
+    result = await _profile_for_user(application, principal.user_id)
     if isinstance(result, Failure):
         return render_result(result, response)
     profile = result.unwrap()
@@ -62,12 +61,12 @@ async def get_profile(
 @router.patch("/", dependencies=[Depends(limit_profile_mutation)])
 async def update_profile(
     body: UpdateProfileRequest,
-    user: CurrentVerifiedUser,
+    principal: CurrentProfilePrincipal,
     request: Request,
     response: Response,
 ) -> APIResponse[ProfileResponse]:
     application = await build_profile_application(request)
-    result = await _profile_for_user(application, str(user.id))
+    result = await _profile_for_user(application, principal.user_id)
     if isinstance(result, Failure):
         return render_result(result, response, message="Profile updated")
     current = result.unwrap()
@@ -93,21 +92,12 @@ async def update_profile(
 )
 async def change_password(
     body: ChangePasswordRequest,
-    user: CurrentVerifiedUser,
+    principal: CurrentProfilePrincipal,
     request: Request,
     response: Response,
-    # Resolve claims to get session_id for session preservation.
-    claims: Annotated[
-        TokenClaims,
-        __import__("fastapi").Depends(
-            __import__(
-                "app.features.auth.api.http.dependencies", fromlist=["get_token_claims"]
-            ).get_token_claims
-        ),
-    ],
 ) -> APIResponse[None]:
     application = await build_profile_application(request)
-    result = await _profile_for_user(application, str(user.id))
+    result = await _profile_for_user(application, principal.user_id)
     if isinstance(result, Failure):
         return render_result(result, response)
     change_result = await application.commands.change_password(
@@ -115,7 +105,7 @@ async def change_password(
             profile=result.unwrap(),
             current_password=body.current_password,
             new_password=body.new_password,
-            current_session_id=claims.sid,
+            current_session_id=principal.session_id,
             revoke_other_sessions=body.revoke_other_sessions,
         )
     )
@@ -129,7 +119,7 @@ async def change_password(
 
 @router.post("/avatar", dependencies=[Depends(limit_avatar_upload)])
 async def upload_avatar(
-    user: CurrentVerifiedUser,
+    principal: CurrentProfilePrincipal,
     request: Request,
     response: Response,
     file: Annotated[UploadFile, File()],
@@ -143,7 +133,7 @@ async def upload_avatar(
         )
 
     application = await build_profile_application(request)
-    profile_result = await _profile_for_user(application, str(user.id))
+    profile_result = await _profile_for_user(application, principal.user_id)
     if isinstance(profile_result, Failure):
         return render_result(profile_result, response)
     contents = await file.read()

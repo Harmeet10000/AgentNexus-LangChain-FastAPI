@@ -1,8 +1,8 @@
 """Synchronous, transport-neutral surface of the auth feature.
 
-Only immutable auth DTOs and auth application operations are exported here.
-The collaborators required by those operations are intentionally not
-re-exported; composition belongs to the caller's wiring layer.
+Only immutable auth DTOs, application ports, and auth application operations
+are exported here. Concrete collaborators are intentionally not re-exported;
+composition belongs to the caller's wiring layer.
 """
 
 from app.features.auth.application.dto.public import (
@@ -15,6 +15,10 @@ from app.features.auth.application.dto.public import (
     StatusAdministration,
 )
 from app.features.auth.application.public_operations import (
+    CredentialAccountPort,
+    PasswordHasher,
+    ProfileAccountPort,
+    SessionPort,
     change_password,
     get_account_by_email,
     get_account_by_id,
@@ -28,10 +32,14 @@ from app.features.auth.application.public_operations import (
 
 __all__ = [
     "AccountRead",
+    "CredentialAccountPort",
     "ImpersonationToken",
     "PasswordChange",
+    "PasswordHasher",
+    "ProfileAccountPort",
     "ProfileMutation",
     "RoleAdministration",
+    "SessionPort",
     "SessionRevocation",
     "StatusAdministration",
     "change_password",

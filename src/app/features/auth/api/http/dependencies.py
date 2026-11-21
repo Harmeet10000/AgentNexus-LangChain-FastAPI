@@ -1,7 +1,7 @@
 import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import Annotated, NoReturn, assert_never
+from typing import Annotated, NamedTuple, NoReturn, assert_never
 
 from fastapi import Depends, Path, Request, WebSocket
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -609,6 +609,31 @@ async def get_current_verified_user(
         msg = "Email not verified"
         raise UnauthorizedException(msg)
     return account
+
+
+class ProfilePrincipal(NamedTuple):
+    """Identity and session correlation handed to HTTP consumer slices."""
+
+    user_id: str
+    session_id: str | None
+
+
+async def resolve_profile_principal(request: Request) -> ProfilePrincipal:
+    """Authenticate a request for a consumer slice through the existing chain.
+
+    Consumer HTTP adapters may import only ``auth.public``, which is
+    transport-neutral. The composition root stores this resolver on app state
+    so those adapters can reuse the exact dependency chain below without
+    importing auth's transport or security internals.
+    """
+    raw_token = extract_raw_token_from_connection(request)
+    token_repo = await get_optional_refresh_token_repository(request)
+    claims = await get_token_claims(raw_token, token_repo)
+    account = await get_current_user(
+        await get_current_user_result(claims, await get_account_store())
+    )
+    verified = await get_current_verified_user(await get_current_active_user(account))
+    return ProfilePrincipal(user_id=verified.id, session_id=claims.sid)
 
 
 # ── RBAC guards (live account state) ─────────────────────────────────────────

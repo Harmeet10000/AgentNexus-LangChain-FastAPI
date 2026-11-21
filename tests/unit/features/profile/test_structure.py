@@ -1,10 +1,12 @@
 """Structural and behavioral tests for the profile slice."""
 
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import pytest
 from returns.result import Failure, Success
 
 from app.features.profile.application.commands.update_profile import (
@@ -46,6 +48,56 @@ def test_domain_and_application_are_transport_and_adapter_free() -> None:
             source = path.read_text()
             assert "fastapi" not in source
             assert "features.profile.adapters" not in source
+
+
+def test_profile_imports_auth_only_through_the_public_seam() -> None:
+    """Catch static imports and dynamic import strings, not just AST imports."""
+    violations: list[str] = []
+    public_imports = 0
+    for path in _PROFILE_ROOT.rglob("*.py"):
+        source = path.read_text()
+        for match in re.finditer(r"app\.features\.auth(?:\.[A-Za-z_][A-Za-z0-9_]*)?", source):
+            target = match.group(0)
+            if target == "app.features.auth.public":
+                public_imports += 1
+            else:
+                violations.append(f"{path.relative_to(_PROFILE_ROOT)}: {target}")
+
+    assert public_imports > 0
+    assert violations == []
+
+
+def test_profile_router_keeps_its_wiring_with_the_local_principal_dependency(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import app.features.profile.adapters.inbound.http.router as router_module
+    from app.features.profile.adapters.inbound.http.dependencies import (
+        ProfilePrincipal,
+        get_profile_principal,
+    )
+    from app.features.profile.module import ProfileApplication
+
+    queries = SimpleNamespace(
+        get_profile=AsyncMock(return_value=Success(_profile())),
+        signed_avatar_url=AsyncMock(return_value=Success(None)),
+    )
+    monkeypatch.setattr(
+        router_module,
+        "build_profile_application",
+        AsyncMock(return_value=ProfileApplication(queries=queries, commands=None)),
+    )
+
+    app = FastAPI()
+    app.include_router(router_module.router)
+    app.dependency_overrides[get_profile_principal] = lambda: ProfilePrincipal("user-1", None)
+
+    response = TestClient(app).get("/profile/")
+
+    assert response.status_code == 200
+    assert response.json()["data"]["id"] == "507f1f77bcf86cd799439011"
 
 
 async def test_invalid_password_is_returned_as_profile_authentication_error() -> None:

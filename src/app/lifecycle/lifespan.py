@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import redis
@@ -239,6 +240,42 @@ async def _setup_crawl4ai_state(app: FastAPI, _settings: Any) -> None:
 async def _setup_object_storage_state(app: FastAPI, settings: Any) -> None:
     """Initialise object storage; access-verification failure degrades inside."""
     await _init_object_storage(app, settings)
+
+
+def _setup_profile_auth_state(app: FastAPI) -> None:
+    """Bind auth's concrete collaborators for profile's public-only seam.
+
+    Phase 4 limits profile to importing ``auth.public``. This composition root
+    is the only place that binds auth's persistence, security, and HTTP
+    transport adapters for that slice.
+    """
+    from app.features.auth.adapters.persistence.mongodb.user_store import (
+        BeanieAuthAccountStore,
+    )
+    from app.features.auth.adapters.security.passwords import (
+        hash_password,
+        verify_password,
+    )
+    from app.features.auth.api.http.dependencies import (
+        resolve_profile_principal,
+    )
+
+    class _ProfilePasswordHasher:
+        @staticmethod
+        def verify(hashed: str, plain: str) -> bool:
+            return verify_password(hashed, plain)
+
+        @staticmethod
+        def hash(password: str) -> str:
+            return hash_password(password)
+
+    redis_client = getattr(app.state, "redis", None)
+    app.state.profile_auth = SimpleNamespace(
+        account_store=BeanieAuthAccountStore(),
+        session_port=RefreshTokenRepository(redis_client) if redis_client is not None else None,
+        password_hasher=_ProfilePasswordHasher(),
+    )
+    app.state.profile_principal_resolver = resolve_profile_principal
 
 
 def _setup_text_generator_state(app: FastAPI, settings: Any) -> None:
@@ -686,6 +723,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:  # noqa: PLR0912, PLR09
         app.state.redis = redis_result
     else:
         app.state.redis = None
+
+    _setup_profile_auth_state(app)
 
     _setup_text_generator_state(app, settings)
 
