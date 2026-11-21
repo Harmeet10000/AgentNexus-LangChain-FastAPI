@@ -34,6 +34,7 @@ from app.features.crawler.domain.errors import (
     CrawlerResultNotReadyError,
 )
 from app.features.crawler.domain.models import CrawlJob, CrawlJobStatus
+from app.observability.logging import logger
 from app.shared.jobs import JobBus
 from app.shared.jobs.catalog import JOB_CATALOG
 from app.shared.jobs.names import CRAWLER_CRAWL
@@ -140,7 +141,12 @@ async def crawl_url(  # noqa: PLR0917
             )
             receipt = await job_bus.enqueue(typed_job)
             await job_store.attach_task_id(job.crawl_id, receipt.task_id)
-        except ServiceUnavailableException:
+        except ServiceUnavailableException as exc:
+            logger.bind(
+                operation="enqueue_crawler_job",
+                crawl_id=job.crawl_id,
+                exception_type=type(exc).__name__,
+            ).opt(exception=exc).warning("Crawler job enqueue failed")
             message = "Could not enqueue crawler job"
             await job_store.mark_failed(job.crawl_id, message)
             failure = Failure(CrawlerQueueUnavailableError(message=message))
