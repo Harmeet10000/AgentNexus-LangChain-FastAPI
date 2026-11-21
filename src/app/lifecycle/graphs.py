@@ -22,12 +22,15 @@ from app.connections.checkpointer import (
     setup_langgraph_checkpointer,
 )
 from app.features.agent_saul.graph.graph import build_saul_graph
+from app.features.documents.adapters.outbound.postgres.legal_corpus import (
+    PostgresLegalCorpusReader,
+)
+from app.features.documents.adapters.persistence.postgres.models import UnifiedChunk
 from app.features.documents.application.tools.bundle import build_tool_bundle
 from app.features.documents.application.tools.portfolio import (
     RelationshipEdgeVerdict,
     relationship_edges_available,
 )
-from app.features.documents.domain.chunk import UnifiedChunk
 from app.features.documents.module import build_evidence_service
 from app.observability.logging import logger
 from app.resilience.idempotency import (
@@ -180,7 +183,7 @@ async def provide_saul_graph(
         )
     tool_bundle = build_tool_bundle(
         graphiti_service=graphiti,
-        db_engine=db_engine,
+        legal_corpus=PostgresLegalCorpusReader(db_engine),
         idempotency=idempotency,
         evidence_service=evidence_service,
     )

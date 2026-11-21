@@ -17,7 +17,7 @@ Lifespan wiring (in src/app/lifecycle/graphs.py):
     )
     tool_registry = build_tool_bundle(
         graphiti_service=app.state.graphiti,
-        db_engine=app.state.db_engine,
+        legal_corpus=legal_corpus,
         idempotency=idempotency_guard,
     )
     app.state.tool_registry = tool_registry
@@ -41,6 +41,7 @@ from langchain_core.tools.base import BaseTool
 from pydantic import BaseModel, ConfigDict
 
 from app.features.documents.application.evidence.service import EvidenceService
+from app.features.documents.application.ports.legal_corpus import LegalCorpusReader
 from app.features.documents.application.tools.evidence import (
     make_get_ingestion_state_tool,
     make_read_evidence_tool,
@@ -60,8 +61,6 @@ from app.features.documents.application.tools.search_legal_precedents import (
 )
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncEngine
-
     from app.resilience.idempotency import IdempotencyGuard
     from app.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
 
@@ -115,7 +114,7 @@ class AgentToolBundle(BaseModel):
 
 def build_tool_bundle(
     graphiti_service: GraphitiService,
-    db_engine: AsyncEngine,
+    legal_corpus: LegalCorpusReader,
     idempotency: IdempotencyGuard,
     evidence_service: EvidenceService | None = None,
 ) -> AgentToolBundle:
@@ -132,11 +131,11 @@ def build_tool_bundle(
     return AgentToolBundle(
         search_legal_precedents=make_search_legal_precedents_tool(
             graphiti_service=graphiti_service,
-            db_engine=db_engine,
+            legal_corpus=legal_corpus,
             idempotency=idempotency,
         ),
         retrieve_statute_section=make_retrieve_statute_section_tool(
-            db_engine=db_engine,
+            legal_corpus=legal_corpus,
             idempotency=idempotency,
         ),
         query_knowledge_graph=make_query_knowledge_graph_tool(

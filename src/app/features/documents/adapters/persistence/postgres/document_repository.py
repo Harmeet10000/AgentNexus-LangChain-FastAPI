@@ -29,7 +29,12 @@ from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.features.auth.domain.tenancy import personal_tenant_id
-from app.features.documents.domain.chunk import CHUNK_EMBEDDING_DIM, UnifiedChunk
+from app.features.documents.adapters.persistence.postgres.mappers import to_document_entity
+from app.features.documents.adapters.persistence.postgres.models import (
+    CHUNK_EMBEDDING_DIM,
+    UnifiedChunk,
+    UnifiedDocument,
+)
 from app.features.documents.domain.constants import (
     CANONICAL_PIPELINE_VERSION,
     DISKANN_QUERY_RESCORE,
@@ -37,12 +42,12 @@ from app.features.documents.domain.constants import (
     PHRASE_OVERFETCH_MULTIPLE,
     TRIGRAM_SIMILARITY_THRESHOLD,
 )
-from app.features.documents.domain.document import (
+from app.features.documents.domain.entities.document import (
     DOCUMENT_STATUS_VALUES,
     EXTRACTION_FAILURE_UNRECORDED,
     FAILURE_REASON_METADATA_KEYS,
     TERMINAL_DOCUMENT_STATUSES,
-    UnifiedDocument,
+    DocumentEntity,
 )
 from app.features.documents.domain.errors import (
     DocumentChunkConflictError,
@@ -341,7 +346,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
         user_id: str,
         tenant_id: str | None = None,
         content_hash: str,
-    ) -> DocumentResult[UnifiedDocument | None]:
+    ) -> DocumentResult[DocumentEntity | None]:
         tenant_id = _resolve_tenant_id(tenant_id, user_id)
         try:
             statement: Select[tuple[UnifiedDocument]] = select(UnifiedDocument).where(
@@ -358,7 +363,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                         source="document_repository",
                     )
                 )
-            return Success(doc)
+            return Success(to_document_entity(doc))
         except SQLAlchemyError as exc:
             add_database_error_note(exc, table="documents")
             await self.session.rollback()
@@ -377,7 +382,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
         user_id: str,
         document_id: str,
         tenant_id: str | None = None,
-    ) -> DocumentResult[UnifiedDocument | None]:
+    ) -> DocumentResult[DocumentEntity | None]:
         tenant_id = _resolve_tenant_id(tenant_id, user_id)
         try:
             statement: Select[tuple[UnifiedDocument]] = select(UnifiedDocument).where(
@@ -394,7 +399,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                         source="document_repository",
                     )
                 )
-            return Success(inner_value=doc)
+            return Success(inner_value=to_document_entity(doc))
         except SQLAlchemyError as exc:
             add_database_error_note(exc, table="documents")
             await self.session.rollback()
@@ -426,7 +431,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
         contract_type: str | None,
         parties: list[object],
         metadata_: dict[str, object],
-    ) -> DocumentResult[UnifiedDocument]:
+    ) -> DocumentResult[DocumentEntity]:
         tenant_id = _resolve_tenant_id(tenant_id, user_id)
         status_error = _invalid_status_error(status, operation="create_document")
         if status_error is not None:
@@ -448,7 +453,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
             )
             self.session.add(instance=document)
             await self.session.flush()
-            return Success(inner_value=document)
+            return Success(inner_value=to_document_entity(document))
         except IntegrityError as exc:
             add_database_error_note(exc, table="documents")
             await self.session.rollback()

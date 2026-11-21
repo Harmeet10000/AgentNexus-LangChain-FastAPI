@@ -24,22 +24,15 @@ from typing import TYPE_CHECKING, Annotated, Any
 from langchain.tools import ToolRuntime
 from langchain_core.tools import InjectedToolArg, tool
 from langchain_core.tools.base import BaseTool
-from sqlalchemy import String, cast, func, select, text
-from sqlalchemy.exc import SQLAlchemyError
 
-from app.features.documents.domain.chunk import UnifiedChunk
-from app.features.documents.domain.constants import (
-    HYBRID_CANDIDATE_LIMIT,
-    RRF_K,
-    TRIGRAM_SIMILARITY_THRESHOLD,
+from app.features.documents.application.ports.legal_corpus import (
+    LegalCorpusReader,
+    LegalCorpusUnavailableError,
 )
 from app.observability.degradation import GRAPHITI_UNAVAILABLE, record_degradation
 from app.observability.logging import logger
 from app.resilience.idempotency import IdempotencyGuard, ToolResult
-from app.retrieval.fusion import RankedResultRow, reciprocal_rank_fusion
 from app.retrieval.graphiti.schemas import GraphitiAvailability, GraphitiSearchOutcome
-from app.shared.db.postgres.diagnostics import add_database_error_note
-from app.utils.sql_binds import uuid_any
 
 from .authorization import trusted_tool_context
 from .deadlines import GRAPHTI_DEADLINE_MISSED, with_graphiti_deadline
@@ -48,15 +41,12 @@ _MIN_SOURCE_THRESHOLD: int = 2
 _STATUTE_SEARCH_LIMIT: int = 5
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncEngine
-    from sqlalchemy.sql.selectable import Select
-
     from app.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
 
 
 def make_search_legal_precedents_tool(
     graphiti_service: GraphitiService,
-    db_engine: AsyncEngine,
+    legal_corpus: LegalCorpusReader,
     idempotency: IdempotencyGuard,
 ) -> BaseTool:
     """Factory: returns @tool with injected infra via closure.
@@ -156,16 +146,28 @@ def make_search_legal_precedents_tool(
             record_degradation(GRAPHITI_UNAVAILABLE, surface="search_legal_precedents")
             unavailable_layers.append("graphiti")
         try:
-            statute_results = await _search_statutes_postgres(
-                db_engine=db_engine,
+            statute_matches = await legal_corpus.search_statutes(
                 query=query,
                 jurisdiction=jurisdiction,
                 limit=_STATUTE_SEARCH_LIMIT,
                 tenant_id=authz.tenant_id,
                 allowed_doc_ids=authz.allowed_doc_ids,
             )
-        except SQLAlchemyError as exc:
-            add_database_error_note(exc, table="statute_sections", operation="search_statutes")
+            statute_results = [
+                {
+                    "id": match.id,
+                    "title": match.title,
+                    "section_ref": match.section_ref,
+                    "excerpt": match.excerpt,
+                    "jurisdiction": match.jurisdiction,
+                    "act_name": match.act_name,
+                    "year": match.year,
+                    "rank": match.rank,
+                    "source": match.source,
+                }
+                for match in statute_matches
+            ]
+        except LegalCorpusUnavailableError:
             log.exception("statute_postgres_search_failed")
             unavailable_layers.append("statutes")
             statute_results = []
@@ -233,158 +235,3 @@ def make_search_legal_precedents_tool(
         return result.model_dump()
 
     return search_legal_precedents
-
-
-async def _search_statutes_postgres(
-    db_engine: AsyncEngine,
-    query: str,
-    jurisdiction: str,  # noqa: ARG001 — kept in the tool's contract; the statute corpus is jurisdiction-agnostic until change 2 annotates it
-    limit: int,
-    *,
-    tenant_id: str,
-    allowed_doc_ids: tuple[str, ...],
-) -> list[dict[str, Any]]:
-    """Full-text statute search over the unified chunk corpus.
-
-    Harvested from the shared retrieval path, not a second ranking
-    implementation (D-11):
-
-    - BM25 branch reuses ``DocumentRepository.bm25_search``'s ranking
-      expression verbatim — ``search_text <@> to_bm25query(:query,
-      'chunks_bm25_idx')`` — including its ``< 0`` match predicate. The index
-      name stays a literal at this use site per the constants-module contract
-      (Decision 10: identifiers are asserted by the schema gate, never
-      interpolated).
-    - Trigram branch reuses ``DocumentRepository.trigram_search``'s
-      ``similarity`` expression and threshold.
-    - The two ranked lists fuse through the shared
-      ``reciprocal_rank_fusion`` (``k=RRF_K``), the same function
-      ``DocumentService`` fuses its branches with.
-
-    Both branches scope to statute chunks and the server-issued document
-    allowlist. An empty allowlist fails closed.
-    ``SQLAlchemyError`` propagates to the caller, which maps it onto
-    ``ToolResult.unavailable_result`` / ``basis_unknown`` — this helper never
-    swallows reachability into an empty list.
-    """
-    if not allowed_doc_ids:
-        return []
-
-    # Documented text() fallback (see app/utils/sql_binds.py): both ranked
-    # branches lean on Postgres extension operators — pg_textsearch `<@>` with
-    # a literal index name and pg_trgm `%`/`similarity()` — with no readable
-    # expression form. The fused detail fetch below IS converted.
-    bm25_sql = text(
-        """
-        SELECT
-            c.id::text AS chunk_id,
-            ROW_NUMBER() OVER (
-                ORDER BY c.search_text <@> to_bm25query(:query, 'chunks_bm25_idx')
-            ) AS rank
-        FROM chunks AS c
-        WHERE
-            c.instrument_name IS NOT NULL
-            AND c.tenant_id = :tenant_id
-            AND c.document_id = ANY(CAST(:allowed_doc_ids AS uuid[]))
-            AND (c.search_text <@> to_bm25query(:query, 'chunks_bm25_idx')) < 0
-        ORDER BY c.search_text <@> to_bm25query(:query, 'chunks_bm25_idx')
-        LIMIT :candidate_limit
-        """
-    )
-    trigram_sql = text(
-        """
-        SELECT
-            c.id::text AS chunk_id,
-            ROW_NUMBER() OVER (ORDER BY similarity(c.search_text, :query) DESC) AS rank
-        FROM chunks AS c
-        WHERE
-            c.instrument_name IS NOT NULL
-            AND c.tenant_id = :tenant_id
-            AND c.document_id = ANY(CAST(:allowed_doc_ids AS uuid[]))
-            AND c.search_text % :query
-            AND similarity(c.search_text, :query) >= :similarity_threshold
-        ORDER BY similarity(c.search_text, :query) DESC
-        LIMIT :candidate_limit
-        """
-    )
-    # Expression form of the fused detail fetch — allowlist-scoped point
-    # lookup by chunk id, mirroring DocumentRepository.fetch_chunks_by_ids.
-    # Built after fusion because the chunk-id list comes from the fused ranks.
-
-    def build_detail_query(chunk_ids: list[str]) -> Select[tuple[Any, ...]]:
-        return select(
-            cast(UnifiedChunk.id, String),
-            UnifiedChunk.instrument_name,
-            UnifiedChunk.section_ref,
-            func.left(UnifiedChunk.content, 500),
-            cast(UnifiedChunk.document_id, String),
-            UnifiedChunk.instrument_name,
-            UnifiedChunk.instrument_year,
-        ).where(
-            UnifiedChunk.id == uuid_any("chunk_ids", chunk_ids),
-            UnifiedChunk.tenant_id == tenant_id,
-            UnifiedChunk.document_id == uuid_any("allowed_doc_ids", allowed_doc_ids or ()),
-        )
-
-    async with db_engine.connect() as conn:
-        bm25_rows = (
-            await conn.execute(
-                bm25_sql,
-                {
-                    "query": query,
-                    "candidate_limit": HYBRID_CANDIDATE_LIMIT,
-                    "tenant_id": tenant_id,
-                    "allowed_doc_ids": list(allowed_doc_ids),
-                },
-            )
-        ).fetchall()
-        trigram_rows = (
-            await conn.execute(
-                trigram_sql,
-                {
-                    "query": query,
-                    "candidate_limit": HYBRID_CANDIDATE_LIMIT,
-                    "similarity_threshold": TRIGRAM_SIMILARITY_THRESHOLD,
-                    "tenant_id": tenant_id,
-                    "allowed_doc_ids": list(allowed_doc_ids),
-                },
-            )
-        ).fetchall()
-
-        fused = reciprocal_rank_fusion(
-            [
-                RankedResultRow(chunk_id=str(row[0]), score=0.0, rank=int(row[1]))
-                for row in bm25_rows
-            ],
-            [
-                RankedResultRow(chunk_id=str(row[0]), score=0.0, rank=int(row[1]))
-                for row in trigram_rows
-            ],
-            k=RRF_K,
-            limit=limit,
-        )
-        if not fused:
-            return []
-
-        score_by_id = {item.chunk_id: item.score for item in fused}
-        details = (
-            await conn.execute(
-                build_detail_query([item.chunk_id for item in fused]),
-            )
-        ).fetchall()
-        by_id = {str(row[0]): row for row in details}
-        return [
-            {
-                "id": str(by_id[item.chunk_id][0]),
-                "title": by_id[item.chunk_id][1],
-                "section_ref": by_id[item.chunk_id][2],
-                "excerpt": by_id[item.chunk_id][3],
-                "jurisdiction": None,
-                "act_name": by_id[item.chunk_id][5],
-                "year": by_id[item.chunk_id][6],
-                "rank": float(score_by_id[item.chunk_id]),
-                "source": "unified_corpus",
-            }
-            for item in fused
-            if item.chunk_id in by_id
-        ]

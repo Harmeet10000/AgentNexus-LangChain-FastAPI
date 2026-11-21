@@ -16,28 +16,24 @@ same output.  Cached in Redis for the session TTL, Postgres for 30 days.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import Annotated, Any
 
 from langchain.tools import ToolRuntime
 from langchain_core.tools import InjectedToolArg, tool
 from langchain_core.tools.base import BaseTool
-from sqlalchemy import String, cast, select
-from sqlalchemy.exc import SQLAlchemyError
 
-from app.features.documents.domain.chunk import UnifiedChunk
+from app.features.documents.application.ports.legal_corpus import (
+    LegalCorpusReader,
+    LegalCorpusUnavailableError,
+)
 from app.observability.logging import logger
 from app.resilience.idempotency import IdempotencyGuard, ToolResult
-from app.shared.db.postgres.diagnostics import add_database_error_note
-from app.utils.sql_binds import uuid_any
 
 from .authorization import trusted_tool_context
 
-if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncEngine
-
 
 def make_retrieve_statute_section_tool(
-    db_engine: AsyncEngine,
+    legal_corpus: LegalCorpusReader,
     idempotency: IdempotencyGuard,
 ) -> BaseTool:
 
@@ -96,23 +92,19 @@ def make_retrieve_statute_section_tool(
             return cached.model_dump()
 
         try:
-            row = await _fetch_statute_section(
-                db_engine=db_engine,
+            row = await legal_corpus.get_statute_section(
                 act_name=act_name,
                 section_ref=section_ref,
                 jurisdiction=jurisdiction,
                 tenant_id=authz.tenant_id,
                 allowed_doc_ids=authz.allowed_doc_ids,
-                user_id=user_id if authz.legacy_compat else None,
+                legacy_user_id=user_id if authz.legacy_compat else None,
             )
-        except SQLAlchemyError as exc:
-            add_database_error_note(
-                exc, table="statute_sections", operation="fetch_statute_section"
-            )
+        except LegalCorpusUnavailableError as exc:
             # Honesty (group 6): an unreachable corpus is NOT a missing section.
             log.exception("statute_fetch_failed")
             unavailable = ToolResult.unavailable_result(
-                reason=f"statute corpus unreachable ({type(exc).__name__})",
+                reason=f"statute corpus unreachable ({exc.backend_error_type})",
                 act_name=act_name,
                 section_ref=section_ref,
             )
@@ -127,13 +119,13 @@ def make_retrieve_statute_section_tool(
         else:
             result = ToolResult.ok(
                 data={
-                    "id": row["id"],
-                    "act_name": row["act_name"],
-                    "section_ref": row["section_ref"],
-                    "title": row["title"],
-                    "body": row["body"],
-                    "jurisdiction": row["jurisdiction"],
-                    "year": row["year"],
+                    "id": row.id,
+                    "act_name": row.act_name,
+                    "section_ref": row.section_ref,
+                    "title": row.title,
+                    "body": row.body,
+                    "jurisdiction": row.jurisdiction,
+                    "year": row.year,
                     "source": "postgres_statutes",
                 },
                 tool="retrieve_statute_section",
@@ -151,66 +143,3 @@ def make_retrieve_statute_section_tool(
         return result.model_dump()
 
     return retrieve_statute_section
-
-
-async def _fetch_statute_section(
-    db_engine: AsyncEngine,
-    act_name: str,
-    section_ref: str,
-    jurisdiction: str,  # noqa: ARG001 — kept in the tool's contract; corpus is jurisdiction-agnostic today
-    *,
-    tenant_id: str | None = None,
-    allowed_doc_ids: tuple[str, ...] | None = None,
-    user_id: str | None = None,
-) -> dict[str, Any] | None:
-    # Task 11.1: the point lookup targets the unified chunk corpus — the only
-    # relations the migration history creates — via the statute identity
-    # attributes (instrument_name / section_ref / instrument_year) carried on
-    # chunks per revision f2a9c47b81de. The newest applicable year wins
-    # (NULLS LAST). Exact equality is intentional: the predecessor used
-    # ILIKE '%...%' prefix matching which could match the wrong statute
-    # and could not be index-served. Corpus ingestion normalizes
-    # instrument_name/section_ref (strip), and the LLM prompt constrains the
-    # tool to canonical identifiers; case/prefix variants are thus a caller
-    # contract, not a query concern. A functional LOWER index can be added
-    # if case-variant traffic is observed.
-    legacy_scope = tenant_id is not None and not allowed_doc_ids and user_id is not None
-    if not legacy_scope and not allowed_doc_ids:
-        return None
-    # Expression form of the statute point lookup: the unified chunk corpus via
-    # its statute identity attributes, newest applicable year first
-    # (DESC NULLS LAST), exact-equality on instrument_name/section_ref.
-    columns = (
-        cast(UnifiedChunk.id, String),
-        UnifiedChunk.instrument_name,
-        UnifiedChunk.section_ref,
-        UnifiedChunk.content,
-        cast(UnifiedChunk.document_id, String),
-        UnifiedChunk.instrument_year,
-    )
-    base = select(*columns).where(
-        UnifiedChunk.instrument_name == act_name.strip(),
-        UnifiedChunk.section_ref == section_ref.strip(),
-    )
-    if legacy_scope:
-        query = base.where(UnifiedChunk.user_id == user_id)
-    else:
-        query = base.where(
-            UnifiedChunk.tenant_id == tenant_id,
-            UnifiedChunk.document_id == uuid_any("allowed_doc_ids", allowed_doc_ids or ()),
-        )
-    query = query.order_by(UnifiedChunk.instrument_year.desc().nulls_last()).limit(1)
-    async with db_engine.connect() as conn:
-        row = (await conn.execute(query)).fetchone()
-        if row is None:
-            return None
-        return {
-            "id": row[0],
-            "act_name": row[1],
-            "section_ref": row[2],
-            "title": f"{row[1]} {row[2]}",
-            "body": row[3],
-            "source_document_id": row[4],
-            "jurisdiction": None,
-            "year": row[5],
-        }

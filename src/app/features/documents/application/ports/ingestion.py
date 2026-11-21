@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Any
 
-    from app.features.documents.domain.document import UnifiedDocument
+    from app.features.documents.domain.entities.document import DocumentEntity
     from app.features.documents.domain.errors import DocumentResult
 
 
@@ -35,7 +35,7 @@ class DocumentUploadRepository(DocumentTransactionalRepository, Protocol):
         user_id: str,
         tenant_id: str | None = None,
         content_hash: str,
-    ) -> DocumentResult[UnifiedDocument | None]: ...
+    ) -> DocumentResult[DocumentEntity | None]: ...
 
     async def create_document(
         self,
@@ -52,7 +52,7 @@ class DocumentUploadRepository(DocumentTransactionalRepository, Protocol):
         contract_type: str | None,
         parties: list[object],
         metadata_: dict[str, object],
-    ) -> DocumentResult[UnifiedDocument]: ...
+    ) -> DocumentResult[DocumentEntity]: ...
 
     async def fetch_status(
         self,
