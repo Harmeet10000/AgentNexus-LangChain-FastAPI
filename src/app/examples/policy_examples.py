@@ -26,7 +26,7 @@ from app.extraction.docling.docling_enhanced import (
     ExtractionStage,
 )
 from app.extraction.docling.models import DoclingEnhancementConfig
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.application.retrieval.filters import (
     build_search_filter_params,
 )
 from app.features.documents.application.queries.documents import (

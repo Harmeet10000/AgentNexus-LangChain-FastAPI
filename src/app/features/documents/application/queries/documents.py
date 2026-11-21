@@ -14,10 +14,6 @@ from returns.result import Failure, Success
 from app.ai.embeddings import EmbeddingTaskType, embed_text
 from app.ai.generation import TextGenerationRequest
 from app.features.auth.domain.tenancy import personal_tenant_id
-from app.features.documents.adapters.persistence.postgres.document_repository import (
-    DocumentRepository,
-    build_search_filter_params,
-)
 from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,
@@ -39,11 +35,16 @@ from app.features.documents.application.evidence.dto import (
     EvidencePolicy,
     QualityWarningDTO,
 )
+from app.features.documents.application.ports.retrieval import (
+    DocumentQueryRepository,
+    DocumentRetrievalRepository,
+)
 from app.features.documents.application.retrieval import row_hydration
 from app.features.documents.application.retrieval.context_assembly import (
     SearchChunkRecord,
     assemble_rag_context,
 )
+from app.features.documents.application.retrieval.filters import build_search_filter_params
 from app.features.documents.application.retrieval.graph import (
     RetrievalEngine,
     RetrievalGraphContext,
@@ -133,7 +134,7 @@ class _LegalPreparation(NamedTuple):
 
 
 async def _run_bm25_branch(
-    repo: DocumentRepository, args: _BranchInput
+    repo: DocumentRetrievalRepository, args: _BranchInput
 ) -> DocumentResult[list[dict[str, Any]]]:
     """Keyword branch coroutine."""
     return await repo.bm25_search(
@@ -148,7 +149,7 @@ async def _run_bm25_branch(
 
 
 async def _run_vector_branch(
-    repo: DocumentRepository, args: _BranchInput
+    repo: DocumentRetrievalRepository, args: _BranchInput
 ) -> DocumentResult[list[dict[str, Any]]]:
     """Dense-vector branch coroutine."""
     return await repo.vector_search(
@@ -161,7 +162,7 @@ async def _run_vector_branch(
 
 
 async def _run_graphiti_branch(
-    repo: DocumentRepository, args: _BranchInput
+    repo: DocumentRetrievalRepository, args: _BranchInput
 ) -> DocumentResult[list[dict[str, Any]]]:
     """Relationship-graph branch coroutine (optional fourth leg).
 
@@ -203,7 +204,8 @@ class RetrievalBranchPolicy(NamedTuple):
 
     name: str
     run: Callable[
-        [DocumentRepository, _BranchInput], Awaitable[DocumentResult[list[dict[str, Any]]]]
+        [DocumentRetrievalRepository, _BranchInput],
+        Awaitable[DocumentResult[list[dict[str, Any]]]],
     ]
 
 
@@ -243,7 +245,7 @@ def graphiti_branch_with_deadline(timeout_seconds: float) -> RetrievalBranchPoli
     """
 
     async def _run(
-        repo: DocumentRepository, args: _BranchInput
+        repo: DocumentRetrievalRepository, args: _BranchInput
     ) -> DocumentResult[list[dict[str, Any]]]:
         try:
             async with asyncio.timeout(timeout_seconds):
@@ -266,7 +268,7 @@ _SEARCH_BRANCHES = tuple(branch.name for branch in RETRIEVAL_BRANCHES)
 
 async def _run_branches(
     *,
-    repo: DocumentRepository,
+    repo: DocumentRetrievalRepository,
     branch_input: _BranchInput,
     branches: Sequence[RetrievalBranchPolicy] = RETRIEVAL_BRANCHES,
     branch_diagnostics: dict[str, Any] | None = None,
@@ -310,7 +312,7 @@ async def _run_branches(
 
 async def retrieve_fused(
     *,
-    repo: DocumentRepository,
+    repo: DocumentRetrievalRepository,
     user_id: str,
     query_text: str,
     query_embedding: list[float],
@@ -464,7 +466,7 @@ class DocumentQueryService:
 
     def __init__(
         self,
-        repo: DocumentRepository,
+        repo: DocumentQueryRepository,
         llm_factory: Callable[[], BaseChatModel],
         redis: Redis | None,
         graphiti: Graphiti | None,
@@ -473,7 +475,7 @@ class DocumentQueryService:
         audit_recorder: DocumentAccessAuditRecorder | None = None,
         retrieval_engine: RetrievalEngine | None = None,
     ):
-        self.repo: DocumentRepository = repo
+        self.repo: DocumentQueryRepository = repo
         # The model client is constructed on first use, not at dependency
         # resolution: building it eagerly lets an environment failure (missing
         # provider package, bad key) answer an unauthenticated request with a
@@ -1092,7 +1094,7 @@ def _build_search_items(
 
 
 async def _resolve_scope_versions(
-    repo: DocumentRepository,
+    repo: DocumentQueryRepository,
     *,
     tenant_id: str,
     allowed_doc_ids: Sequence[str],
@@ -1124,7 +1126,7 @@ async def _resolve_scope_versions(
 
 
 async def _resolve_scope_contracts(
-    repo: DocumentRepository,
+    repo: DocumentQueryRepository,
     *,
     tenant_id: str,
     allowed_doc_ids: Sequence[str],

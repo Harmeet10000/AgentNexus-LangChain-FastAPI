@@ -61,6 +61,8 @@ from app.config import get_settings  # noqa: E402
 from app.connections.postgres import get_database_url  # noqa: E402
 from app.features.documents.adapters.persistence.postgres.document_repository import (  # noqa: E402
     DocumentRepository,
+)
+from app.features.documents.application.retrieval.filters import (  # noqa: E402
     build_search_filter_params,
 )
 from app.features.documents.retrieval.graph.state import RetrievedChunk  # noqa: E402

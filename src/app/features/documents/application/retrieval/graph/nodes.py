@@ -776,7 +776,7 @@ async def _retrieve_fused_state(  # noqa: PLR0914 — scope, fusion, and outage 
     # module load, so top-level imports would close a cycle. The fused
     # retrieval helper lives with the other retrieval-region policy in the
     # service module, and this node reaches the same shared path as `ask`.
-    from app.features.documents.adapters.persistence.postgres.document_repository import (  # noqa: PLC0415
+    from app.features.documents.application.retrieval.filters import (  # noqa: PLC0415
         build_search_filter_params,
     )
     from app.features.documents.application.queries.documents import (  # noqa: PLC0415

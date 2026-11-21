@@ -23,17 +23,16 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from returns.result import Failure
 
 from app.ai.embeddings import EmbeddingTaskType, embed_text
 from app.config import get_settings
-from app.features.documents.adapters.persistence.postgres.document_repository import (
-    build_search_filter_params,
-)
 from app.features.documents.application.evidence.dto import EvidenceCoverage
+from app.features.documents.application.ports.retrieval import DocumentRetrievalRepository
 from app.features.documents.application.retrieval import row_hydration
+from app.features.documents.application.retrieval.filters import build_search_filter_params
 from app.features.documents.application.retrieval.graph.state import StageWarning
 from app.features.documents.domain.constants import RRF_WEIGHT_GRAPHITI
 from app.observability.degradation import (
@@ -89,7 +88,7 @@ class RetrievalRequestContext:
     scope_bound: bool = True
     document_versions: Sequence[tuple[str, int, str | None]] = ()
     document_contracts: Sequence[tuple[str, int, tuple[int | None, ...], bool]] = ()
-    repo: Any = None
+    repo: DocumentRetrievalRepository | None = None
     redis: Any | None = None
     graphiti: Any | None = None
     reranker: Reranker | None = None
@@ -351,7 +350,7 @@ async def _fused_search(
     try:
         async with asyncio.timeout(fused_deadline):
             fused_result = await retrieve_fused(
-                repo=ctx.repo,
+                repo=cast("DocumentRetrievalRepository", ctx.repo),
                 user_id=ctx.principal_id,
                 tenant_id=ctx.tenant_id,
                 query_text=query,
