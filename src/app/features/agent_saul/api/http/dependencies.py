@@ -24,10 +24,8 @@ from redis.asyncio import Redis
 from returns.result import Failure
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.features.agent_saul.adapters.document_source import (
-    DocumentContentSource,
-    PostgresDocumentContentSource,
-)
+from app.features.agent_saul.adapters.document_source import PostgresDocumentContentSource
+from app.features.agent_saul.application.ports.document_source import DocumentContentSource
 from app.features.agent_saul.application.runtime import (
     WS_SESSION_REJECTED_REASON,
     AgentSaulDeps,
@@ -136,6 +134,13 @@ async def get_document_content_source(
     return PostgresDocumentContentSource(session_factory)
 
 
+async def get_document_content_source_ws(
+    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_db_session_local_ws)],
+) -> DocumentContentSource:
+    """WS-scoped twin of :func:`get_document_content_source`."""
+    return PostgresDocumentContentSource(session_factory)
+
+
 async def get_agent_saul_ws_security_context(
     websocket: WebSocket,
     claims: WebSocketClaims,
@@ -186,3 +191,6 @@ AgentSaulWebSocketSecurityContextAnnotated = Annotated[
 ]
 TranscriptExporterDep = Annotated[TranscriptExporter, Depends(get_transcript_exporter)]
 DocumentContentSourceDep = Annotated[DocumentContentSource, Depends(get_document_content_source)]
+DocumentContentSourceWsDep = Annotated[
+    DocumentContentSource, Depends(get_document_content_source_ws)
+]

@@ -8,29 +8,35 @@ keeps one URL prefix and tag set.
 """
 
 from contextlib import suppress
-from typing import Annotated
+from fastapi import WebSocket, WebSocketDisconnect
 
-from fastapi import Depends, WebSocket, WebSocketDisconnect
-
+from app.features.agent_saul.api.http.dependencies import (
+    AgentSaulDepsWsAnnotated,
+    AgentSaulWebSocketSecurityContextAnnotated,
+    DocumentContentSourceWsDep,
+)
+from app.features.agent_saul.api.http.router import router
 from app.features.agent_saul.api.dto import (
     WSErrorFrame,
     WSResumeMessage,
     WSStartMessage,
+    to_resume_command,
+    to_start_command,
     ws_inbound_adapter,
 )
-from app.features.agent_saul.api.http.dependencies import (
-    AgentSaulDepsWsAnnotated,
-    AgentSaulWebSocketSecurityContextAnnotated,
-)
-from app.features.agent_saul.api.http.router import router
+from app.features.agent_saul.api.websocket.session_transport import WebSocketSessionTransport
+from app.features.agent_saul.adapters.live_authorization import AuthLiveAuthorizationReader
+from app.features.agent_saul.application.dto import ResumeCommand, StartSessionCommand
 from app.features.agent_saul.application.runtime import SaulThreadContext
 from app.features.agent_saul.application.service import AgentSaulService
-from app.features.auth.adapters.persistence.mongodb.user_store import AuthAccountStore
-from app.features.auth.adapters.security.websocket import WebSocketSecurityViolation
+from app.features.auth.adapters.security.websocket import (
+    WebSocketIdleTimeout,
+    WebSocketSecurityViolation,
+)
+from app.features.agent_saul.application.ports.session_transport import SessionTransportSecurityViolation
 from app.features.auth.api.http.dependencies import (
     TenantMembershipServiceDep,
     WebSocketAuthorizationContext,
-    get_account_store,
 )
 from app.features.documents.api.http.dependencies import DocumentAuthorizationWsDep
 from app.observability.logging import logger
@@ -45,7 +51,7 @@ async def saul_ws_endpoint(  # noqa: PLR0917
     security_context: AgentSaulWebSocketSecurityContextAnnotated,
     authorization: WebSocketAuthorizationContext,
     document_authorization: DocumentAuthorizationWsDep,
-    account_store: Annotated[AuthAccountStore, Depends(get_account_store)],
+    document_source: DocumentContentSourceWsDep,
     tenant_membership_service: TenantMembershipServiceDep,
 ) -> None:
     """
@@ -91,10 +97,11 @@ async def saul_ws_endpoint(  # noqa: PLR0917
         # First frame protocol: a ``start`` starts a turn (new or existing
         # thread); a ``resume`` is the reconnect-resume claim (§6) for a
         # thread paused in a HITL interrupt. Anything else is refused.
-        start_msg: WSStartMessage | None = None
-        first_resume: WSResumeMessage | None = None
+        start_command: StartSessionCommand | None = None
+        first_resume: ResumeCommand | None = None
         if isinstance(first_msg, WSStartMessage):
-            if first_msg.thread_id and first_msg.thread_id != thread_id:
+            start_command = to_start_command(first_msg)
+            if start_command.thread_id and start_command.thread_id != thread_id:
                 await security_service.send_json(
                     websocket,
                     WSErrorFrame(
@@ -107,9 +114,9 @@ async def saul_ws_endpoint(  # noqa: PLR0917
                 )
                 await websocket.close(code=4001)
                 return
-            start_msg = first_msg
         elif isinstance(first_msg, WSResumeMessage):
-            if first_msg.thread_id != thread_id:
+            first_resume = to_resume_command(first_msg)
+            if first_resume.thread_id != thread_id:
                 await security_service.send_json(
                     websocket,
                     WSErrorFrame(
@@ -122,7 +129,6 @@ async def saul_ws_endpoint(  # noqa: PLR0917
                 )
                 await websocket.close(code=4001)
                 return
-            first_resume = first_msg
         else:
             await security_service.send_json(
                 websocket,
@@ -139,22 +145,21 @@ async def saul_ws_endpoint(  # noqa: PLR0917
 
         log.info(
             "saul_ws_session_started",
-            doc_id=start_msg.doc_id if start_msg is not None else None,
+            doc_id=start_command.doc_id if start_command is not None else None,
             reconnect_resume=first_resume is not None,
         )
+        transport = WebSocketSessionTransport(websocket, security_service, security_context)
         service = AgentSaulService(
             graph=deps.graph,
             redis=deps.redis,
             context=context,
-            ws_security=security_service,
-            ws_context=security_context,
+            transport=transport,
             session_factory=deps.session_factory,
-            account_store=account_store,
-            tenant_membership_service=tenant_membership_service,
+            document_source=document_source,
+            live_authorization_reader=AuthLiveAuthorizationReader(tenant_membership_service),
         )
         await service.run_session(
-            ws=websocket,
-            start_msg=start_msg,
+            start=start_command,
             first_resume=first_resume,
             thread_id=thread_id,
             user_id=security_context.user_id,
@@ -162,9 +167,12 @@ async def saul_ws_endpoint(  # noqa: PLR0917
 
     try:
         await _handle_ws_session()
-    except WebSocketSecurityViolation as exc:
+    except (WebSocketSecurityViolation, SessionTransportSecurityViolation) as exc:
         security_service = websocket.app.state.websocket_security
-        await security_service.close_with_violation(websocket, exc)
+        violation = exc.__cause__ if isinstance(exc, SessionTransportSecurityViolation) else exc
+        if isinstance(violation, WebSocketSecurityViolation):
+            await security_service.close_with_violation(websocket, violation)
+
 
     except WebSocketDisconnect as exc:
         log.info("saul_ws_disconnected", code=exc.code)

@@ -2,19 +2,19 @@
 AgentSaulService: the session orchestration layer.
 
 Responsibilities:
-  - Build initial LegalAgentState from WSStartMessage
-  - Drive the astream_events v2 loop → WebSocket frames
+  - Build initial LegalAgentState from StartSessionCommand
+  - Drive the astream_events v2 loop → session events
   - Detect LangGraph interrupt() pauses via aget_state()
-  - Emit WSHITLInterruptFrame, await WSResumeMessage, issue Command(resume=...)
+  - Emit HITLInterruptEvent, await ResumeCommand, issue Command(resume=...)
   - Loop until graph completes (state.next == ()) or error
 
 The HITL loop pattern:
 
     while True:
-        stream graph events → ws frames
+        stream graph events → session events
         check state snapshot for pending interrupts
-        if interrupt → send HITLFrame → await resume → Command(resume=...)
-        if no next nodes → send DoneFrame → break
+        if interrupt → send HITL event → await resume → Command(resume=...)
+        if no next nodes → send Done event → break
 
 This service is instantiated ONCE per WebSocket session.  It holds no
 class-level mutable state across sessions — thread-safe.
@@ -29,7 +29,6 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, assert_never, cast
 from uuid import uuid4
 
-from fastapi import WebSocket
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
@@ -39,26 +38,31 @@ from redis.exceptions import RedisError
 from returns.result import Failure, Success
 
 from app.config import get_settings
-from app.features.agent_saul.adapters.document_source import (
+from app.features.agent_saul.application.dto import (
+    CreateSessionResult,
+    DoneEvent,
+    ErrorEvent,
+    HITLInterruptEvent,
+    NodeEndEvent,
+    NodeStartEvent,
+    PingCommand,
+    PongEvent,
+    ResumeCommand,
+    StartSessionCommand,
+    StateUpdateEvent,
+    TokenEvent,
+)
+from app.features.agent_saul.application.ports.document_source import (
     DOCUMENT_SOURCE_CONFIG_KEY,
     DocumentReadiness,
     DocumentTextFailureCode,
     document_content_source_from_config,
-    postgres_document_content_source,
 )
-from app.features.agent_saul.api.dto import (
-    CreateSessionResponse,
-    WSDoneFrame,
-    WSErrorFrame,
-    WSHITLInterruptFrame,
-    WSNodeEndFrame,
-    WSNodeStartFrame,
-    WSPingMessage,
-    WSPongFrame,
-    WSResumeMessage,
-    WSStateUpdateFrame,
-    WSTokenFrame,
-    ws_inbound_adapter,
+from app.features.agent_saul.application.ports.live_authorization import LiveAuthorizationReader
+from app.features.agent_saul.application.ports.session_transport import (
+    InvalidInboundFrame,
+    SessionTransportIdleTimeout,
+    SessionTransportSecurityViolation,
 )
 from app.features.agent_saul.application.runtime import thread_owner_violates
 from app.features.agent_saul.application.thread_lock import ThreadLock
@@ -85,10 +89,6 @@ from app.features.agent_saul.domain.state import (
     initial_ingestion_state,
     legacy_resume_update,
 )
-from app.features.auth.adapters.security.websocket import (
-    WebSocketIdleTimeout,
-    WebSocketSecurityViolation,
-)
 from app.features.auth.domain.tenancy import LegalRole
 from app.observability.logging import logger, trace_layer
 from app.shared.result.logging import log_expected_failure
@@ -100,25 +100,15 @@ if TYPE_CHECKING:
     from redis.asyncio import Redis
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-    from app.features.agent_saul.adapters.document_source import (
+    from app.features.agent_saul.application.dto import SessionEvent
+    from app.features.agent_saul.application.ports.session_transport import SessionTransport
+    from app.features.agent_saul.application.ports.document_source import (
         DocumentContentResult,
         DocumentContentSource,
         DocumentTextFailure,
     )
-    from app.features.agent_saul.api.dto import (
-        WSOutbound,
-        WSStartMessage,
-    )
     from app.features.agent_saul.application.runtime import SaulThreadContext
     from app.features.agent_saul.domain.errors import AgentSaulError, AgentSaulResult
-    from app.features.auth.adapters.persistence.mongodb.user_store import AuthAccountStore
-    from app.features.auth.adapters.persistence.postgres.tenancy_repository import (
-        TenantMembershipService,
-    )
-    from app.features.auth.adapters.security.websocket import (
-        WebSocketSecurityContext,
-        WebSocketSecurityService,
-    )
 
 # Status emitted when a node starts — keeps WS client progress bar accurate.
 _NODE_STATUS_MAP: dict[str, WorkflowStatus] = {
@@ -248,22 +238,20 @@ class AgentSaulService:
         graph: CompiledStateGraph[Any],
         redis: Redis,
         context: SaulThreadContext,
-        ws_security: WebSocketSecurityService,
-        ws_context: WebSocketSecurityContext,
+        transport: SessionTransport,
         *,
         session_factory: async_sessionmaker[AsyncSession],
-        account_store: AuthAccountStore | None = None,
-        tenant_membership_service: TenantMembershipService | None = None,
+        document_source: DocumentContentSource,
+        live_authorization_reader: LiveAuthorizationReader,
     ) -> None:
         self._graph = graph
         self._redis = redis
         self._context = context
         self._correlation_id = context.correlation_id
-        self._ws_security = ws_security
-        self._ws_context = ws_context
+        self._transport = transport
         self._session_factory = session_factory
-        self._account_store = account_store
-        self._tenant_membership_service = tenant_membership_service
+        self._document_source = document_source
+        self._live_authorization_reader = live_authorization_reader
         self._log = logger.bind(correlation_id=context.correlation_id)
 
     # ------------------------------------------------------------------
@@ -273,9 +261,9 @@ class AgentSaulService:
     @staticmethod
     def create_session(
         *, websocket_url: str, thread_id: str
-    ) -> AgentSaulResult[CreateSessionResponse]:
+    ) -> AgentSaulResult[CreateSessionResult]:
         """Create the HTTP pre-flight response before entering the WS boundary."""
-        return Success(CreateSessionResponse(thread_id=thread_id, ws_url=websocket_url))
+        return Success(CreateSessionResult(thread_id=thread_id, ws_url=websocket_url))
 
     @staticmethod
     async def create_session_for_document(
@@ -287,7 +275,7 @@ class AgentSaulService:
         document_source: DocumentContentSource,
         tenant_id: str | None = None,
         allowed_doc_ids: list[str] | None = None,
-    ) -> AgentSaulResult[CreateSessionResponse]:
+    ) -> AgentSaulResult[CreateSessionResult]:
         """HTTP pre-flight with document existence + ownership validation.
 
         The gateway read style keeps shape-only doc_id checks at WS admission;
@@ -332,11 +320,11 @@ class AgentSaulService:
     @trace_layer("service")
     async def run_session(
         self,
-        ws: WebSocket,
-        start_msg: WSStartMessage | None,
+        *,
+        start: StartSessionCommand | None,
         thread_id: str,
         user_id: str,
-        first_resume: WSResumeMessage | None = None,
+        first_resume: ResumeCommand | None = None,
     ) -> None:
         """Main session loop.  Runs until graph completes or WS closes.
 
@@ -368,13 +356,12 @@ class AgentSaulService:
 
         acquired = await lock.acquire()
         if not acquired:
-            await self._refuse_thread(ws, thread_id)
+            await self._refuse_thread(thread_id)
             return
 
         transcript_ready = False
         try:
             gated = await self._gate_and_reconcile(
-                ws=ws,
                 recorder=recorder,
                 config=config,
                 thread_id=thread_id,
@@ -386,14 +373,11 @@ class AgentSaulService:
             bootstrap = await recorder.bootstrap_session()
             if isinstance(bootstrap, Failure):
                 error = bootstrap.failure()
-                await self._send_json(
-                    ws,
-                    WSErrorFrame(
-                        node=None,
-                        code="SESSION_BOOT_FAILED",
-                        message="Transcript could not be initialised; run refused",
-                        retryable=True,
-                    ).model_dump(),
+                await self._send_error(
+                    node=None,
+                    code="SESSION_BOOT_FAILED",
+                    message="Transcript could not be initialised; run refused",
+                    retryable=True,
                 )
                 self._log.bind(
                     thread_id=thread_id,
@@ -405,8 +389,7 @@ class AgentSaulService:
             # Reconnect-resume frames carry their own reply; start frames run
             # the graph from hydrated state (§6 / D2 split).
             setup = await self._session_first_input(
-                ws=ws,
-                start_msg=start_msg,
+                start=start,
                 first_resume=first_resume,
                 recorder=recorder,
                 config=config,
@@ -428,7 +411,6 @@ class AgentSaulService:
                 # lease_lost race inside each round below.
                 # --- Stream graph events → WS frames ----------------------------
                 if await self._stream_round_guarded(
-                    ws=ws,
                     lock=lock,
                     config=config,
                     current_input=current_input,
@@ -438,7 +420,7 @@ class AgentSaulService:
                     break
                 # --- Inspect post-stream graph state ----------------------------
                 outcome, state_snapshot = await self._assess_round(
-                    ws=ws, recorder=recorder, thread_id=thread_id, config=config
+                    recorder=recorder, thread_id=thread_id, config=config
                 )
                 metadata = state_snapshot.metadata if state_snapshot else None
                 if isinstance(metadata, dict):
@@ -448,7 +430,6 @@ class AgentSaulService:
 
                 # --- HITL: emit interrupt frame, await resume -------------------
                 current_input = await self._handle_hitl(
-                    ws=ws,
                     thread_id=thread_id,
                     interrupt_value=self._interrupts_of(state_snapshot)[0].value,
                     recorder=recorder,
@@ -475,14 +456,14 @@ class AgentSaulService:
             await lock.release()
 
     # ------------------------------------------------------------------
-    # Event mapping: astream_events v2 → WS frames
+    # Event mapping: astream_events v2 → session events
     # ------------------------------------------------------------------
 
     @staticmethod
     def _map_event_to_frame(  # noqa: PLR0914
         event: object,
         current_step: int,
-    ) -> WSOutbound | None:
+    ) -> SessionEvent | None:
         if not isinstance(event, dict):  # ponytail: LangGraph events are untyped objects
             return None
 
@@ -511,12 +492,12 @@ class AgentSaulService:
             content = chunk.content if isinstance(chunk.content, str) else ""
             if not content:
                 return None
-            return WSTokenFrame(node=node_name, token=content)
+            return TokenEvent(node=node_name, token=content)
 
         # ---- Top-level node lifecycle events --------------------------------
         if event_type == "on_chain_start" and event_name in GRAPH_NODE_NAMES:
             status = _NODE_STATUS_MAP.get(event_name, WorkflowStatus.INITIALIZED)
-            return WSNodeStartFrame(
+            return NodeStartEvent(
                 node=event_name,
                 step=langgraph_step,
                 status=status,
@@ -527,7 +508,7 @@ class AgentSaulService:
             output_keys = (
                 [key for key in output if isinstance(key, str)] if isinstance(output, dict) else []
             )
-            return WSNodeEndFrame(
+            return NodeEndEvent(
                 node=event_name,
                 step=langgraph_step,
                 output_keys=output_keys,
@@ -538,7 +519,7 @@ class AgentSaulService:
             output = data.get("output")
             if isinstance(output, dict) and "status" in output:
                 new_status = output["status"]
-                return WSStateUpdateFrame(
+                return StateUpdateEvent(
                     status=new_status,
                     step=langgraph_step,
                     total_steps=_TOTAL_PIPELINE_STEPS,
@@ -567,7 +548,6 @@ class AgentSaulService:
     async def _stream_round_guarded(
         self,
         *,
-        ws: WebSocket,
         lock: Any,
         config: RunnableConfig,
         current_input: Any,
@@ -583,7 +563,7 @@ class AgentSaulService:
         normally propagates its exception (§9) — never masked as success.
         """
         stream_task = asyncio.create_task(
-            self._stream_round(ws=ws, config=config, current_input=current_input, step=step),
+            self._stream_round(config=config, current_input=current_input, step=step),
             name=f"saul-stream-round-{thread_id}",
         )
         lost = asyncio.create_task(lock.lease_lost.wait())
@@ -602,14 +582,11 @@ class AgentSaulService:
                         await stream_task
                 else:
                     _ = stream_task.result()  # surface a failed round (§9)
-                await self._send_json(
-                    ws,
-                    WSErrorFrame(
-                        node=None,
-                        code="LOCK_LOST",
-                        message="Thread exclusion was lost; this run must stop",
-                        retryable=False,
-                    ).model_dump(),
+                await self._send_error(
+                    node=None,
+                    code="LOCK_LOST",
+                    message="Thread exclusion was lost; this run must stop",
+                    retryable=False,
                 )
                 self._log.bind(thread_id=thread_id).warning("saul_lock_lost_aborting")
                 return True
@@ -631,24 +608,22 @@ class AgentSaulService:
     async def _stream_round(
         self,
         *,
-        ws: WebSocket,
         config: RunnableConfig,
         current_input: Any,
         step: int,
     ) -> None:
-        """Stream one graph round's events to the wire as WS frames."""
+        """Stream one graph round's events as application events."""
         async for event in self._graph.astream_events(
             current_input,
             config=config,
             version="v2",
         ):
-            frame = self._map_event_to_frame(event=event, current_step=step)
-            if frame is not None:
-                await self._send_json(ws, frame.model_dump())
+            mapped = self._map_event_to_frame(event=event, current_step=step)
+            if mapped is not None:
+                await self._transport.send_event(mapped)
 
     async def _hydrate_or_refuse(
         self,
-        ws: WebSocket,
         config: RunnableConfig,
         initial_input: dict[str, Any],
         thread_id: str,
@@ -677,17 +652,14 @@ class AgentSaulService:
                 self._log.bind(thread_id=thread_id, error=str(exc)).warning(
                     "saul_session_state_schema_refused"
                 )
-                await self._send_json(
-                    ws,
-                    WSErrorFrame(
-                        node=None,
-                        code="STATE_SCHEMA_INCOMPATIBLE",
-                        message=(
-                            "Saved session state is incompatible with this runtime; "
-                            "start a new session"
-                        ),
-                        retryable=False,
-                    ).model_dump(),
+                await self._send_error(
+                    node=None,
+                    code="STATE_SCHEMA_INCOMPATIBLE",
+                    message=(
+                        "Saved session state is incompatible with this runtime; "
+                        "start a new session"
+                    ),
+                    retryable=False,
                 )
                 return None
         if not initial_input:
@@ -699,21 +671,17 @@ class AgentSaulService:
             self._log.bind(thread_id=thread_id, error=str(exc)).warning(
                 "saul_session_state_schema_refused"
             )
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="STATE_SCHEMA_INCOMPATIBLE",
-                    message="Saved session state is incompatible with this runtime; start a new session",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="STATE_SCHEMA_INCOMPATIBLE",
+                message="Saved session state is incompatible with this runtime; start a new session",
+                retryable=False,
             )
             return None
 
     async def _resume_after_reconnect(
         self,
-        ws: WebSocket,
-        first_resume: WSResumeMessage,
+        first_resume: ResumeCommand,
         *,
         recorder: TurnRecorder,
         config: RunnableConfig,
@@ -731,30 +699,24 @@ class AgentSaulService:
         snapshot = await self._graph.aget_state(config)
         interrupts = self._interrupts_of(snapshot)
         if not interrupts:
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="NOT_PAUSED",
-                    message="Thread has no pending interrupt to resume",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="NOT_PAUSED",
+                message="Thread has no pending interrupt to resume",
+                retryable=False,
             )
             return None
         if first_resume.thread_id != thread_id:
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="THREAD_ID_MISMATCH",
-                    message="Resume message thread_id does not match active session",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="THREAD_ID_MISMATCH",
+                message="Resume message thread_id does not match active session",
+                retryable=False,
             )
             return None
         # hydrate_state gate (§6 248): refuse incompatible persisted state
         # before any resume payload is applied.
-        hydrated = await self._hydrate_or_refuse(ws, config, {}, thread_id)
+        hydrated = await self._hydrate_or_refuse(config, {}, thread_id)
         if hydrated is None:
             return None
         first_interrupt = interrupts[0]
@@ -764,18 +726,14 @@ class AgentSaulService:
             else getattr(first_interrupt, "value", None)
         )
         if not isinstance(first_value, Mapping):
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="INVALID_INTERRUPT",
-                    message="Saved interrupt payload is malformed",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="INVALID_INTERRUPT",
+                message="Saved interrupt payload is malformed",
+                retryable=False,
             )
             return None
         await self._emit_hitl_prompt(
-            ws,
             thread_id,
             {str(key): value for key, value in first_value.items()},
             recorder,
@@ -783,15 +741,14 @@ class AgentSaulService:
             config=config,
         )
         return await self._apply_resume(
-            first_resume, ws=ws, thread_id=thread_id, recorder=recorder, config=config
+            first_resume, thread_id=thread_id, recorder=recorder, config=config
         )
 
     async def _session_first_input(
         self,
         *,
-        ws: WebSocket,
-        start_msg: WSStartMessage | None,
-        first_resume: WSResumeMessage | None,
+        start: StartSessionCommand | None,
+        first_resume: ResumeCommand | None,
         recorder: TurnRecorder,
         config: RunnableConfig,
         thread_id: str,
@@ -807,7 +764,6 @@ class AgentSaulService:
         """
         if first_resume is not None:
             command = await self._resume_after_reconnect(
-                ws,
                 first_resume,
                 recorder=recorder,
                 config=config,
@@ -816,20 +772,17 @@ class AgentSaulService:
             if command is None:
                 return None
             return command, True
-        if start_msg is None:
+        if start is None:
             # Fresh turn without a start frame is a protocol violation — the
             # router only delivers start here when no reconnect-resume exists.
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="INVALID_FIRST_FRAME",
-                    message="Fresh turn requires a 'start' frame",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="INVALID_FIRST_FRAME",
+                message="Fresh turn requires a 'start' frame",
+                retryable=False,
             )
             return None
-        scope_error = await self._validate_document_scope(start_msg, config, user_id)
+        scope_error = await self._validate_document_scope(start, config, user_id)
         if scope_error is not None:
             readiness_code = (
                 "DOCUMENT_INGESTION_FAILED"
@@ -840,21 +793,17 @@ class AgentSaulService:
                 if scope_error.startswith("Document ingestion status is unavailable")
                 else "DOCUMENT_SCOPE_INVALID"
             )
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node="gateway",
-                    code=readiness_code,
-                    message=scope_error,
-                    retryable=readiness_code
-                    in {"DOCUMENT_NOT_READY", "DOCUMENT_READINESS_UNAVAILABLE"},
-                ).model_dump(),
+            await self._send_error(
+                node="gateway",
+                code=readiness_code,
+                message=scope_error,
+                retryable=readiness_code
+                in {"DOCUMENT_NOT_READY", "DOCUMENT_READINESS_UNAVAILABLE"},
             )
             return None
         initial_input = await self._hydrate_or_refuse(
-            ws,
             config,
-            self._build_initial_state(start_msg, thread_id, user_id),
+            self._build_initial_state(start, thread_id, user_id),
             thread_id,
         )
         if initial_input is None:
@@ -862,7 +811,7 @@ class AgentSaulService:
         return initial_input, False
 
     async def _validate_document_scope(
-        self, start_msg: WSStartMessage, config: RunnableConfig, user_id: str
+        self, start: StartSessionCommand, config: RunnableConfig, user_id: str
     ) -> str | None:
         """Prove every requested document belongs to the live tenant.
 
@@ -874,7 +823,7 @@ class AgentSaulService:
         if source is None:
             return "Document content source is unavailable"
         authorized_doc_ids = set(self._context.allowed_doc_ids)
-        for doc_id in start_msg.allowed_doc_ids:
+        for doc_id in start.allowed_doc_ids:
             if doc_id not in authorized_doc_ids:
                 return "One or more selected documents are outside the authorized corpus"
             kwargs: dict[str, str] = {"user_id": user_id, "doc_id": doc_id}
@@ -943,7 +892,6 @@ class AgentSaulService:
     async def _assess_round(
         self,
         *,
-        ws: WebSocket,
         recorder: TurnRecorder,
         thread_id: str,
         config: RunnableConfig,
@@ -961,9 +909,8 @@ class AgentSaulService:
             final_report = final_state.get("final_report")
             summary = final_report.summary if final_report else None
             review = final_state.get("human_review")
-            await self._send_json(
-                ws,
-                WSDoneFrame(
+            await self._transport.send_event(
+                DoneEvent(
                     thread_id=thread_id,
                     summary=summary,
                     self_reviewed=bool(
@@ -981,7 +928,7 @@ class AgentSaulService:
                         if final_report is not None
                         else getattr(review, "reviewer_role", None)
                     ),
-                ).model_dump(),
+                )
             )
             # T2 runs AFTER the DoneFrame is on the wire (§5.2).
             await recorder.on_end()
@@ -996,14 +943,11 @@ class AgentSaulService:
                 thread_id=thread_id,
                 next_nodes=state_snapshot.next,
             )
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="UNEXPECTED_PAUSE",
-                    message="Graph paused without a pending interrupt",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="UNEXPECTED_PAUSE",
+                message="Graph paused without a pending interrupt",
+                retryable=False,
             )
             return "unexpected_pause", None
         return "paused", state_snapshot
@@ -1011,12 +955,11 @@ class AgentSaulService:
     async def _gate_and_reconcile(  # noqa: PLR0912, PLR0914, PLR0915 — connect-time owner/status/HITL gate
         self,
         *,
-        ws: WebSocket,
         recorder: TurnRecorder,
         config: RunnableConfig,
         thread_id: str,
         user_id: str,
-        first_resume: WSResumeMessage | None = None,
+        first_resume: ResumeCommand | None = None,
     ) -> bool:
         """Connect-time discipline (doc §12.5 / §6): owner gate, reconcile, expiry.
 
@@ -1045,26 +988,20 @@ class AgentSaulService:
         state_user = snapshot.values.get("user_id") if snapshot.values else None
         if thread_owner_violates(state_user, user_id):
             self._log.bind(thread_id=thread_id).warning("saul_first_frame_identity_refused")
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="THREAD_NOT_OWNED",
-                    message="This thread belongs to another user",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="THREAD_NOT_OWNED",
+                message="This thread belongs to another user",
+                retryable=False,
             )
             return False
         state_tenant = snapshot.values.get("tenant_id") if snapshot.values else None
         if state_tenant and self._context.tenant_id and state_tenant != self._context.tenant_id:
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="TENANT_SCOPE_MISMATCH",
-                    message="This thread belongs to another tenant",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="TENANT_SCOPE_MISMATCH",
+                message="This thread belongs to another tenant",
+                retryable=False,
             )
             return False
 
@@ -1077,26 +1014,20 @@ class AgentSaulService:
         if persisted_ids:
             source = document_content_source_from_config(config)
             if source is None:
-                await self._send_json(
-                    ws,
-                    WSErrorFrame(
-                        node="gateway",
-                        code="DOCUMENT_SCOPE_INVALID",
-                        message="Document content source is unavailable",
-                        retryable=True,
-                    ).model_dump(),
+                await self._send_error(
+                    node="gateway",
+                    code="DOCUMENT_SCOPE_INVALID",
+                    message="Document content source is unavailable",
+                    retryable=True,
                 )
                 return False
             for doc_id in persisted_ids:
                 if str(doc_id) not in set(self._context.allowed_doc_ids):
-                    await self._send_json(
-                        ws,
-                        WSErrorFrame(
-                            node="gateway",
-                            code="DOCUMENT_SCOPE_INVALID",
-                            message="A saved document is no longer available to this tenant",
-                            retryable=False,
-                        ).model_dump(),
+                    await self._send_error(
+                        node="gateway",
+                        code="DOCUMENT_SCOPE_INVALID",
+                        message="A saved document is no longer available to this tenant",
+                        retryable=False,
                     )
                     return False
                 kwargs: dict[str, str] = {"user_id": user_id, "doc_id": str(doc_id)}
@@ -1104,14 +1035,11 @@ class AgentSaulService:
                     kwargs["tenant_id"] = self._context.tenant_id
                 scope_result = await source.ensure_document(**kwargs)
                 if isinstance(scope_result, Failure):
-                    await self._send_json(
-                        ws,
-                        WSErrorFrame(
-                            node="gateway",
-                            code="DOCUMENT_SCOPE_INVALID",
-                            message="A saved document is no longer available to this tenant",
-                            retryable=False,
-                        ).model_dump(),
+                    await self._send_error(
+                        node="gateway",
+                        code="DOCUMENT_SCOPE_INVALID",
+                        message="A saved document is no longer available to this tenant",
+                        retryable=False,
                     )
                     return False
                 readiness = await _source_readiness(
@@ -1121,14 +1049,11 @@ class AgentSaulService:
                     tenant_id=self._context.tenant_id or None,
                 )
                 if isinstance(readiness, Failure):
-                    await self._send_json(
-                        ws,
-                        WSErrorFrame(
-                            node="gateway",
-                            code="DOCUMENT_READINESS_UNAVAILABLE",
-                            message="Document ingestion status is unavailable; retry shortly",
-                            retryable=True,
-                        ).model_dump(),
+                    await self._send_error(
+                        node="gateway",
+                        code="DOCUMENT_READINESS_UNAVAILABLE",
+                        message="Document ingestion status is unavailable; retry shortly",
+                        retryable=True,
                     )
                     return False
                 current = readiness.unwrap()
@@ -1141,14 +1066,11 @@ class AgentSaulService:
                     message = current.error_message or (
                         "Document ingestion is not complete; retry after ingestion finishes"
                     )
-                    await self._send_json(
-                        ws,
-                        WSErrorFrame(
-                            node="gateway",
-                            code=code,
-                            message=message,
-                            retryable=current.status != "failed",
-                        ).model_dump(),
+                    await self._send_error(
+                        node="gateway",
+                        code=code,
+                        message=message,
+                        retryable=current.status != "failed",
                     )
                     return False
 
@@ -1158,21 +1080,18 @@ class AgentSaulService:
         # discovery row under the connecting user's identity.
         await recorder.reconcile()
         if not _recorder_resume_alive(recorder):
-            await self._send_lock_lost(ws, thread_id)
+            await self._send_lock_lost(thread_id)
             return False
         snapshot = await self._graph.aget_state(config)
 
         paused = self._interrupts_of(snapshot)
         if not paused:
             if first_resume is not None:
-                await self._send_json(
-                    ws,
-                    WSErrorFrame(
-                        node=None,
-                        code="NOT_PAUSED",
-                        message="Thread has no pending interrupt to resume",
-                        retryable=False,
-                    ).model_dump(),
+                await self._send_error(
+                    node=None,
+                    code="NOT_PAUSED",
+                    message="Thread has no pending interrupt to resume",
+                    retryable=False,
                 )
                 return False
             return True
@@ -1185,14 +1104,11 @@ class AgentSaulService:
                 self._log.bind(thread_id=thread_id).info("saul_paused_turn_expired")
                 return True  # turn_closed(abandoned_expired) already projected above
             self._log.bind(thread_id=thread_id).info("saul_thread_paused_refusing_new_start")
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="SESSION_PAUSED_AWAITING_RESUME",
-                    message="This thread is paused awaiting HITL resume; a resume connection may claim it",
-                    retryable=True,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="SESSION_PAUSED_AWAITING_RESUME",
+                message="This thread is paused awaiting HITL resume; a resume connection may claim it",
+                retryable=True,
             )
             return False
 
@@ -1200,21 +1116,18 @@ class AgentSaulService:
         # identity already passed above (same gate as the start frame).
         if past_window:
             self._log.bind(thread_id=thread_id).info("saul_paused_turn_expired_resume_refused")
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="SESSION_PAUSE_EXPIRED",
-                    message="Paused turn exceeded its 24 h window and was closed",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="SESSION_PAUSE_EXPIRED",
+                message="Paused turn exceeded its 24 h window and was closed",
+                retryable=False,
             )
             return False
         # Inside the window: the normal loop resumes after re-derivation —
         # the schema gate and HITL re-emit live in _resume_after_reconnect.
         return True
 
-    async def _refuse_thread(self, ws: WebSocket, thread_id: str) -> None:
+    async def _refuse_thread(self, thread_id: str) -> None:
         """THREAD_BUSY for a second connection; retryable refusal on outage."""
         code = "THREAD_BUSY"
         message = "Another connection is active on this thread"
@@ -1224,10 +1137,7 @@ class AgentSaulService:
             code = "TRANSCRIPT_UNAVAILABLE"
             message = "Persistence services are unavailable; retry shortly"
         self._log.bind(thread_id=thread_id, code=code).warning("saul_thread_refused")
-        await self._send_json(
-            ws,
-            WSErrorFrame(node=None, code=code, message=message, retryable=True).model_dump(),
-        )
+        await self._send_error(node=None, code=code, message=message, retryable=True)
 
     async def _persist_budget_pause(
         self, *, config: RunnableConfig, state_snapshot: object, thread_id: str
@@ -1284,7 +1194,6 @@ class AgentSaulService:
 
     async def _emit_hitl_prompt(
         self,
-        ws: WebSocket,
         thread_id: str,
         interrupt_value: dict[str, Any],
         recorder: TurnRecorder,
@@ -1304,14 +1213,13 @@ class AgentSaulService:
         except ValueError:
             interrupt_type = HITLInterruptType.PLAN_APPROVAL
 
-        await self._send_json(
-            ws,
-            WSHITLInterruptFrame(
+        await self._transport.send_event(
+            HITLInterruptEvent(
                 thread_id=thread_id,
                 interrupt_type=interrupt_type,
                 payload=interrupt_value,
                 message=interrupt_value.get("message", "Human input required"),
-            ).model_dump(),
+            )
         )
         if not await self._persist_budget_pause(
             config=config, state_snapshot=state_snapshot, thread_id=thread_id
@@ -1324,14 +1232,11 @@ class AgentSaulService:
 
         created_at = _coerce_ts(getattr(state_snapshot, "created_at", None))
         if created_at is not None and (datetime.now(tz=UTC) - created_at) > PAUSE_WINDOW:
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="SESSION_PAUSE_EXPIRED",
-                    message="Paused turn exceeded its 24 h window and was closed",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="SESSION_PAUSE_EXPIRED",
+                message="Paused turn exceeded its 24 h window and was closed",
+                retryable=False,
             )
             return False
 
@@ -1344,9 +1249,8 @@ class AgentSaulService:
 
     async def _apply_resume(  # noqa: PLR0912, PLR0914, PLR0915 — resume authorization and evidence gate
         self,
-        inbound: WSResumeMessage,
+        command: ResumeCommand,
         *,
-        ws: WebSocket,
         thread_id: str,
         recorder: TurnRecorder,
         config: RunnableConfig,
@@ -1360,11 +1264,11 @@ class AgentSaulService:
         self._log.info(
             "saul_hitl_resume_received",
             thread_id=thread_id,
-            action=inbound.action,
+            action=command.action,
         )
 
         if not _recorder_resume_alive(recorder):
-            await self._send_lock_lost(ws, thread_id)
+            await self._send_lock_lost(thread_id)
             return None
 
         # §8 expiry authority: the deadline is re-checked from the FRESH
@@ -1397,14 +1301,11 @@ class AgentSaulService:
                 if isinstance(readiness_error, AgentSaulDocumentNotReadyError)
                 else "DOCUMENT_READINESS_UNAVAILABLE"
             )
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node="gateway",
-                    code=code,
-                    message=readiness_error.message,
-                    retryable=readiness_error.retryable,
-                ).model_dump(),
+            await self._send_error(
+                node="gateway",
+                code=code,
+                message=readiness_error.message,
+                retryable=readiness_error.retryable,
             )
             self._log.bind(
                 thread_id=thread_id,
@@ -1414,14 +1315,11 @@ class AgentSaulService:
             return None
         live_roles, live_self_review, live_revision = await self._live_authorization()
         if session_context is not None and live_revision != session_context.role_revision:
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node="human_review",
-                    code="AUTHORIZATION_CHANGED",
-                    message="Authorization changed; reconnect with a fresh session",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node="human_review",
+                code="AUTHORIZATION_CHANGED",
+                message="Authorization changed; reconnect with a fresh session",
+                retryable=False,
             )
             return None
         recorded_version = fresh_values.get("schema_version")
@@ -1429,14 +1327,11 @@ class AgentSaulService:
             _ = hydrate_state(dict(fresh_values))
         except StateSchemaVersionError as exc:
             exc.add_note(f"thread_id={thread_id}")
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="STATE_SCHEMA_INCOMPATIBLE",
-                    message="Paused state is not a supported resumable schema",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="STATE_SCHEMA_INCOMPATIBLE",
+                message="Paused state is not a supported resumable schema",
+                retryable=False,
             )
             return None
         if (
@@ -1458,17 +1353,14 @@ class AgentSaulService:
             live_roles is not None
             and interrupt_type
             in {HITLInterruptType.PLAN_APPROVAL, HITLInterruptType.HUMAN_REVIEW_REQUIRED}
-            and inbound.action in {"approve", "reject", "modify"}
+            and command.action in {"approve", "reject", "modify"}
         ):
             if LegalRole.REVIEWER.value not in live_roles:
-                await self._send_json(
-                    ws,
-                    WSErrorFrame(
-                        node="human_review",
-                        code="REVIEWER_ROLE_REQUIRED",
-                        message="A live tenant reviewer role is required for approval or overrides",
-                        retryable=False,
-                    ).model_dump(),
+                await self._send_error(
+                    node="human_review",
+                    code="REVIEWER_ROLE_REQUIRED",
+                    message="A live tenant reviewer role is required for approval or overrides",
+                    retryable=False,
                 )
                 return None
             if (
@@ -1476,22 +1368,19 @@ class AgentSaulService:
                 and session_context is not None
                 and str(session_context.user_id) == str(fresh_values.get("user_id"))
             ):
-                await self._send_json(
-                    ws,
-                    WSErrorFrame(
-                        node="human_review",
-                        code="SELF_REVIEW_DISABLED",
-                        message="This tenant requires an independent reviewer",
-                        retryable=False,
-                    ).model_dump(),
+                await self._send_error(
+                    node="human_review",
+                    code="SELF_REVIEW_DISABLED",
+                    message="This tenant requires an independent reviewer",
+                    retryable=False,
                 )
                 return None
         checkpoint_id = _snapshot_checkpoint_id(fresh_snapshot)
         decision_modified = (
             False
-            if inbound.action == "approve"
+            if command.action == "approve"
             else True
-            if inbound.action == "modify" and bool(inbound.modified_plan)
+            if command.action == "modify" and bool(command.modified_plan)
             else None
         )
         plan_resume = (
@@ -1509,58 +1398,49 @@ class AgentSaulService:
             and _is_plan_approval_interrupt(fresh_interrupts[0])
             and plan_resume is None
         ):
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node="planner",
-                    code="RESUME_EVIDENCE_INVALID",
-                    message="Current plan approval cannot be bound to its checkpoint",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node="planner",
+                code="RESUME_EVIDENCE_INVALID",
+                message="Current plan approval cannot be bound to its checkpoint",
+                retryable=False,
             )
             return None
         fresh_created = _coerce_ts(getattr(fresh_snapshot, "created_at", None))
         if fresh_created is not None and (datetime.now(tz=UTC) - fresh_created) > PAUSE_WINDOW:
             await recorder.reconcile()  # appends turn_closed(abandoned_expired)
             if not _recorder_resume_alive(recorder):
-                await self._send_lock_lost(ws, thread_id)
+                await self._send_lock_lost(thread_id)
                 return None
             self._log.bind(thread_id=thread_id).info("saul_resume_after_expiry_refused")
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="SESSION_PAUSE_EXPIRED",
-                    message="Paused turn exceeded its 24 h window and was closed",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="SESSION_PAUSE_EXPIRED",
+                message="Paused turn exceeded its 24 h window and was closed",
+                retryable=False,
             )
             return None
 
         legacy_plan, legacy_plan_error = _legacy_planner_proposal(fresh_snapshot)
         if legacy_plan_error is not None:
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node="planner",
-                    code="LEGACY_PLAN_INCOMPATIBLE",
-                    message="Saved execution plan is incompatible with this runtime",
-                    retryable=False,
-                ).model_dump(),
+            await self._send_error(
+                node="planner",
+                code="LEGACY_PLAN_INCOMPATIBLE",
+                message="Saved execution plan is incompatible with this runtime",
+                retryable=False,
             )
             self._log.bind(thread_id=thread_id).warning("saul_legacy_plan_refused")
             return None
 
         # Build the resume payload the interrupted node's interrupt() call returns.
         resume_payload: dict[str, Any] = {
-            "action": inbound.action,
-            "feedback": inbound.feedback,
+            "action": command.action,
+            "feedback": command.feedback,
             "modified_plan": (
-                [step.model_dump() for step in inbound.modified_plan]
-                if inbound.modified_plan
+                [step.model_dump() for step in command.modified_plan]
+                if command.modified_plan
                 else None
             ),
-            "overrides": inbound.overrides,
+            "overrides": command.overrides,
             # Reviewer authority is resolved from the authenticated session
             # and tenant membership. Never persist a client-supplied role.
             "reviewer_role": (
@@ -1570,45 +1450,39 @@ class AgentSaulService:
             ),
             "reviewer_id": session_context.user_id if session_context is not None else None,
         }
-        if inbound.action in {"approve", "reject", "modify"} and session_context is not None:
+        if command.action in {"approve", "reject", "modify"} and session_context is not None:
             audit = getattr(recorder, "record_review_decision", None)
             if not callable(audit):
-                await self._send_json(
-                    ws,
-                    WSErrorFrame(
-                        node="human_review",
-                        code="REVIEW_AUDIT_UNAVAILABLE",
-                        message="Review decision could not be durably recorded",
-                        retryable=True,
-                    ).model_dump(),
+                await self._send_error(
+                    node="human_review",
+                    code="REVIEW_AUDIT_UNAVAILABLE",
+                    message="Review decision could not be durably recorded",
+                    retryable=True,
                 )
                 return None
             audit_result = await audit(
-                action=inbound.action,
+                action=command.action,
                 reviewer_id=session_context.user_id,
                 reviewer_role=LegalRole.REVIEWER.value,
                 self_reviewed=str(session_context.user_id) == str(fresh_values.get("user_id")),
                 checkpoint_id=checkpoint_id,
             )
             if not _recorder_resume_alive(recorder):
-                await self._send_lock_lost(ws, thread_id)
+                await self._send_lock_lost(thread_id)
                 return None
             if isinstance(audit_result, Failure):
-                await self._send_json(
-                    ws,
-                    WSErrorFrame(
-                        node="human_review",
-                        code="REVIEW_AUDIT_UNAVAILABLE",
-                        message="Review decision could not be durably recorded",
-                        retryable=True,
-                    ).model_dump(),
+                await self._send_error(
+                    node="human_review",
+                    code="REVIEW_AUDIT_UNAVAILABLE",
+                    message="Review decision could not be durably recorded",
+                    retryable=True,
                 )
                 return None
         # T1' — project-before-resume (§5.2): retry once internally, then
         # proceed fail-open with a reconcile hint; never block the resume
         # on transcript health.
         if not _recorder_resume_alive(recorder):
-            await self._send_lock_lost(ws, thread_id)
+            await self._send_lock_lost(thread_id)
             return None
         resume_projection = await recorder.prepare_resume(plan_resume=plan_resume)
         if (
@@ -1619,20 +1493,17 @@ class AgentSaulService:
             # Plan approval/modify has a second durable witness (the fact
             # written before Command).  Projection remains fail-open, but a
             # failed fact must stop the resume explicitly.
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node="planner",
-                    code="PLAN_DECISION_FACT_UNAVAILABLE",
-                    message="Plan decision could not be durably recorded; resume refused",
-                    retryable=True,
-                ).model_dump(),
+            await self._send_error(
+                node="planner",
+                code="PLAN_DECISION_FACT_UNAVAILABLE",
+                message="Plan decision could not be durably recorded; resume refused",
+                retryable=True,
             )
             return None
         if isinstance(resume_projection, Failure):
             self._log.bind(thread_id=thread_id).warning("saul_t1p_before_resume_project_failed")
         if not _recorder_resume_alive(recorder):
-            await self._send_lock_lost(ws, thread_id)
+            await self._send_lock_lost(thread_id)
             return None
         if not await self._persist_budget_resume(
             config=config,
@@ -1641,20 +1512,17 @@ class AgentSaulService:
             lease_checker=lambda: _recorder_resume_alive(recorder),
         ):
             if not _recorder_resume_alive(recorder):
-                await self._send_lock_lost(ws, thread_id)
+                await self._send_lock_lost(thread_id)
                 return None
-            await self._send_json(
-                ws,
-                WSErrorFrame(
-                    node=None,
-                    code="BUDGET_STATE_UNAVAILABLE",
-                    message="Budget state could not be durably resumed",
-                    retryable=True,
-                ).model_dump(),
+            await self._send_error(
+                node=None,
+                code="BUDGET_STATE_UNAVAILABLE",
+                message="Budget state could not be durably resumed",
+                retryable=True,
             )
             return None
         if not _recorder_resume_alive(recorder):
-            await self._send_lock_lost(ws, thread_id)
+            await self._send_lock_lost(thread_id)
             return None
         legacy_update = (
             _legacy_resume_update(fresh_snapshot, legacy_plan)
@@ -1673,41 +1541,33 @@ class AgentSaulService:
         # the Command to the graph loop.  A lost lease must never issue a
         # resume payload that can advance the checkpoint.
         if not _recorder_resume_alive(recorder):
-            await self._send_lock_lost(ws, thread_id)
+            await self._send_lock_lost(thread_id)
             return None
         return Command(update=legacy_update, resume=resume_payload)
 
     async def _live_authorization(self) -> tuple[tuple[str, ...] | None, bool, int]:
         """Re-resolve live role state before applying a durable HITL reply."""
         session_context = getattr(self, "_context", None)
-        membership_service = getattr(self, "_tenant_membership_service", None)
         if session_context is None:
             # Internal resume/replay callers can exercise this method without a
             # live WebSocket session.  There is no authenticated action to
             # authorize in that shape; production sessions always provide both
             # constructor-injected values through the router.
             return None, False, -1
-        if membership_service is None:
-            # A live session without the membership authority is a fail-closed
-            # configuration: never turn a missing authorization dependency into
-            # an approval capability.
-            return (), False, -1
-        result = await membership_service.get_live_authorization(
+        authorization = await self._live_authorization_reader.read(
             tenant_id=session_context.tenant_id,
             user_id=session_context.user_id,
         )
-        if isinstance(result, Failure):
+        if authorization is None:
             return (), False, -1
-        legal_roles, self_review_allowed, role_revision = result.unwrap()
         return (
-            tuple(role.value for role in legal_roles),
-            self_review_allowed,
-            role_revision,
+            authorization.legal_roles,
+            authorization.self_review_allowed,
+            authorization.role_revision,
         )
 
     async def _handle_hitl(
         self,
-        ws: WebSocket,
         thread_id: str,
         interrupt_value: dict[str, Any],
         recorder: TurnRecorder,
@@ -1715,13 +1575,13 @@ class AgentSaulService:
         *,
         config: RunnableConfig,
     ) -> Command[Any] | None:
-        """Emit HITL frame, wait for WSResumeMessage, return Command(resume=...).
+        """Emit a HITL interrupt event, await a resume command, return ``Command``.
 
         A paused turn past the 24 h window is refused with
         SESSION_PAUSE_EXPIRED (§8) — the projector closed it.
         """
         delivered = await self._emit_hitl_prompt(
-            ws, thread_id, interrupt_value, recorder, state_snapshot, config=config
+            thread_id, interrupt_value, recorder, state_snapshot, config=config
         )
         if not delivered:
             return None
@@ -1729,89 +1589,71 @@ class AgentSaulService:
         # Wait for the client to respond — may take arbitrarily long (human reviewing)
         while True:
             try:
-                raw = await self._receive_json(ws)
-            except (WebSocketIdleTimeout, WebSocketSecurityViolation):
+                command = await self._transport.receive_command()
+            except (SessionTransportIdleTimeout, SessionTransportSecurityViolation):
                 raise
+            except InvalidInboundFrame as exc:
+                await self._send_error(
+                    node=None,
+                    code="INVALID_FRAME",
+                    message=f"Frame parse error: {exc.error_count} validation error(s)",
+                    retryable=True,
+                )
+                continue  # Ask client to resend
             except (ValidationError, ValueError, TypeError) as exc:
                 self._log.warning("saul_ws_receive_failed", error=str(exc))
                 return None
 
-            try:
-                inbound = ws_inbound_adapter.validate_python(raw)
-            except ValidationError as exc:
-                await self._send_json(
-                    ws,
-                    WSErrorFrame(
-                        node=None,
-                        code="INVALID_FRAME",
-                        message=f"Frame parse error: {exc.error_count()} validation error(s)",
-                        retryable=True,
-                    ).model_dump(),
-                )
-                continue  # Ask client to resend
-
-            if isinstance(inbound, WSPingMessage):
-                await self._send_json(ws, WSPongFrame().model_dump())
+            if isinstance(command, PingCommand):
+                await self._transport.send_event(PongEvent())
                 continue
 
-            if not isinstance(inbound, WSResumeMessage):
-                await self._send_json(
-                    ws,
-                    WSErrorFrame(
-                        node=None,
-                        code="EXPECTED_RESUME",
-                        message=f"Expected 'resume' message, got '{inbound.type}'",
-                        retryable=True,
-                    ).model_dump(),
+            if not isinstance(command, ResumeCommand):
+                await self._send_error(
+                    node=None,
+                    code="EXPECTED_RESUME",
+                    message=f"Expected 'resume' message, got '{command.kind}'",
+                    retryable=True,
                 )
                 continue
 
-            if inbound.thread_id != thread_id:
-                await self._send_json(
-                    ws,
-                    WSErrorFrame(
-                        node=None,
-                        code="THREAD_ID_MISMATCH",
-                        message="Resume message thread_id does not match active session",
-                        retryable=False,
-                    ).model_dump(),
+            if command.thread_id != thread_id:
+                await self._send_error(
+                    node=None,
+                    code="THREAD_ID_MISMATCH",
+                    message="Resume message thread_id does not match active session",
+                    retryable=False,
                 )
                 return None
 
             if not _recorder_resume_alive(recorder):
-                await self._send_lock_lost(ws, thread_id)
+                await self._send_lock_lost(thread_id)
                 return None
 
             return await self._apply_resume(
-                inbound, ws=ws, thread_id=thread_id, recorder=recorder, config=config
+                command, thread_id=thread_id, recorder=recorder, config=config
             )
 
-    async def _send_lock_lost(self, ws: WebSocket, thread_id: str) -> None:
-        await self._send_json(
-            ws,
-            WSErrorFrame(
-                node=None,
-                code="LOCK_LOST",
-                message="Thread exclusion was lost; this run must stop",
-                retryable=False,
-            ).model_dump(),
+    async def _send_lock_lost(self, thread_id: str) -> None:
+        await self._send_error(
+            node=None,
+            code="LOCK_LOST",
+            message="Thread exclusion was lost; this run must stop",
+            retryable=False,
         )
         self._log.bind(thread_id=thread_id).warning("saul_lock_lost_before_resume")
 
-    async def _receive_json(self, ws: WebSocket) -> object:
-        return await self._ws_security.receive_json(ws, self._ws_context)
-
-    async def _send_json(self, ws: WebSocket, payload: object) -> None:
-        security = getattr(self, "_ws_security", None)
-        if security is not None:
-            await security.send_json(ws, payload, self._ws_context)
-            return
-        # Narrow compatibility seam for direct unit/replay harnesses that
-        # construct the service via ``__new__``; real sessions cannot reach
-        # this branch because the router injects WebSocketSecurityService.
-        sender = getattr(ws, "send_json", None)
-        if callable(sender):
-            await sender(payload)
+    async def _send_error(
+        self,
+        *,
+        node: str | None,
+        code: str,
+        message: str,
+        retryable: bool,
+    ) -> None:
+        await self._transport.send_event(
+            ErrorEvent(node=node, code=code, message=message, retryable=retryable)
+        )
 
     # ------------------------------------------------------------------
     # Helpers
@@ -1829,7 +1671,7 @@ class AgentSaulService:
         return RunnableConfig(
             configurable={
                 "thread_id": thread_id,
-                DOCUMENT_SOURCE_CONFIG_KEY: postgres_document_content_source(self._session_factory),
+                DOCUMENT_SOURCE_CONFIG_KEY: self._document_source,
             },
             run_id=uuid4(),
             tags=["agent_saul"],
@@ -1838,7 +1680,7 @@ class AgentSaulService:
 
     def _build_initial_state(
         self,
-        start_msg: WSStartMessage,
+        start: StartSessionCommand,
         thread_id: str,
         user_id: str,
     ) -> dict[str, Any]:
@@ -1854,11 +1696,11 @@ class AgentSaulService:
             "correlation_id": self._correlation_id,
             "evidence_checkpoint_id": None,
             "schema_version": STATE_SCHEMA_VERSION,
-            "doc_id": start_msg.primary_doc_id or start_msg.doc_id or start_msg.allowed_doc_ids[0],
-            "primary_doc_id": start_msg.primary_doc_id
-            or start_msg.doc_id
-            or start_msg.allowed_doc_ids[0],
-            "allowed_doc_ids": list(start_msg.allowed_doc_ids),
+            "doc_id": start.primary_doc_id or start.doc_id or start.allowed_doc_ids[0],
+            "primary_doc_id": start.primary_doc_id
+            or start.doc_id
+            or start.allowed_doc_ids[0],
+            "allowed_doc_ids": list(start.allowed_doc_ids),
             "tenant_id": self._context.tenant_id,
             "legal_roles": [role.value for role in self._context.legal_roles],
             "allowed_operations": list(self._context.allowed_operations),
@@ -1868,19 +1710,19 @@ class AgentSaulService:
             "self_review_allowed": self._context.self_review_allowed,
             "self_reviewed": False,
             "document_text": None,
-            "ingestion_state": initial_ingestion_state(start_msg.allowed_doc_ids),
+            "ingestion_state": initial_ingestion_state(start.allowed_doc_ids),
             # D4: the explicit saul_kind tag is the turn-boundary contract —
             # the projector derives turn existence purely from this tagged
             # HumanMessage surviving checkpoint serialization (verified
             # against the pinned JsonPlusSerializer).
             "messages": [
                 HumanMessage(
-                    content=start_msg.user_query,
+                    content=start.user_query,
                     additional_kwargs={"saul_kind": "query"},
                     id=str(uuid4()),
                 )
             ],
-            "user_query": start_msg.user_query,
+            "user_query": start.user_query,
             "qna_confidence": 0.0,
             "plan": [],
             "current_step": 0,

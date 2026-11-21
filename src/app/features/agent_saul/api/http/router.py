@@ -24,11 +24,12 @@ from fastapi.responses import StreamingResponse
 from returns.result import Failure
 
 from app.config import get_settings
-from app.features.agent_saul.api.dto import CreateSessionRequest, CreateSessionResponse
+from app.features.agent_saul.api.dto import CreateSessionRequest
 from app.features.agent_saul.api.http.dependencies import (
     DocumentContentSourceDep,
     TranscriptExporterDep,
 )
+from app.features.agent_saul.application.dto import CreateSessionResponse
 from app.features.agent_saul.application.service import AgentSaulService
 from app.features.agent_saul.application.transcript.export import ExportTranscript
 from app.features.auth.api.http.dependencies import CurrentAuthorizationContext, CurrentClaims

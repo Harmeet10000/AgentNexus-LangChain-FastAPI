@@ -1,25 +1,73 @@
-"""
-WebSocket protocol for Agent Saul.
+"""Agent Saul transport DTOs: HTTP request/response and the WebSocket wire format.
 
-Inbound  (client → server): discriminated on "type"
-Outbound (server → client): discriminated on "type"
+The application layer owns transport-neutral ``SessionCommand``/``SessionEvent``
+values (``app.features.agent_saul.application.dto``).  This module is the
+boundary that translates between those values and the client-facing wire:
+discriminated ``type`` frames, aliases, and JSON shapes live here only.
 
-Every WS frame is a Pydantic model serialised with .model_dump().
-The client MUST handle all outbound frame types.
-
-HTTP DTOs for the session-creation endpoint are included here so all
-request/response contracts live in one module.
+Inbound:  wire frame → ``to_*_command`` → application command
+Outbound: application event → ``frame_for_event`` → wire frame
 """
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, assert_never
 
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
+from app.features.agent_saul.application.dto import (
+    DoneEvent,
+    ErrorEvent,
+    HITLInterruptEvent,
+    NodeEndEvent,
+    NodeStartEvent,
+    PingCommand,
+    PongEvent,
+    ResumeCommand,
+    SessionCommand,
+    SessionEvent,
+    StartSessionCommand,
+    StateUpdateEvent,
+    TokenEvent,
+)
 from app.features.agent_saul.domain.state import (
     HITLInterruptType,
     PlanStep,
     WorkflowStatus,
 )
+
+# ---------------------------------------------------------------------------
+# HTTP request
+# ---------------------------------------------------------------------------
+
+
+class CreateSessionRequest(BaseModel):
+    """POST /agent-saul/sessions — pre-flight before WS connection."""
+
+    doc_id: str | None = None
+    allowed_doc_ids: list[str] = Field(default_factory=list)
+    primary_doc_id: str | None = None
+    user_query: str = Field(min_length=1, max_length=4096)
+    permissions: dict[str, bool] = Field(default_factory=dict)
+
+    model_config = {"extra": "forbid"}
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_document_scope(cls, value: object) -> object:
+        if not isinstance(value, dict):
+            return value
+        doc_id = value.get("doc_id")
+        raw_ids_obj = value.get("allowed_doc_ids")
+        raw_ids = raw_ids_obj if isinstance(raw_ids_obj, list) else []
+        ids = list(dict.fromkeys([*raw_ids, *([doc_id] if doc_id else [])]))
+        if not ids:
+            message = "at least one document ID is required"
+            raise ValueError(message)
+        primary = value.get("primary_doc_id") or doc_id or ids[0]
+        if primary not in ids:
+            message = "primary_doc_id must be included in allowed_doc_ids"
+            raise ValueError(message)
+        return {**value, "allowed_doc_ids": ids, "primary_doc_id": primary, "doc_id": primary}
+
 
 # ---------------------------------------------------------------------------
 # Inbound WS messages (client → server)
@@ -86,10 +134,8 @@ class WSPingMessage(BaseModel, frozen=True):
     model_config = {"extra": "forbid"}
 
 
-WSInbound = Annotated[
-    WSStartMessage | WSResumeMessage | WSPingMessage,
-    Field(discriminator="type"),
-]
+WSInboundMessage = WSStartMessage | WSResumeMessage | WSPingMessage
+WSInbound = Annotated[WSInboundMessage, Field(discriminator="type")]
 
 # Module-level TypeAdapter — built once, reused on every WS frame parse.
 ws_inbound_adapter: TypeAdapter[WSInbound] = TypeAdapter(WSInbound)
@@ -182,40 +228,92 @@ WSOutbound = (
 
 
 # ---------------------------------------------------------------------------
-# HTTP DTOs  — session management
+# HTTP response
 # ---------------------------------------------------------------------------
-
-
-class CreateSessionRequest(BaseModel):
-    """POST /agent-saul/sessions — pre-flight before WS connection."""
-
-    doc_id: str | None = None
-    allowed_doc_ids: list[str] = Field(default_factory=list)
-    primary_doc_id: str | None = None
-    user_query: str = Field(min_length=1, max_length=4096)
-    permissions: dict[str, bool] = Field(default_factory=dict)
-
-    model_config = {"extra": "forbid"}
-
-    @model_validator(mode="before")
-    @classmethod
-    def normalize_document_scope(cls, value: object) -> object:
-        if not isinstance(value, dict):
-            return value
-        doc_id = value.get("doc_id")
-        raw_ids_obj = value.get("allowed_doc_ids")
-        raw_ids = raw_ids_obj if isinstance(raw_ids_obj, list) else []
-        ids = list(dict.fromkeys([*raw_ids, *([doc_id] if doc_id else [])]))
-        if not ids:
-            message = "at least one document ID is required"
-            raise ValueError(message)
-        primary = value.get("primary_doc_id") or doc_id or ids[0]
-        if primary not in ids:
-            message = "primary_doc_id must be included in allowed_doc_ids"
-            raise ValueError(message)
-        return {**value, "allowed_doc_ids": ids, "primary_doc_id": primary, "doc_id": primary}
 
 
 class CreateSessionResponse(BaseModel, frozen=True):
     thread_id: str
     ws_url: str = Field(description="Fully qualified WS endpoint the client should connect to")
+
+
+# ---------------------------------------------------------------------------
+# Inbound mapping: wire frame → application command
+# ---------------------------------------------------------------------------
+
+
+def to_start_command(message: WSStartMessage) -> StartSessionCommand:
+    return StartSessionCommand(
+        doc_id=message.doc_id,
+        allowed_doc_ids=list(message.allowed_doc_ids),
+        primary_doc_id=message.primary_doc_id,
+        user_query=message.user_query,
+        thread_id=message.thread_id,
+        permissions=dict(message.permissions),
+    )
+
+
+def to_resume_command(message: WSResumeMessage) -> ResumeCommand:
+    return ResumeCommand(
+        thread_id=message.thread_id,
+        action=message.action,
+        feedback=message.feedback,
+        modified_plan=message.modified_plan,
+        overrides=message.overrides,
+        reviewer_role=message.reviewer_role,
+    )
+
+
+def to_session_command(message: WSInboundMessage) -> SessionCommand:
+    if isinstance(message, WSStartMessage):
+        return to_start_command(message)
+    if isinstance(message, WSResumeMessage):
+        return to_resume_command(message)
+    if isinstance(message, WSPingMessage):
+        return PingCommand()
+    assert_never(message)
+
+
+# ---------------------------------------------------------------------------
+# Outbound presentation: application event → wire frame
+# ---------------------------------------------------------------------------
+
+
+def frame_for_event(event: SessionEvent) -> WSOutbound:
+    if isinstance(event, TokenEvent):
+        return WSTokenFrame(node=event.node, token=event.token)
+    if isinstance(event, NodeStartEvent):
+        return WSNodeStartFrame(node=event.node, step=event.step, status=event.status)
+    if isinstance(event, NodeEndEvent):
+        return WSNodeEndFrame(node=event.node, step=event.step, output_keys=event.output_keys)
+    if isinstance(event, HITLInterruptEvent):
+        return WSHITLInterruptFrame(
+            thread_id=event.thread_id,
+            interrupt_type=event.interrupt_type,
+            payload=event.payload,
+            message=event.message,
+        )
+    if isinstance(event, StateUpdateEvent):
+        return WSStateUpdateFrame(
+            status=event.status,
+            step=event.step,
+            total_steps=event.total_steps,
+        )
+    if isinstance(event, ErrorEvent):
+        return WSErrorFrame(
+            node=event.node,
+            code=event.code,
+            message=event.message,
+            retryable=event.retryable,
+        )
+    if isinstance(event, PongEvent):
+        return WSPongFrame()
+    if isinstance(event, DoneEvent):
+        return WSDoneFrame(
+            thread_id=event.thread_id,
+            summary=event.summary,
+            self_reviewed=event.self_reviewed,
+            reviewer_id=event.reviewer_id,
+            reviewer_role=event.reviewer_role,
+        )
+    assert_never(event)

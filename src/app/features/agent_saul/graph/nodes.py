@@ -32,7 +32,7 @@ from app.ai.validation import (
     ValidationOutcome,
     ValidationReason,
 )
-from app.features.agent_saul.adapters.document_source import (
+from app.features.agent_saul.application.ports.document_source import (
     CanonicalDocumentChunk,
     DocumentTextFailure,
     DocumentTextFailureCode,
