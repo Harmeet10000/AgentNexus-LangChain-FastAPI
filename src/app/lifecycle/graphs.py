@@ -21,7 +21,7 @@ from app.ai.memory import AgentMemoryService
 from app.connections.checkpointer import (
     setup_langgraph_checkpointer,
 )
-from app.features.agent_saul.graph import build_saul_graph
+from app.features.agent_saul.graph.graph import build_saul_graph
 from app.features.documents.application.evidence.service import build_evidence_service
 from app.features.documents.application.tools.bundle import build_tool_bundle
 from app.features.documents.application.tools.portfolio import (
