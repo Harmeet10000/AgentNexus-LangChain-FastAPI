@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from returns.result import Failure, Success
 
 from app.features.auth.api.http.dependencies import require_role
-from app.features.auth.domain.user import UserRole
+from app.features.auth.public import UserRole
 from app.observability.logging import logger
 from app.shared.result.render import APIResponse, render_result
 

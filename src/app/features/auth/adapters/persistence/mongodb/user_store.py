@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 from app.features.auth.adapters.persistence.mongodb.models import UserDocument as User
 from app.features.auth.application.dto.authentication import AuthAccount, OAuthAccountInput
 from app.features.auth.application.ports.accounts import AuthAccountStore
+from app.features.auth.domain.entities.user import OAuthAccount
+from app.features.auth.domain.enums import ROLE_PERMISSIONS, UserRole
 from app.features.auth.domain.errors import (
     AuthConflictError,
     AuthInfrastructureError,
@@ -31,11 +33,6 @@ from app.features.auth.domain.errors import (
     AuthValidationError,
 )
 from app.features.auth.domain.tenancy import LegalRole, ProvisioningState
-from app.features.auth.domain.user import (
-    ROLE_PERMISSIONS,
-    OAuthAccount,
-    UserRole,
-)
 
 
 class BeanieAuthAccountStore(AuthAccountStore):

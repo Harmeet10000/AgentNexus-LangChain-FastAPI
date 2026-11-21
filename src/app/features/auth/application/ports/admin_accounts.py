@@ -7,8 +7,9 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     from returns.result import Result
 
+    from app.features.auth.domain.entities.user import User
+    from app.features.auth.domain.enums import UserRole
     from app.features.auth.domain.errors import AuthError
-    from app.features.auth.domain.user import User, UserRole
 
 
 class AdminAccountReader(Protocol):

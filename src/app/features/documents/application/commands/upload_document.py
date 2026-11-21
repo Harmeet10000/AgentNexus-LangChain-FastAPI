@@ -44,7 +44,7 @@ from app.features.agent_saul.domain.state import (
     ClauseType,
     LegalRelationship,
 )
-from app.features.auth.domain.tenancy import personal_tenant_id
+from app.kernel.tenancy import personal_tenant_id
 from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,

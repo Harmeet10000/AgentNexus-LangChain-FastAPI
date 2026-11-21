@@ -5,8 +5,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.features.auth.domain.enums import UserRole
 from app.features.auth.domain.tenancy import LegalRole, ProvisioningState
-from app.features.auth.domain.user import UserRole
 
 
 class RegisterRequest(BaseModel):

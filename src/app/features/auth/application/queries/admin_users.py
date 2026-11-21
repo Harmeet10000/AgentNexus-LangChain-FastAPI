@@ -11,8 +11,9 @@ from app.features.auth.domain.errors import AuthNotFoundError
 
 if TYPE_CHECKING:
     from app.features.auth.application.ports.admin_accounts import AdminAccountReader
+    from app.features.auth.domain.entities.user import User
+    from app.features.auth.domain.enums import UserRole
     from app.features.auth.domain.errors import AuthResult
-    from app.features.auth.domain.user import User, UserRole
 
 
 @dataclass(frozen=True, slots=True)

@@ -13,7 +13,7 @@ from returns.result import Failure, Success
 
 from app.ai.embeddings import EmbeddingTaskType, embed_text
 from app.ai.generation import TextGenerationRequest
-from app.features.auth.domain.tenancy import personal_tenant_id
+from app.kernel.tenancy import personal_tenant_id
 from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,

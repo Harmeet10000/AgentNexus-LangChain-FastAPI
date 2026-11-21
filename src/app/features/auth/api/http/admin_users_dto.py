@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.features.auth.domain.user import UserRole
+from app.features.auth.domain.enums import UserRole
 
 
 class PaginatedData[T](BaseModel):

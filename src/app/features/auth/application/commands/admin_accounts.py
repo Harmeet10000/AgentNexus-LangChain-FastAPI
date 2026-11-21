@@ -19,8 +19,9 @@ from app.observability.logging import logger, trace_layer
 if TYPE_CHECKING:
     from app.features.auth.application.ports.admin_accounts import AdminAccountRepositoryPort
     from app.features.auth.application.public_operations import ImpersonationIssuer, SessionPort
+    from app.features.auth.domain.entities.user import User
+    from app.features.auth.domain.enums import UserRole
     from app.features.auth.domain.errors import AuthError, AuthResult
-    from app.features.auth.domain.user import User, UserRole
 
 
 def _admin_failure(error: AuthError) -> AuthError:

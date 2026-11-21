@@ -12,7 +12,7 @@ from app.features.auth.api.http.dependencies import (
     CurrentVerifiedUser,
     require_role,
 )
-from app.features.auth.domain.user import UserRole
+from app.features.auth.public import UserRole
 from app.shared.result.render import APIResponse, render_result
 
 from .dependencies import ApplyCreditsToInvoiceDep, CreditServiceDep

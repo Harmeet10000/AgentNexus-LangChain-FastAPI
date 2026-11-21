@@ -31,8 +31,9 @@ from app.features.auth.domain.errors import (
 from app.observability.logging import logger, trace_layer
 
 if TYPE_CHECKING:
+    from app.features.auth.domain.entities.user import User
+    from app.features.auth.domain.enums import UserRole
     from app.features.auth.domain.errors import AuthError, AuthResult
-    from app.features.auth.domain.user import User, UserRole
 
 
 def _translate_identity_error(error: AuthError, *, operation: str, user_id: str) -> AuthError:

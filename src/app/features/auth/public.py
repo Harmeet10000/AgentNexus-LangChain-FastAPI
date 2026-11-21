@@ -29,11 +29,14 @@ from app.features.auth.application.public_operations import (
     set_account_status,
     update_account_role,
 )
+from app.features.auth.domain.enums import UserRole
+from app.features.auth.domain.tenancy import LegalRole
 
 __all__ = [
     "AccountRead",
     "CredentialAccountPort",
     "ImpersonationToken",
+    "LegalRole",
     "PasswordChange",
     "PasswordHasher",
     "ProfileAccountPort",
@@ -42,6 +45,7 @@ __all__ = [
     "SessionPort",
     "SessionRevocation",
     "StatusAdministration",
+    "UserRole",
     "change_password",
     "get_account_by_email",
     "get_account_by_id",

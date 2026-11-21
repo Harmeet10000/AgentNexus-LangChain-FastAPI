@@ -7,8 +7,9 @@ from beanie import Document, Indexed
 from pydantic import Field
 from pymongo import ASCENDING, IndexModel
 
+from app.features.auth.domain.entities.user import OAuthAccount, User
+from app.features.auth.domain.enums import UserRole
 from app.features.auth.domain.tenancy import LegalRole, ProvisioningState
-from app.features.auth.domain.user import OAuthAccount, User, UserRole
 
 
 class UserDocument(Document):

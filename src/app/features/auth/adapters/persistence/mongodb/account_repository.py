@@ -26,6 +26,7 @@ from app.features.auth.application.revocation.websocket import (
     publish_user_revocation_events,
 )
 from app.features.auth.application.token_audit_log import TokenAuditLog
+from app.features.auth.domain.entities.user import OAuthAccount
 from app.features.auth.domain.errors import (
     AuthAuthenticationError,
     AuthConflictError,
@@ -34,7 +35,6 @@ from app.features.auth.domain.errors import (
     AuthResult,
     AuthValidationError,
 )
-from app.features.auth.domain.user import OAuthAccount
 from app.observability.logging import logger, trace_layer
 
 if TYPE_CHECKING:

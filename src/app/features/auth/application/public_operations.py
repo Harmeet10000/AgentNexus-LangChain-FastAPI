@@ -25,7 +25,7 @@ from app.features.auth.domain.errors import (
     AuthSessionNotFoundError,
     AuthValidationError,
 )
-from app.features.auth.domain.user import UserRole
+from app.features.auth.domain.enums import UserRole
 
 if TYPE_CHECKING:
     from datetime import datetime

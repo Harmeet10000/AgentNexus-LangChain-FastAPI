@@ -1,0 +1,1 @@
+"""Persistence-neutral authentication entities."""

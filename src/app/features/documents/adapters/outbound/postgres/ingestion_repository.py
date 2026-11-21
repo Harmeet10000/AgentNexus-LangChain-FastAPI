@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from app.features.auth.domain.tenancy import personal_tenant_id
+from app.kernel.tenancy import personal_tenant_id
 from app.features.documents.adapters.persistence.postgres.document_repository import (
     DocumentRepository,
 )

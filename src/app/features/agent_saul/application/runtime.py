@@ -28,7 +28,7 @@ from redis.asyncio import Redis
 from returns.result import Failure, Success
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.features.auth.domain.tenancy import LegalRole
+from app.features.auth.public import LegalRole
 from app.utils import ServiceUnavailableException
 
 if TYPE_CHECKING:

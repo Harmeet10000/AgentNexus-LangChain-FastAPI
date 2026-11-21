@@ -57,8 +57,8 @@ from app.features.auth.domain.errors import (
     AuthSessionNotFoundError,
     AuthValidationError,
 )
+from app.features.auth.domain.enums import Permission, UserRole
 from app.features.auth.domain.tenancy import LegalRole
-from app.features.auth.domain.user import Permission, UserRole
 from app.kernel.models import StrictModel
 from app.observability.logging import set_request_actor
 from app.utils import (
