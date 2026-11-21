@@ -16,6 +16,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from neo4j.exceptions import Neo4jError
+from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 from redis.exceptions import RedisError
 from returns.result import Failure, Success
 from sqlalchemy import text
@@ -65,6 +66,19 @@ MATCH (n)
 WHERE n.group_id IN $group_ids OR n.id IN $episode_ids
 DETACH DELETE n
 """
+
+
+class _TombstoneMetadata(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    event_type: str
+    tenant_id: str
+    version_range: tuple[int, int]
+    retention_days: int
+    timestamp: datetime
+
+
+_tombstone_metadata_adapter = TypeAdapter(_TombstoneMetadata)
 
 
 class StorageOriginalObjectRemover:
@@ -376,11 +390,9 @@ class AuditLogDeletionTombstoneStore:
         if not entries:
             return None
         entry = entries[0]
-        metadata = entry.metadata_
         try:
-            version_range = tuple(int(value) for value in metadata["version_range"])
-            timestamp = datetime.fromisoformat(str(metadata["timestamp"]))
-        except (KeyError, TypeError, ValueError):
+            metadata = _tombstone_metadata_adapter.validate_python(entry.metadata_)
+        except ValidationError:
             logger.bind(
                 document_id=document_id,
                 entry_id=str(entry.id),
@@ -389,11 +401,11 @@ class AuditLogDeletionTombstoneStore:
         return DeletionTombstone(
             document_id=document_id,
             tenant_id=tenant_id,
-            event_type=str(metadata["event_type"]),
+            event_type=metadata.event_type,
             actor_id=str(entry.user_id),
-            version_range=(version_range[0], version_range[-1]),
-            retention_days=int(metadata["retention_days"]),
-            timestamp=timestamp,
+            version_range=metadata.version_range,
+            retention_days=metadata.retention_days,
+            timestamp=metadata.timestamp,
         )
 
     async def _tenant_tombstone_entries(

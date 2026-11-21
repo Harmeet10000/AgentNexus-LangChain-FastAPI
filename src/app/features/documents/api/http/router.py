@@ -1,6 +1,6 @@
 """Unified document ingestion, search, and QA endpoints."""
 
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from fastapi import APIRouter, Depends, File, Path, Response, UploadFile, status
 from returns.result import Failure, Success
@@ -30,6 +30,9 @@ from .dto import (
     UnifiedSearchRequest,
     UnifiedSearchResponse,
 )
+
+if TYPE_CHECKING:
+    from app.features.documents.domain.errors import DocumentResult
 
 router = APIRouter(tags=["documents"])
 
@@ -148,27 +151,22 @@ async def delete_document(
     rows, caches, idempotency records) and the tombstone makes retries answer
     ``already_deleted`` with zero further removals.
     """
-    result = await service.delete_document(
-        tenant_id=authorization.tenant_id,
-        document_id=doc_id,
-        actor_id=authorization.user_id,
+    result: DocumentResult[DocumentDeletionResponse] = (
+        await service.delete_document(
+            tenant_id=authorization.tenant_id,
+            document_id=doc_id,
+            actor_id=authorization.user_id,
+        )
+    ).map(
+        lambda outcome: DocumentDeletionResponse(
+            doc_id=outcome.document_id,
+            tenant_id=outcome.tenant_id,
+            outcome=outcome.outcome,
+            actor_id=outcome.actor_id,
+            removed=dict(outcome.removed),
+        )
     )
-    if isinstance(result, Failure):
-        return render_result(result, response, message="Document deletion processed")
-    outcome = result.unwrap()
-    return render_result(
-        Success(
-            DocumentDeletionResponse(
-                doc_id=outcome.document_id,
-                tenant_id=outcome.tenant_id,
-                outcome=outcome.outcome,
-                actor_id=outcome.actor_id,
-                removed=dict(outcome.removed),
-            )
-        ),
-        response,
-        message="Document deletion processed",
-    )
+    return render_result(result, response, message="Document deletion processed")
 
 
 @router.get(

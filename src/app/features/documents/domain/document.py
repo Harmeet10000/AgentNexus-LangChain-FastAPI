@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime  # noqa: TC003 — SQLAlchemy resolves annotations at runtime
 from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4  # noqa: TC003 — UUID resolved at runtime by SQLAlchemy mapper
@@ -23,6 +23,7 @@ from sqlalchemy.orm import (  # noqa: TC002 — Mapped resolved at runtime by SQ
     relationship,
 )
 
+from app.kernel.clock import utc_now
 from database.base import Base
 
 if TYPE_CHECKING:
@@ -113,13 +114,13 @@ class UnifiedDocument(Base):
     extraction_incomplete: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(tz=UTC),
+        default=utc_now,
         nullable=False,
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(tz=UTC),
-        onupdate=lambda: datetime.now(tz=UTC),
+        default=utc_now,
+        onupdate=utc_now,
         nullable=False,
     )
 

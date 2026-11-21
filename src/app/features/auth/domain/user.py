@@ -1,7 +1,9 @@
-from datetime import UTC, datetime
+from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.kernel.clock import utc_now
 
 from .tenancy import LegalRole, ProvisioningState
 
@@ -54,7 +56,7 @@ class OAuthAccount(BaseModel):
     provider: str  # "google" | "github"
     provider_user_id: str
     provider_email: str | None = None
-    linked_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    linked_at: datetime = Field(default_factory=utc_now)
 
 
 class User(BaseModel):
@@ -106,8 +108,8 @@ class User(BaseModel):
     reset_token_hash: str | None = None
     reset_token_expires_at: datetime | None = None
 
-    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
 
     def get_permissions(self) -> frozenset[Permission]:
         return ROLE_PERMISSIONS.get(self.role, frozenset())

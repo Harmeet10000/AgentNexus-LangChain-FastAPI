@@ -12,6 +12,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.kernel.clock import utc_now
+
 
 class BudgetDimension(StrEnum):
     MODEL_CALLS = "model_calls"
@@ -53,7 +55,7 @@ class BudgetLedger(BaseModel, frozen=True):
     model_config = ConfigDict(extra="forbid")
 
     limits: BudgetLimits = Field(default_factory=BudgetLimits)
-    started_at: datetime = Field(default_factory=lambda: datetime.now(tz=UTC))
+    started_at: datetime = Field(default_factory=utc_now)
     # ``None`` means the run is suspended.  A legacy checkpoint has no
     # ``active_started_at``; it is treated as active from ``started_at`` until
     # its first pause/resume cycle.
@@ -88,7 +90,7 @@ class BudgetLedger(BaseModel, frozen=True):
         """
         if self.suspended:
             return self
-        observed = self._utc(now or datetime.now(tz=UTC))
+        observed = self._utc(now or utc_now())
         active_started = self._utc(self.active_started_at or self.started_at)
         segment = max(0.0, (observed - active_started).total_seconds())
         return self.model_copy(
@@ -103,7 +105,7 @@ class BudgetLedger(BaseModel, frozen=True):
         """Start a new active segment without resetting prior elapsed time."""
         if self.active_started_at is not None:
             return self
-        observed = self._utc(now or datetime.now(tz=UTC))
+        observed = self._utc(now or utc_now())
         return self.model_copy(update={"active_started_at": observed, "suspended": False})
 
     def consume(
@@ -123,7 +125,7 @@ class BudgetLedger(BaseModel, frozen=True):
                 self.exhausted_dimension or dimension,
                 "Agent run budget was already exhausted",
             )
-        observed = self._utc(now or datetime.now(tz=UTC))
+        observed = self._utc(now or utc_now())
         active_started = self.active_started_at
         # A v1 checkpoint did not persist an active marker.  Preserve its
         # original semantics for the active run, while new pause checkpoints

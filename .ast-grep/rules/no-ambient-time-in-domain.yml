@@ -1,0 +1,13 @@
+id: no-ambient-time-in-domain
+language: python
+severity: error
+message: Domain logic must not read ambient time directly
+note: |
+  D2 — Clock and utc_now live in app.kernel.clock. A domain module that calls
+  datetime.now cannot be made deterministic in tests or replayed safely from
+  a checkpoint; inject the clock or use the canonical kernel helper instead.
+rule:
+  pattern: datetime.now($$$ARGS)
+files:
+  - src/app/features/**/domain/**
+  - .ast-grep/fixtures/no-ambient-time-in-domain/**

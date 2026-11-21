@@ -960,7 +960,12 @@ forbidden_modules = ["app.worker"]
 [[tool.importlinter.contracts]]
 name = "Wire schemas are independent of feature implementations"
 type = "forbidden"
-source_modules = ["app.shared.jobs.names", "app.shared.jobs.payloads"]
+source_modules = [
+    "app.shared.jobs.names",
+    "app.shared.jobs.payloads",
+    "app.shared.jobs.catalog",
+    "app.shared.jobs.bus",
+]
 forbidden_modules = ["app.features", "app.worker", "app.connections"]
 
 [[tool.importlinter.contracts]]
@@ -1070,3 +1075,9 @@ forbidden_modules = [
     "app.features.auth.application",
     "app.features.auth.domain",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Feature contracts are dependency-free of implementations"
+type = "forbidden"
+source_modules = ["app.features.*.contracts"]
+forbidden_modules = ["app.features", "app.worker", "app.connections"]

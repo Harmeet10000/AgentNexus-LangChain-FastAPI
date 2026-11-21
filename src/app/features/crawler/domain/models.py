@@ -1,10 +1,12 @@
 """Crawler domain and persisted models."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.kernel.clock import utc_now as kernel_utc_now
 
 
 class CrawlResultItem(BaseModel):
@@ -77,4 +79,4 @@ class CrawlJob(BaseModel):
 
 def utc_now() -> datetime:
     """Return a timezone-aware timestamp for job records."""
-    return datetime.now(UTC)
+    return kernel_utc_now()

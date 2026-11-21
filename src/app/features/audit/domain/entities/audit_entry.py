@@ -1,8 +1,10 @@
 """Framework-free audit entry entity."""
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from uuid import UUID, uuid4
+
+from app.kernel.clock import utc_now
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,4 +20,4 @@ class AuditEntry:
     changes: dict[str, object] = field(default_factory=dict)
     metadata_: dict[str, object] = field(default_factory=dict)
     id: UUID = field(default_factory=uuid4)
-    created_at: datetime = field(default_factory=lambda: datetime.now(tz=UTC))
+    created_at: datetime = field(default_factory=utc_now)

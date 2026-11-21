@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime  # noqa: TC003 — SQLAlchemy resolves annotations at runtime
 
 from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import (  # noqa: TC002 — SQLAlchemy resolves annotations at runtime
@@ -10,6 +10,7 @@ from sqlalchemy.orm import (  # noqa: TC002 — SQLAlchemy resolves annotations 
     mapped_column,
 )
 
+from app.kernel.clock import utc_now
 from database.base import Base
 
 
@@ -22,9 +23,7 @@ class Tenant(Base):
     id: Mapped[str] = mapped_column(String(length=255), primary_key=True)
     display_name: Mapped[str] = mapped_column(String(length=255), nullable=False)
     self_review_allowed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    created_at: Mapped[datetime] = mapped_column(
-        nullable=False, default=lambda: datetime.now(tz=UTC)
-    )
+    created_at: Mapped[datetime] = mapped_column(nullable=False, default=utc_now)
 
 
 class TenantMembership(Base):
@@ -48,6 +47,4 @@ class TenantMembership(Base):
     # of being reported as a failed membership mutation after SQL committed.
     mirror_sync_pending: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     mirror_sync_error: Mapped[str | None] = mapped_column(String(length=500), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        nullable=False, default=lambda: datetime.now(tz=UTC)
-    )
+    created_at: Mapped[datetime] = mapped_column(nullable=False, default=utc_now)

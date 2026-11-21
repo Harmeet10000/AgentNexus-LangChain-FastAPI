@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.config import get_settings
 from app.connections import get_postgres_db, get_redis
 from app.connections.postgres import independent_session
-from app.features.audit.repository import AuditLogRepository
+from app.features.audit.module import build_audit_reader, build_audit_recorder
 from app.features.auth.api.http.dependencies import (
     AuthorizationContext,
     CurrentAuthorizationContext,
@@ -22,7 +22,6 @@ from app.features.documents.adapters.persistence.postgres.document_repository im
 )
 from app.features.documents.application.commands.delete_adapters import (
     AuditLogDeletionTombstoneStore,
-    DocumentDeletionRepositoryAdapter,
     DriverGraphitiEpisodeRemover,
     RedisIdempotencyRecordPurger,
     RedisRetrievalCachePurger,
@@ -33,6 +32,7 @@ from app.features.documents.application.commands.delete_adapters import (
 )
 from app.features.documents.application.commands.delete_document import (
     DeletionPolicyGate,
+    DocumentDeletionRepositoryAdapter,
     DocumentDeletionService,
 )
 from app.features.documents.application.commands.upload_document import DocumentCommandService
@@ -133,7 +133,10 @@ async def get_document_deletion_service(
     return DocumentDeletionService(
         policy_gate=DeletionPolicyGate.from_settings(settings),
         repository=DocumentDeletionRepositoryAdapter(repo),
-        tombstones=AuditLogDeletionTombstoneStore(AuditLogRepository(repo.session)),
+        tombstones=AuditLogDeletionTombstoneStore(
+            recorder=build_audit_recorder(repo.session),
+            reader=build_audit_reader(repo.session),
+        ),
         original_remover=(
             StorageOriginalObjectRemover(object_store)
             if object_store is not None
