@@ -28,7 +28,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from app.features.auth.domain.tenancy import personal_tenant_id
+from app.kernel.tenancy import personal_tenant_id
 from app.features.documents.adapters.persistence.postgres.mappers import to_document_entity
 from app.features.documents.adapters.persistence.postgres.models import (
     CHUNK_EMBEDDING_DIM,
@@ -42,12 +42,12 @@ from app.features.documents.domain.constants import (
     PHRASE_OVERFETCH_MULTIPLE,
     TRIGRAM_SIMILARITY_THRESHOLD,
 )
-from app.features.documents.domain.entities.document import (
+from app.features.documents.domain.entities.document import DocumentEntity
+from app.features.documents.domain.enums import (
     DOCUMENT_STATUS_VALUES,
     EXTRACTION_FAILURE_UNRECORDED,
     FAILURE_REASON_METADATA_KEYS,
     TERMINAL_DOCUMENT_STATUSES,
-    DocumentEntity,
 )
 from app.features.documents.domain.errors import (
     DocumentChunkConflictError,
