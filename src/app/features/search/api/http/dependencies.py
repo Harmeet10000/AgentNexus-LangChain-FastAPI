@@ -13,10 +13,8 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.connections import get_postgres_db, get_redis
-from app.features.auth.api.http.dependencies import (
-    AuthorizationContext,
-    CurrentAuthorizationContext,
-)
+from app.features.auth.api.http.dependencies import CurrentAuthorizationContext
+from app.features.auth.public import AuthorizationContext
 from app.features.search.adapters.outbound.embeddings import ProviderSearchEmbeddings
 from app.features.search.adapters.outbound.jobs import DurableSearchJobQueue
 from app.features.search.adapters.outbound.redis import RedisSearchCache

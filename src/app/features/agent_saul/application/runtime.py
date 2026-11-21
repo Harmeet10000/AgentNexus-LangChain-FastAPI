@@ -34,7 +34,7 @@ from app.utils import ServiceUnavailableException
 if TYPE_CHECKING:
     from returns.result import Result
 
-    from app.features.auth.application.dto.authentication import SessionData
+    from app.features.auth.public import SessionData
 
 
 # ---------------------------------------------------------------------------

@@ -17,7 +17,7 @@ from pyrate_limiter import BucketFullException, Limiter, Rate
 from pyrate_limiter.buckets import InMemoryBucket, RedisBucket
 from returns.result import Failure
 
-from app.features.auth.adapters.security.tokens import TokenClaims
+from app.features.auth.application.dto.token_claims import TokenClaims
 from app.features.auth.application.revocation.websocket import (
     REVOCATION_CLOSE_LATENCY,
     REVOCATION_CLOSED,

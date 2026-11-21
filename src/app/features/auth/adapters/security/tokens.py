@@ -26,9 +26,8 @@ from joserfc.errors import ExpiredTokenError, JoseError
 from joserfc.jwt import JWTClaimsRegistry
 from joserfc.jwt import decode as jwt_decode
 from joserfc.jwt import encode as jwt_encode
-from pydantic import BaseModel, ConfigDict
-
 from app.config import get_settings
+from app.features.auth.application.dto.token_claims import TokenClaims
 from app.features.auth.application.ports.oauth_state import OAuthStateSigner, OAuthStateVerifier
 from app.features.auth.application.ports.session_tokens import (
     AccessTokenIssuer,
@@ -47,25 +46,6 @@ _JWT_HEADER: dict[str, str] = {"alg": "HS256"}
 _DEFAULT_ROLE = "user"
 
 OAUTH_STATE_COOKIE = "oauth_state"
-
-
-class TokenClaims(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    sub: str
-    jti: str
-    sid: str | None
-    role: str
-    permissions: list[str]
-    token_type: str
-    authz_revision: int | None = None
-    device_id: str | None = None
-    impersonated_by: str | None = None  # ← new
-    audience: str | None = None
-    family_id: str | None = None
-    parent_jti: str | None = None
-    refresh_generation: int | None = None
-    refresh_secret: str | None = None
 
 
 def _jwt_key() -> bytes:
@@ -346,7 +326,6 @@ __all__ = [
     "JwtRefreshTokenDecoder",
     "JwtRefreshTokenIssuer",
     "OAUTH_STATE_COOKIE",
-    "TokenClaims",
     "create_impersonation_token",
     "decode_token",
 ]

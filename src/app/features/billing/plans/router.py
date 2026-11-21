@@ -4,8 +4,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Response, status
 
-from app.features.auth.api.http.dependencies import AuthorizationContext, require_role
-from app.features.auth.public import UserRole
+from app.features.auth.api.http.dependencies import require_role
+from app.features.auth.public import AuthorizationContext, UserRole
 from app.shared.rate_limit import get_rate_limiter
 from app.shared.result.render import APIResponse, render_result
 

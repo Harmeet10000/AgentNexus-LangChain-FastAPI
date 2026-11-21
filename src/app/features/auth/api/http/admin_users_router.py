@@ -19,9 +19,11 @@ from app.features.auth.api.http.admin_users_dto import (
     UserAdminResponse,
 )
 from app.features.auth.api.http.dependencies import (
-    AuthorizationContext,  # noqa: TC001 — FastAPI resolves dependency annotations at runtime.
     require_permission,
     require_role,
+)
+from app.features.auth.application.dto.authorization import (
+    AuthorizationContext,  # noqa: TC001 — FastAPI resolves dependency annotations at runtime.
 )
 from app.features.auth.domain.entities.user import User
 from app.features.auth.domain.enums import Permission, UserRole

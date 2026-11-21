@@ -5,6 +5,8 @@ are exported here. Concrete collaborators are intentionally not re-exported;
 composition belongs to the caller's wiring layer.
 """
 
+from app.features.auth.application.dto.authentication import SessionData
+from app.features.auth.application.dto.authorization import AuthorizationContext
 from app.features.auth.application.dto.public import (
     AccountRead,
     ImpersonationToken,
@@ -14,6 +16,7 @@ from app.features.auth.application.dto.public import (
     SessionRevocation,
     StatusAdministration,
 )
+from app.features.auth.application.dto.token_claims import TokenClaims
 from app.features.auth.application.public_operations import (
     CredentialAccountPort,
     PasswordHasher,
@@ -34,6 +37,7 @@ from app.features.auth.domain.tenancy import LegalRole
 
 __all__ = [
     "AccountRead",
+    "AuthorizationContext",
     "CredentialAccountPort",
     "ImpersonationToken",
     "LegalRole",
@@ -42,9 +46,11 @@ __all__ = [
     "ProfileAccountPort",
     "ProfileMutation",
     "RoleAdministration",
+    "SessionData",
     "SessionPort",
     "SessionRevocation",
     "StatusAdministration",
+    "TokenClaims",
     "UserRole",
     "change_password",
     "get_account_by_email",

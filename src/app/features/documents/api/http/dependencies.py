@@ -13,10 +13,10 @@ from app.connections import get_postgres_db, get_redis
 from app.connections.postgres import independent_session
 from app.features.audit.module import build_audit_reader, build_audit_recorder
 from app.features.auth.api.http.dependencies import (
-    AuthorizationContext,
     CurrentAuthorizationContext,
     WebSocketAuthorizationContext,
 )
+from app.features.auth.public import AuthorizationContext
 from app.features.documents.adapters.outbound.deletion.cache import (
     RedisRetrievalCachePurger,
     UnavailableRetrievalCachePurger,
