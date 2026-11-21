@@ -24,12 +24,12 @@ async def main() -> None:
 
     from app.connections.postgres import get_database_url, init_db
     from app.extraction.langextract.service import AsyncExtractionService
+    from app.features.documents.adapters.outbound.postgres.ingestion_repository import (
+        PostgresDocumentIngestionRepository,
+    )
     from app.features.documents.application.commands.upload_document import (
         process_document_ingestion,
         run_document_ingestion_task,
-    )
-    from app.features.documents.adapters.persistence.postgres.document_repository import (
-        DocumentRepository,
     )
     from app.resilience.idempotency import IdempotencyGuard
     from app.lifecycle.graphs import graphiti_service
@@ -121,6 +121,7 @@ async def main() -> None:
                 engine=engine,
                 session_local=session_local,
                 idempotency=idempotency,
+                repository_factory=PostgresDocumentIngestionRepository,
             )
             print(f"    result: {json.dumps(result)[:220]}", flush=True)
         except Exception as exc:  # noqa: BLE001 — the driver records every failure

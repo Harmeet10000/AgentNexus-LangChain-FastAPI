@@ -6,15 +6,14 @@ HTTP DTO module is the only consumer that used to own them.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
-
 from graphiti_core.graphiti import Graphiti
 from langchain_core.language_models import BaseChatModel
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SkipValidation
 
 from app.extraction.langextract.service import AsyncExtractionService
-from app.features.documents.adapters.persistence.postgres.document_repository import (
-    DocumentRepository,
+from app.features.documents.application.ports.ingestion import (
+    DocumentIngestionRepository,
+    TransactionCheckpoint,
 )
 from app.utils.storage import StorageService
 
@@ -41,10 +40,10 @@ class IngestionRuntime(BaseModel):
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
     object_store: StorageService
-    repo: DocumentRepository
+    repo: SkipValidation[DocumentIngestionRepository]
     graphiti: Graphiti | None = None
     llm: BaseChatModel
     extraction: AsyncExtractionService | None = None
     graph_writer: object | None = None
     idempotency: object | None = None
-    transaction_checkpoint: Callable[[], Awaitable[None]] | None = None
+    transaction_checkpoint: SkipValidation[TransactionCheckpoint] | None = None

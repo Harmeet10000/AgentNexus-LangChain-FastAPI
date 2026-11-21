@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import traceback
 from asyncio import TimeoutError as AsyncTimeoutError
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, NamedTuple, cast
 from uuid import uuid4
@@ -44,10 +45,6 @@ from app.features.agent_saul.domain.state import (
     LegalRelationship,
 )
 from app.features.auth.domain.tenancy import personal_tenant_id
-from app.features.documents.adapters.persistence.postgres.document_repository import (
-    DocumentRepository,
-    build_chunk_rows,
-)
 from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,
@@ -84,6 +81,13 @@ from app.features.documents.application.ingestion.enrichment.legal_metadata impo
     extract_legal_metadata,
 )
 from app.features.documents.application.ingestion.parsing.parser import parse_document
+from app.features.documents.application.ports.ingestion import (
+    DocumentIngestionRepository,
+    DocumentIngestionRepositoryFactory,
+    DocumentUploadRepository,
+    IngestionChunk,
+    StoreDocumentChunks,
+)
 from app.features.documents.application.queries.documents import (
     _KNOWLEDGE_EXTRACTION_PROMPT,
     _batched,
@@ -315,11 +319,11 @@ class DocumentCommandService:
 
     def __init__(
         self,
-        repo: DocumentRepository,
+        repo: DocumentUploadRepository,
         object_store: StorageService | None,
         audit_recorder: DocumentAccessAuditRecorder | None = None,
     ):
-        self.repo: DocumentRepository = repo
+        self.repo: DocumentUploadRepository = repo
         self.object_store: StorageService | None = object_store
         self.audit_recorder = audit_recorder or InMemoryDocumentAccessAuditRecorder()
 
@@ -894,8 +898,8 @@ async def process_document_ingestion(  # noqa: PLR0912, PLR0914, PLR0915 — sta
         extraction_outcome=extraction_outcome,
         document_version=job.document_version,
     )
-    upsert_result = await runtime.repo.upsert_chunks(
-        build_chunk_rows(
+    upsert_result = await runtime.repo.store_chunks(
+        StoreDocumentChunks(
             document_id=job.document_id,
             user_id=job.user_id,
             tenant_id=job.tenant_id,
@@ -1295,7 +1299,7 @@ async def _write_contract_events(
 
 @trace_layer("service")
 async def _warn_if_previous_attempt_stuck(
-    repo: DocumentRepository,
+    repo: DocumentIngestionRepository,
     *,
     document_id: str,
     tenant_id: str,
@@ -1341,6 +1345,7 @@ async def run_document_ingestion_task(
     engine: AsyncEngine,
     session_local: async_sessionmaker[Any],
     idempotency: IdempotencyGuard,
+    repository_factory: DocumentIngestionRepositoryFactory,
 ) -> dict[str, object]:
     tenant_id = tenant_id or personal_tenant_id(user_id)
     lock_key = _document_ingestion_lock_key(tenant_id, document_id, document_version)
@@ -1357,7 +1362,7 @@ async def run_document_ingestion_task(
             # Opening a second connection here deadlocks against a supported
             # pool_size=1/max_overflow=0 deployment before ingestion can start.
             async with session_local(bind=lock_connection) as session:
-                repo = DocumentRepository(session)
+                repo = repository_factory(session)
                 job_idempotency = idempotency.for_session(session)
                 await _warn_if_previous_attempt_stuck(
                     repo, document_id=document_id, tenant_id=tenant_id
@@ -1462,8 +1467,8 @@ async def _embed_chunks(
     extra_warnings: list[QualityWarning],
     extraction_outcome: ExtractionSucceeded | ExtractionFailed,
     document_version: int = 1,
-) -> list[dict[str, object]]:
-    rows: list[dict[str, object]] = []
+) -> list[IngestionChunk]:
+    chunks_to_store: list[IngestionChunk] = []
     for batch in _batched(chunks, INGEST_EMBEDDING_BATCH_SIZE):
         embeddings = await embed_texts(
             [f"{chunk.preamble}\n\n{chunk.content}".strip() for chunk in batch],
@@ -1474,29 +1479,29 @@ async def _embed_chunks(
                 extraction_outcome,
                 document_version=document_version,
             )
-            rows.append(
-                {
-                    "id": str(uuid4()),
-                    "chunk_index": chunk.chunk_index,
-                    "document_version": chunk.document_version,
-                    "contract_index": chunk.contract_index,
-                    "chunk_kind": chunk.chunk_kind,
-                    "content": chunk.content,
-                    "preamble": chunk.preamble,
-                    "locus": chunk.locus,
-                    "clause_type": chunk.clause_type,
-                    "page_no": chunk.page_no,
-                    "embedding": embedding,
-                    "metadata_": chunk.metadata_,
-                    "custom_metadata": {**chunk.custom_metadata, **extraction_metadata},
-                    "quality_warnings": [
+            chunks_to_store.append(
+                IngestionChunk(
+                    chunk_id=str(uuid4()),
+                    chunk_index=chunk.chunk_index,
+                    document_version=chunk.document_version,
+                    contract_index=chunk.contract_index,
+                    chunk_kind=chunk.chunk_kind,
+                    content=chunk.content,
+                    preamble=chunk.preamble,
+                    locus=chunk.locus,
+                    clause_type=chunk.clause_type,
+                    page_no=chunk.page_no,
+                    embedding=embedding,
+                    metadata=chunk.metadata_,
+                    custom_metadata={**chunk.custom_metadata, **extraction_metadata},
+                    quality_warnings=[
                         warning.model_dump()
                         for warning in [*chunk.quality_warnings, *extra_warnings]
                     ],
-                }
+                )
             )
     _ = (user_id, document_id)
-    return rows
+    return chunks_to_store
 
 
 def _extraction_metadata(
@@ -2243,22 +2248,23 @@ async def _write_extracted_clause_episodes(
 
 async def _verify_legal_chunks(
     *,
-    repo: DocumentRepository,
+    repo: DocumentIngestionRepository,
     graphiti: Graphiti | None,
     user_id: str,
     tenant_id: str,
     document_id: str,
-    chunk_rows: list[dict[str, object]],
+    chunk_rows: list[IngestionChunk],
 ) -> DocumentResult[int]:
     verified_count = 0
+    verified_chunks: list[IngestionChunk] = []
     for chunk in chunk_rows:
-        raw_contract_index = chunk.get("contract_index")
+        raw_contract_index = chunk.contract_index
         contract_index = (
             int(raw_contract_index)
             if isinstance(raw_contract_index, int) and not isinstance(raw_contract_index, bool)
             else None
         )
-        raw_document_version = chunk.get("document_version", 1)
+        raw_document_version = chunk.document_version
         document_version = (
             int(raw_document_version)
             if isinstance(raw_document_version, int) and not isinstance(raw_document_version, bool)
@@ -2268,24 +2274,29 @@ async def _verify_legal_chunks(
             graphiti=graphiti,
             user_id=user_id,
             document_id=document_id,
-            chunk_id=str(chunk["id"]),
-            clause_type=str(chunk["clause_type"]) if chunk.get("clause_type") is not None else None,
-            preamble=str(chunk.get("preamble", "")),
-            content=str(chunk["content"]),
+            chunk_id=chunk.chunk_id,
+            clause_type=chunk.clause_type,
+            preamble=chunk.preamble,
+            content=chunk.content,
             tenant_id=tenant_id,
             contract_index=contract_index,
             document_version=document_version,
         )
-        chunk["graphiti_episode_id"] = result.episode_id
-        chunk["graphiti_verified"] = result.verified
+        verified_chunks.append(
+            replace(
+                chunk,
+                graph_episode_id=result.episode_id,
+                graph_verified=result.verified,
+            )
+        )
         if result.verified:
             verified_count += 1
-    upsert_result = await repo.upsert_chunks(
-        build_chunk_rows(
+    upsert_result = await repo.store_chunks(
+        StoreDocumentChunks(
             document_id=document_id,
             user_id=user_id,
             tenant_id=tenant_id,
-            chunks=chunk_rows,
+            chunks=verified_chunks,
         )
     )
     if isinstance(upsert_result, Failure):

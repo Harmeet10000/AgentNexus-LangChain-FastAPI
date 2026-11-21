@@ -1596,51 +1596,5 @@ def build_chunk_upsert_statement(rows: list[dict[str, Any]]) -> Insert:
     )
 
 
-def build_chunk_rows(
-    *,
-    document_id: str,
-    user_id: str,
-    chunks: Sequence[dict[str, Any]],
-    tenant_id: str | None = None,
-) -> list[dict[str, Any]]:
-    tenant_id = _resolve_tenant_id(tenant_id, user_id)
-    now = datetime.now(tz=UTC)
-    rows: list[dict[str, Any]] = []
-    for chunk in chunks:
-        locus = chunk.get("locus")
-        # Unknown structural position is absent, never "". An empty string would
-        # look populated to consumers and collide with "no locus" conventions.
-        if not locus:
-            locus = None
-        rows.append(
-            {
-                **chunk,
-                "document_id": document_id,
-                "user_id": user_id,
-                "tenant_id": tenant_id,
-                "document_version": int(chunk.get("document_version", 1)),
-                "contract_index": (
-                    int(chunk["contract_index"])
-                    if isinstance(chunk.get("contract_index"), int)
-                    and not isinstance(chunk.get("contract_index"), bool)
-                    and int(chunk["contract_index"]) >= 0
-                    else None
-                ),
-                "pipeline_version": str(
-                    chunk.get("pipeline_version") or CANONICAL_PIPELINE_VERSION
-                ),
-                "graph_indexed_at": (
-                    chunk.get("graph_indexed_at")
-                    or (now if bool(chunk.get("graphiti_verified", False)) else None)
-                ),
-                "locus": locus,
-                # The upsert's DO UPDATE SET refreshes updated_at from the row, so
-                # every write path carries it; callers may pin their own value.
-                "updated_at": chunk.get("updated_at", now),
-            }
-        )
-    return rows
-
-
 def _vector_literal(embedding: list[float]) -> str:
     return "[" + ",".join(f"{value:.12f}" for value in embedding) + "]"

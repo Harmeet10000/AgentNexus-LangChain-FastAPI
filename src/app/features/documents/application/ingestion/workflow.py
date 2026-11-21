@@ -12,6 +12,7 @@ from returns.result import Failure
 from app.ai.embeddings import EmbeddingQuotaExhaustedError
 from app.events import with_terminal_outbox
 from app.features.documents.application.ingestion.dto import IngestionJob, IngestionRuntime
+from app.features.documents.application.ports.ingestion import DocumentIngestionRepository
 from app.observability.logging import logger
 from app.shared.result.logging import log_expected_failure
 from app.utils import ServiceUnavailableException
@@ -24,9 +25,6 @@ if TYPE_CHECKING:
     from langchain_core.runnables import RunnableConfig
 
     from app.extraction.langextract.service import AsyncExtractionService
-    from app.features.documents.adapters.persistence.postgres.document_repository import (
-        DocumentRepository,
-    )
     from app.features.documents.domain.errors import DocumentResult
     from app.utils.storage import StorageService
 
@@ -36,7 +34,7 @@ _REPOSITORY_CONFIG_KEY = "document_repository"
 _IDEMPOTENCY_CONFIG_KEY = "document_idempotency"
 
 
-def get_document_repository(config: RunnableConfig) -> DocumentRepository:
+def get_document_repository(config: RunnableConfig) -> DocumentIngestionRepository:
     """Resolve the job-scoped repository from LangGraph invocation wiring."""
     repository = config.get("configurable", {}).get(_REPOSITORY_CONFIG_KEY)
     if repository is None:
@@ -44,7 +42,7 @@ def get_document_repository(config: RunnableConfig) -> DocumentRepository:
             detail="Document ingestion collaborator is unavailable",
             data={"collaborator": _REPOSITORY_CONFIG_KEY},
         )
-    return cast("DocumentRepository", repository)
+    return cast("DocumentIngestionRepository", repository)
 
 
 class DocumentIngestionState(TypedDict, total=False):
@@ -234,7 +232,7 @@ def _make_ingest_document_node(
 
 
 async def _record_quota_exhaustion(
-    repo: DocumentRepository,
+    repo: DocumentIngestionRepository,
     *,
     document_id: str,
     tenant_id: str = "",
@@ -289,7 +287,7 @@ async def _record_quota_exhaustion(
 
 
 async def _record_ingestion_failure(
-    repo: DocumentRepository,
+    repo: DocumentIngestionRepository,
     *,
     document_id: str,
     user_id: str = "",
