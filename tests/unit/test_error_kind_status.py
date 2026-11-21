@@ -1,4 +1,4 @@
-"""2.5 AUTH 401/403 coverage — no AppError could express these."""
+"""Transport-level status rendering — domain errors carry only ErrorKind."""
 
 from app.kernel.errors import ErrorKind
 from app.shared.result.render import STATUS_BY_KIND, http_status_for_kind
@@ -31,3 +31,12 @@ def test_other_kinds():
     assert http_status_for_kind(ErrorKind.NOT_FOUND) == 404
     assert http_status_for_kind(ErrorKind.CONFLICT) == 409
     assert http_status_for_kind(ErrorKind.EXTERNAL_SERVICE) == 502
+
+
+def test_http_status_for_kind_covers_every_domain_kind() -> None:
+    statuses = {
+        http_status_for_kind(kind, retryable=retryable)
+        for kind in ErrorKind
+        for retryable in (False, True)
+    }
+    assert statuses == {401, 403, 404, 409, 422, 500, 502, 503}

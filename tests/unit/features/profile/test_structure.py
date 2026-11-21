@@ -100,6 +100,50 @@ def test_profile_router_keeps_its_wiring_with_the_local_principal_dependency(
     assert response.json()["data"]["id"] == "507f1f77bcf86cd799439011"
 
 
+async def test_change_password_carries_authenticated_jwt_sid_into_command(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import app.features.profile.adapters.inbound.http.router as router_module
+    from app.features.profile.adapters.inbound.http.dependencies import (
+        ProfilePrincipal,
+        get_profile_principal,
+    )
+    from app.features.profile.module import ProfileApplication
+
+    change_password = AsyncMock(return_value=Success(None))
+    queries = SimpleNamespace(get_profile=AsyncMock(return_value=Success(_profile())))
+    commands = SimpleNamespace(change_password=change_password)
+    monkeypatch.setattr(
+        router_module,
+        "build_profile_application",
+        AsyncMock(return_value=ProfileApplication(queries=queries, commands=commands)),
+    )
+
+    app = FastAPI()
+    app.include_router(router_module.router)
+    app.dependency_overrides[get_profile_principal] = lambda: ProfilePrincipal(
+        "user-1", "session-from-jwt"
+    )
+    app.dependency_overrides[router_module.limit_change_password] = lambda: None
+
+    response = TestClient(app).post(
+        "/profile/change-password",
+        json={
+            "current_password": "CurrentPass1",
+            "new_password": "NewPass2",
+            "revoke_other_sessions": True,
+        },
+    )
+
+    assert response.status_code == 200
+    command = change_password.await_args.args[0]
+    assert command.current_session_id == "session-from-jwt"
+    assert command.revoke_other_sessions is True
+
+
 async def test_invalid_password_is_returned_as_profile_authentication_error() -> None:
     handler = UpdateProfileCommandHandler(
         AsyncMock(),

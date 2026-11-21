@@ -243,6 +243,34 @@ async def test_password_change_success_and_wrong_current_password_failure() -> N
 
 
 @pytest.mark.asyncio
+async def test_password_change_excludes_current_session_when_revoking_others() -> None:
+    store = FakeAccountStore()
+    sessions = FakeSessionPort()
+    sessions.sessions = {
+        "current-session": FakeSession("current-session", "account-1"),
+        "other-session": FakeSession("other-session", "account-1"),
+    }
+    change = auth_public.PasswordChange(
+        current_password="CurrentPass1",
+        new_password="NewPass2",
+        revoke_other_sessions=True,
+    )
+
+    result = await auth_public.change_password(
+        store,
+        sessions,
+        FakeHasher(),
+        "account-1",
+        change,
+        current_session_id="current-session",
+    )
+
+    assert isinstance(result, Success)
+    assert sessions.revoked == ["other-session"]
+    assert "current-session" not in sessions.revoked
+
+
+@pytest.mark.asyncio
 async def test_single_session_revocation_success_and_typed_missing_failure() -> None:
     sessions = FakeSessionPort()
 

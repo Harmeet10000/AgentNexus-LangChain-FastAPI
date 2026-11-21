@@ -1,13 +1,12 @@
 """Authentication feature typed errors."""
 
 from enum import StrEnum
-from typing import ClassVar, assert_never, cast
+from typing import ClassVar, cast
 
 from pydantic import model_validator
 from returns.result import Result
 
 from app.kernel.errors import ErrorKind, FeatureError
-from app.shared.result.render import http_status_for_kind
 
 
 class AuthCode(StrEnum):
@@ -160,27 +159,3 @@ type AuthError = (
     | AuthAdminInfrastructureError
 )
 type AuthResult[T] = Result[T, AuthError]
-
-
-def auth_error_to_http_status(error: AuthError) -> int:
-    match error:
-        case (
-            AuthValidationError()
-            | AuthNotFoundError()
-            | AuthSessionNotFoundError()
-            | AuthConflictError()
-            | AuthAdminConflictError()
-        ):
-            return http_status_for_kind(error.kind)
-        case (
-            AuthAuthenticationError()
-            | AuthRefreshReuseError()
-            | AuthAuthorizationError()
-            | AuthProvisioningPendingError()
-            | AuthAdminAuthorizationError()
-        ):
-            return http_status_for_kind(error.kind)
-        case AuthInfrastructureError() | AuthAdminInfrastructureError():
-            return http_status_for_kind(error.kind, retryable=error.retryable)
-        case _ as unreachable:
-            assert_never(unreachable)

@@ -1,12 +1,11 @@
 """Profile feature typed errors."""
 
 from enum import StrEnum
-from typing import ClassVar, assert_never
+from typing import ClassVar
 
 from returns.result import Result
 
 from app.kernel.errors import ErrorKind, FeatureError
-from app.shared.result.render import http_status_for_kind
 
 
 class ProfileCode(StrEnum):
@@ -60,13 +59,3 @@ type ProfileError = (
     | ProfileStorageError
 )
 type ProfileResult[T] = Result[T, ProfileError]
-
-
-def profile_error_to_http_status(error: ProfileError) -> int:
-    match error:
-        case ProfileConflictError() | ProfileAuthenticationError() | ProfileValidationError():
-            return http_status_for_kind(error.kind)
-        case ProfileInfrastructureError() | ProfileStorageError():
-            return http_status_for_kind(error.kind, retryable=error.retryable)
-        case _ as unreachable:
-            assert_never(unreachable)

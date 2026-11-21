@@ -24,9 +24,9 @@ from app.features.auth.domain.errors import (
     AuthInfrastructureError,
     AuthNotFoundError,
     AuthProvisioningPendingError,
-    auth_error_to_http_status,
 )
 from app.features.auth.domain.user import UserRole
+from app.shared.result.render import http_status_for_kind
 from app.utils import ConflictException, ForbiddenException, InfrastructureException
 
 if TYPE_CHECKING:
@@ -164,7 +164,7 @@ def test_pending_error_renders_as_retryable_409_with_typed_code() -> None:
         source="test",
     )
 
-    assert auth_error_to_http_status(error) == 409
+    assert http_status_for_kind(error.kind, retryable=error.retryable) == 409
     assert error.code.value == "ACCOUNT_PROVISIONING_PENDING"
     assert error.retryable is True
 
