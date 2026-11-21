@@ -14,14 +14,9 @@ this edge and never cross to the service (§10).
 from __future__ import annotations
 
 import re
-
-# Runtime-required: pydantic field annotations resolve at class definition
-# (SessionMeta/TranscriptMessage) — do NOT move these to TYPE_CHECKING.
-from datetime import datetime
 from traceback import format_exc
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, ConfigDict, Field
 from returns.result import Failure, Success
 from sqlalchemy import (
     TIMESTAMP,
@@ -41,7 +36,6 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.features.agent_saul.adapters.persistence.models import (
-    MESSAGE_SCHEMA_VERSION,
     ChatMessage,
     ChatSession,
 )
@@ -49,6 +43,12 @@ from app.features.agent_saul.application.transcript.errors import (
     TranscriptInfrastructureError,
     TranscriptNotFoundError,
     TranscriptSchemaError,
+)
+from app.features.agent_saul.application.transcript.models import (
+    ApplyOutcome,
+    SessionMeta,
+    TranscriptMessage,
+    TranscriptTurnContext,
 )
 from app.features.agent_saul.application.transcript.projection import (
     MESSAGE_KINDS,
@@ -63,6 +63,8 @@ from app.shared.db.postgres.diagnostics import add_database_error_note
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+    from datetime import datetime
+    from typing import Any
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -75,12 +77,6 @@ if TYPE_CHECKING:
         Projection,
     )
 
-    # NOT moved into this block — pydantic needs them at class-definition time
-    # for SessionMeta / TranscriptMessage / ApplyOutcome field annotations
-    # (datetime, Any) and TranscriptTurnContext's runtime defaults (SessionStatus,
-    # TurnRow, TurnRows, MESSAGE_KINDS, TRANSCRIPT_SCHEMA_VERSION); async_sessionmaker
-    # is the constructor signature. They stay runtime imports below.
-
 _SESSION_ID_LEN = 100
 _USER_ID_LEN = 100
 _GC_STAMP_KEY = "gc_swept_at"  # §8 GC audit stamp (extra_metadata)
@@ -89,73 +85,6 @@ _GC_PENDING_RETRY_MINS = 15  # a pending stamp older than this re-enters the lis
 _PLAN_DECISION_KEY_RE = re.compile(r"^interrupt:[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$")
 _CHECKPOINT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$")
 _REVIEWER_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@-]{0,199}$")
-
-
-class ApplyOutcome(BaseModel):
-    """What ``apply_projection`` did in its single transaction."""
-
-    model_config = ConfigDict(frozen=True)
-
-    applied: bool
-    reason: str = "applied"
-    rows_inserted: int = 0
-    turn_seq: int | None = None
-    turn_opened: bool = False
-
-
-class TranscriptTurnContext(BaseModel):
-    """Everything the projector/recorder needs for one turn (§4.1 turn_rows)."""
-
-    model_config = ConfigDict(frozen=True)
-
-    existing_keys: frozenset[str] = frozenset()
-    turn_rows: TurnRows = TurnRows()
-    session_status: SessionStatus | None = None
-    turn_count: int = 0
-    last_checkpoint_id: str | None = None
-    last_checkpoint_ts: datetime | None = None
-
-
-class TranscriptMessage(BaseModel):
-    """Read model for transcript reads/export (D3 order: turn_seq, ordinal).
-
-    ``row_id`` carries the storage row's id so a keyset cursor can compare
-    the FULL ordering key (``(turn_seq, ordinal, id)`` — the id tiebreak is
-    in the ORDER BY) across page boundaries. Not part of the display payload
-    contract: treat it as the cursor token.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    row_id: int
-    turn_seq: int
-    ordinal: int
-    kind: str
-    role: str
-    content: str | None
-    model: str | None = None
-    tokens_used: int | None = None
-    redacted: bool = False
-    created_at: datetime | None = None
-    extra_metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class SessionMeta(BaseModel):
-    """Read model for session rows (list views / export head)."""
-
-    model_config = ConfigDict(frozen=True)
-
-    session_id: str
-    user_id: str
-    title: str | None = None
-    status: str = SessionStatus.ACTIVE.value
-    schema_version: int = MESSAGE_SCHEMA_VERSION
-    turn_count: int = 0
-    last_checkpoint_id: str | None = None
-    last_checkpoint_ts: datetime | None = None
-    gc_pending: bool = False  # §8: deletion stamped but not yet confirmed
-    created_at: datetime | None = None
-    updated_at: datetime | None = None
 
 
 async def _resolve_turn(

@@ -54,10 +54,8 @@ if TYPE_CHECKING:
     from langgraph.graph.state import CompiledStateGraph
     from redis.asyncio import Redis
 
-    from app.features.agent_saul.application.transcript.repository import (
-        ChatTranscriptRepository,
-        SessionMeta,
-    )
+    from app.features.agent_saul.application.transcript.models import SessionMeta
+    from app.features.agent_saul.application.transcript.repository import ChatTranscriptRepository
 
 SAUL_RECONCILE_HINT_KEY = "saul:reconcile"
 TRANSCRIPT_RETENTION = timedelta(days=7)  # §8 (D5): proposed retention period

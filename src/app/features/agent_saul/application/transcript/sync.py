@@ -12,12 +12,10 @@ from typing import TYPE_CHECKING, Any, Protocol  # noqa: TC003 — pydantic reso
 
 from returns.result import Failure, Success
 
+from app.features.agent_saul.application.transcript.models import ApplyOutcome
 from app.features.agent_saul.application.transcript.projection import (  # noqa: TC001 — pydantic resolves field annotations at build
     Projection,
     project,
-)
-from app.features.agent_saul.application.transcript.repository import (
-    ApplyOutcome,
 )
 from app.kernel.models import StrictModel
 
