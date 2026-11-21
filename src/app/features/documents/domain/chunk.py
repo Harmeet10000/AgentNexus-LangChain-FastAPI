@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime  # noqa: TC003 — SQLAlchemy resolves annotations at runtime
 from typing import TYPE_CHECKING
-from uuid import UUID, uuid4  # noqa: TC003 — UUID resolved at runtime by SQLAlchemy mapper
+from uuid import UUID  # noqa: TC003 — UUID resolved at runtime by SQLAlchemy mapper
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -28,6 +28,7 @@ from sqlalchemy.orm import (  # noqa: TC002 — Mapped resolved at runtime by SQ
 )
 
 from app.kernel.clock import utc_now
+from app.kernel.ids import new_uuid
 from app.retrieval.embeddings import CHUNK_EMBEDDING_DIM
 from database.base import Base
 
@@ -133,7 +134,7 @@ class UnifiedChunk(Base):
         ),
     )
 
-    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=new_uuid)
     tenant_id: Mapped[str] = mapped_column(String(length=255), nullable=False, default="")
     document_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),

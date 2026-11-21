@@ -1,0 +1,13 @@
+id: no-ad-hoc-uuid-in-domain
+language: python
+severity: error
+message: Domain logic must obtain identifiers from app.kernel.ids
+note: |
+  D2 — IdGenerator is the domain port and SystemIdGenerator is the production
+  adapter. Direct uuid4 references, including ORM/default factories, hide an
+  ambient dependency and make deterministic construction impossible.
+rule:
+  pattern: uuid4
+files:
+  - src/app/features/**/domain/**
+  - .ast-grep/fixtures/no-ad-hoc-uuid-in-domain/**

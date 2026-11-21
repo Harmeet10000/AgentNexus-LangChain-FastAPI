@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime  # noqa: TC003 — SQLAlchemy resolves annotations at runtime
 from enum import StrEnum
 from typing import TYPE_CHECKING
-from uuid import UUID, uuid4  # noqa: TC003 — UUID resolved at runtime by SQLAlchemy mapper
+from uuid import UUID  # noqa: TC003 — UUID resolved at runtime by SQLAlchemy mapper
 
 from sqlalchemy import (
     Boolean,
@@ -24,6 +24,7 @@ from sqlalchemy.orm import (  # noqa: TC002 — Mapped resolved at runtime by SQ
 )
 
 from app.kernel.clock import utc_now
+from app.kernel.ids import new_uuid
 from database.base import Base
 
 if TYPE_CHECKING:
@@ -97,7 +98,7 @@ class UnifiedDocument(Base):
         Index("ix_documents_metadata_gin", "metadata_", postgresql_using="gin"),
     )
 
-    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=new_uuid)
     tenant_id: Mapped[str] = mapped_column(String(length=255), nullable=False, default="")
     user_id: Mapped[str] = mapped_column(String(length=255), nullable=False)
     title: Mapped[str] = mapped_column(String(length=500), nullable=False)

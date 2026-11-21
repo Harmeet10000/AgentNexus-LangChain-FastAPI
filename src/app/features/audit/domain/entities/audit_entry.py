@@ -2,9 +2,10 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from app.kernel.clock import utc_now
+from app.kernel.ids import new_uuid
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,5 +20,5 @@ class AuditEntry:
     user_agent: str | None = None
     changes: dict[str, object] = field(default_factory=dict)
     metadata_: dict[str, object] = field(default_factory=dict)
-    id: UUID = field(default_factory=uuid4)
+    id: UUID = field(default_factory=new_uuid)
     created_at: datetime = field(default_factory=utc_now)

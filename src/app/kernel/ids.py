@@ -9,19 +9,39 @@ formatting logic here instead of repeating ad hoc string handling.
 from __future__ import annotations
 
 from collections import UserString
+from typing import Protocol
 from uuid import UUID, uuid4
 
 __all__ = [
     "CorrelationId",
+    "IdGenerator",
     "RequestId",
+    "SystemIdGenerator",
     "new_uuid",
     "normalize_uuid",
 ]
 
 
+class IdGenerator(Protocol):
+    """Minimum identity capability required by domain factories."""
+
+    def new(self) -> UUID: ...
+
+
+class SystemIdGenerator:
+    """Production identifier adapter backed by RFC 4122 UUID4."""
+
+    @staticmethod
+    def new() -> UUID:
+        return uuid4()
+
+
+_SYSTEM_ID_GENERATOR = SystemIdGenerator()
+
+
 def new_uuid() -> UUID:
     """Generate a new RFC 4122 UUID."""
-    return uuid4()
+    return _SYSTEM_ID_GENERATOR.new()
 
 
 def normalize_uuid(value: str | UUID) -> UUID:
