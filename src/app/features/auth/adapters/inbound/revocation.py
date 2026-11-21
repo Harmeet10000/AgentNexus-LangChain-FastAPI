@@ -10,7 +10,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from app.connections.mongodb import close_mongo_client, create_mongo_client
-from app.features.auth.adapters.persistence.mongodb.account_repository import RefreshTokenRepository
+from app.features.auth.adapters.persistence.mongodb.account_repository import (
+    RedisRefreshTokenRepository,
+)
 from app.features.auth.adapters.persistence.mongodb.models import UserDocument
 from app.features.auth.adapters.persistence.mongodb.pending_revocation_accounts import (
     MongoPendingRevocationAccountStore,
@@ -66,7 +68,7 @@ async def build_pending_revocation_reconciler(
         max_runtime_seconds=settings.AUTH_PENDING_REVOCATION_MAX_RUNTIME_SECONDS,
     )
     accounts = MongoPendingRevocationAccountStore()
-    sessions = RedisPendingRevocationSessionRevoker(RefreshTokenRepository(redis))
+    sessions = RedisPendingRevocationSessionRevoker(RedisRefreshTokenRepository(redis))
     cursor_store = RedisPendingRevocationCursorStore(redis)
     lease_store = RedisPendingRevocationLeaseStore(redis)
     retry_state_store = RedisPendingRevocationRetryStateStore(redis)

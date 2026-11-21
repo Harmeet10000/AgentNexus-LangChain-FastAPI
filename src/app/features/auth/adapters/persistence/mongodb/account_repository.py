@@ -7,14 +7,19 @@ from typing import TYPE_CHECKING, Any, cast
 from beanie import PydanticObjectId
 from beanie.operators import In, Set
 from motor.motor_asyncio import AsyncIOMotorDatabase
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import ValidationError
 from pymongo.errors import DuplicateKeyError, PyMongoError
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from returns.result import Failure, Success
 
 from app.features.auth.adapters.persistence.mongodb.models import UserDocument as User
-from app.features.auth.application.dto.authentication import SessionData
+from app.features.auth.application.dto.authentication import (
+    OAuthLinkIntent,
+    RefreshRotationOutcome,
+    SessionData,
+)
+from app.features.auth.application.ports.sessions import RefreshTokenRepository
 from app.features.auth.application.revocation.websocket import (
     new_event,
     publish_event,
@@ -224,50 +229,6 @@ def _log_audit_failure(
         error=str(exc),
         repair_required=True,
     ).exception("auth_session_audit_failed")
-
-
-class RefreshRotationOutcome(BaseModel):
-    """Result of the Redis Lua rotation protocol."""
-
-    status: str
-    family_id: str
-    generation: int | None = None
-    user_id: str | None = None
-    session_id: str | None = None
-    device_id: str | None = None
-    authz_revision: int | None = None
-    expires_at: int | None = None
-
-
-class OAuthLinkIntent(BaseModel):
-    """Short-lived, Redis-backed account-link transaction.
-
-    The raw OAuth state and action token are never persisted.  The state key
-    and action key are SHA-256 digests, while this value binds the provider
-    callback to the authenticated session and authorization generation.
-    """
-
-    model_config = ConfigDict(frozen=True)
-
-    state_digest: str
-    user_id: str
-    session_id: str
-    provider: str
-    # The local email at link start is part of the transaction binding.  It
-    # prevents an account-email change between callback and confirmation from
-    # silently changing which local identity the provider assertion applies to.
-    account_email: str | None = None
-    authz_revision: int
-    created_at: datetime
-    expires_at: datetime
-    action_digest: str | None = None
-    provider_user_id: str | None = None
-    provider_email: str | None = None
-    full_name: str | None = None
-
-    @property
-    def ready_for_confirmation(self) -> bool:
-        return self.action_digest is not None and self.provider_user_id is not None
 
 
 async def _do_find_or_create_oauth_user(
@@ -503,7 +464,7 @@ class UserRepository:
             )
 
 
-class RefreshTokenRepository:
+class RedisRefreshTokenRepository(RefreshTokenRepository):
     """Redis-primary, MongoDB-audit session store."""
 
     def __init__(self, redis: Redis, *, key_prefix: str = "") -> None:

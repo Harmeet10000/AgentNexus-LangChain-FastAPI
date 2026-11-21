@@ -47,7 +47,9 @@ from app.connections import (
 )
 from app.connections.celery_producer import DirectPublicationAdapter
 from app.events.writer import PostgresOutboxAdapter
-from app.features.auth.adapters.persistence.mongodb.account_repository import RefreshTokenRepository
+from app.features.auth.adapters.persistence.mongodb.account_repository import (
+    RedisRefreshTokenRepository,
+)
 from app.features.auth.adapters.persistence.mongodb.models import UserDocument
 from app.features.auth.adapters.security.websocket import build_websocket_security_service
 from app.features.auth.application.token_audit_log import TokenAuditLog
@@ -260,7 +262,7 @@ def _setup_profile_auth_state(app: FastAPI) -> None:
     redis_client = getattr(app.state, "redis", None)
     app.state.profile_auth = SimpleNamespace(
         account_store=BeanieAuthAccountStore(),
-        session_port=RefreshTokenRepository(redis_client) if redis_client is not None else None,
+        session_port=RedisRefreshTokenRepository(redis_client) if redis_client is not None else None,
         password_hasher=Argon2PasswordHasher(),
     )
     app.state.profile_principal_resolver = resolve_profile_principal
@@ -728,7 +730,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:  # noqa: PLR0912, PLR09
     app.state.websocket_security = await build_websocket_security_service(
         redis=ws_redis,
         settings=settings,
-        token_repo=RefreshTokenRepository(ws_redis) if ws_redis is not None else None,
+        token_repo=RedisRefreshTokenRepository(ws_redis) if ws_redis is not None else None,
     )
     app.state.websocket_revocation_task = asyncio.create_task(
         coro=app.state.websocket_security.run_revocation_loop(),

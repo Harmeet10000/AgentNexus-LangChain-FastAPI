@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-    from app.features.auth.adapters.persistence.mongodb.user_store import AuthAccountStore
+    from app.features.auth.application.ports.accounts import AuthAccountStore
     from app.features.auth.domain.errors import AuthResult
 
 

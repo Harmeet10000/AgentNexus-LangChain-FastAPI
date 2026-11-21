@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, override
 
-from app.features.auth.adapters.persistence.mongodb.account_repository import RefreshTokenRepository
 from app.features.auth.application.ports.pending_revocation import PendingRevocationSessionRevoker
+from app.features.auth.application.ports.sessions import RefreshTokenRepository
 
 if TYPE_CHECKING:
     from returns.result import Result

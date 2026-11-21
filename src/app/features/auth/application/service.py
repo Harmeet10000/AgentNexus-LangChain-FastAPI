@@ -26,18 +26,11 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
     from sqlalchemy.ext.asyncio.engine import AsyncEngine
 
-    from app.features.auth.adapters.persistence.mongodb.account_repository import (
-        OAuthLinkIntent,
-        RefreshTokenRepository,
-    )
-    from app.features.auth.adapters.persistence.mongodb.user_store import (
-        AuthAccount,
-        AuthAccountStore,
-    )
     from app.features.auth.application.dto.authentication import LoginRequest, RegisterRequest
     from app.features.auth.application.personal_tenant_provisioning import (
         PersonalTenantProvisioner,
     )
+    from app.features.auth.application.ports.accounts import AuthAccountStore
     from app.features.auth.application.ports.credentials import (
         OneTimeTokenDigester,
         OneTimeTokenIssuer,
@@ -53,12 +46,15 @@ if TYPE_CHECKING:
         RefreshTokenIssuer,
         RefreshTokenMaterialDeriver,
     )
+    from app.features.auth.application.ports.sessions import RefreshTokenRepository
     from app.features.auth.domain.errors import AuthResult
 
 from app.features.auth.application.dto.authentication import (
+    AuthAccount,
     NewAuthAccount,
     OAuthAccountInput,
     OAuthLinkConfirmationResponse,
+    OAuthLinkIntent,
     SessionData,
     SessionResponse,
     TokenResponse,

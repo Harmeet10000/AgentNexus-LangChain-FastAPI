@@ -1,19 +1,16 @@
-"""Auth account persistence port and adapters.
+"""Auth account persistence adapters.
 
-This module defines the real persistence seam for authentication:
-- AuthAccount: immutable domain model (no Beanie Document)
-- AuthAccountStore: Protocol defining the contract
-- BeanieAuthAccountStore: production MongoDB adapter
-- InMemoryAuthAccountStore: fast test adapter
+The persistence-neutral ``AuthAccount`` projection and ``AuthAccountStore``
+port live in the application layer.  This module owns the concrete MongoDB and
+in-memory implementations.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING
 
 from bson import ObjectId as BsonObjectId
-from pydantic import BaseModel, ConfigDict
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, PyMongoError
 from returns.result import Failure, Success
@@ -25,7 +22,8 @@ if TYPE_CHECKING:
     from app.features.auth.domain.errors import AuthError
 
 from app.features.auth.adapters.persistence.mongodb.models import UserDocument as User
-from app.features.auth.application.dto.authentication import OAuthAccountInput
+from app.features.auth.application.dto.authentication import AuthAccount, OAuthAccountInput
+from app.features.auth.application.ports.accounts import AuthAccountStore
 from app.features.auth.domain.errors import (
     AuthConflictError,
     AuthInfrastructureError,
@@ -40,200 +38,7 @@ from app.features.auth.domain.user import (
 )
 
 
-class AuthAccount(BaseModel):
-    """Immutable authentication-owned account state.
-
-    Returned by the account store; never a Beanie Document.
-    """
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    id: str
-    email: str
-    full_name: str | None
-    password_hash: str | None
-    is_active: bool
-    is_verified: bool
-    role: UserRole
-    tenant_id: str = ""
-    legal_roles: tuple[LegalRole, ...] = (LegalRole.ANALYST,)
-    permissions: frozenset[str]
-    # Platform/session authorization generation.  Kept separate from the SQL
-    # tenant membership generation below.
-    role_revision: int = 0
-    tenant_role_revision: int = 0
-    # Personal-tenant provisioning lifecycle.  New accounts are written with an
-    # explicit ``pending``; only a revision-monotonic mirror sync completes it.
-    provisioning_state: ProvisioningState = ProvisioningState.COMPLETED
-    session_revocation_pending: bool = False
-    session_revocation_pending_at: datetime | None = None
-    avatar_url: str | None = None
-    oauth_accounts: tuple[OAuthAccountInput, ...] = ()
-    oauth_providers: tuple[str, ...] = ()
-    verification_token_hash: str | None = None
-    reset_token_hash: str | None = None
-    reset_token_expires_at: datetime | None = None
-    created_at: datetime
-    updated_at: datetime
-
-
-class AuthAccountStore(Protocol):
-    """Real persistence seam for authentication accounts.
-
-    Two adapters implement this:
-    - BeanieAuthAccountStore: production MongoDB
-    - InMemoryAuthAccountStore: fast behavioral tests
-    """
-
-    async def find_by_email(self, email: str) -> Result[AuthAccount | None, AuthError]:
-        """Find account by email.
-
-        Returns:
-            - Success(account) if found
-            - Success(None) if not found (maps to "invalid credentials")
-            - Failure(AuthInfrastructureError) on DB error
-        """
-        ...
-
-    async def find_by_id(self, account_id: str) -> Result[AuthAccount | None, AuthError]:
-        """Find account by ID.
-
-        Returns:
-            - Success(account) if found
-            - Success(None) if not found
-            - Failure(AuthInfrastructureError) on DB error
-        """
-        ...
-
-    async def find_by_verification_token_hash(
-        self, token_hash: str
-    ) -> Result[AuthAccount | None, AuthError]:
-        """Find account by verification token hash."""
-        ...
-
-    async def find_by_reset_token_hash(
-        self, token_hash: str
-    ) -> Result[AuthAccount | None, AuthError]:
-        """Find account by password reset token hash."""
-        ...
-
-    async def create(self, account: NewAuthAccount) -> Result[AuthAccount, AuthError]:
-        """Create a new account.
-
-        Returns:
-            - Success(AuthAccount) on success
-            - Failure(AuthConflictError) if email exists
-            - Failure(AuthInfrastructureError) on DB error
-        """
-        ...
-
-    async def replace_password_hash(
-        self, account_id: str, password_hash: str
-    ) -> Result[None, AuthError]:
-        """Replace password hash (transparent rehash on login)."""
-        ...
-
-    async def mark_email_verified(self, account_id: str) -> Result[None, AuthError]:
-        """Mark email as verified and clear verification token."""
-        ...
-
-    async def set_verification_token_hash(
-        self, account_id: str, token_hash: str
-    ) -> Result[None, AuthError]:
-        """Set new verification token hash (resend verification)."""
-        ...
-
-    async def set_reset_token(
-        self,
-        account_id: str,
-        token_hash: str,
-        expires_at: datetime,
-    ) -> Result[None, AuthError]:
-        """Set password reset token with expiry."""
-        ...
-
-    async def clear_reset_token(self, account_id: str) -> Result[None, AuthError]:
-        """Clear password reset token after successful reset."""
-        ...
-
-    async def consume_reset_token_and_replace_password(
-        self,
-        account_id: str,
-        expected_token_hash: str,
-        new_password_hash: str,
-    ) -> Result[None, AuthError]:
-        """Atomically consume a valid reset token and replace the password.
-
-        Single atomic operation: validates token hash and expiry, then
-        replaces password hash and clears reset token state.
-        """
-        ...
-
-    async def email_exists(self, email: str) -> Result[bool, AuthError]:
-        """Check if email is already registered."""
-        ...
-
-    async def update_profile(
-        self, account_id: str, *, full_name: str
-    ) -> Result[AuthAccount, AuthError]:
-        """Persist profile-owned fields and return the refreshed account."""
-        ...
-
-    async def set_avatar_url(
-        self, account_id: str, avatar_url: str | None
-    ) -> Result[None, AuthError]:
-        """Persist the public avatar URL for an account."""
-        ...
-
-    async def link_oauth_account(
-        self,
-        account_id: str,
-        provider: str,
-        provider_user_id: str,
-        provider_email: str | None,
-    ) -> Result[None, AuthError]:
-        """Link one provider identity to an existing account.
-
-        A provider may occur at most once per account. Repeating the exact
-        provider/user-id pair is idempotent; attempting to replace that
-        provider's identity returns ``AuthConflictError``.
-        """
-        ...
-
-    async def find_by_oauth_identity(
-        self, provider: str, provider_user_id: str
-    ) -> Result[AuthAccount | None, AuthError]:
-        """Find the account that owns one provider subject, if any."""
-        ...
-
-    async def unlink_oauth_account(self, account_id: str, provider: str) -> Result[None, AuthError]:
-        """Remove a provider identity when another sign-in method remains."""
-        ...
-
-    async def set_tenant_binding(
-        self,
-        account_id: str,
-        *,
-        tenant_id: str,
-        legal_roles: tuple[LegalRole, ...],
-        tenant_role_revision: int | None = None,
-        role_revision: int | None = None,
-    ) -> Result[None, AuthError]:
-        """Synchronize the SQL-authoritative tenant membership mirror.
-
-        Revision-monotonic compare-and-set: a mirror write whose tenant
-        revision is older than the currently mirrored one is rejected so a
-        stale writer can never overwrite newer authorization state.  A
-        successful write also completes the account's provisioning lifecycle.
-        """
-        ...
-
-
-# Implementation below (not in TYPE_CHECKING to avoid circular imports)
-# -----------------------------------------------------------------------------
-
-
-class BeanieAuthAccountStore:
+class BeanieAuthAccountStore(AuthAccountStore):
     """Production MongoDB/Beanie adapter for AuthAccountStore."""
 
     def __init__(self) -> None:
@@ -1032,7 +837,7 @@ class BeanieAuthAccountStore:
         return Success(user)
 
 
-class InMemoryAuthAccountStore:
+class InMemoryAuthAccountStore(AuthAccountStore):
     """In-memory adapter for fast behavioral tests.
 
     No MongoDB required. All operations are synchronous-speed async.

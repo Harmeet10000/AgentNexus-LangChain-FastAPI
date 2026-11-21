@@ -36,9 +36,7 @@ if TYPE_CHECKING:
     from redis.asyncio import Redis
 
     from app.config import Settings
-    from app.features.auth.adapters.persistence.mongodb.account_repository import (
-        RefreshTokenRepository,
-    )
+    from app.features.auth.application.ports.sessions import RefreshTokenRepository
     from app.features.auth.application.revocation.websocket import WebSocketRevocationEvent
 
 # Task 3.2: New sorted set key patterns

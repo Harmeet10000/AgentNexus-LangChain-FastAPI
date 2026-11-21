@@ -10,12 +10,10 @@ from returns.result import Failure, Success
 from starlette.requests import HTTPConnection
 
 from app.connections.redis import get_redis
-from app.features.auth.adapters.persistence.mongodb.account_repository import RefreshTokenRepository
-from app.features.auth.adapters.persistence.mongodb.user_store import (
-    AuthAccount,
-    AuthAccountStore,
-    BeanieAuthAccountStore,
+from app.features.auth.adapters.persistence.mongodb.account_repository import (
+    RedisRefreshTokenRepository,
 )
+from app.features.auth.adapters.persistence.mongodb.user_store import BeanieAuthAccountStore
 from app.features.auth.adapters.persistence.postgres.personal_tenant_store import (
     build_personal_tenant_store,
 )
@@ -37,9 +35,12 @@ from app.features.auth.adapters.security.tokens import (
     TokenClaims,
     decode_token,
 )
+from app.features.auth.application.dto.authentication import AuthAccount
 from app.features.auth.application.personal_tenant_provisioning import (
     PersonalTenantProvisioner,
 )
+from app.features.auth.application.ports.accounts import AuthAccountStore
+from app.features.auth.application.ports.sessions import RefreshTokenRepository
 from app.features.auth.application.service import AuthService
 from app.features.auth.domain.errors import (
     AuthAdminAuthorizationError,
@@ -211,7 +212,7 @@ async def get_account_store() -> AuthAccountStore:
 async def get_refresh_token_repository(
     redis=Depends(get_redis),
 ) -> RefreshTokenRepository:
-    return RefreshTokenRepository(redis)
+    return RedisRefreshTokenRepository(redis)
 
 
 async def get_optional_refresh_token_repository(
@@ -225,7 +226,7 @@ async def get_optional_refresh_token_repository(
     still fail closed in ``get_token_claims``.
     """
     redis = getattr(connection.app.state, "redis", None)
-    return RefreshTokenRepository(redis) if redis is not None else None
+    return RedisRefreshTokenRepository(redis) if redis is not None else None
 
 
 async def get_auth_service(

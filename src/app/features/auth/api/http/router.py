@@ -6,7 +6,9 @@ from returns.result import Failure
 
 from app.config import get_settings
 from app.connections.redis import get_redis
-from app.features.auth.adapters.persistence.mongodb.account_repository import RefreshTokenRepository
+from app.features.auth.adapters.persistence.mongodb.account_repository import (
+    RedisRefreshTokenRepository,
+)
 from app.features.auth.adapters.persistence.postgres.personal_tenant_store import (
     build_personal_tenant_store,
 )
@@ -363,7 +365,7 @@ async def oauth_callback(
     # Resolve service manually — can't use AuthServiceDep with mixed Response return types
 
     account_store = await get_account_store()
-    token_repo = RefreshTokenRepository(await get_redis(request))
+    token_repo = RedisRefreshTokenRepository(await get_redis(request))
     session_factory = getattr(request.app.state, "db_session_local", None)
     provisioner = (
         PersonalTenantProvisioner(session_factory, build_personal_tenant_store, account_store)
