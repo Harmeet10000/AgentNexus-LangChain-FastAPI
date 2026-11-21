@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.features.auth.adapters.persistence.postgres.models import Tenant, TenantMembership
 from app.features.auth.adapters.persistence.postgres.tenancy_repository import (
     TenantMembershipRepository,
     normalize_legal_roles,
@@ -22,7 +23,6 @@ from app.features.auth.application.ports.personal_tenant import (
     PersonalTenantStore,
 )
 from app.features.auth.domain.tenancy import LegalRole
-from app.features.auth.domain.tenancy_models import Tenant, TenantMembership
 
 if TYPE_CHECKING:
     from sqlalchemy import Select

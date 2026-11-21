@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.features.auth.adapters.persistence.postgres.models import Tenant, TenantMembership
 from app.features.auth.adapters.persistence.postgres.tenancy_repository import (
     TenantMembershipRepository,
     normalize_legal_roles,
@@ -26,7 +27,6 @@ from app.features.auth.application.ports.tenancy_migration import (
     TenantReadinessStore,
 )
 from app.features.auth.domain.tenancy import LegalRole
-from app.features.auth.domain.tenancy_models import Tenant, TenantMembership
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator

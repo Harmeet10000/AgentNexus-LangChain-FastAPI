@@ -15,6 +15,7 @@ from returns.result import Failure, Success
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.features.auth.adapters.persistence.postgres.models import Tenant, TenantMembership
 from app.features.auth.domain.errors import (
     AuthAuthorizationError,
     AuthConflictError,
@@ -22,7 +23,6 @@ from app.features.auth.domain.errors import (
     AuthNotFoundError,
 )
 from app.features.auth.domain.tenancy import LegalRole, normalize_legal_role
-from app.features.auth.domain.tenancy_models import Tenant, TenantMembership
 from app.observability.logging import logger
 
 if TYPE_CHECKING:
