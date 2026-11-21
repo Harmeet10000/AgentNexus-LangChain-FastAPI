@@ -1,7 +1,10 @@
 """Automatic personal-tenant provisioning for every account-creation path.
 
 This module is the single deep auth-owned interface described by the approved
-automatic-provisioning design:
+automatic-provisioning design. Persistence is reached only through the
+application-owned ``PersonalTenantStore`` port; SQL statements and ORM models
+belong to the Postgres outbound adapter while this module owns transactions,
+idempotency and mirror-sync policy:
 
 - :meth:`PersonalTenantProvisioner.provision` upserts the deterministic
   ``personal:<user_id>`` tenant, its membership, and a durable provisioning
@@ -31,25 +34,21 @@ from typing import TYPE_CHECKING
 
 from opentelemetry import metrics
 from returns.result import Failure, Success
-from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.features.auth.adapters.persistence.postgres.tenancy_repository import (
-    TenantMembershipRepository,
-    normalize_legal_roles,
+from app.features.auth.application.ports.personal_tenant import (
+    PersonalTenantStore,
+    PersonalTenantStoreFactory,
+    TenantMirrorWriter,
 )
 from app.features.auth.domain.errors import AuthInfrastructureError
 from app.features.auth.domain.tenancy import LegalRole, personal_tenant_id
-from app.features.auth.domain.tenancy_models import Tenant, TenantMembership
 from app.kernel.models import StrictModel
 from app.observability.logging import logger, trace_layer
 
 if TYPE_CHECKING:
-    from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-    from app.features.auth.adapters.persistence.mongodb.user_store import AuthAccountStore
     from app.features.auth.domain.errors import AuthResult
 
 _PROVISIONING_METER = metrics.get_meter("app.auth.provisioning")
@@ -75,82 +74,29 @@ class ProvisioningResult(StrictModel):
     mirror_synced: bool
 
 
-class PersonalTenantProvisioningRepository:
-    """SQL-only provisioning statements; transaction ownership stays with the caller."""
-
-    def __init__(self, session: AsyncSession) -> None:
-        self._session = session
-
-    async def upsert_tenant(self, tenant_id: str, *, display_name: str) -> None:
-        """Insert the tenant if absent; a concurrent winner's row is preserved."""
-        await self._session.execute(
-            pg_insert(Tenant)
-            .values(id=tenant_id, display_name=display_name, self_review_allowed=True)
-            .on_conflict_do_nothing(index_elements=[Tenant.id])
-        )
-
-    async def upsert_membership(
-        self,
-        tenant_id: str,
-        user_id: str,
-        *,
-        legal_roles: tuple[LegalRole, ...],
-        role_revision: int,
-    ) -> None:
-        """Insert the membership if absent, staging the durable reconcile marker.
-
-        Existing rows are never overwritten: SQL membership authority wins over
-        a retried or concurrent provisioning attempt.  ``mirror_sync_pending``
-        is set on insert only, so the marker survives a crash between the SQL
-        commit and the best-effort Mongo mirror write.
-        """
-        normalized = [role.value for role in normalize_legal_roles(legal_roles)]
-        await self._session.execute(
-            pg_insert(TenantMembership)
-            .values(
-                tenant_id=tenant_id,
-                user_id=user_id,
-                legal_role=normalized[0],
-                legal_roles=normalized,
-                role_revision=max(0, role_revision),
-                mirror_sync_pending=True,
-            )
-            .on_conflict_do_nothing(
-                index_elements=[TenantMembership.tenant_id, TenantMembership.user_id]
-            )
-        )
-
-    async def get_membership(self, tenant_id: str, user_id: str) -> TenantMembership | None:
-        return await self._session.get(TenantMembership, (tenant_id, user_id))
-
-    async def count_memberships_for_user(self, user_id: str) -> int:
-        statement: Select[tuple[int]] = (
-            select(func.count())
-            .select_from(TenantMembership)
-            .where(TenantMembership.user_id == user_id)
-        )
-        return int((await self._session.execute(statement)).scalar_one())
-
-
 class PersonalTenantProvisioner:
     """Owns transactions, idempotency, mirror sync, durable repair, observability.
 
-    Constructed with the application's async session factory and the account
-    store; every account-creation path and the session-issuance invariant go
-    through this one object.
+    Constructed with the application's async session factory, a store factory
+    that binds persistence to each caller-owned transaction, and the mirror
+    writer.  Every account-creation path and the session-issuance invariant go
+    through this one object; persistence is reached only through the
+    application-owned port, never through an adapter import.
     """
 
     def __init__(
         self,
         session_factory: async_sessionmaker[AsyncSession],
-        account_store: AuthAccountStore | None = None,
+        store_factory: PersonalTenantStoreFactory,
+        mirror_writer: TenantMirrorWriter | None = None,
     ) -> None:
         self._session_factory = session_factory
-        self._account_store = account_store
+        self._store_factory = store_factory
+        self._mirror_writer = mirror_writer
 
     @staticmethod
     async def _upsert_personal_tenant(
-        session: AsyncSession,
+        store: PersonalTenantStore,
         *,
         tenant_id: str,
         user_id: str,
@@ -164,19 +110,18 @@ class PersonalTenantProvisioner:
         roles/revision either way.  A missing row after the upsert is a store
         contract violation and fails the transaction.
         """
-        repository = PersonalTenantProvisioningRepository(session)
-        await repository.upsert_tenant(tenant_id, display_name=display_name)
-        await repository.upsert_membership(
+        await store.upsert_tenant(tenant_id, display_name=display_name)
+        await store.upsert_membership(
             tenant_id,
             user_id,
             legal_roles=legal_roles,
             role_revision=0,
         )
-        membership = await repository.get_membership(tenant_id, user_id)
+        membership = await store.get_membership(tenant_id, user_id)
         if membership is None:  # pragma: no cover — defensive against store bugs
             message = "provisioned membership row missing after upsert"
             raise SQLAlchemyError(message)
-        return normalize_legal_roles(membership.legal_roles), membership.role_revision
+        return membership.legal_roles, membership.role_revision
 
     @trace_layer("provisioning")
     async def provision(
@@ -201,7 +146,7 @@ class PersonalTenantProvisioner:
         try:
             async with self._session_factory() as session, session.begin():
                 roles, role_revision = await self._upsert_personal_tenant(
-                    session,
+                    self._store_factory(session),
                     tenant_id=tenant_id,
                     user_id=user_id,
                     display_name=safe_display_name,
@@ -257,9 +202,7 @@ class PersonalTenantProvisioner:
         """
         try:
             async with self._session_factory() as session:
-                count = await PersonalTenantProvisioningRepository(
-                    session
-                ).count_memberships_for_user(user_id)
+                count = await self._store_factory(session).count_memberships_for_user(user_id)
         except SQLAlchemyError as exc:
             exc.add_note(f"user_id={user_id}, operation=membership_invariant_check")
             exc.add_note(traceback.format_exc())
@@ -287,9 +230,9 @@ class PersonalTenantProvisioner:
         pending marker was cleared.  Any failure leaves the SQL-staged marker
         for :meth:`TenantMembershipService.reconcile_pending_mirrors`.
         """
-        if self._account_store is None:
+        if self._mirror_writer is None:
             return False
-        result = await self._account_store.set_tenant_binding(
+        result = await self._mirror_writer.set_tenant_binding(
             user_id,
             tenant_id=tenant_id,
             legal_roles=legal_roles,
@@ -305,7 +248,7 @@ class PersonalTenantProvisioner:
             return False
         try:
             async with self._session_factory() as session, session.begin():
-                await TenantMembershipRepository(session).clear_mirror_sync_pending(
+                await self._store_factory(session).clear_mirror_sync_pending(
                     tenant_id,
                     user_id,
                     role_revision=role_revision,
@@ -328,7 +271,7 @@ class PersonalTenantProvisioner:
         """
         try:
             async with self._session_factory() as session, session.begin():
-                await TenantMembershipRepository(session).mark_mirror_sync_pending(
+                await self._store_factory(session).mark_mirror_sync_pending(
                     tenant_id, user_id, error=error
                 )
         except SQLAlchemyError as exc:

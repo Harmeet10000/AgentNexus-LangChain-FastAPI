@@ -16,6 +16,9 @@ from app.features.auth.adapters.persistence.mongodb.user_store import (
     AuthAccountStore,
     BeanieAuthAccountStore,
 )
+from app.features.auth.adapters.persistence.postgres.personal_tenant_store import (
+    build_personal_tenant_store,
+)
 from app.features.auth.adapters.persistence.postgres.tenancy_repository import (
     TenantMembershipService,
 )
@@ -218,7 +221,7 @@ async def get_auth_service(
 ) -> AuthService:
     session_factory = getattr(connection.app.state, "db_session_local", None)
     provisioner = (
-        PersonalTenantProvisioner(session_factory, account_store)
+        PersonalTenantProvisioner(session_factory, build_personal_tenant_store, account_store)
         if session_factory is not None
         else None
     )

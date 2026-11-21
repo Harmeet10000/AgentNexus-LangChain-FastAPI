@@ -7,6 +7,9 @@ from returns.result import Failure
 from app.config import get_settings
 from app.connections.redis import get_redis
 from app.features.auth.adapters.persistence.mongodb.account_repository import RefreshTokenRepository
+from app.features.auth.adapters.persistence.postgres.personal_tenant_store import (
+    build_personal_tenant_store,
+)
 from app.features.auth.adapters.security.tokens import OAUTH_STATE_COOKIE
 from app.features.auth.application.dto.authentication import (
     LoginRequest,
@@ -350,7 +353,7 @@ async def oauth_callback(
     token_repo = RefreshTokenRepository(await get_redis(request))
     session_factory = getattr(request.app.state, "db_session_local", None)
     provisioner = (
-        PersonalTenantProvisioner(session_factory, account_store)
+        PersonalTenantProvisioner(session_factory, build_personal_tenant_store, account_store)
         if session_factory is not None
         else None
     )
