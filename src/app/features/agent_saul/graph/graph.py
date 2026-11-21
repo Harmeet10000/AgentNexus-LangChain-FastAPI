@@ -20,11 +20,8 @@ if TYPE_CHECKING:
 
     from .factory import SaulGraphNodes
 
-from app.features.agent_saul.domain.state import (
-    GRAPH_NODE_NAMES,
-    LegalAgentOutputState,
-    LegalAgentState,
-)
+from app.features.agent_saul.domain.state import LegalAgentOutputState
+from app.features.agent_saul.graph.state import GRAPH_NODE_NAMES, LegalAgentState
 
 from .factory import _build_graph_nodes, build_agent_registry
 from .nodes import (

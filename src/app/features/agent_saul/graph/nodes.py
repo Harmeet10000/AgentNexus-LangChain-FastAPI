@@ -44,7 +44,6 @@ from app.features.agent_saul.domain.budget import (
     BudgetLedger,
 )
 from app.features.agent_saul.domain.state import (
-    GRAPH_NODE_NAMES,
     AgentError,
     AssessmentStatus,
     Citation,
@@ -64,7 +63,6 @@ from app.features.agent_saul.domain.state import (
     HumanReviewOutput,
     IngestionDocumentState,
     IngestionDocumentStatus,
-    LegalAgentState,
     LegalRelationship,
     OrchestratorAction,
     OrchestratorActionType,
@@ -73,8 +71,8 @@ from app.features.agent_saul.domain.state import (
     ReviewOverride,
     RiskAnalysisOutput,
     WorkflowStatus,
-    hydrate_state,
 )
+from app.features.agent_saul.graph.state import GRAPH_NODE_NAMES, LegalAgentState, hydrate_state
 from app.features.documents.public import ToolRuntimeContext
 from app.observability.logging import logger
 from app.shared.langchain_layer.messages import make_delegation_pair
