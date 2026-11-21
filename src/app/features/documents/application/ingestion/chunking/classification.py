@@ -16,6 +16,7 @@ from app.capabilities.extraction.docling.chunker import (
     create_hybrid_chunker,
     get_tokenizer,
 )
+from app.capabilities.extraction.legal_text import is_clause_start, recover_locus_from_text
 from app.capabilities.retrieval.chunk_policy import resolve_chunk_policy
 
 
@@ -267,19 +268,6 @@ class _HybridChunk(NamedTuple):
 
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 
-# A paragraph that opens a new clause section. Numbered references (`12.`,
-# `12.3)`, `(a)`) and named references (`Section 12`, `ARTICLE III`) start a
-# section; anything else continues the current one. Deliberately textual rather
-# than semantic: a missed marker merges two clauses into one section (still
-# chunked, still typed), while an over-eager marker only splits a section the
-# chunker's peer merging can rejoin.
-_CLAUSE_START_RE = re.compile(
-    r"(?i)^\s*(?:section|article|clause|schedule|exhibit|appendix|annex|part|paragraph)\b\s*\S+"
-    r"|^\s*\d+(?:\.\d+)*[.)]\s+\S"
-    r"|^\s*\([a-z0-9]+\)\s+\S"
-)
-
-
 def _structure_markdown(markdown: str) -> list[_StructuredItem]:
     """Lift markdown into heading + section items (cheap string ops, inline).
 
@@ -297,7 +285,7 @@ def _structure_markdown(markdown: str) -> list[_StructuredItem]:
         paragraph_lines.clear()
         if not paragraph:
             return
-        if items and items[-1].kind == "text" and not _is_clause_start(paragraph):
+        if items and items[-1].kind == "text" and not is_clause_start(paragraph):
             merged = f"{items[-1].text}\n\n{paragraph}"
             items[-1] = _StructuredItem(kind="text", text=merged)
         else:
@@ -321,39 +309,10 @@ def _structure_markdown(markdown: str) -> list[_StructuredItem]:
     return [item for item in items if item.text]
 
 
-def _is_clause_start(paragraph: str) -> bool:
-    first_line = paragraph.splitlines()[0] if paragraph else ""
-    return _CLAUSE_START_RE.match(first_line) is not None
-
-
-def _recover_locus(text: str) -> str | None:
-    """Extract a clause-number locus from the opening of ``text``, or None."""
-    first_line = text.splitlines()[0] if text else ""
-    # Gate on the shared clause-start pattern so recovery and structure
-    # detection cannot drift apart.
-    if _CLAUSE_START_RE.match(first_line) is None:
-        return None
-    named = re.match(
-        r"(?i)^\s*((?:section|article|clause|schedule|exhibit|appendix|annex|part|paragraph)\s+\S+)",
-        first_line,
-    )
-    if named:
-        return named.group(1).strip().rstrip(".)")
-    numbered = re.match(r"^\s*(\d+(?:\.\d+)*[.)]|\([a-z0-9]+\))", first_line, re.IGNORECASE)
-    if numbered:
-        return numbered.group(1).strip()
-    return None
-
-
-def recover_locus_from_text(text: str) -> str | None:
-    """Public: extract a clause-number locus from text, or None if absent."""
-    return _recover_locus(text)
-
-
 def recover_clause_numbering(chunks: list[PreparedChunk]) -> list[PreparedChunk]:
     """Fill ``locus`` from inline clause numbering when layout missed it.
 
-    Pure: reuses ``_CLAUSE_START_RE``. Chunks with no recoverable number keep an
+    Pure: reuses the shared clause-start pattern. Chunks with no recoverable number keep an
     absent locus rather than a synthesised value.
     """
     recovered: list[PreparedChunk] = []

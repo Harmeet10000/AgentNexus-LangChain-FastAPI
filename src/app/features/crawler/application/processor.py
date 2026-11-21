@@ -11,7 +11,7 @@ from langchain_core.language_models import BaseChatModel
 from pydantic import BaseModel
 from returns.result import Failure, Success
 
-from app.ai.llm import build_chat_model
+from app.capabilities.ai.llm import build_chat_model
 from app.features.crawler.application.errors import (
     CrawlerProcessingResult,
     CrawlerProcessingValidationError,

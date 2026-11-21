@@ -2,7 +2,7 @@
 
 Ported from the legacy ``logs/search/service.py`` process functions with the
 modern seams: typed job payload fields instead of raw kwargs, the
-settings-driven shared Gemini embedding client (``app.ai.embeddings``) instead
+settings-driven shared Gemini embedding client (``app.capabilities.ai.embeddings``) instead
 of a per-call module-level client, and tenant-scoped chunk rows.
 
 Celery entrypoints raise (EXCEPTION-RULES); retryable infrastructure failures

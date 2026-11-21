@@ -52,13 +52,13 @@ from app.capabilities.ai.validation import (
     SemanticFinding,
     ValidationPipeline,
 )
-from app.features.agent_saul.domain.state import RelationshipType
-from app.features.documents.application.ingestion.enrichment.legal_metadata import (
+from app.capabilities.extraction.untrusted_content import (
     UNTRUSTED_CONTENT_DIRECTIVE,
     UNTRUSTED_DOCUMENT_BEGIN,
     UNTRUSTED_DOCUMENT_END,
     neutralize_untrusted_delimiters_with_map,
 )
+from app.capabilities.retrieval.graphiti.schemas import RelationshipType
 
 from .service import (
     ExtractionBudget,

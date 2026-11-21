@@ -254,11 +254,7 @@ def _annotate_structure_aware_chunks(
     document_chunks: list[Chunk], base_metadata: dict[str, Any]
 ) -> list[Chunk]:
     """Record policy identity and recovered locus after hybrid chunking (tasks 3.2, 4.2)."""
-    # Local imports keep the shared rag package free of an import-time cycle
-    # with features.documents while still satisfying the write-path wiring.
-    from app.features.documents.application.ingestion.chunking.classification import (
-        recover_locus_from_text,
-    )
+    from app.capabilities.extraction.legal_text import recover_locus_from_text
     from app.capabilities.retrieval.chunk_policy import resolve_chunk_policy
 
     kind = str(base_metadata.get("document_kind") or base_metadata.get("chunk_kind") or "generic")

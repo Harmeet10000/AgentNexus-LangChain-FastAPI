@@ -45,7 +45,55 @@ from .schemas import ClauseEpisodeMetadata, LegalEdgeInput
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from app.features.agent_saul.domain.state import ClauseSegment, LegalRelationship
+
+class _StringValue(Protocol):
+    @property
+    def value(self) -> str: ...
+
+
+class _CitationView(Protocol):
+    @property
+    def source(self) -> str: ...
+
+    @property
+    def confidence(self) -> float: ...
+
+
+class _ClauseSegmentView(Protocol):
+    @property
+    def clause_id(self) -> str: ...
+
+    @property
+    def contract_index(self) -> int | None: ...
+
+    @property
+    def clause_type(self) -> _StringValue: ...
+
+    @property
+    def text(self) -> str: ...
+
+
+class _LegalRelationshipView(Protocol):
+    @property
+    def edge_id(self) -> str: ...
+
+    @property
+    def contract_index(self) -> int | None: ...
+
+    @property
+    def from_node(self) -> str: ...
+
+    @property
+    def relationship(self) -> _StringValue: ...
+
+    @property
+    def to_node(self) -> str: ...
+
+    @property
+    def clause_id(self) -> str: ...
+
+    @property
+    def citation(self) -> _CitationView: ...
 
 
 class GraphitiService(Protocol):
@@ -96,9 +144,12 @@ class RelationshipWriteResult(BaseModel):
     error: str | None = None
 
 
-async def write_clause_episodes_to_graphiti(
-    segments: list[ClauseSegment],
-    relationships: list[LegalRelationship],
+async def write_clause_episodes_to_graphiti[
+    SegmentT: _ClauseSegmentView,
+    RelationshipT: _LegalRelationshipView,
+](
+    segments: list[SegmentT],
+    relationships: list[RelationshipT],
     ctx: GraphIngestionContext,
     *,
     graphiti_service: GraphitiService,
@@ -174,7 +225,7 @@ async def write_clause_episodes_to_graphiti(
 
 
 async def _write_single_clause_episode(
-    segment: ClauseSegment,
+    segment: _ClauseSegmentView,
     *,
     doc_id: str,
     user_id: str,
@@ -261,7 +312,7 @@ async def _write_single_clause_episode(
 
 
 async def _write_single_relationship_edge(
-    relationship: LegalRelationship,
+    relationship: _LegalRelationshipView,
     *,
     doc_id: str,
     user_id: str,

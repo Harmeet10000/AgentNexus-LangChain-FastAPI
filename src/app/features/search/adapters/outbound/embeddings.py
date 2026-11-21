@@ -2,7 +2,7 @@
 
 from typing import override
 
-from app.ai.embeddings import (
+from app.capabilities.ai.embeddings import (
     EmbeddingQuotaExhaustedError,
     EmbeddingTaskType,
     embed_text,
