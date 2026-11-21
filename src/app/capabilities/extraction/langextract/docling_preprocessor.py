@@ -8,10 +8,10 @@ from pydantic import BaseModel, Field
 from returns.result import Failure, Success
 
 from app.capabilities.extraction.docling import create_document_converter
-from app.retrieval.errors import RagValidationError
+from app.capabilities.retrieval.errors import RagValidationError
 
 if TYPE_CHECKING:
-    from app.retrieval.errors import RagResult
+    from app.capabilities.retrieval.errors import RagResult
 
 
 class DoclingProcessingContext(BaseModel):

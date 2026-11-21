@@ -32,7 +32,7 @@ from app.features.documents.application.ports.legal_corpus import (
 from app.observability.degradation import GRAPHITI_UNAVAILABLE, record_degradation
 from app.observability.logging import logger
 from app.resilience.idempotency import IdempotencyGuard, ToolResult
-from app.retrieval.graphiti.schemas import GraphitiAvailability, GraphitiSearchOutcome
+from app.capabilities.retrieval.graphiti.schemas import GraphitiAvailability, GraphitiSearchOutcome
 
 from .authorization import trusted_tool_context
 from .deadlines import GRAPHTI_DEADLINE_MISSED, with_graphiti_deadline
@@ -41,7 +41,7 @@ _MIN_SOURCE_THRESHOLD: int = 2
 _STATUTE_SEARCH_LIMIT: int = 5
 
 if TYPE_CHECKING:
-    from app.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
+    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
 
 
 def make_search_legal_precedents_tool(

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Protocol, cast
 from pydantic import BaseModel, ConfigDict
 from returns.result import Failure, Success
 
-from app.retrieval.errors import RagValidationError
+from app.capabilities.retrieval.errors import RagValidationError
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Mapping
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
     import langextract as lx
 
-    from app.retrieval.errors import RagResult
+    from app.capabilities.retrieval.errors import RagResult
 
 
 class GraphIngestionContext(BaseModel):

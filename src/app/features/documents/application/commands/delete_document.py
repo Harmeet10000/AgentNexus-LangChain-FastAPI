@@ -48,7 +48,7 @@ from app.features.documents.application.access_audit import (
     DocumentAccessAuditRecorder,
 )
 from app.features.documents.domain.errors import DeletionPolicyNotApprovedError
-from app.retrieval.graphiti.grouping import build_graphiti_group_id
+from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

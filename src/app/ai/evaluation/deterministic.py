@@ -29,7 +29,7 @@ import re
 from collections import Counter
 from typing import TYPE_CHECKING
 
-from app.retrieval.fusion import RankedResultRow, reciprocal_rank_fusion
+from app.capabilities.retrieval.fusion import RankedResultRow, reciprocal_rank_fusion
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence

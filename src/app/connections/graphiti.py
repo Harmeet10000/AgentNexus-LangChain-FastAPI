@@ -3,12 +3,12 @@
 The lifecycle functions live HERE, in the connections package, because they
 are what they say: external-system adapters. The domain RAG behavior that
 consumes a live Graphiti instance (the bound service, schemas, subgraph
-loading, clause-episode writers) lives in ``app.retrieval.graphiti`` —
+loading, clause-episode writers) lives in ``app.capabilities.retrieval.graphiti`` —
 multiple feature importers reach it directly.
 
 Split contracts (import-linter):
 - ``app.connections`` stays feature-free and worker-free here.
-- ``app.retrieval`` stays feature-free except the one documented scheduled
+- ``app.capabilities.retrieval`` stays feature-free except the one documented scheduled
   move (the clause-episode writer's clause-type protocol), which this change
   did not relocate.
 

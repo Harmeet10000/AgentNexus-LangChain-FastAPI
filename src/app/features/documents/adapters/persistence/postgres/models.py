@@ -24,7 +24,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.kernel.clock import utc_now
 from app.kernel.ids import new_uuid
-from app.retrieval.embeddings import CHUNK_EMBEDDING_DIM
+from app.capabilities.retrieval.embeddings import CHUNK_EMBEDDING_DIM
 from database.base import Base
 
 

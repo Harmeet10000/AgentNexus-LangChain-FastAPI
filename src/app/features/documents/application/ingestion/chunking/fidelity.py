@@ -37,7 +37,7 @@ from app.features.documents.domain.fidelity import (
     IngestionFidelityMetrics,
     TokenCountBasis,
 )
-from app.retrieval.chunk_policy import resolve_chunk_policy
+from app.capabilities.retrieval.chunk_policy import resolve_chunk_policy
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

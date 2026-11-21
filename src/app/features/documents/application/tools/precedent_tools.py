@@ -16,7 +16,7 @@ from langchain_core.tools.base import BaseTool
 
 from app.observability.logging import logger
 from app.resilience.idempotency import IdempotencyGuard, ToolResult
-from app.retrieval.graphiti.grouping import (
+from app.capabilities.retrieval.graphiti.grouping import (
     GraphitiDocumentScope,
     fanout_graphiti_group_ids,
 )
@@ -24,7 +24,7 @@ from app.retrieval.graphiti.grouping import (
 from .authorization import trusted_tool_context
 
 if TYPE_CHECKING:
-    from app.retrieval.graphiti.subgraph import Neo4jSubgraphConfig
+    from app.capabilities.retrieval.graphiti.subgraph import Neo4jSubgraphConfig
 
 
 def make_detect_graph_conflicts_tool(

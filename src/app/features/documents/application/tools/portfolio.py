@@ -36,7 +36,7 @@ from langchain.tools import ToolRuntime
 from langchain_core.tools import InjectedToolArg, tool
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.retrieval.graphiti.schemas import RelationshipType
+from app.capabilities.retrieval.graphiti.schemas import RelationshipType
 
 from .authorization import trusted_tool_context
 
@@ -45,8 +45,8 @@ if TYPE_CHECKING:
 
     from langchain_core.tools.base import BaseTool
 
-    from app.retrieval.edge_expansion import LegalEdgeRecord
-    from app.retrieval.graphiti.client import BoundGraphitiService
+    from app.capabilities.retrieval.edge_expansion import LegalEdgeRecord
+    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService
 
 #: Existence probe: the edge read is identity-scoped, not query-ranked, so any
 #: stable query string works. It exists so the probe log names its purpose.

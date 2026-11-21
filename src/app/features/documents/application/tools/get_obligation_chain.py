@@ -30,7 +30,7 @@ from langchain_core.tools import InjectedToolArg, tool
 from app.observability.degradation import GRAPHITI_UNAVAILABLE, record_degradation
 from app.observability.logging import logger
 from app.resilience.idempotency import IdempotencyGuard, ToolResult
-from app.retrieval.graphiti.schemas import GraphitiAvailability
+from app.capabilities.retrieval.graphiti.schemas import GraphitiAvailability
 
 from .authorization import trusted_tool_context
 from .deadlines import GRAPHTI_DEADLINE_MISSED, with_graphiti_deadline
@@ -38,8 +38,8 @@ from .deadlines import GRAPHTI_DEADLINE_MISSED, with_graphiti_deadline
 if TYPE_CHECKING:
     from langchain_core.tools.base import BaseTool
 
-    from app.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
-    from app.retrieval.graphiti.schemas import GraphitiSearchResult
+    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
+    from app.capabilities.retrieval.graphiti.schemas import GraphitiSearchResult
 
 
 def make_get_obligation_chain_tool(

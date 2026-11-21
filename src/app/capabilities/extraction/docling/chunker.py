@@ -259,7 +259,7 @@ def _annotate_structure_aware_chunks(
     from app.features.documents.application.ingestion.chunking.classification import (
         recover_locus_from_text,
     )
-    from app.retrieval.chunk_policy import resolve_chunk_policy
+    from app.capabilities.retrieval.chunk_policy import resolve_chunk_policy
 
     kind = str(base_metadata.get("document_kind") or base_metadata.get("chunk_kind") or "generic")
     policy = resolve_chunk_policy(kind)

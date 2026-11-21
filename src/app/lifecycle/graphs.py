@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     from app.features.documents.application.evidence.service import EvidenceService
     from app.features.documents.application.retrieval.graph.engine import RetrievalEngine
     from app.features.documents.application.tools.portfolio import RelationshipEdgeProbe
-    from app.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
+    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
     from app.utils.storage import StorageService
 
     type IngestDocumentFn = Callable[..., Awaitable[Any]]
@@ -352,6 +352,6 @@ async def traversal_gate_probe(
 
 def graphiti_service(graphiti: Graphiti) -> GraphitiService:
     """Bind a raw Graphiti client to the application's canonical operations."""
-    from app.retrieval.graphiti.client import BoundGraphitiService  # noqa: PLC0415
+    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService  # noqa: PLC0415
 
     return BoundGraphitiService(graphiti)

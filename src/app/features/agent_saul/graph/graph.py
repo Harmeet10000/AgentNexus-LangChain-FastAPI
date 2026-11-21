@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
     from app.features.documents.application.tools.bundle import AgentToolBundle
     from app.features.documents.application.tools.portfolio import RelationshipEdgeProbe
-    from app.retrieval.graphiti.client import BoundGraphitiService
+    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService
 
     from .factory import SaulGraphNodes
 

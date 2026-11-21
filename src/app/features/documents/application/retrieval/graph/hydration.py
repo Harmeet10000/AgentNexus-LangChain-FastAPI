@@ -27,7 +27,7 @@ from app.observability.logging import logger
 
 if TYPE_CHECKING:
     from app.features.documents.application.retrieval.graph.state import RetrievedChunk
-    from app.retrieval.token_counter import CountTokens
+    from app.capabilities.retrieval.token_counter import CountTokens
 
 #: Per-section token cap: the parent section widens generation context without
 #: displacing the chunk budget the assembled context already enforces.

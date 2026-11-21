@@ -30,7 +30,7 @@ from app.features.documents.application.tools.portfolio import (
 )
 from app.features.documents.application.tools.registry import assert_role_bindings
 from app.features.documents.public import ToolRuntimeContext
-from app.retrieval.graphiti.client import BoundGraphitiService
+from app.capabilities.retrieval.graphiti.client import BoundGraphitiService
 
 from .deep_research import make_deep_research_tool
 from .nodes import (

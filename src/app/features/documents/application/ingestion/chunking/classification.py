@@ -16,7 +16,7 @@ from app.capabilities.extraction.docling.chunker import (
     create_hybrid_chunker,
     get_tokenizer,
 )
-from app.retrieval.chunk_policy import resolve_chunk_policy
+from app.capabilities.retrieval.chunk_policy import resolve_chunk_policy
 
 
 class QualityWarning(BaseModel):

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.retrieval.fusion import RankedResultRow, reciprocal_rank_fusion
+from app.capabilities.retrieval.fusion import RankedResultRow, reciprocal_rank_fusion
 
 from .metrics import ndcg_at_k, precision_at_k, recall_at_k, reciprocal_rank
 

@@ -27,7 +27,7 @@ from app.features.documents.application.retrieval.graph.budgets import (
 
 # Same runtime-import discipline: RetrievalGraphContext is a LangGraph context
 # schema, so its annotations resolve too and CountTokens must be present.
-from app.retrieval.token_counter import CountTokens  # noqa: TC001
+from app.capabilities.retrieval.token_counter import CountTokens  # noqa: TC001
 
 
 class QueryPlan(BaseModel):

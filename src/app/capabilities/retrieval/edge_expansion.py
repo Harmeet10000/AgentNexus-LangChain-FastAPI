@@ -30,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from app.retrieval.token_counter import CountTokens
+    from app.capabilities.retrieval.token_counter import CountTokens
 
 # Entities shorter than this never match by occurrence: a one- or two-character
 # entity name would match nearly every chunk and silently widen expansion.

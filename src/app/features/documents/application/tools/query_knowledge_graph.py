@@ -24,13 +24,13 @@ from langchain_core.tools.base import BaseTool
 from app.observability.degradation import GRAPHITI_UNAVAILABLE, record_degradation
 from app.observability.logging import logger
 from app.resilience.idempotency import IdempotencyGuard, ToolResult
-from app.retrieval.graphiti.schemas import GraphitiAvailability
+from app.capabilities.retrieval.graphiti.schemas import GraphitiAvailability
 
 from .authorization import trusted_tool_context
 from .deadlines import GRAPHTI_DEADLINE_MISSED, with_graphiti_deadline
 
 if TYPE_CHECKING:
-    from app.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
+    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
 
 
 def make_query_knowledge_graph_tool(

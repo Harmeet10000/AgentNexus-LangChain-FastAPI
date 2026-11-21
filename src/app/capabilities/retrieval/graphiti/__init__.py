@@ -14,7 +14,7 @@ package owns the domain behavior bound to a live Graphiti instance:
 - Domain types for episodes and search results (``schemas.py``)
 
 Usage:
-    from app.retrieval.graphiti.client import (
+    from app.capabilities.retrieval.graphiti.client import (
         BoundGraphitiService,
         write_clause_episode,
         search_for_risk_context,

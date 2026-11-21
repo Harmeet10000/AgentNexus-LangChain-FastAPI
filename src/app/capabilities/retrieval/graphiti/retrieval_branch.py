@@ -23,7 +23,7 @@ import re
 from typing import TYPE_CHECKING
 
 from app.observability.logging import logger
-from app.retrieval.graphiti.client import _scoped_group_ids
+from app.capabilities.retrieval.graphiti.client import _scoped_group_ids
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

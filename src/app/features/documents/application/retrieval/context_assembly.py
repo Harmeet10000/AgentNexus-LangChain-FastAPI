@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict
 
 if TYPE_CHECKING:
-    from app.retrieval.fusion import RankedChunk
-    from app.retrieval.token_counter import CountTokens
+    from app.capabilities.retrieval.fusion import RankedChunk
+    from app.capabilities.retrieval.token_counter import CountTokens
 
 
 class SearchChunkRecord(BaseModel):

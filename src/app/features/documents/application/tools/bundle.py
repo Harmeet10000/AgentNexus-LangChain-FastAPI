@@ -62,7 +62,7 @@ from app.features.documents.application.tools.search_legal_precedents import (
 
 if TYPE_CHECKING:
     from app.resilience.idempotency import IdempotencyGuard
-    from app.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
+    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
 
 
 class AgentToolBundle(BaseModel):

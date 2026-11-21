@@ -1,7 +1,8 @@
 """RAG context assembly for site-search hybrid results.
 
 Ported from the legacy ``logs/search/rag.py`` with one modernization: the
-token budget is enforced through the injected :data:`app.retrieval.token_counter.CountTokens`
+token budget is enforced through the injected
+:data:`app.capabilities.retrieval.token_counter.CountTokens`
 callable (``cl100k_base``) instead of whitespace splitting, so the budget the
 endpoint names and the budget the assembler enforces are the same unit.
 """
@@ -12,11 +13,11 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict
 
-from app.retrieval.token_counter import count_tokens
+from app.capabilities.retrieval.token_counter import count_tokens
 
 if TYPE_CHECKING:
-    from app.retrieval.fusion import RankedChunk
-    from app.retrieval.token_counter import CountTokens
+    from app.capabilities.retrieval.fusion import RankedChunk
+    from app.capabilities.retrieval.token_counter import CountTokens
 
 
 class SearchChunkRecord(BaseModel):

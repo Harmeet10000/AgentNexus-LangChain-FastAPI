@@ -31,7 +31,7 @@ from app.features.search.domain.errors import (
 )
 from app.features.search.domain.models import SearchDocumentStatus
 from app.observability.logging import logger, trace_layer
-from app.retrieval.fusion import RankedChunk, reciprocal_rank_fusion
+from app.capabilities.retrieval.fusion import RankedChunk, reciprocal_rank_fusion
 from app.shared.result.logging import log_expected_failure
 from app.utils.embedding import stored_width_mismatch, width_mismatch_detail
 
@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     )
     from app.features.search.domain.errors import SearchResult
     from app.features.search.domain.models import SearchDocument
-    from app.retrieval.fusion import RankedResultRow
+    from app.capabilities.retrieval.fusion import RankedResultRow
 
 
 def _is_search_transaction(value: object) -> TypeGuard[SearchTransaction]:

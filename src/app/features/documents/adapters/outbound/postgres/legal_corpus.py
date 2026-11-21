@@ -19,7 +19,7 @@ from app.features.documents.domain.constants import (
     RRF_K,
     TRIGRAM_SIMILARITY_THRESHOLD,
 )
-from app.retrieval.fusion import RankedResultRow, reciprocal_rank_fusion
+from app.capabilities.retrieval.fusion import RankedResultRow, reciprocal_rank_fusion
 from app.shared.db.postgres.diagnostics import add_database_error_note
 from app.utils.sql_binds import uuid_any
 

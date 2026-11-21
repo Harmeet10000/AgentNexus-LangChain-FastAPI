@@ -115,8 +115,8 @@ from app.features.documents.domain.fidelity import (
 )
 from app.observability.degradation import STUCK_DOCUMENTS, record_degradation
 from app.observability.logging import logger, trace_layer
-from app.retrieval.graphiti.grouping import build_graphiti_group_id
-from app.retrieval.graphiti.write_clause_episodes import write_clause_episodes_to_graphiti
+from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
+from app.capabilities.retrieval.graphiti.write_clause_episodes import write_clause_episodes_to_graphiti
 from app.shared.jobs.names import DOCUMENTS_INGEST
 from app.shared.result.logging import log_expected_failure
 from app.utils.storage import build_s3_key, key_from_s3_uri
@@ -308,7 +308,7 @@ if TYPE_CHECKING:
     )
     from app.features.documents.domain.errors import DocumentResult
     from app.resilience.idempotency import IdempotencyGuard
-    from app.retrieval.graphiti.write_clause_episodes import (
+    from app.capabilities.retrieval.graphiti.write_clause_episodes import (
         GraphitiService as ClauseWriterService,
     )
     from app.utils.storage import StorageService
