@@ -182,13 +182,13 @@ dependencies = [
 ]
 
 [project.scripts]
-dev = "app.server:main"
-worker = "app.worker.celery.cli:main"
-beat = "app.worker.celery.cli:beat"
+dev = "app.entrypoints.api:main"
+worker = "app.entrypoints.worker:main"
+beat = "app.entrypoints.scheduler:main"
 worker-completeness = "app.worker.celery.cli:completeness"
 # precommit = "pre-commit:run"
 test = "pytest:main"
-replay-outbox = "app.worker.operations.replay_outbox:main"
+replay-outbox = "app.entrypoints.relay:main"
 seed = "database.seeders.run_seeders:main"
 migrate-personal-tenants = "scripts.migrate_personal_tenants:main"
 legal-eval = "app.ai.evaluation.experiment:main"

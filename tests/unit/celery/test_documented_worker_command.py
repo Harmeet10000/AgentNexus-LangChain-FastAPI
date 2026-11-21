@@ -107,8 +107,8 @@ def test_production_commands_have_installed_project_entrypoints() -> None:
     assert "COPY pyproject.toml uv.lock ./" in dockerfile
     assert "COPY src ./src" in dockerfile
     assert "uv sync --frozen --no-dev" in dockerfile
-    assert 'worker = "app.worker.celery.cli:main"' in pyproject
-    assert 'beat = "app.worker.celery.cli:beat"' in pyproject
+    assert 'worker = "app.entrypoints.worker:main"' in pyproject
+    assert 'beat = "app.entrypoints.scheduler:main"' in pyproject
     assert all(
         command.startswith(("worker ", "beat ")) for command in _compose_commands(_PROD_COMPOSE)
     )
