@@ -34,7 +34,7 @@ if TYPE_CHECKING:
         AuthAccount,
         AuthAccountStore,
     )
-    from app.features.auth.api.http.dto import LoginRequest, RegisterRequest
+    from app.features.auth.application.dto.authentication import LoginRequest, RegisterRequest
     from app.features.auth.application.personal_tenant_provisioning import (
         PersonalTenantProvisioner,
     )
@@ -60,7 +60,7 @@ from app.features.auth.adapters.security.tokens import (
     sign_oauth_state,
     verify_oauth_state,
 )
-from app.features.auth.api.http.dto import (
+from app.features.auth.application.dto.authentication import (
     OAuthLinkConfirmationResponse,
     SessionResponse,
     TokenResponse,

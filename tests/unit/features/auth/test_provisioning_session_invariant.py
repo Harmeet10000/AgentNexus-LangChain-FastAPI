@@ -21,7 +21,7 @@ from app.features.auth.adapters.persistence.mongodb.user_store import (
     NewAuthAccount,
 )
 from app.features.auth.adapters.security.passwords import hash_password
-from app.features.auth.api.http.dto import LoginRequest, RegisterRequest
+from app.features.auth.application.dto.authentication import LoginRequest, RegisterRequest
 from app.features.auth.application.oauth import OAuthUserInfo
 from app.features.auth.application.personal_tenant_provisioning import (
     PersonalTenantProvisioner,

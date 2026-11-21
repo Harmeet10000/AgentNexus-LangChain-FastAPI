@@ -30,7 +30,7 @@ from app.features.auth.api.http.dependencies import (
     require_permission,
     require_role,
 )
-from app.features.auth.api.http.dto import SessionResponse
+from app.features.auth.application.dto.authentication import SessionResponse
 from app.features.auth.application.oauth import (
     OAuthProviderConfig,
     OAuthUserInfo,

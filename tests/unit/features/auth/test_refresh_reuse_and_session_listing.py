@@ -27,7 +27,7 @@ from app.features.auth.adapters.persistence.mongodb.user_store import (
     InMemoryAuthAccountStore,
 )
 from app.features.auth.adapters.security.tokens import decode_token
-from app.features.auth.api.http.dto import LoginRequest, RegisterRequest
+from app.features.auth.application.dto.authentication import LoginRequest, RegisterRequest
 from app.features.auth.application.personal_tenant_provisioning import (
     PersonalTenantProvisioner,
 )
@@ -43,7 +43,7 @@ from app.shared.result.render import render_result
 from .provisioning_fakes import FakeTenantSQLStore
 
 if TYPE_CHECKING:
-    from app.features.auth.api.http.dto import TokenResponse
+    from app.features.auth.application.dto.authentication import TokenResponse
 
 pytestmark = pytest.mark.unit
 

@@ -1,1 +1,1 @@
-"""Application DTOs for the auth feature."""
+"""Application DTO modules."""

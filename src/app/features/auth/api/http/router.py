@@ -8,6 +8,14 @@ from app.config import get_settings
 from app.connections.redis import get_redis
 from app.features.auth.adapters.persistence.mongodb.account_repository import RefreshTokenRepository
 from app.features.auth.adapters.security.tokens import OAUTH_STATE_COOKIE
+from app.features.auth.application.dto.authentication import (
+    LoginRequest,
+    OAuthLinkConfirmationResponse,
+    RegisterRequest,
+    SessionResponse,
+    TokenResponse,
+    UserResponse,
+)
 from app.features.auth.application.personal_tenant_provisioning import (
     PersonalTenantProvisioner,
 )
@@ -24,18 +32,12 @@ from .dependencies import (
 )
 from .dto import (
     ForgotPasswordRequest,
-    LoginRequest,
     LogoutRequest,
     OAuthAuthorizeResponse,
-    OAuthLinkConfirmationResponse,
     OAuthLinkConfirmRequest,
     RefreshRequest,
-    RegisterRequest,
     ResendVerificationRequest,
     ResetPasswordRequest,
-    SessionResponse,
-    TokenResponse,
-    UserResponse,
     VerifyEmailRequest,
 )
 
