@@ -15,6 +15,9 @@ import json
 from redis.asyncio import Redis
 
 from app.config import get_settings
+from app.features.auth.adapters.persistence.redis.session_index_repair_store import (
+    RedisSessionIndexRepairStore,
+)
 from app.features.auth.application.session_index_repair import SessionIndexRepair
 
 
@@ -52,8 +55,7 @@ async def _run(args: argparse.Namespace) -> None:
     )
     try:
         repair = SessionIndexRepair(
-            redis,
-            key_prefix=args.key_prefix,
+            RedisSessionIndexRepairStore(redis, key_prefix=args.key_prefix),
             batch_limit=args.batch_limit,
             member_limit=args.member_limit,
             scan_count=args.scan_count,
