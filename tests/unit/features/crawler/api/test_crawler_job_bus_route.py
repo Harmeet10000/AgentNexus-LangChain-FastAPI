@@ -112,16 +112,20 @@ async def test_create_route_marks_redis_job_failed_when_bus_unavailable(
     monkeypatch.setattr(crawler_router, "get_client_identifier", lambda _request: "owner-1")
     store = _Store()
 
-    with pytest.raises(ServiceUnavailableException, match="Durable crawler workers"):
-        await crawler_router.crawl_url(
-            CrawlRequest(url="https://example.com"),
-            _request(FastAPI()),
-            Response(),
-            _RateLimiter(),
-            store,
-            None,
-        )
+    response = Response()
+    result = await crawler_router.crawl_url(
+        CrawlRequest(url="https://example.com"),
+        _request(FastAPI()),
+        response,
+        _RateLimiter(),
+        store,
+        None,
+    )
 
+    assert response.status_code == 503
+    assert result.message == "Durable crawler workers are unavailable"
+    assert result.error is not None
+    assert result.error.code == "SERVICE_UNAVAILABLE"
     assert store.failed == [("crawl-1", "Celery is unavailable")]
     assert store.attached == []
 
@@ -134,16 +138,20 @@ async def test_create_route_compensates_when_broker_publication_fails(
     store = _Store()
     bus = _Bus(error=ServiceUnavailableException("broker unavailable"))
 
-    with pytest.raises(ServiceUnavailableException, match="Could not enqueue crawler job"):
-        await crawler_router.crawl_url(
-            CrawlRequest(url="https://example.com"),
-            _request(FastAPI()),
-            Response(),
-            _RateLimiter(),
-            store,
-            bus,
-        )
+    response = Response()
+    result = await crawler_router.crawl_url(
+        CrawlRequest(url="https://example.com"),
+        _request(FastAPI()),
+        response,
+        _RateLimiter(),
+        store,
+        bus,
+    )
 
+    assert response.status_code == 503
+    assert result.message == "Could not enqueue crawler job"
+    assert result.error is not None
+    assert result.error.code == "SERVICE_UNAVAILABLE"
     assert store.failed == [("crawl-1", "Could not enqueue crawler job")]
     assert store.attached == []
 

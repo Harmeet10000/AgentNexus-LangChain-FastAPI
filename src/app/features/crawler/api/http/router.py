@@ -29,6 +29,7 @@ from app.features.crawler.application.service import CrawlerService
 from app.features.crawler.domain.constants import CRAWLER_PREFIX, CRAWLER_TAG
 from app.features.crawler.domain.errors import (
     CrawlerJobNotFoundError,
+    CrawlerQueueUnavailableError,
     CrawlerResult,
     CrawlerResultNotReadyError,
 )
@@ -108,7 +109,7 @@ async def crawl_url(  # noqa: PLR0917
     job_store: Annotated[CrawlJobStore, Depends(get_crawl_job_store)],
     job_bus: Annotated[JobBus | None, Depends(get_job_bus)],
     idempotency_key: Annotated[str | None, Header(max_length=128)] = None,
-) -> APIResponse[CrawlJob]:
+) -> APIResponse[CrawlJob] | APIResponse[Any]:
     """Create a durable crawl job; execution always happens in a Celery worker."""
     owner = get_client_identifier(request)
     is_allowed, rate_info = await rate_limiter.acquire(owner, RateLimitScope.CRAWL)
@@ -129,18 +130,21 @@ async def crawl_url(  # noqa: PLR0917
     if created:
         if job_bus is None:
             await job_store.mark_failed(job.crawl_id, "Celery is unavailable")
-            message = "Durable crawler workers are unavailable"
-            raise ServiceUnavailableException(message)
+            failure = Failure(
+                CrawlerQueueUnavailableError(message="Durable crawler workers are unavailable")
+            )
+            return render_result(failure, response)
         try:
             typed_job = JOB_CATALOG[CRAWLER_CRAWL].prepare(
                 CrawlerJobPayload(crawl_id=job.crawl_id, request_payload=payload)
             )
             receipt = await job_bus.enqueue(typed_job)
             await job_store.attach_task_id(job.crawl_id, receipt.task_id)
-        except ServiceUnavailableException as exc:
+        except ServiceUnavailableException:
             message = "Could not enqueue crawler job"
             await job_store.mark_failed(job.crawl_id, message)
-            raise ServiceUnavailableException(message) from exc
+            failure = Failure(CrawlerQueueUnavailableError(message=message))
+            return render_result(failure, response)
     response.status_code = 202
     return http_response(message="Crawler job accepted", data=job, status_code=202)
 

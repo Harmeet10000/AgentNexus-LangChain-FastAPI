@@ -14,6 +14,7 @@ class CrawlerCode(StrEnum):
     CRAWL_UNAVAILABLE = "CRAWLER_CRAWL_UNAVAILABLE"
     JOB_NOT_FOUND = "NOT_FOUND"
     RESULT_NOT_READY = "SERVICE_UNAVAILABLE"
+    QUEUE_UNAVAILABLE = "SERVICE_UNAVAILABLE"
 
 
 class CrawlerValidationError(FeatureError):
@@ -41,6 +42,12 @@ class CrawlerResultNotReadyError(FeatureError):
     retryable: ClassVar[bool] = True
 
 
+class CrawlerQueueUnavailableError(FeatureError):
+    kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
+    code: ClassVar[CrawlerCode] = CrawlerCode.QUEUE_UNAVAILABLE
+    retryable: ClassVar[bool] = True
+
+
 class CrawlerJobNotFoundError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
     code: ClassVar[CrawlerCode] = CrawlerCode.JOB_NOT_FOUND
@@ -52,5 +59,6 @@ type CrawlerError = (
     | CrawlerCrawlError
     | CrawlerJobNotFoundError
     | CrawlerResultNotReadyError
+    | CrawlerQueueUnavailableError
 )
 type CrawlerResult[T] = Result[T, CrawlerError]
