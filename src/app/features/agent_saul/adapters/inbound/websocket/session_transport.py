@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from app.features.agent_saul.api.dto import (
+from app.features.agent_saul.adapters.inbound.http.dto import (
     frame_for_event,
     to_session_command,
     ws_inbound_adapter,

@@ -10,14 +10,13 @@ keeps one URL prefix and tag set.
 from contextlib import suppress
 from fastapi import WebSocket, WebSocketDisconnect
 
-from app.features.agent_saul.api.http.dependencies import (
+from app.features.agent_saul.adapters.inbound.http.dependencies import (
     AgentSaulDepsWsAnnotated,
     AgentSaulWebSocketSecurityContextAnnotated,
     DocumentContentSourceWsDep,
     make_transcript_repository_factory,
 )
-from app.features.agent_saul.api.http.router import router
-from app.features.agent_saul.api.dto import (
+from app.features.agent_saul.adapters.inbound.http.dto import (
     WSErrorFrame,
     WSResumeMessage,
     WSStartMessage,
@@ -25,8 +24,9 @@ from app.features.agent_saul.api.dto import (
     to_start_command,
     ws_inbound_adapter,
 )
-from app.features.agent_saul.api.websocket.session_transport import WebSocketSessionTransport
-from app.features.agent_saul.adapters.live_authorization import AuthLiveAuthorizationReader
+from app.features.agent_saul.adapters.inbound.http.router import router
+from app.features.agent_saul.adapters.inbound.websocket.session_transport import WebSocketSessionTransport
+from app.features.agent_saul.adapters.outbound.auth.live_authorization import AuthLiveAuthorizationReader
 from app.features.agent_saul.application.dto import ResumeCommand, StartSessionCommand
 from app.features.agent_saul.application.runtime import SaulThreadContext
 from app.features.agent_saul.application.service import AgentSaulService
@@ -39,7 +39,7 @@ from app.features.auth.adapters.inbound.http.dependencies import (
     TenantMembershipServiceDep,
     WebSocketAuthorizationContext,
 )
-from app.features.documents.api.http.dependencies import DocumentAuthorizationWsDep
+from app.features.documents.adapters.inbound.http.dependencies import DocumentAuthorizationWsDep
 from app.observability.logging import logger
 from app.utils import ErrorCode, ValidationException
 

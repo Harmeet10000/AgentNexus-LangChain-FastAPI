@@ -6,7 +6,7 @@ Endpoints:
     GET  /agent-saul/sessions/{id}/export → NDJSON transcript export
 
 The WebSocket streaming endpoint lives in
-``app.features.agent_saul.api.websocket.endpoint`` (registered onto this
+``app.features.agent_saul.adapters.inbound.websocket.endpoint`` (registered onto this
 router object at import time — see the bottom of this module).
 
 The router is intentionally thin.  Every non-trivial decision lives in
@@ -24,16 +24,16 @@ from fastapi.responses import StreamingResponse
 from returns.result import Failure
 
 from app.config import get_settings
-from app.features.agent_saul.api.dto import CreateSessionRequest
-from app.features.agent_saul.api.http.dependencies import (
+from app.features.agent_saul.adapters.inbound.http.dependencies import (
     DocumentContentSourceDep,
     TranscriptExporterDep,
 )
+from app.features.agent_saul.adapters.inbound.http.dto import CreateSessionRequest
 from app.features.agent_saul.application.dto import CreateSessionResponse
 from app.features.agent_saul.application.service import AgentSaulService
 from app.features.agent_saul.application.transcript.export import ExportTranscript
 from app.features.auth.adapters.inbound.http.dependencies import CurrentAuthorizationContext, CurrentClaims
-from app.features.documents.api.http.dependencies import DocumentAuthorizationDep
+from app.features.documents.adapters.inbound.http.dependencies import DocumentAuthorizationDep
 from app.observability.logging import logger
 from app.shared.rate_limit import get_rate_limiter
 from app.shared.result.render import APIResponse, render_result
@@ -185,4 +185,4 @@ async def export_session_transcript(
 # ---------------------------------------------------------------------------
 
 
-from app.features.agent_saul.api.websocket import endpoint as _saul_ws_endpoint  # noqa: E402, F401
+from app.features.agent_saul.adapters.inbound.websocket import endpoint as _saul_ws_endpoint  # noqa: E402, F401

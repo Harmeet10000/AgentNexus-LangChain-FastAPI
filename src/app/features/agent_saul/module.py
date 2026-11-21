@@ -11,6 +11,13 @@ if TYPE_CHECKING:
     from typing import Any
 
 
+def build_routes() -> Sequence[Any]:
+    """Bind Agent Saul-owned HTTP routes only in an API process."""
+    from .adapters.inbound.http.router import router  # noqa: PLC0415
+
+    return (router,)
+
+
 def build_consumers() -> Sequence[Any]:
     """Bind Agent Saul-owned Celery consumers only in a worker process."""
     from .adapters.inbound.worker.tasks import (  # noqa: PLC0415
@@ -46,6 +53,7 @@ def build_schedules() -> Mapping[str, Any]:
 
 MODULE = Module(
     name="agent_saul",
+    routes=(build_routes,),
     consumers=(build_consumers,),
     schedules=(build_schedules,),
 )

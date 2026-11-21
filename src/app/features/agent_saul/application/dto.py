@@ -3,8 +3,8 @@
 Inbound values (``SessionCommand``) are what the transport adapter hands the
 service; outbound values (``SessionEvent``) are what the service hands the
 transport adapter.  Neither side carries a wire discriminator or a WebSocket
-frame shape — serialization, aliases, and the ``type`` field live in the API
-transport layer (``app.features.agent_saul.api.dto``).
+frame shape — serialization, aliases, and the ``type`` field live in the inbound
+HTTP transport layer (``app.features.agent_saul.adapters.inbound.http.dto``).
 """
 
 from typing import Any, ClassVar, Literal

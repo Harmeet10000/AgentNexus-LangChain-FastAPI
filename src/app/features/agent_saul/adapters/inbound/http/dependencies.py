@@ -24,7 +24,7 @@ from redis.asyncio import Redis
 from returns.result import Failure
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.features.agent_saul.adapters.document_source import PostgresDocumentContentSource
+from app.features.agent_saul.adapters.outbound.documents.document_source import PostgresDocumentContentSource
 from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
     PostgresTranscriptRepository,
 )

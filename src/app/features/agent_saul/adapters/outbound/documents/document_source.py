@@ -12,7 +12,7 @@ in chunk order.
 The agent_saul application layer owns the Protocol
 (``application/ports/document_source.py``); this adapter implements it
 structurally and reaches through the documents feature's repository boundary
-(the feature→feature edge is established — ``agent_saul.api.http.dependencies``
+(the feature→feature edge is established — ``agent_saul.adapters.inbound.http.dependencies``
 already binds auth, and no import-linter contract forbids it). Injection rides the session's
 ``RunnableConfig`` (``configurable``): the Postgres checkpointer repopulates
 the persisted configurable from ``thread_id``/``checkpoint_ns``/``checkpoint_id``
@@ -36,10 +36,10 @@ from app.features.agent_saul.application.ports.document_source import (
     DocumentTextFailure,
     DocumentTextFailureCode,
 )
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
-from app.features.documents.adapters.persistence.postgres.models import UnifiedChunk
+from app.features.documents.adapters.outbound.postgres.models import UnifiedChunk
 from app.features.documents.domain.errors import DocumentNotFoundError
 from app.observability.logging import logger
 
