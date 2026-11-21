@@ -28,7 +28,7 @@ from redis.exceptions import RedisError
 from returns.result import Failure, Success
 
 from app.config import get_settings
-from app.features.crawler.adapters.crawl4ai.config import get_crawler_config
+from app.features.crawler.adapters.outbound.crawl4ai.config import get_crawler_config
 from app.features.crawler.application.contracts import CrawlResult
 from app.features.crawler.application.egress import boundary_denial_message, is_boundary_outage
 from app.features.crawler.application.errors import CrawlerProviderError
@@ -47,7 +47,7 @@ if TYPE_CHECKING:
     from redis.asyncio import Redis
 
     from app.config.settings import Settings
-    from app.features.crawler.adapters.crawl4ai.config import CrawlerConfig
+    from app.features.crawler.adapters.outbound.crawl4ai.config import CrawlerConfig
     from app.features.crawler.application.errors import CrawlerProcessingResult
 
 

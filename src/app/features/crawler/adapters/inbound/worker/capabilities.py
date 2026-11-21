@@ -12,8 +12,10 @@ from pydantic import BaseModel, ConfigDict
 
 from app.config import get_settings
 from app.connections.crawl4ai import close_crawl4ai_crawler, create_crawl4ai_crawler
-from app.features.crawler.adapters.crawl4ai.request_guard import install_egress_request_guard
-from app.features.crawler.adapters.proxy.preflight import run_egress_preflight
+from app.features.crawler.adapters.outbound.crawl4ai.request_guard import (
+    install_egress_request_guard,
+)
+from app.features.crawler.adapters.outbound.proxy.preflight import run_egress_preflight
 from app.features.crawler.application.egress import CrawlerEgressConfigError, build_egress_policy
 from app.observability.logging import logger
 from app.utils import ServiceUnavailableException

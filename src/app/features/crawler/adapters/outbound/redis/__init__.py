@@ -1,0 +1,1 @@
+"""Crawler Redis outbound adapter."""

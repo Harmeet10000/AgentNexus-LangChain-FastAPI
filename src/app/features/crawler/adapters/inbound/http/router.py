@@ -9,14 +9,13 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from returns.result import Failure, Success
 
 from app.config import get_settings
-from app.features.crawler.adapters.persistence.redis.job_store import CrawlJobStore
-from app.features.crawler.api.http.dependencies import (
+from app.features.crawler.adapters.inbound.http.dependencies import (
     get_crawl_job_store,
     get_crawler_service,
     get_job_bus,
     get_rate_limiter,
 )
-from app.features.crawler.api.http.dto import (
+from app.features.crawler.adapters.inbound.http.dto import (
     CrawlJobChunkList,
     CrawlJobPageList,
     CrawlJobSearchResponse,
@@ -25,6 +24,7 @@ from app.features.crawler.api.http.dto import (
     SearchRequest,
     SearchResponse,
 )
+from app.features.crawler.adapters.outbound.redis.job_store import CrawlJobStore
 from app.features.crawler.application.service import CrawlerService
 from app.features.crawler.domain.constants import CRAWLER_PREFIX, CRAWLER_TAG
 from app.features.crawler.domain.errors import (

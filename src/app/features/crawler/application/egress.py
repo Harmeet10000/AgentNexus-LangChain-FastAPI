@@ -7,7 +7,8 @@ bypass it, and the browser destinations allowed at all — and rejects an
 absent or unsafe combination instead of degrading to direct networking.
 
 Nothing here performs I/O: the declaration is validated synchronously, and
-the live proof of the policy lives in :mod:`app.features.crawler.adapters.proxy.preflight`.
+the live proof of the policy lives in
+:mod:`app.features.crawler.adapters.outbound.proxy.preflight`.
 """
 
 from __future__ import annotations
