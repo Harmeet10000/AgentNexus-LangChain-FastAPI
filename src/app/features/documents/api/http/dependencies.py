@@ -17,21 +17,29 @@ from app.features.auth.api.http.dependencies import (
     CurrentAuthorizationContext,
     WebSocketAuthorizationContext,
 )
+from app.features.documents.adapters.outbound.deletion.cache import (
+    RedisRetrievalCachePurger,
+    UnavailableRetrievalCachePurger,
+)
+from app.features.documents.adapters.outbound.deletion.graphiti import (
+    DriverGraphitiEpisodeRemover,
+    UnavailableGraphitiEpisodeRemover,
+)
+from app.features.documents.adapters.outbound.deletion.idempotency import (
+    RedisIdempotencyRecordPurger,
+)
+from app.features.documents.adapters.outbound.deletion.storage import (
+    StorageOriginalObjectRemover,
+    UnavailableOriginalObjectRemover,
+)
+from app.features.documents.adapters.outbound.deletion.tombstone import (
+    AuditLogDeletionTombstoneStore,
+)
 from app.features.documents.adapters.outbound.postgres.deletion_repository import (
     PostgresDocumentDeletionRepository,
 )
 from app.features.documents.adapters.persistence.postgres.document_repository import (
     DocumentRepository,
-)
-from app.features.documents.application.commands.delete_adapters import (
-    AuditLogDeletionTombstoneStore,
-    DriverGraphitiEpisodeRemover,
-    RedisIdempotencyRecordPurger,
-    RedisRetrievalCachePurger,
-    StorageOriginalObjectRemover,
-    UnavailableGraphitiEpisodeRemover,
-    UnavailableOriginalObjectRemover,
-    UnavailableRetrievalCachePurger,
 )
 from app.features.documents.application.commands.delete_document import (
     DeletionPolicyGate,
