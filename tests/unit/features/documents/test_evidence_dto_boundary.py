@@ -189,4 +189,8 @@ def test_agent_saul_deep_research_imports_documents_public() -> None:
             and node.names
         ):
             imported_names.update(alias.name for alias in node.names)
-    assert imported_names == {"EvidenceSearchRequest", "EvidenceSearchResponse"}
+    assert imported_names == {
+        "EvidenceSearchRequest",
+        "EvidenceSearchResponse",
+        "trusted_tool_context",
+    }

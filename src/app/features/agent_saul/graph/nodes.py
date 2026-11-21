@@ -75,7 +75,7 @@ from app.features.agent_saul.domain.state import (
     WorkflowStatus,
     hydrate_state,
 )
-from app.features.documents.application.tools.authorization import ToolRuntimeContext
+from app.features.documents.public import ToolRuntimeContext
 from app.observability.logging import logger
 from app.shared.langchain_layer.messages import make_delegation_pair
 

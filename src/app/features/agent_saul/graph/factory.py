@@ -21,7 +21,6 @@ from app.features.agent_saul.domain.state import (
     OrchestratorAction,
     RiskAnalysisOutput,
 )
-from app.features.documents.application.tools.authorization import ToolRuntimeContext
 from app.features.documents.application.tools.bundle import AgentToolBundle
 from app.features.documents.application.tools.portfolio import (
     RelationshipEdgeProbe,
@@ -30,6 +29,7 @@ from app.features.documents.application.tools.portfolio import (
     require_traversal_gate,
 )
 from app.features.documents.application.tools.registry import assert_role_bindings
+from app.features.documents.public import ToolRuntimeContext
 from app.retrieval.graphiti.client import BoundGraphitiService
 
 from .deep_research import make_deep_research_tool
