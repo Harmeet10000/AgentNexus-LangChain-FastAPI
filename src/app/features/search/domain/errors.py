@@ -1,12 +1,11 @@
 """Site-search feature typed errors (ADR-001 closed union)."""
 
 from enum import StrEnum
-from typing import ClassVar, assert_never
+from typing import ClassVar
 
 from returns.result import Result
 
 from app.kernel.errors import ErrorKind, FeatureError
-from app.shared.result.render import http_status_for_kind
 
 
 class SearchCode(StrEnum):
@@ -56,14 +55,3 @@ type SearchError = (
     SearchValidationError | SearchNotFoundError | SearchConflictError | SearchInfrastructureError
 )
 type SearchResult[T] = Result[T, SearchError]
-
-
-def search_error_to_http_status(error: SearchError) -> int:
-    """Exhaustive owner-local classifier for the search error union."""
-    match error:
-        case SearchValidationError() | SearchNotFoundError() | SearchConflictError():
-            return http_status_for_kind(error.kind)
-        case SearchInfrastructureError():
-            return http_status_for_kind(error.kind, retryable=error.retryable)
-        case _ as unreachable:
-            assert_never(unreachable)

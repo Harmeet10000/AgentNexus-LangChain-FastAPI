@@ -8,8 +8,9 @@ from crawl4ai.async_configs import GeolocationConfig
 from pydantic import ValidationError
 
 from app.features.crawler.adapters.crawl4ai.config import CrawlerConfig
-from app.features.crawler.adapters.crawl4ai.crawler import CrawlResult, WebCrawler
+from app.features.crawler.adapters.crawl4ai.crawler import WebCrawler
 from app.features.crawler.api.http.dto import CrawlRequest
+from app.features.crawler.application.contracts import CrawlResult
 from app.features.crawler.application.egress import BOUNDARY_DENIED_MESSAGE
 from app.features.crawler.application.processor import GeminiProcessor
 from app.features.crawler.application.service import CrawlerService

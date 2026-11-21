@@ -1033,6 +1033,47 @@ allow_indirect_imports = true
 forbidden_modules = ["app.features.search.adapters", "app.features.search.api"]
 
 [[tool.importlinter.contracts]]
+name = "Search domain is framework-free"
+type = "forbidden"
+source_modules = ["app.features.search.domain"]
+allow_indirect_imports = true
+forbidden_modules = [
+    "app.connections",
+    "app.shared",
+    "app.config",
+    "app.utils",
+    "app.events",
+    "app.observability",
+    "app.resilience",
+    "app.platform",
+    "app.worker",
+]
+
+[[tool.importlinter.contracts]]
+name = "Crawler domain is framework-free"
+type = "forbidden"
+source_modules = ["app.features.crawler.domain"]
+allow_indirect_imports = true
+forbidden_modules = [
+    "app.connections",
+    "app.shared",
+    "app.config",
+    "app.utils",
+    "app.events",
+    "app.observability",
+    "app.resilience",
+    "app.platform",
+    "app.worker",
+]
+
+[[tool.importlinter.contracts]]
+name = "Crawler application does not import adapters or transport"
+type = "forbidden"
+source_modules = ["app.features.crawler.application"]
+allow_indirect_imports = true
+forbidden_modules = ["app.features.crawler.adapters", "app.features.crawler.api"]
+
+[[tool.importlinter.contracts]]
 name = "Billing reaches audit through public composition only"
 type = "forbidden"
 source_modules = ["app.features.billing"]

@@ -1,12 +1,11 @@
 """Documents feature typed errors."""
 
 from enum import StrEnum
-from typing import ClassVar, assert_never
+from typing import ClassVar
 
 from returns.result import Result
 
 from app.kernel.errors import ErrorKind, FeatureError
-from app.shared.result.render import http_status_for_kind
 
 
 class DocumentCode(StrEnum):
@@ -113,23 +112,3 @@ type DocumentError = (
     | DeletionPolicyNotApprovedError
 )
 type DocumentResult[T] = Result[T, DocumentError]
-
-
-def document_error_to_http_status(error: DocumentError) -> int:
-    match error:
-        case DocumentNotFoundError() | DocumentStatusNotFoundError():
-            return http_status_for_kind(error.kind)
-        case DocumentConflictError() | DocumentChunkConflictError():
-            return http_status_for_kind(error.kind)
-        case DocumentValidationError() | DeletionPolicyNotApprovedError():
-            return http_status_for_kind(error.kind)
-        case (
-            DocumentStorageError()
-            | DocumentDatabaseError()
-            | DocumentEmbeddingWidthError()
-            | DocumentGraphWriteError()
-            | DocumentIngestionCheckpointError()
-        ):
-            return http_status_for_kind(error.kind, retryable=error.retryable)
-        case _ as unreachable:
-            assert_never(unreachable)

@@ -10,14 +10,15 @@ from redis.asyncio import Redis
 from returns.result import Failure, Success
 
 from app.connections.tavily import TavilyValidationError, search
-from app.features.crawler.adapters.crawl4ai.crawler import CrawlResult, WebCrawler
 from app.features.crawler.application.contracts import (
     CrawlRequest,
     CrawlResponse,
+    CrawlResult,
     SearchRequest,
     SearchResponse,
     SearchResultItem,
 )
+from app.features.crawler.application.ports.crawler import WebCrawler
 from app.features.crawler.application.processor import GeminiProcessor
 from app.features.crawler.application.processor import SchemaType as ProcessorSchemaType
 from app.features.crawler.domain.chunker import smart_chunk_markdown, truncate_content

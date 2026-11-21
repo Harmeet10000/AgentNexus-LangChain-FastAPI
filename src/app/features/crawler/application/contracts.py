@@ -92,6 +92,23 @@ class CrawlResponse(BaseModel):
     content_truncated: bool = False
 
 
+class CrawlResult(BaseModel):
+    """Provider-neutral page returned by the crawler gateway."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    url: str
+    success: bool
+    markdown: str | None = None
+    html: str | None = None
+    title: str | None = None
+    links: list[dict[str, Any]] | None = None
+    error_message: str | None = None
+    crawl_time_ms: int | None = None
+    word_count: int | None = None
+    cached: bool = False
+
+
 class CrawlJobPageList(BaseModel):
     """Paginated durable page results."""
 

@@ -7,7 +7,7 @@ import json
 import time
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _pkg_version
-from typing import TYPE_CHECKING, Any, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 import httpx
 from crawl4ai import (
@@ -23,12 +23,13 @@ from crawl4ai.async_dispatcher import RateLimiter
 from crawl4ai.deep_crawling import BFSDeepCrawlStrategy
 from crawl4ai.processors.pdf import PDFContentScrapingStrategy
 from playwright.async_api import Error as PlaywrightError
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import ValidationError
 from redis.exceptions import RedisError
 from returns.result import Failure, Success
 
 from app.config import get_settings
 from app.features.crawler.adapters.crawl4ai.config import get_crawler_config
+from app.features.crawler.application.contracts import CrawlResult
 from app.features.crawler.application.egress import boundary_denial_message, is_boundary_outage
 from app.features.crawler.application.errors import CrawlerProviderError
 from app.features.crawler.domain.chunker import truncate_content
@@ -41,6 +42,8 @@ from app.features.crawler.domain.validator import (
 from app.observability.logging import logger
 
 if TYPE_CHECKING:
+    from typing import Any
+
     from redis.asyncio import Redis
 
     from app.config.settings import Settings
@@ -64,23 +67,6 @@ def _crawl4ai_version() -> str:
         return _pkg_version("crawl4ai")
     except PackageNotFoundError:
         return "unknown"
-
-
-class CrawlResult(BaseModel):
-    """Result from crawling a URL."""
-
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    url: str
-    success: bool
-    markdown: str | None = None
-    html: str | None = None
-    title: str | None = None
-    links: list[dict[str, Any]] | None = None
-    error_message: str | None = None
-    crawl_time_ms: int | None = None
-    word_count: int | None = None
-    cached: bool = False
 
 
 class WebCrawler:
