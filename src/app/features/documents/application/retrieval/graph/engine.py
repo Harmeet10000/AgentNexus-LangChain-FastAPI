@@ -24,6 +24,9 @@ if TYPE_CHECKING:
 
     from langgraph.graph.state import CompiledStateGraph
 
+    from app.features.documents.application.ports.retrieval import (
+        DocumentGraphRetrievalRepositoryProvider,
+    )
     from app.features.documents.application.retrieval.reranking.reranker import Reranker
 
 
@@ -40,14 +43,14 @@ class RetrievalEngine:
     def __init__(
         self,
         *,
-        session_factory: Any,
+        repository_provider: DocumentGraphRetrievalRepositoryProvider,
         redis: Any | None,
         graphiti: Any | None,
         llm_factory: Callable[[], Any],
         grader: Any | None = None,
         reranker: Reranker | None = None,
     ) -> None:
-        self._session_factory = session_factory
+        self._repository_provider = repository_provider
         self._redis = redis
         self._graphiti = graphiti
         self._llm_factory = llm_factory
@@ -66,21 +69,14 @@ class RetrievalEngine:
         ]
     ]:
         """One graph invocation's compiled graph and request-scoped context."""
-        # Local import (noqa: PLC0415): the engine composes the persistence
-        # adapter at invocation time, keeping the graph package free of it.
-        from app.connections.postgres import independent_session  # noqa: PLC0415
-        from app.features.documents.adapters.persistence.postgres.document_repository import (  # noqa: PLC0415
-            DocumentRepository,
-        )
-
-        async with independent_session(self._session_factory) as session:
+        async with self._repository_provider.open() as repository:
             from app.features.documents.application.retrieval.graph.budgets import (  # noqa: PLC0415
                 build_stage_budget_tracker,
             )
 
             context = RetrievalGraphContext(
                 llm=self._llm_factory(),
-                repo=DocumentRepository(session),
+                repo=repository,
                 redis=self._redis,
                 graphiti=self._graphiti,
                 reranker=self._reranker,

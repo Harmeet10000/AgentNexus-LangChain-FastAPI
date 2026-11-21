@@ -65,8 +65,8 @@ if TYPE_CHECKING:
     from typing import Any
 
     from app.ai.generation import TextGenerationStructuredResult
-    from app.features.documents.adapters.persistence.postgres.document_repository import (
-        DocumentRepository,
+    from app.features.documents.application.ports.retrieval import (
+        DocumentGraphRetrievalRepository,
     )
     from app.retrieval.edge_expansion import EdgeContextBlock, EdgeExpansion
     from app.retrieval.token_counter import CountTokens
@@ -491,7 +491,7 @@ def make_source_identifier_node() -> Callable[[RetrievalState, Any], Awaitable[d
 async def _identify_sources(
     state: RetrievalState,
     identifier_llm: Any,
-    repo: DocumentRepository,
+    repo: DocumentGraphRetrievalRepository,
     *,
     context: RetrievalGraphContext,
     document_class: str,
@@ -736,7 +736,7 @@ async def _retrieve_fused_state(  # noqa: PLR0914 — scope, fusion, and outage 
     # The invocation context is provisioned per ask (the engine opens the
     # session); a repository-less context is a provisioning bug, not a
     # retrievable state.
-    repo = cast("DocumentRepository", context.repo)
+    repo = cast("DocumentGraphRetrievalRepository", context.repo)
     graphiti = context.graphiti
     document_class = _state_document_class(state)
     # `QUERY`, not `DOCUMENT`. This is the side of the asymmetry that was never declared:

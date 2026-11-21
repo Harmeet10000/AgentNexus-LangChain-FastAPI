@@ -79,12 +79,17 @@ def provide_retrieval_engine(
     startup policy registry; the ask endpoints and the qna node then fail
     closed with a typed unavailability.
     """
+    from app.features.documents.adapters.outbound.postgres.retrieval_repository import (  # noqa: PLC0415
+        PostgresDocumentGraphRetrievalRepositoryProvider,
+    )
     from app.features.documents.application.retrieval.graph.engine import (  # noqa: PLC0415
         RetrievalEngine,
     )
 
     return RetrievalEngine(
-        session_factory=session_factory,
+        repository_provider=PostgresDocumentGraphRetrievalRepositoryProvider(
+            session_factory
+        ),
         redis=redis,
         graphiti=graphiti,
         # Same construction contract as the documents HTTP dependency: built
