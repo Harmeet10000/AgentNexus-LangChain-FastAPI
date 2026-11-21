@@ -1,7 +1,8 @@
 """Durable job staging adapter for search ingestion."""
 
 from app.events.writer import stamp_outbox_payload_event_id
-from app.features.search.application.ports import SearchIngestionJob, SearchTransaction
+from app.features.search.application.ports.job_queue import SearchIngestionJob
+from app.features.search.application.ports.repository import SearchTransaction
 from app.shared.jobs import AggregateRef, JobBus
 from app.shared.jobs.catalog import JOB_CATALOG
 from app.shared.jobs.names import SEARCH_INGEST

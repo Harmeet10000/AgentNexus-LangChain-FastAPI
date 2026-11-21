@@ -25,7 +25,7 @@ from app.features.search.application.dto import (
     SearchResultItem,
     SearchTaskStatusResponse,
 )
-from app.features.search.application.ports import SearchIngestionJob
+from app.features.search.application.ports.job_queue import SearchIngestionJob
 from app.features.search.domain.errors import (
     SearchInfrastructureError,
     SearchNotFoundError,
@@ -52,9 +52,9 @@ if TYPE_CHECKING:
         RagSearchRequest,
         SearchIngestRequest,
     )
-    from app.features.search.application.ports import (
-        SearchEmbeddings,
-        SearchJobQueue,
+    from app.features.search.application.ports.embeddings import SearchEmbeddings
+    from app.features.search.application.ports.job_queue import SearchJobQueue
+    from app.features.search.application.ports.repository import (
         SearchRepository,
         SearchTransaction,
     )

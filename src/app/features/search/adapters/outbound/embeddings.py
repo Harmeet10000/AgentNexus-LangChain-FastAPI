@@ -8,7 +8,7 @@ from app.ai.embeddings import (
     embed_text,
     embed_texts,
 )
-from app.features.search.application.ports import (
+from app.features.search.application.ports.embeddings import (
     SearchEmbeddingQuotaExhaustedError,
     SearchEmbeddings,
 )

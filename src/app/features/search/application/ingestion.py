@@ -20,7 +20,7 @@ from returns.result import Failure
 
 from app.config import get_settings
 from app.config.settings import SEARCH_EMBEDDING_DIM
-from app.features.search.application.ports import SearchEmbeddingQuotaExhaustedError
+from app.features.search.application.ports.embeddings import SearchEmbeddingQuotaExhaustedError
 from app.features.search.domain.chunking import chunk_text
 from app.features.search.domain.errors import SearchInfrastructureError
 from app.features.search.domain.models import SearchChunkUpsert, SearchDocumentStatus
@@ -31,7 +31,8 @@ from app.utils.embedding import stored_width_mismatch, width_mismatch_detail
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from app.features.search.application.ports import SearchEmbeddings, SearchRepository
+    from app.features.search.application.ports.embeddings import SearchEmbeddings
+    from app.features.search.application.ports.repository import SearchRepository
     from app.features.search.domain.chunking import TextChunk
     from app.features.search.domain.errors import SearchError
 

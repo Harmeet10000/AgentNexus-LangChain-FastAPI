@@ -19,7 +19,7 @@ from app.features.search.application.ingestion import (
     SearchIngestTerminalError,
     process_search_ingestion_document,
 )
-from app.features.search.application.ports import SearchEmbeddingQuotaExhaustedError
+from app.features.search.application.ports.embeddings import SearchEmbeddingQuotaExhaustedError
 
 if TYPE_CHECKING:
     from typing import Any
