@@ -20,8 +20,8 @@ from redis.exceptions import RedisError, ResponseError
 from app.features.auth.adapters.persistence.mongodb.account_repository import (
     _SESSION_KEY,
     _USER_SESSIONS_KEY,
-    SessionData,
 )
+from app.features.auth.application.dto.authentication import SessionData
 from app.kernel.models import MutableModel, StrictModel
 from app.observability.logging import logger
 

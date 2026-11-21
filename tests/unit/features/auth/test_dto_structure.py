@@ -11,17 +11,33 @@ MOVED_MODELS = {
     "SessionResponse",
     "TokenResponse",
     "UserResponse",
+    "SessionData",
+    "NewAuthAccount",
+    "OAuthAccountInput",
 }
 
 
-def test_auth_application_does_not_import_http_dto() -> None:
+def test_auth_application_does_not_import_http_or_adapter_data_shapes() -> None:
     for source in (AUTH_ROOT / "application").rglob("*.py"):
         tree = ast.parse(source.read_text())
         assert all(
             not (
                 isinstance(node, ast.ImportFrom)
                 and node.module
-                and node.module.endswith("auth.api.http.dto")
+                and (
+                    node.module.endswith("auth.api.http.dto")
+                    or (
+                        node.module.endswith("adapters.persistence.mongodb.account_repository")
+                        and any(alias.name == "SessionData" for alias in node.names)
+                    )
+                    or (
+                        node.module.endswith("adapters.persistence.mongodb.user_store")
+                        and any(
+                            alias.name in {"NewAuthAccount", "OAuthAccountInput"}
+                            for alias in node.names
+                        )
+                    )
+                )
             )
             for node in ast.walk(tree)
         ), source

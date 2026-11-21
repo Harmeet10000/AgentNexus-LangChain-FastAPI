@@ -38,11 +38,13 @@ from app.features.agent_saul.application.runtime import (
     resolve_ws_session,
     thread_owner_violates,
 )
-from app.features.auth.adapters.persistence.mongodb.account_repository import SessionData
 from app.features.auth.adapters.security.tokens import TokenClaims
 from app.features.auth.adapters.security.websocket import (
     WebSocketSecurityContext,
     WebSocketSecurityService,
+)
+from app.features.auth.application.dto.authentication import (
+    SessionData,
 )
 from app.features.auth.domain.errors import AuthInfrastructureError
 from app.utils import ServiceUnavailableException

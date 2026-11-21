@@ -31,12 +31,14 @@ from returns.result import Failure, Success
 from app.features.auth.adapters.persistence.mongodb import account_repository as repository_module
 from app.features.auth.adapters.persistence.mongodb.account_repository import (
     RefreshTokenRepository,
-    SessionData,
 )
 from app.features.auth.adapters.security.tokens import TokenClaims, derive_refresh_token_material
 from app.features.auth.adapters.security.websocket import WebSocketSecurityService
 from app.features.auth.api.http.dependencies import get_token_claims
 from app.features.auth.application.commands.admin_accounts import AdminAccounts
+from app.features.auth.application.dto.authentication import (
+    SessionData,
+)
 from app.features.auth.application.revocation.pending import (
     PendingRevocationConfig,
     PendingRevocationReconciler,

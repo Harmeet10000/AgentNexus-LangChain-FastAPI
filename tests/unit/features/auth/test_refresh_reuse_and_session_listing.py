@@ -21,13 +21,16 @@ from returns.result import Failure, Success
 
 from app.features.auth.adapters.persistence.mongodb.account_repository import (
     RefreshTokenRepository,
-    SessionData,
 )
 from app.features.auth.adapters.persistence.mongodb.user_store import (
     InMemoryAuthAccountStore,
 )
 from app.features.auth.adapters.security.tokens import decode_token
-from app.features.auth.application.dto.authentication import LoginRequest, RegisterRequest
+from app.features.auth.application.dto.authentication import (
+    LoginRequest,
+    RegisterRequest,
+    SessionData,
+)
 from app.features.auth.application.personal_tenant_provisioning import (
     PersonalTenantProvisioner,
 )

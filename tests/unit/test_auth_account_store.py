@@ -12,6 +12,8 @@ from returns.result import Failure, Success
 from app.features.auth.adapters.persistence.mongodb.user_store import (
     BeanieAuthAccountStore,
     InMemoryAuthAccountStore,
+)
+from app.features.auth.application.dto.authentication import (
     NewAuthAccount,
     OAuthAccountInput,
 )

@@ -11,12 +11,14 @@ import pytest
 from returns.result import Failure, Success
 
 from app.config import get_settings
-from app.features.auth.adapters.persistence.mongodb.account_repository import SessionData
 from app.features.auth.adapters.security.tokens import TokenClaims
 from app.features.auth.adapters.security.websocket import (
     WebSocketSecurityContext,
     WebSocketSecurityService,
     WebSocketSessionRevokedError,
+)
+from app.features.auth.application.dto.authentication import (
+    SessionData,
 )
 
 if TYPE_CHECKING:

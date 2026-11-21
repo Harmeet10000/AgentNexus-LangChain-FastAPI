@@ -11,9 +11,11 @@ from returns.result import Success
 
 from app.features.auth.adapters.persistence.mongodb.account_repository import (
     RefreshTokenRepository,
-    SessionData,
 )
 from app.features.auth.adapters.security.tokens import derive_refresh_token_material
+from app.features.auth.application.dto.authentication import (
+    SessionData,
+)
 
 if TYPE_CHECKING:
     from fakeredis.aioredis import FakeRedis

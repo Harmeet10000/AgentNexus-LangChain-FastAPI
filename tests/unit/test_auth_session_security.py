@@ -14,14 +14,8 @@ from fastapi import Response
 from returns.result import Failure, Success
 
 from app.connections.redis import get_redis
-from app.features.auth.adapters.persistence.mongodb.account_repository import (
-    RefreshTokenRepository,
-    SessionData,
-)
-from app.features.auth.adapters.persistence.mongodb.user_store import (
-    InMemoryAuthAccountStore,
-    NewAuthAccount,
-)
+from app.features.auth.adapters.persistence.mongodb.account_repository import RefreshTokenRepository
+from app.features.auth.adapters.persistence.mongodb.user_store import InMemoryAuthAccountStore
 from app.features.auth.adapters.security.tokens import TokenClaims
 from app.features.auth.api.http.dependencies import (
     AuthorizationContext,
@@ -30,7 +24,11 @@ from app.features.auth.api.http.dependencies import (
     require_permission,
     require_role,
 )
-from app.features.auth.application.dto.authentication import SessionResponse
+from app.features.auth.application.dto.authentication import (
+    NewAuthAccount,
+    SessionData,
+    SessionResponse,
+)
 from app.features.auth.application.oauth import (
     OAuthProviderConfig,
     OAuthUserInfo,

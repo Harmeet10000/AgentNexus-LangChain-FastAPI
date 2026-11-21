@@ -21,9 +21,11 @@ from returns.result import Failure, Success
 if TYPE_CHECKING:
     from returns.result import Result
 
+    from app.features.auth.application.dto.authentication import NewAuthAccount
     from app.features.auth.domain.errors import AuthError
 
 from app.features.auth.adapters.persistence.mongodb.models import UserDocument as User
+from app.features.auth.application.dto.authentication import OAuthAccountInput
 from app.features.auth.domain.errors import (
     AuthConflictError,
     AuthInfrastructureError,
@@ -36,16 +38,6 @@ from app.features.auth.domain.user import (
     OAuthAccount,
     UserRole,
 )
-
-
-class OAuthAccountInput(BaseModel):
-    """Provider identity to attach while creating or linking an account."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    provider: str
-    provider_user_id: str
-    provider_email: str | None = None
 
 
 class AuthAccount(BaseModel):
@@ -83,27 +75,6 @@ class AuthAccount(BaseModel):
     reset_token_expires_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
-
-
-class NewAuthAccount(BaseModel):
-    """Input for creating a new account."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    email: str
-    password_hash: str | None
-    full_name: str | None = None
-    role: UserRole = UserRole.USER
-    tenant_id: str | None = None
-    legal_roles: tuple[LegalRole, ...] = (LegalRole.ANALYST,)
-    tenant_role_revision: int = 0
-    # Explicit at every account-creation call site: registration and OAuth
-    # first-login pass ``pending``; defaults keep legacy helpers truthful.
-    provisioning_state: ProvisioningState = ProvisioningState.COMPLETED
-    is_verified: bool = False
-    is_active: bool = True
-    verification_token_hash: str | None = None
-    oauth_account: OAuthAccountInput | None = None
 
 
 class AuthAccountStore(Protocol):

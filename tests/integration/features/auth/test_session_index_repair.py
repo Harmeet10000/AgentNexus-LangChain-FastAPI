@@ -19,6 +19,8 @@ from returns.result import Success
 from app.features.auth.adapters.persistence.mongodb import account_repository as repository_module
 from app.features.auth.adapters.persistence.mongodb.account_repository import (
     RefreshTokenRepository,
+)
+from app.features.auth.application.dto.authentication import (
     SessionData,
 )
 from app.features.auth.application.session_index_repair import SessionIndexRepair

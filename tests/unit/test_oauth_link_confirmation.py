@@ -12,14 +12,16 @@ from returns.result import Failure, Success
 
 from app.features.auth.adapters.persistence.mongodb.account_repository import (
     RefreshTokenRepository,
-    SessionData,
 )
 from app.features.auth.adapters.persistence.mongodb.user_store import (
     InMemoryAuthAccountStore,
-    NewAuthAccount,
 )
 from app.features.auth.adapters.security.passwords import hash_password
 from app.features.auth.adapters.security.tokens import TokenClaims
+from app.features.auth.application.dto.authentication import (
+    NewAuthAccount,
+    SessionData,
+)
 from app.features.auth.application.oauth import OAuthUserInfo
 from app.features.auth.application.service import AuthService
 from app.features.auth.domain.errors import (

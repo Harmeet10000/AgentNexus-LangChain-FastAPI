@@ -34,7 +34,8 @@ from app.utils import ServiceUnavailableException
 if TYPE_CHECKING:
     from returns.result import Result
 
-    from app.features.auth.adapters.persistence.mongodb.account_repository import SessionData
+    from app.features.auth.application.dto.authentication import SessionData
+
 
 # ---------------------------------------------------------------------------
 # App-state component reads — one implementation, both scopes

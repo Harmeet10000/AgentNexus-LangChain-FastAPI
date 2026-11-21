@@ -18,13 +18,13 @@ from tests.unit.features.auth.provisioning_fakes import FakeTenantSQLStore
 from app.features.auth.adapters.persistence.mongodb.account_repository import RefreshTokenRepository
 from app.features.auth.adapters.persistence.mongodb.user_store import (
     InMemoryAuthAccountStore,
-    NewAuthAccount,
-    OAuthAccountInput,
 )
 from app.features.auth.adapters.security.passwords import hash_password
 from app.features.auth.adapters.security.tokens import decode_token
 from app.features.auth.application.dto.authentication import (
     LoginRequest,
+    NewAuthAccount,
+    OAuthAccountInput,
     RegisterRequest,
 )
 from app.features.auth.application.personal_tenant_provisioning import (
@@ -68,7 +68,6 @@ async def create_account_in_store(
     provisioner runs against the fake SQL store, mirroring what production
     registration now guarantees before any session can be issued.
     """
-    from app.features.auth.adapters.persistence.mongodb.user_store import NewAuthAccount
     from app.features.auth.adapters.security.passwords import hash_password
 
     new_account = NewAuthAccount(

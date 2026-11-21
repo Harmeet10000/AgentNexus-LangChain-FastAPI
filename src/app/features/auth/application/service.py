@@ -40,11 +40,6 @@ if TYPE_CHECKING:
     )
     from app.features.auth.domain.errors import AuthResult
 
-from app.features.auth.adapters.persistence.mongodb.account_repository import SessionData
-from app.features.auth.adapters.persistence.mongodb.user_store import (
-    NewAuthAccount,
-    OAuthAccountInput,
-)
 from app.features.auth.adapters.security.passwords import (
     generate_token,
     hash_password,
@@ -61,7 +56,10 @@ from app.features.auth.adapters.security.tokens import (
     verify_oauth_state,
 )
 from app.features.auth.application.dto.authentication import (
+    NewAuthAccount,
+    OAuthAccountInput,
     OAuthLinkConfirmationResponse,
+    SessionData,
     SessionResponse,
     TokenResponse,
     UserResponse,

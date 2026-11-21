@@ -23,9 +23,11 @@ from returns.result import Failure, Success
 from app.features.auth.adapters.persistence.mongodb import account_repository as repository_module
 from app.features.auth.adapters.persistence.mongodb.account_repository import (
     RefreshTokenRepository,
-    SessionData,
 )
 from app.features.auth.adapters.security.tokens import derive_refresh_token_material
+from app.features.auth.application.dto.authentication import (
+    SessionData,
+)
 from app.features.auth.domain.errors import AuthInfrastructureError
 
 if TYPE_CHECKING:

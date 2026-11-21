@@ -14,6 +14,7 @@ from redis.exceptions import RedisError
 from returns.result import Failure, Success
 
 from app.features.auth.adapters.persistence.mongodb.models import UserDocument as User
+from app.features.auth.application.dto.authentication import SessionData
 from app.features.auth.application.revocation.websocket import (
     new_event,
     publish_event,
@@ -223,24 +224,6 @@ def _log_audit_failure(
         error=str(exc),
         repair_required=True,
     ).exception("auth_session_audit_failed")
-
-
-class SessionData(BaseModel):
-    """Redis-serializable session record. Frozen for safe pipeline use."""
-
-    model_config = ConfigDict(frozen=True)
-
-    session_id: str
-    user_id: str
-    device_id: str
-    created_at: datetime
-    expires_at: datetime
-    ttl: int  # seconds — used for Redis SETEX
-    authz_revision: int = 0
-    family_id: str | None = None
-    device_name: str | None = None
-    ip_address: str | None = None
-    user_agent: str | None = None
 
 
 class RefreshRotationOutcome(BaseModel):

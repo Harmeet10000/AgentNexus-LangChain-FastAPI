@@ -5,6 +5,9 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.features.auth.domain.tenancy import LegalRole, ProvisioningState
+from app.features.auth.domain.user import UserRole
+
 
 class RegisterRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -66,6 +69,53 @@ class SessionResponse(BaseModel):
     created_at: datetime = Field(serialization_alias="createdAt")
     expires_at: datetime = Field(serialization_alias="expiresAt")
     is_current: bool = Field(default=False, serialization_alias="isCurrent")
+
+
+class SessionData(BaseModel):
+    """Redis-serializable session record. Frozen for safe pipeline use."""
+
+    model_config = ConfigDict(frozen=True)
+
+    session_id: str
+    user_id: str
+    device_id: str
+    created_at: datetime
+    expires_at: datetime
+    ttl: int
+    authz_revision: int = 0
+    family_id: str | None = None
+    device_name: str | None = None
+    ip_address: str | None = None
+    user_agent: str | None = None
+
+
+class OAuthAccountInput(BaseModel):
+    """Provider identity to attach while creating or linking an account."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    provider: str
+    provider_user_id: str
+    provider_email: str | None = None
+
+
+class NewAuthAccount(BaseModel):
+    """Input for creating a new account."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    email: str
+    password_hash: str | None
+    full_name: str | None = None
+    role: UserRole = UserRole.USER
+    tenant_id: str | None = None
+    legal_roles: tuple[LegalRole, ...] = (LegalRole.ANALYST,)
+    tenant_role_revision: int = 0
+    provisioning_state: ProvisioningState = ProvisioningState.COMPLETED
+    is_verified: bool = False
+    is_active: bool = True
+    verification_token_hash: str | None = None
+    oauth_account: OAuthAccountInput | None = None
 
 
 class OAuthLinkConfirmationResponse(BaseModel):
