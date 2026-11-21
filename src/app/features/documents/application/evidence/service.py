@@ -16,10 +16,6 @@ from typing import TYPE_CHECKING, Protocol, cast
 from pydantic import BaseModel, ConfigDict
 from returns.result import Failure
 
-from app.features.documents.adapters.outbound.audit import PostgresDocumentAccessAuditRecorder
-from app.features.documents.adapters.persistence.postgres.document_repository import (
-    DocumentRepository,
-)
 from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,
@@ -38,6 +34,7 @@ from app.features.documents.application.evidence.dto import (
     IngestionStateResponse,
     QualityWarningDTO,
 )
+from app.features.documents.application.ports.evidence import EvidenceRepository
 from app.features.documents.application.retrieval import row_hydration
 from app.features.documents.application.retrieval.service import (
     RetrievalFilters,
@@ -58,7 +55,6 @@ if TYPE_CHECKING:
     from typing import Any
 
     from redis.asyncio import Redis
-    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 # At least the 24-hour HITL pause window; configuration may extend this.
 DEFAULT_HANDLE_TTL_SECONDS = 24 * 60 * 60
@@ -90,6 +86,8 @@ class EvidenceHandle(BaseModel):
 
 
 class EvidenceHandleStore(Protocol):
+    """Internal storage seam implemented only by this evidence service module."""
+
     async def issue(self, handle: EvidenceHandle, *, ttl_seconds: int) -> None: ...
 
     async def resolve(self, evidence_id: str) -> EvidenceHandle | None: ...
@@ -162,46 +160,13 @@ class RedisEvidenceHandleStore:
         return False
 
 
-class SessionFactoryEvidenceRepository:
-    """Open a short-lived repository session for each evidence operation.
-
-    Agent Saul's graph is process-scoped and compiled once at startup, so it
-    must never retain an ``AsyncSession`` inside the long-lived evidence
-    service.  This adapter preserves the repository's Result contract while
-    obtaining a fresh session for every retrieval/readiness call.
-    """
-
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
-        self._session_factory = session_factory
-
-    async def _call(self, method: str, *args: Any, **kwargs: Any) -> Any:
-        async with self._session_factory() as session:
-            repository = DocumentRepository(session)
-            return await getattr(repository, method)(*args, **kwargs)
-
-    async def bm25_search(self, *args: Any, **kwargs: Any) -> Any:
-        return await self._call("bm25_search", *args, **kwargs)
-
-    async def vector_search(self, *args: Any, **kwargs: Any) -> Any:
-        return await self._call("vector_search", *args, **kwargs)
-
-    async def trigram_search(self, *args: Any, **kwargs: Any) -> Any:
-        return await self._call("trigram_search", *args, **kwargs)
-
-    async def fetch_chunks_by_ids(self, *args: Any, **kwargs: Any) -> Any:
-        return await self._call("fetch_chunks_by_ids", *args, **kwargs)
-
-    async def fetch_status(self, *args: Any, **kwargs: Any) -> Any:
-        return await self._call("fetch_status", *args, **kwargs)
-
-
 class EvidenceService:
     """Document-side evidence contract over deterministic fused retrieval."""
 
     def __init__(
         self,
         *,
-        repo: Any,
+        repo: EvidenceRepository,
         handle_store: EvidenceHandleStore | None = None,
         audit_recorder: DocumentAccessAuditRecorder | None = None,
         handle_ttl_seconds: int = DEFAULT_HANDLE_TTL_SECONDS,
@@ -832,45 +797,6 @@ class EvidenceService:
                 ),
             ),
         )
-
-
-def build_evidence_service(
-    *,
-    repo: DocumentRepository | Any | None = None,
-    session_factory: async_sessionmaker[AsyncSession] | None = None,
-    redis: Redis | None = None,
-    handle_ttl_seconds: int = DEFAULT_HANDLE_TTL_SECONDS,
-    audit_recorder: DocumentAccessAuditRecorder | None = None,
-    graphiti: Any | None = None,
-) -> EvidenceService:
-    """Construct the production evidence service with an explicit handle backend.
-
-    ``graphiti`` is the optional relationship-graph client: the `retrieve`
-    service joins the fused Graphiti leg with it only when the fusion flag is
-    set, and an outage degrades coverage (harden 5.2) — canonical chunks are
-    never suppressed by graph availability.
-    """
-    if repo is not None and session_factory is not None:
-        message = "pass either repo or session_factory, not both"
-        raise ValueError(message)
-    if repo is None:
-        if session_factory is None:
-            message = "repo or session_factory is required"
-            raise ValueError(message)
-        repo = SessionFactoryEvidenceRepository(session_factory)
-    store: EvidenceHandleStore = (
-        RedisEvidenceHandleStore(redis) if redis is not None else InMemoryEvidenceHandleStore()
-    )
-    if audit_recorder is None and session_factory is not None:
-        audit_recorder = PostgresDocumentAccessAuditRecorder(session_factory)
-    return EvidenceService(
-        repo=repo,
-        handle_store=store,
-        handle_ttl_seconds=handle_ttl_seconds,
-        audit_recorder=audit_recorder,
-        graphiti=graphiti,
-        redis=redis,
-    )
 
 
 def _normalized_scope(document_ids: Sequence[str]) -> tuple[str, ...]:

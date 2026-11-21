@@ -10,6 +10,61 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from typing import Any
 
+    from redis.asyncio import Redis
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+    from app.features.documents.application.access_audit import DocumentAccessAuditRecorder
+    from app.features.documents.application.evidence.service import EvidenceService
+    from app.features.documents.application.ports.evidence import EvidenceRepository
+
+
+def build_evidence_service(
+    *,
+    repo: EvidenceRepository | None = None,
+    session_factory: async_sessionmaker[AsyncSession] | None = None,
+    redis: Redis | None = None,
+    handle_ttl_seconds: int | None = None,
+    audit_recorder: DocumentAccessAuditRecorder | None = None,
+    graphiti: Any | None = None,
+) -> EvidenceService:
+    """Compose the evidence application service from concrete adapters."""
+    from .adapters.outbound.audit import (  # noqa: PLC0415
+        PostgresDocumentAccessAuditRecorder,
+    )
+    from .adapters.outbound.postgres.evidence_repository import (  # noqa: PLC0415
+        SessionFactoryEvidenceRepository,
+    )
+    from .application.evidence.service import (  # noqa: PLC0415
+        DEFAULT_HANDLE_TTL_SECONDS,
+        EvidenceService,
+        InMemoryEvidenceHandleStore,
+        RedisEvidenceHandleStore,
+    )
+
+    if repo is not None and session_factory is not None:
+        message = "pass either repo or session_factory, not both"
+        raise ValueError(message)
+    if repo is None:
+        if session_factory is None:
+            message = "repo or session_factory is required"
+            raise ValueError(message)
+        repo = SessionFactoryEvidenceRepository(session_factory)
+    if handle_ttl_seconds is None:
+        handle_ttl_seconds = DEFAULT_HANDLE_TTL_SECONDS
+    handle_store = (
+        RedisEvidenceHandleStore(redis) if redis is not None else InMemoryEvidenceHandleStore()
+    )
+    if audit_recorder is None and session_factory is not None:
+        audit_recorder = PostgresDocumentAccessAuditRecorder(session_factory)
+    return EvidenceService(
+        repo=repo,
+        handle_store=handle_store,
+        handle_ttl_seconds=handle_ttl_seconds,
+        audit_recorder=audit_recorder,
+        graphiti=graphiti,
+        redis=redis,
+    )
+
 
 def build_ingestion_consumers() -> Sequence[Any]:
     """Bind ingestion-queue consumers only inside an ingestion worker."""

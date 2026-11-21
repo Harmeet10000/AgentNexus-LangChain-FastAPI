@@ -52,7 +52,7 @@ from app.features.auth.adapters.persistence.mongodb.models import UserDocument
 from app.features.auth.adapters.security.websocket import build_websocket_security_service
 from app.features.auth.application.token_audit_log import TokenAuditLog
 from app.features.billing.providers import RazorpayBillingProvider
-from app.features.documents.application.evidence.service import build_evidence_service
+from app.features.documents.module import build_evidence_service
 from app.features.health.adapters.outbound.neo4j.probe import check_cognee, check_graphiti
 from app.features.health.application.dto.result import DependencyHealth
 from app.features.health.module import build_startup_probes

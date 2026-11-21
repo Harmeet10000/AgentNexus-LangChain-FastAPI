@@ -22,13 +22,13 @@ from app.connections.checkpointer import (
     setup_langgraph_checkpointer,
 )
 from app.features.agent_saul.graph.graph import build_saul_graph
-from app.features.documents.application.evidence.service import build_evidence_service
 from app.features.documents.application.tools.bundle import build_tool_bundle
 from app.features.documents.application.tools.portfolio import (
     RelationshipEdgeVerdict,
     relationship_edges_available,
 )
 from app.features.documents.domain.chunk import UnifiedChunk
+from app.features.documents.module import build_evidence_service
 from app.observability.logging import logger
 from app.resilience.idempotency import (
     IdempotencyGuard,
