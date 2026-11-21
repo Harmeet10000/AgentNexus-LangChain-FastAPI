@@ -49,6 +49,7 @@ if TYPE_CHECKING:
     from langgraph.types import StateSnapshot
     from redis.asyncio import Redis
 
+    from app.features.agent_saul.application.ports.transcript_repository import TranscriptRepository
     from app.features.agent_saul.application.thread_lock import ThreadLock
     from app.features.agent_saul.application.transcript.errors import (
         TranscriptResult,
@@ -60,7 +61,6 @@ if TYPE_CHECKING:
     from app.features.agent_saul.application.transcript.projection import (
         SnapshotView,
     )
-    from app.features.agent_saul.application.transcript.repository import ChatTranscriptRepository
 DEFAULT_PROJECTION_TIMEOUT_MS = 750  # §5.2 hard timeout, configurable
 _RECONCILE_HINT_KEY = "saul:reconcile"
 _INVALID_EVIDENCE_TYPE = "prepare_resume requires PlanResumeEvidence"
@@ -243,7 +243,7 @@ class TurnRecorder:
     def __init__(
         self,
         *,
-        repo: ChatTranscriptRepository,
+        repo: TranscriptRepository,
         graph: CompiledStateGraph[Any],
         config: RunnableConfig,
         thread_id: str,

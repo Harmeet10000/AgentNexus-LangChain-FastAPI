@@ -25,8 +25,8 @@ if TYPE_CHECKING:
 
     from returns.result import Result
 
+    from app.features.agent_saul.application.ports.transcript_repository import TranscriptRepository
     from app.features.agent_saul.application.transcript.errors import TranscriptError
-    from app.features.agent_saul.application.transcript.repository import ChatTranscriptRepository
 
 
 class ExportTranscript(BaseModel):
@@ -87,7 +87,7 @@ class PreparedTranscriptExport:
 
     def __init__(
         self,
-        repository: ChatTranscriptRepository,
+        repository: TranscriptRepository,
         session_id: str,
         user_id: str,
     ) -> None:
@@ -162,7 +162,7 @@ class TranscriptExporter:
     then streams typed events encoded as NDJSON.
     """
 
-    def __init__(self, repository: ChatTranscriptRepository) -> None:
+    def __init__(self, repository: TranscriptRepository) -> None:
         self._repository = repository
 
     async def prepare(

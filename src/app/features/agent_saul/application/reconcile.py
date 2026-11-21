@@ -54,8 +54,8 @@ if TYPE_CHECKING:
     from langgraph.graph.state import CompiledStateGraph
     from redis.asyncio import Redis
 
+    from app.features.agent_saul.application.ports.transcript_repository import TranscriptRepository
     from app.features.agent_saul.application.transcript.models import SessionMeta
-    from app.features.agent_saul.application.transcript.repository import ChatTranscriptRepository
 
 SAUL_RECONCILE_HINT_KEY = "saul:reconcile"
 TRANSCRIPT_RETENTION = timedelta(days=7)  # §8 (D5): proposed retention period
@@ -132,7 +132,7 @@ class SweepReport(StrictModel):
 
 async def sweep_transcripts(
     *,
-    repo: ChatTranscriptRepository,
+    repo: TranscriptRepository,
     graph: CompiledStateGraph[Any],
     redis: Redis,
     checkpointer: AsyncPostgresSaver,
@@ -223,7 +223,7 @@ async def _lock_alive(redis: Redis, thread_id: str) -> bool | None:
 
 async def _reconcile_once(
     *,
-    repo: ChatTranscriptRepository,
+    repo: TranscriptRepository,
     graph: CompiledStateGraph[Any],
     redis: Redis,
     session_id: str,
@@ -303,7 +303,7 @@ async def _reconcile_once(
 
 async def _reconcile_locked(
     *,
-    repo: ChatTranscriptRepository,
+    repo: TranscriptRepository,
     graph: CompiledStateGraph[Any],
     redis: Redis,
     session_id: str,
@@ -337,7 +337,7 @@ async def _reconcile_locked(
 
 async def _reconcile_hinted_threads(
     *,
-    repo: ChatTranscriptRepository,
+    repo: TranscriptRepository,
     graph: CompiledStateGraph[Any],
     redis: Redis,
     now: datetime,
@@ -374,7 +374,7 @@ async def _reconcile_hinted_threads(
 
 async def _reconcile_stale_sessions(
     *,
-    repo: ChatTranscriptRepository,
+    repo: TranscriptRepository,
     graph: CompiledStateGraph[Any],
     redis: Redis,
     now: datetime,
@@ -419,7 +419,7 @@ async def _reconcile_stale_sessions(
 
 async def _gc_checkpointed_threads(
     *,
-    repo: ChatTranscriptRepository,
+    repo: TranscriptRepository,
     graph: CompiledStateGraph[Any],
     checkpointer: AsyncPostgresSaver,
     redis: Redis,
@@ -473,7 +473,7 @@ async def _gc_checkpointed_threads(
 
 async def _gc_one_session(
     *,
-    repo: ChatTranscriptRepository,
+    repo: TranscriptRepository,
     graph: CompiledStateGraph[Any],
     checkpointer: AsyncPostgresSaver,
     redis: Redis,

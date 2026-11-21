@@ -8,7 +8,7 @@ source so a sweep cannot derive different transcript rows from a live turn.
 from __future__ import annotations
 
 from collections.abc import Mapping  # noqa: TC003 — pydantic resolves field annotations at build
-from typing import TYPE_CHECKING, Any, Protocol  # noqa: TC003 — pydantic resolves model annotations
+from typing import TYPE_CHECKING, Any  # noqa: TC003 — pydantic resolves model annotations
 
 from returns.result import Failure, Success
 
@@ -24,26 +24,12 @@ _ASSISTANT_ROW_KINDS = frozenset({"plan_prompt", "clarification_prompt", "final_
 if TYPE_CHECKING:
     from datetime import datetime
 
+    from app.features.agent_saul.application.ports.transcript_repository import TranscriptRepository
     from app.features.agent_saul.application.transcript.errors import TranscriptResult
     from app.features.agent_saul.application.transcript.projection import (
         SnapshotView,
         TurnRows,
     )
-
-
-class ProjectionRepository(Protocol):
-    """Minimum persistence seam required by transcript synchronization."""
-
-    async def apply_projection(
-        self,
-        projection: Projection,
-        *,
-        user_id: str,
-        session_id: str,
-        usage: Mapping[str, int] | None,
-        usage_metadata: Mapping[str, Mapping[str, Any]] | None,
-        prior_checkpoint_id: str | None,
-    ) -> TranscriptResult[ApplyOutcome]: ...
 
 
 class PreparedSnapshot(StrictModel):
@@ -106,7 +92,7 @@ def prepare_snapshot(
 
 async def apply_snapshot(
     *,
-    repo: ProjectionRepository,
+    repo: TranscriptRepository,
     prepared: PreparedSnapshot,
     user_id: str,
     session_id: str,
