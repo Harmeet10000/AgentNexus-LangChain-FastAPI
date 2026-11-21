@@ -2,10 +2,11 @@
 
 import asyncio
 import ipaddress
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from returns.result import Failure, Success
 
 from app.config import get_settings
 from app.features.crawler.adapters.persistence.redis.job_store import CrawlJobStore
@@ -26,6 +27,7 @@ from app.features.crawler.api.http.dto import (
 )
 from app.features.crawler.application.service import CrawlerService
 from app.features.crawler.domain.constants import CRAWLER_PREFIX, CRAWLER_TAG
+from app.features.crawler.domain.errors import CrawlerJobNotFoundError, CrawlerResult
 from app.features.crawler.domain.models import CrawlJob, CrawlJobStatus
 from app.shared.jobs import JobBus
 from app.shared.jobs.catalog import JOB_CATALOG
@@ -34,7 +36,6 @@ from app.shared.jobs.payloads import CrawlerJobPayload
 from app.shared.rate_limit import RateLimiter, RateLimitScope
 from app.shared.result.render import APIResponse, http_response, render_result
 from app.utils import (
-    NotFoundException,
     ServiceUnavailableException,
     TooManyRequestsException,
 )
@@ -85,12 +86,13 @@ def _is_trusted_proxy(host: str, trusted_proxies: list[str]) -> bool:
     return False
 
 
-async def _owner_job(request: Request, crawl_id: str, store: CrawlJobStore) -> CrawlJob:
+async def _owner_job(
+    request: Request, crawl_id: str, store: CrawlJobStore
+) -> CrawlerResult[CrawlJob]:
     job = await store.get(crawl_id, owner=get_client_identifier(request))
     if job is None:
-        resource = "Crawl job"
-        raise NotFoundException(resource, crawl_id)
-    return job
+        return Failure(CrawlerJobNotFoundError(message="Crawl job not found"))
+    return Success(job)
 
 
 @router.post(path="/crawl")
@@ -142,23 +144,29 @@ async def crawl_url(  # noqa: PLR0917
 @router.get(path="/crawl/{crawl_id}")
 async def crawl_status(
     request: Request,
+    response: Response,
     crawl_id: str,
     store: Annotated[CrawlJobStore, Depends(get_crawl_job_store)],
 ) -> APIResponse[CrawlJob]:
-    return http_response(
-        message="Crawler job status", data=await _owner_job(request, crawl_id, store)
-    )
+    result = await _owner_job(request, crawl_id, store)
+    if isinstance(result, Failure):
+        return render_result(result, response)
+    return http_response(message="Crawler job status", data=result.unwrap())
 
 
 @router.get(path="/crawl/{crawl_id}/pages")
-async def crawl_pages(
+async def crawl_pages(  # noqa: PLR0917
     request: Request,
+    response: Response,
     crawl_id: str,
     store: Annotated[CrawlJobStore, Depends(get_crawl_job_store)],
     cursor: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=20)] = 10,
-) -> APIResponse[CrawlJobPageList]:
-    await _owner_job(request, crawl_id, store)
+) -> APIResponse[CrawlJobPageList] | APIResponse[Any]:
+    owner_result = await _owner_job(request, crawl_id, store)
+    if isinstance(owner_result, Failure):
+        failure: CrawlerResult[CrawlJobPageList] = Failure(owner_result.failure())
+        return render_result(failure, response)
     result = await store.pages(
         crawl_id, owner=get_client_identifier(request), cursor=cursor, limit=limit
     )
@@ -169,14 +177,18 @@ async def crawl_pages(
 
 
 @router.get(path="/crawl/{crawl_id}/chunks")
-async def crawl_chunks(
+async def crawl_chunks(  # noqa: PLR0917
     request: Request,
+    response: Response,
     crawl_id: str,
     store: Annotated[CrawlJobStore, Depends(get_crawl_job_store)],
     cursor: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
-) -> APIResponse[CrawlJobChunkList]:
-    await _owner_job(request, crawl_id, store)
+) -> APIResponse[CrawlJobChunkList] | APIResponse[Any]:
+    owner_result = await _owner_job(request, crawl_id, store)
+    if isinstance(owner_result, Failure):
+        failure: CrawlerResult[CrawlJobChunkList] = Failure(owner_result.failure())
+        return render_result(failure, response)
     chunk_result = await store.chunks(
         crawl_id, owner=get_client_identifier(request), cursor=cursor, limit=limit
     )
@@ -191,14 +203,18 @@ async def crawl_chunks(
 
 
 @router.get(path="/crawl/{crawl_id}/chunks/search")
-async def crawl_search_chunks(
+async def crawl_search_chunks(  # noqa: PLR0917
     request: Request,
+    response: Response,
     crawl_id: str,
     store: Annotated[CrawlJobStore, Depends(get_crawl_job_store)],
     query: Annotated[str, Query(min_length=1, max_length=200)],
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
-) -> APIResponse[CrawlJobSearchResponse]:
-    await _owner_job(request, crawl_id, store)
+) -> APIResponse[CrawlJobSearchResponse] | APIResponse[Any]:
+    owner_result = await _owner_job(request, crawl_id, store)
+    if isinstance(owner_result, Failure):
+        failure: CrawlerResult[CrawlJobSearchResponse] = Failure(owner_result.failure())
+        return render_result(failure, response)
     result = await store.search_chunks(
         crawl_id, owner=get_client_identifier(request), query=query, limit=limit
     )
@@ -213,11 +229,12 @@ async def cancel_crawl(
     request: Request,
     crawl_id: str,
     store: Annotated[CrawlJobStore, Depends(get_crawl_job_store)],
-) -> APIResponse[CrawlJob]:
+    response: Response,
+) -> APIResponse[CrawlJob] | APIResponse[Any]:
     result = await store.request_cancel(crawl_id, owner=get_client_identifier(request))
     if result is None:
-        resource = "Crawl job"
-        raise NotFoundException(resource, crawl_id)
+        failure = Failure(CrawlerJobNotFoundError(message="Crawl job not found"))
+        return render_result(failure, response)
     if result.status in _TERMINAL_CRAWL_STATUSES:
         # Truthful state, not an accept (sweep 2026-11-15: cancelling an
         # already-FAILED crawl answered "Crawler cancellation requested").

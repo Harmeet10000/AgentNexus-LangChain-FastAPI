@@ -143,7 +143,9 @@ async def test_cancel_route_reports_truthful_status_for_a_finished_crawl(monkeyp
         (),
         {"app": type("App", (), {"state": type("State", (), {"celery": None})()})()},
     )()
-    response = await crawler_router.cancel_crawl(request, "crawl-1", store)  # type: ignore[arg-type]
+    from fastapi import Response
+
+    response = await crawler_router.cancel_crawl(request, "crawl-1", store, Response())  # type: ignore[arg-type]
 
     assert "already finished" in response.message
     assert response.data is not None

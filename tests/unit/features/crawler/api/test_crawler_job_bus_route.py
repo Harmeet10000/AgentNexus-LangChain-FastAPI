@@ -188,6 +188,8 @@ async def test_cancel_route_still_revokes_raw_celery_task(
             assert owner == "owner-1"
             return "broker-1"
 
-    await crawler_router.cancel_crawl(_request(app), "crawl-1", CancelStore())
+    from fastapi import Response
+
+    await crawler_router.cancel_crawl(_request(app), "crawl-1", CancelStore(), Response())
 
     revoke.assert_called_once_with("broker-1", terminate=False)

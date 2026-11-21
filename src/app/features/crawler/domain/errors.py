@@ -12,6 +12,7 @@ class CrawlerCode(StrEnum):
     INVALID_SEARCH = "CRAWLER_INVALID_SEARCH"
     SEARCH_UNAVAILABLE = "CRAWLER_SEARCH_UNAVAILABLE"
     CRAWL_UNAVAILABLE = "CRAWLER_CRAWL_UNAVAILABLE"
+    JOB_NOT_FOUND = "NOT_FOUND"
 
 
 class CrawlerValidationError(FeatureError):
@@ -33,5 +34,12 @@ class CrawlerCrawlError(FeatureError):
     retryable: ClassVar[bool] = True
 
 
-type CrawlerError = CrawlerValidationError | CrawlerSearchError | CrawlerCrawlError
+class CrawlerJobNotFoundError(FeatureError):
+    kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
+    code: ClassVar[CrawlerCode] = CrawlerCode.JOB_NOT_FOUND
+
+
+type CrawlerError = (
+    CrawlerValidationError | CrawlerSearchError | CrawlerCrawlError | CrawlerJobNotFoundError
+)
 type CrawlerResult[T] = Result[T, CrawlerError]
