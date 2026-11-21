@@ -25,7 +25,7 @@ from app.features.agent_saul.graph.graph import build_saul_graph
 from app.features.documents.adapters.outbound.postgres.legal_corpus import (
     PostgresLegalCorpusReader,
 )
-from app.features.documents.adapters.persistence.postgres.models import UnifiedChunk
+from app.features.documents.adapters.outbound.postgres.models import UnifiedChunk
 from app.features.documents.application.tools.bundle import build_tool_bundle
 from app.features.documents.application.tools.portfolio import (
     RelationshipEdgeVerdict,

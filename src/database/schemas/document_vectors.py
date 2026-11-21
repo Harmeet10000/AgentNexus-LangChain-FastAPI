@@ -2,7 +2,7 @@
 
 Kept only so Base.metadata still declares `document_vectors` and
 `alembic check` does not propose DROP. New code must use
-`app.features.documents.adapters.persistence.postgres.models`.
+`app.features.documents.adapters.outbound.postgres.models`.
 Do not add new columns here.
 """
 

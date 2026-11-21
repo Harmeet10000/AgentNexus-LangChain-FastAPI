@@ -75,7 +75,7 @@ async def _document_status(engine, doc_id: str) -> str | None:
 
 async def main() -> None:
     from app.config import get_settings
-    from app.features.documents.adapters.persistence.postgres.document_repository import (
+    from app.features.documents.adapters.outbound.postgres.document_repository import (
         DocumentRepository,
     )
     from app.features.documents.application.commands.upload_document import (

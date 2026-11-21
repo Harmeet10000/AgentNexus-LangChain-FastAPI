@@ -12,7 +12,7 @@ Modernized port of the legacy ``logs/search/repository.py``:
   its ``SET LOCAL diskann.*`` session GUCs, pg_trgm's ``%`` operator and
   ``similarity()`` ordering, and the ``ANALYZE`` maintenance command — each
   with a documented comment, mirroring
-  ``features/documents/adapters/persistence/postgres/document_repository.py``.
+  ``features/documents/adapters/outbound/postgres/document_repository.py``.
 """
 
 from __future__ import annotations

@@ -38,7 +38,7 @@ from app.features.documents.adapters.outbound.deletion.tombstone import (
 from app.features.documents.adapters.outbound.postgres.deletion_repository import (
     PostgresDocumentDeletionRepository,
 )
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
 from app.features.documents.application.commands.delete_document import (

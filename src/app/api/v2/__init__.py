@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.envelope import StrictEnvelopeAPIRouter
-from app.features.agent_saul.api.http.router import router as agent_saul_router
+from app.features.agent_saul.adapters.inbound.http.router import router as agent_saul_router
 from app.features.auth.adapters.inbound.http.admin_users_router import router as users_router
 from app.features.auth.adapters.inbound.http.router import router as auth_router
 from app.features.auth.adapters.inbound.http.tenant_router import router as tenant_router
@@ -16,7 +16,7 @@ from app.features.billing.plans.router import router as plans_router
 from app.features.billing.subscriptions.router import router as subscriptions_router
 from app.features.billing.webhooks.router import router as webhooks_router
 from app.features.crawler.adapters.inbound.http.router import router as crawler_router
-from app.features.documents.api.http.router import router as documents_router
+from app.features.documents.adapters.inbound.http.router import router as documents_router
 from app.features.health.adapters.inbound.http.router import router as health_router
 from app.features.profile.adapters.inbound.http.router import router as profile_router
 from app.features.search.adapters.inbound.http.router import router as search_router

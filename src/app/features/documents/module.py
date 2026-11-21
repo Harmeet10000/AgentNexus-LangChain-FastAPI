@@ -18,6 +18,13 @@ if TYPE_CHECKING:
     from app.features.documents.application.ports.evidence import EvidenceRepository
 
 
+def build_routes() -> Sequence[Any]:
+    """Bind document-owned HTTP routes only in an API process."""
+    from .adapters.inbound.http.router import router  # noqa: PLC0415
+
+    return (router,)
+
+
 def build_evidence_service(
     *,
     repo: EvidenceRepository | None = None,
@@ -104,6 +111,7 @@ def build_schedules() -> Mapping[str, Any]:
 
 MODULE = Module(
     name="documents",
+    routes=(build_routes,),
     consumers=(build_ingestion_consumers, build_maintenance_consumers),
     schedules=(build_schedules,),
 )

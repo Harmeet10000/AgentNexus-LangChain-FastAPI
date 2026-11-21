@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import String, cast, func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.features.documents.adapters.persistence.postgres.models import UnifiedChunk
+from app.features.documents.adapters.outbound.postgres.models import UnifiedChunk
 from app.features.documents.application.ports.legal_corpus import (
     LegalCorpusReader,
     LegalCorpusUnavailableError,

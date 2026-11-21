@@ -15,7 +15,7 @@ from app.features.documents.adapters.inbound.worker.capability import (
 from app.features.documents.adapters.outbound.postgres.ingestion_repository import (
     PostgresDocumentIngestionRepository,
 )
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
 from app.features.documents.application.commands.upload_document import run_document_ingestion_task

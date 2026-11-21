@@ -29,8 +29,8 @@ from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.kernel.tenancy import personal_tenant_id
-from app.features.documents.adapters.persistence.postgres.mappers import to_document_entity
-from app.features.documents.adapters.persistence.postgres.models import (
+from app.features.documents.adapters.outbound.postgres.mappers import to_document_entity
+from app.features.documents.adapters.outbound.postgres.models import (
     CHUNK_EMBEDDING_DIM,
     UnifiedChunk,
     UnifiedDocument,

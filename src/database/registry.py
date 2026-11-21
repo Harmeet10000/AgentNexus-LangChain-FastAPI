@@ -22,7 +22,7 @@ MODEL_MODULE_NAMES: tuple[str, ...] = (
     "app.features.audit.adapters.outbound.postgres.models",
     "app.features.agent_saul.adapters.outbound.postgres.models",
     "app.features.billing.credits.models",
-    "app.features.documents.adapters.persistence.postgres.models",
+    "app.features.documents.adapters.outbound.postgres.models",
     "app.features.search.adapters.outbound.postgres.models",
     "app.features.auth.adapters.outbound.postgres.models",
     "app.features.billing.invoices.invoice_batch",

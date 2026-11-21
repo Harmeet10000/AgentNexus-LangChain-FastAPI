@@ -1,0 +1,1 @@
+"""Documents inbound adapters."""
