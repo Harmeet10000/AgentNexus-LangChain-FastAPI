@@ -1,4 +1,4 @@
-"""Process-local async capability lifetimes for prefork Celery workers.
+"""Platform-owned async capability lifetimes for prefork Celery workers.
 
 The worker adapters own *what* a capability is and how it is provisioned or
 released.  :class:`CapabilityOwner` owns the less visible runtime invariants:

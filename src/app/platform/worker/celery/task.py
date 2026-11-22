@@ -28,8 +28,8 @@ from app.platform.messaging.registry import (
     TaskPayloadValidationError,
     UnregisteredTaskError,
 )
-from app.worker.celery.observability import _celery_meters
-from app.worker.execution.reliability import (
+from app.platform.worker.celery.observability import _celery_meters
+from app.platform.worker.execution.reliability import (
     acquire_idempotency_lock,
     mark_idempotency_completed,
     mark_idempotency_failed_permanently,

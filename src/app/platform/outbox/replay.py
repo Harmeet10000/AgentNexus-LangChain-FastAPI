@@ -1,4 +1,4 @@
-"""Replay dead-lettered outbox events to Celery."""
+"""Replay dead-lettered outbox events through the platform job bus."""
 
 import argparse
 import asyncio

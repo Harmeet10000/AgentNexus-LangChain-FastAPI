@@ -1,4 +1,4 @@
-"""One derived registration map for worker task modules."""
+"""One derived registration map for platform worker task modules."""
 
 from __future__ import annotations
 

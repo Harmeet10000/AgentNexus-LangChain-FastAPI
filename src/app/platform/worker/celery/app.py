@@ -14,22 +14,22 @@ from celery.apps.worker import Worker
 
 from app.platform.config import get_settings
 from app.platform.broker.celery_producer import create_celery_app
-from app.worker.celery.completeness import (
+from app.platform.worker.celery.completeness import (
     ensure_beat_catalog_completeness,
     ensure_worker_catalog_completeness,
     ensure_worker_profile_completeness,
 )
-from app.worker.celery.profiles import profile_for_role
-from app.worker.celery.registration import TASK_MODULES
-from app.worker.celery.schedules import BEAT_SCHEDULE
-from app.worker.celery.task import ResilientTask
+from app.platform.worker.celery.profiles import profile_for_role
+from app.platform.worker.celery.registration import TASK_MODULES
+from app.platform.worker.celery.schedules import BEAT_SCHEDULE
+from app.platform.worker.celery.task import ResilientTask
 
 if TYPE_CHECKING:
     from typing import Any
 
     from celery import Celery
 
-    from app.worker.celery.profiles import WorkerRole
+    from app.platform.worker.celery.profiles import WorkerRole
 
 settings = get_settings()
 
@@ -71,7 +71,10 @@ def create_worker_celery_app(
         # Beat only publishes catalog-owned names/routes and must not import
         # consumer adapters or provision capability resources.
         include=() if beat else (profile.task_modules if profile is not None else TASK_MODULES),
-        imports=("app.worker.celery.signals", "app.worker.celery.observability"),
+        imports=(
+            "app.platform.worker.celery.signals",
+            "app.platform.worker.celery.observability",
+        ),
         beat_schedule=BEAT_SCHEDULE,
         beat_schedule_filename=settings.CELERY_BEAT_SCHEDULE_FILE,
         worker_role=profile.role.value if profile is not None else None,

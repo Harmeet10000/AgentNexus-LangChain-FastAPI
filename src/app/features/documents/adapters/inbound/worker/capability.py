@@ -30,7 +30,7 @@ from app.platform.observability.logging import logger
 from app.platform.resilience.idempotency import IdempotencyGuard
 from app.utils import ServiceUnavailableException
 from app.utils.storage import StorageService
-from app.worker.capabilities.owner import (
+from app.platform.worker.capabilities.owner import (
     CapabilityLifecycle,
     CapabilityOwner,
     CapabilityUsageError,

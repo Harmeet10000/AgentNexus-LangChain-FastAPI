@@ -1,6 +1,6 @@
 """Celery execution boundary for site-search ingest jobs.
 
-Mirrors ``app/worker/jobs/documents.py`` structure (typed payload validation
+Mirrors the feature-owned worker adapter structure (typed payload validation
 via the catalog, Redis idempotency lock, autoretry on infrastructure
 exceptions, note-carrying error handling per EXCEPTION-RULES) with one
 deliberate simplification: search ingest needs only Postgres and the embedding
@@ -33,9 +33,9 @@ from app.features.search.application.ingestion import (
 from app.platform.observability.logging import logger
 from app.platform.messaging.names import SEARCH_INGEST
 from app.utils import InfrastructureException, ServiceUnavailableException
-from app.worker.celery.app import get_worker_celery_app
-from app.worker.celery.task import ResilientTask
-from app.worker.execution.runtime import run
+from app.platform.worker.celery.app import get_worker_celery_app
+from app.platform.worker.celery.task import ResilientTask
+from app.platform.worker.execution.runtime import run
 
 celery_app = get_worker_celery_app()
 

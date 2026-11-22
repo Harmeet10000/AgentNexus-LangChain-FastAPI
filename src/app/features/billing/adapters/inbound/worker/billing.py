@@ -24,9 +24,9 @@ from app.platform.messaging.names import (
     BILLING_RECONCILIATION,
     BILLING_RENEWAL,
 )
-from app.worker.celery.app import get_worker_celery_app
-from app.worker.celery.task import ResilientTask
-from app.worker.execution.runtime import run
+from app.platform.worker.celery.app import get_worker_celery_app
+from app.platform.worker.celery.task import ResilientTask
+from app.platform.worker.execution.runtime import run
 
 celery_app = get_worker_celery_app()
 

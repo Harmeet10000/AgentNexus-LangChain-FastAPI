@@ -185,7 +185,7 @@ dependencies = [
 dev = "app.entrypoints.api:main"
 worker = "app.entrypoints.worker:main"
 beat = "app.entrypoints.scheduler:main"
-worker-completeness = "app.worker.celery.cli:completeness"
+worker-completeness = "app.platform.worker.celery.cli:completeness"
 # precommit = "pre-commit:run"
 test = "pytest:main"
 replay-outbox = "app.entrypoints.relay:main"
@@ -913,7 +913,7 @@ skips = ["B101", "B601"]
 root_package = "app"
 
 # Composition roots — router assembly (app.api), lifespan/graph wiring
-# (app.lifecycle), worker composition (app.worker), the database registry and
+# (app.lifecycle), worker composition (app.platform.worker), the database registry and
 # seeders — wire features by design and are therefore never source_modules
 # below. Their absence from a contract IS the exception.
 
@@ -934,13 +934,20 @@ ignore_imports = [
     # Shared request throttling resolves optional authenticated identity through
     # the auth-owned token adapter while retaining IP fallback for public routes.
     "app.shared.rate_limit.adapters.redis.dependencies -> app.features.auth.adapters.security.tokens",
+    # The platform worker is a composition root nested under app.platform. Its
+    # scheduler and lifecycle signals intentionally assemble feature-owned
+    # schedules and shutdown hooks.
+    "app.platform.worker.celery.schedules -> app.features.agent_saul.module",
+    "app.platform.worker.celery.schedules -> app.features.auth.module",
+    "app.platform.worker.celery.schedules -> app.features.documents.module",
+    "app.platform.worker.celery.signals -> app.features.auth.adapters.inbound.revocation",
 ]
 
 [[tool.importlinter.contracts]]
 name = "Pure contracts stay free of features and workers"
 type = "forbidden"
 source_modules = ["app.capabilities.retrieval"]
-forbidden_modules = ["app.features", "app.worker"]
+forbidden_modules = ["app.features", "app.platform.worker"]
 # Same scheduled move as above: the clause-episode writer binds its payload
 # types to the agent_saul state protocol; consolidation is section 5 work.
 ignore_imports = [
@@ -951,7 +958,7 @@ ignore_imports = [
 name = "Web and producers do not load worker execution"
 type = "forbidden"
 source_modules = ["app.api", "app.main", "app.lifecycle", "app.platform", "app.shared"]
-forbidden_modules = ["app.worker"]
+forbidden_modules = ["app.platform.worker"]
 
 [[tool.importlinter.contracts]]
 name = "Wire schemas are independent of feature implementations"
@@ -962,7 +969,7 @@ source_modules = [
     "app.platform.messaging.catalog",
     "app.platform.messaging.bus",
 ]
-forbidden_modules = ["app.features", "app.worker", "app.platform"]
+forbidden_modules = ["app.features", "app.platform"]
 
 [[tool.importlinter.contracts]]
 name = "Domain use cases do not import task entry points"
@@ -986,7 +993,7 @@ source_modules = [
     "app.features.billing.jobs",
     "app.features.billing.credits.jobs",
 ]
-forbidden_modules = ["app.worker"]
+forbidden_modules = ["app.platform.worker"]
 
 [[tool.importlinter.contracts]]
 name = "Audit domain is framework-free"
@@ -1003,7 +1010,6 @@ forbidden_modules = [
     "app.platform",
     "app.observability",
     "app.resilience",
-    "app.worker",
 ]
 
 [[tool.importlinter.contracts]]
@@ -1020,7 +1026,6 @@ forbidden_modules = [
     "app.observability",
     "app.resilience",
     "app.platform",
-    "app.worker",
 ]
 
 [[tool.importlinter.contracts]]
@@ -1044,7 +1049,6 @@ forbidden_modules = [
     "app.observability",
     "app.resilience",
     "app.platform",
-    "app.worker",
 ]
 
 [[tool.importlinter.contracts]]
@@ -1068,7 +1072,6 @@ forbidden_modules = [
     "app.observability",
     "app.resilience",
     "app.platform",
-    "app.worker",
 ]
 
 [[tool.importlinter.contracts]]
@@ -1104,7 +1107,6 @@ forbidden_modules = [
     "app.observability",
     "app.resilience",
     "app.platform",
-    "app.worker",
 ]
 
 [[tool.importlinter.contracts]]
@@ -1119,7 +1121,6 @@ forbidden_modules = [
     "app.observability",
     "app.resilience",
     "app.platform",
-    "app.worker",
 ]
 
 [[tool.importlinter.contracts]]
@@ -1177,4 +1178,4 @@ forbidden_modules = [
 name = "Feature contracts are dependency-free of implementations"
 type = "forbidden"
 source_modules = ["app.features.*.contracts"]
-forbidden_modules = ["app.features", "app.worker", "app.platform"]
+forbidden_modules = ["app.features", "app.platform"]

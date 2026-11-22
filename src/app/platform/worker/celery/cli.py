@@ -5,8 +5,8 @@ import sys
 from collections.abc import Sequence
 
 from app.platform.config import get_settings
-from app.worker.celery.completeness import check_deployment_queue_coverage
-from app.worker.celery.profiles import WorkerRole, profile_for_role
+from app.platform.worker.celery.completeness import check_deployment_queue_coverage
+from app.platform.worker.celery.profiles import WorkerRole, profile_for_role
 
 
 def _worker_parser() -> argparse.ArgumentParser:
@@ -79,7 +79,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     except ValueError as exc:
         parser.error(str(exc))
     # Import/composition happens only after argparse has selected the role.
-    from app.worker.celery.app import create_worker_celery_app  # noqa: PLC0415
+    from app.platform.worker.celery.app import create_worker_celery_app  # noqa: PLC0415
 
     create_worker_celery_app(args.role).worker_main(list(command))
 
@@ -97,7 +97,7 @@ def beat(argv: Sequence[str] | None = None) -> None:
     ):
         message = "beat owns --schedule/-s; configure CELERY_BEAT_SCHEDULE_FILE instead"
         raise ValueError(message)
-    from app.worker.celery.app import create_worker_celery_app  # noqa: PLC0415
+    from app.platform.worker.celery.app import create_worker_celery_app  # noqa: PLC0415
 
     create_worker_celery_app(beat=True).start(
         ["beat", "--schedule", settings.CELERY_BEAT_SCHEDULE_FILE, *args]

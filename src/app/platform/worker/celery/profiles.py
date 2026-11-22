@@ -1,4 +1,4 @@
-"""Immutable worker role profiles.
+"""Immutable platform worker role profiles.
 
 Queue selection, process shape and task subsets belong together.  Keeping them
 in one immutable value prevents a deployment from accidentally combining the

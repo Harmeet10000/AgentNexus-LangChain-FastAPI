@@ -1,4 +1,4 @@
-"""Periodic work; all payloads follow the shared wire contracts."""
+"""Platform worker schedules; all payloads follow the shared wire contracts."""
 
 from __future__ import annotations
 

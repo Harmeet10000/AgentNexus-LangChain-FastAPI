@@ -31,9 +31,9 @@ from app.features.agent_saul.adapters.outbound.postgres.transcript_repository im
 from app.features.agent_saul.application.reconcile import build_saul_read_graph, sweep_transcripts
 from app.platform.observability.logging import logger
 from app.platform.messaging.names import AGENT_MEMORY_CONSOLIDATION, AGENT_SAUL_TRANSCRIPT_SWEEP
-from app.worker.celery.app import get_worker_celery_app
-from app.worker.celery.task import ResilientTask
-from app.worker.execution.runtime import run
+from app.platform.worker.celery.app import get_worker_celery_app
+from app.platform.worker.celery.task import ResilientTask
+from app.platform.worker.execution.runtime import run
 
 celery_app = get_worker_celery_app()
 

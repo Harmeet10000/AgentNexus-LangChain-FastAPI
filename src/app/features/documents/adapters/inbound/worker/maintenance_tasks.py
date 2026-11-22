@@ -23,8 +23,8 @@ from app.platform.observability.degradation import STUCK_DOCUMENTS, record_degra
 from app.platform.observability.logging import logger
 from app.platform.messaging.names import DOCUMENTS_STUCK_SWEEP
 from app.utils import ServiceUnavailableException
-from app.worker.celery.app import get_worker_celery_app
-from app.worker.celery.task import ResilientTask
+from app.platform.worker.celery.app import get_worker_celery_app
+from app.platform.worker.celery.task import ResilientTask
 
 if TYPE_CHECKING:
     from app.features.documents.adapters.inbound.worker.capability import DocumentWorkerResources

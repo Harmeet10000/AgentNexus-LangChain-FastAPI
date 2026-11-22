@@ -22,7 +22,7 @@ from app.features.crawler.adapters.outbound.proxy.preflight import run_egress_pr
 from app.features.crawler.application.egress import CrawlerEgressConfigError, build_egress_policy
 from app.platform.observability.logging import logger
 from app.utils import ServiceUnavailableException
-from app.worker.capabilities.owner import (
+from app.platform.worker.capabilities.owner import (
     CapabilityLifecycle,
     CapabilityOwner,
     CapabilityUsageError,

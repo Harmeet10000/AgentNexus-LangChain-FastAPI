@@ -34,10 +34,10 @@ from app.platform.messaging.names import (
 )
 from app.platform.messaging.payloads import PasswordResetEmailPayload, VerificationEmailPayload
 from app.utils import ExternalServiceException
-from app.worker.celery.app import get_worker_celery_app
-from app.worker.celery.task import ResilientTask
-from app.worker.execution.reliability import CircuitBreakerOpenError, IdempotencyLockError
-from app.worker.execution.runtime import run
+from app.platform.worker.celery.app import get_worker_celery_app
+from app.platform.worker.celery.task import ResilientTask
+from app.platform.worker.execution.reliability import CircuitBreakerOpenError, IdempotencyLockError
+from app.platform.worker.execution.runtime import run
 
 celery_app = get_worker_celery_app()
 

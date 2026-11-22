@@ -1,4 +1,4 @@
-"""Persistent async execution for sequential Celery prefork/solo tasks."""
+"""Platform async execution for sequential Celery prefork/solo tasks."""
 
 from __future__ import annotations
 

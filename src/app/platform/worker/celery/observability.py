@@ -1,4 +1,4 @@
-"""Worker execution telemetry and lifecycle hooks."""
+"""Platform worker execution telemetry and lifecycle hooks."""
 
 from __future__ import annotations
 
