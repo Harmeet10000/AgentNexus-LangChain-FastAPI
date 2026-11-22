@@ -14,7 +14,7 @@ from app.platform.outbox import with_terminal_outbox
 from app.features.documents.application.ingestion.dto import IngestionJob, IngestionRuntime
 from app.features.documents.application.ports.ingestion import DocumentIngestionRepository
 from app.platform.observability.logging import logger
-from app.shared.result.logging import log_expected_failure
+from app.platform.http.result.logging import log_expected_failure
 from app.utils import ServiceUnavailableException
 
 if TYPE_CHECKING:

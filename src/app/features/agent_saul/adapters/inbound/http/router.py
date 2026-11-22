@@ -36,7 +36,7 @@ from app.features.auth.adapters.inbound.http.dependencies import CurrentAuthoriz
 from app.features.documents.adapters.inbound.http.dependencies import DocumentAuthorizationDep
 from app.platform.observability.logging import logger
 from app.shared.rate_limit import get_rate_limiter
-from app.shared.result.render import APIResponse, render_result
+from app.platform.http.result.render import APIResponse, render_result
 
 if TYPE_CHECKING:
     from app.features.agent_saul.application.transcript.export import PreparedTranscriptExport

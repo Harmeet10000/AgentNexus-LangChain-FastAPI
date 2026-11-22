@@ -20,7 +20,7 @@ from app.features.health.application.dto.result import (
 from app.features.health.application.service import (
     HealthService,  # noqa: TC001 — FastAPI dependency annotation
 )
-from app.shared.result.render import (
+from app.platform.http.result.render import (
     APIResponse,  # noqa: TC001 — FastAPI response annotation
     render_result,
 )

@@ -9,7 +9,7 @@ from returns.result import Failure, Success
 
 from app.features.auth.adapters.inbound.http.dependencies import CurrentVerifiedUser, require_role
 from app.features.auth.public import AuthorizationContext, UserRole
-from app.shared.result.render import APIResponse, render_result
+from app.platform.http.result.render import APIResponse, render_result
 
 from .dependencies import ApplyCreditsToInvoiceDep, CreditServiceDep
 from .dto import (

@@ -41,7 +41,7 @@ from app.shared.jobs.catalog import JOB_CATALOG
 from app.shared.jobs.names import CRAWLER_CRAWL
 from app.shared.jobs.payloads import CrawlerJobPayload
 from app.shared.rate_limit import RateLimiter, RateLimitScope
-from app.shared.result.render import APIResponse, http_response, render_result
+from app.platform.http.result.render import APIResponse, http_response, render_result
 from app.utils import (
     ServiceUnavailableException,
     TooManyRequestsException,

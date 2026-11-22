@@ -27,7 +27,7 @@ from returns.result import Failure, Success
 
 from app.platform.db.redis import get_redis
 from app.platform.observability.logging import logger
-from app.shared.result.render import APIResponse, render_result  # noqa: TC001
+from app.platform.http.result.render import APIResponse, render_result  # noqa: TC001
 from app.utils.cache import (
     delete_cache,
     delete_list,

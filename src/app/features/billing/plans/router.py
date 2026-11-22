@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Header, Path, Query, Response, status
 from app.features.auth.adapters.inbound.http.dependencies import require_role
 from app.features.auth.public import AuthorizationContext, UserRole
 from app.shared.rate_limit import get_rate_limiter
-from app.shared.result.render import APIResponse, render_result
+from app.platform.http.result.render import APIResponse, render_result
 
 from .dependencies import PlanServiceDep
 from .dto import PlanCreateDTO, PlanResponse, PlanUpdateDTO

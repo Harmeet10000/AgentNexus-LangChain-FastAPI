@@ -6,7 +6,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.shared.result.render import APIResponse
+from app.platform.http.result.render import APIResponse
 from app.utils.exceptions import ValidationException
 
 

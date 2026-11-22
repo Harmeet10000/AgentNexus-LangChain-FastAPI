@@ -8,7 +8,7 @@ from returns.result import Failure
 from app.features.auth.adapters.inbound.http.dependencies import CurrentVerifiedUser
 from app.features.billing.subscriptions.dependencies import SubscriptionServiceDep
 from app.shared.rate_limit import get_rate_limiter
-from app.shared.result.render import APIResponse, render_result
+from app.platform.http.result.render import APIResponse, render_result
 
 from .dependencies import PaymentServiceDep
 from .dto import PaymentResponse, RefundRequestDTO, RefundResponse

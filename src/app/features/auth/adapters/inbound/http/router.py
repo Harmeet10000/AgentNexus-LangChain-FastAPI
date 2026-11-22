@@ -40,7 +40,7 @@ from app.features.auth.application.personal_tenant_provisioning import (
 from app.features.auth.application.service import AuthService
 from app.features.auth.domain.errors import AuthAuthenticationError, AuthValidationError
 from app.shared.rate_limit import get_rate_limiter
-from app.shared.result.render import APIResponse, http_response, render_result
+from app.platform.http.result.render import APIResponse, http_response, render_result
 
 from .dependencies import (
     AuthServiceDep,

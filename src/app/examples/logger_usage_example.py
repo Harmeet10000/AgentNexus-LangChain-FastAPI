@@ -40,7 +40,7 @@ from returns.result import Failure, Result, Success
 
 from app.kernel.errors import ErrorKind, FeatureError
 from app.platform.observability.logging import logger, trace_layer
-from app.shared.result.logging import log_expected_failure
+from app.platform.http.result.logging import log_expected_failure
 
 
 class PaymentCode(StrEnum):

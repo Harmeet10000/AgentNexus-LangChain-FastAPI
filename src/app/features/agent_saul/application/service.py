@@ -95,7 +95,7 @@ from app.features.agent_saul.graph.state import (
 )
 from app.features.auth.public import LegalRole
 from app.platform.observability.logging import logger, trace_layer
-from app.shared.result.logging import log_expected_failure
+from app.platform.http.result.logging import log_expected_failure
 
 if TYPE_CHECKING:
     from collections.abc import Callable

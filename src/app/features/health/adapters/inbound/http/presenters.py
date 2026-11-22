@@ -2,7 +2,7 @@
 
 from fastapi import Response
 
-from app.shared.result.render import APIResponse, http_response
+from app.platform.http.result.render import APIResponse, http_response
 
 from ....application.dto.aggregate import (
     HealthDataDTO,

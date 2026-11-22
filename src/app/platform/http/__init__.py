@@ -1,1 +1,1 @@
-"""Shared outbound HTTP clients."""
+"""Shared HTTP clients and transport runtime."""

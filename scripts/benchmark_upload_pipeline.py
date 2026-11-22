@@ -25,7 +25,7 @@ from returns.result import Failure
 from app.platform.config import get_settings
 from app.features.documents.ingestion.chunking.classification import classify_document
 from app.features.documents.ingestion.parsing.parser import parse_document
-from app.shared.upload_validation import read_bounded_upload
+from app.platform.http.upload_validation import read_bounded_upload
 
 if TYPE_CHECKING:
     from typing import Any

@@ -20,14 +20,14 @@ from returns.result import Success
 
 from app.platform.observability import setup_otel
 from app.platform.observability.logging import logger, setup_logging
-from app.shared.result.render import APIResponse, http_error, render_result
+from app.platform.http.result.render import APIResponse, http_error, render_result
 
 from .api import v1_router, v2_router
 from .config import get_settings
 from .features.health.adapters.inbound.http.build_info import resolve_git_sha
 from .features.health.adapters.inbound.http.router import deep_health_router
 from .lifecycle import lifespan
-from .middleware import (
+from .platform.http.middleware import (
     ApiDeprecationMiddleware,
     RequestStateLoggingMiddleware,
     build_fastapi_guard_config,

@@ -7,7 +7,7 @@ from typing import get_origin, override
 from fastapi import APIRouter
 
 from app.platform.config import get_settings
-from app.shared.result.render import APIResponse
+from app.platform.http.result.render import APIResponse
 
 
 class StrictEnvelopeAPIRouter(APIRouter):

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Path, Query, Response
 
 from app.features.auth.adapters.inbound.http.dependencies import CurrentVerifiedUser
 from app.shared.rate_limit import get_rate_limiter
-from app.shared.result.render import APIResponse, render_result
+from app.platform.http.result.render import APIResponse, render_result
 
 from .dependencies import InvoiceServiceDep
 from .dto import InvoiceListResponse, InvoiceResponse, VoidInvoiceDTO

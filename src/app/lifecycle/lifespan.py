@@ -44,7 +44,7 @@ from app.lifecycle.graphs import (
 from app.mcp.client.manager import build_mcp_client_manager
 from app.mcp.mcp import close_mcp_client_manager
 from app.mcp.server.tools import bind_mcp_client_manager
-from app.middleware import initialize_fastapi_guard
+from app.platform.http.middleware import initialize_fastapi_guard
 from app.platform.broker.celery_producer import DirectPublicationAdapter, celery_app
 from app.platform.config import get_settings
 from app.platform.db.checkpointer import teardown_langgraph_checkpointer

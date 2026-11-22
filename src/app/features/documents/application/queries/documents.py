@@ -61,7 +61,7 @@ from app.capabilities.retrieval.fusion import RankedChunk, RankedResultRow, reci
 from app.capabilities.retrieval.graphiti.retrieval_branch import fetch_ranked_chunk_ids
 from app.capabilities.retrieval.structural_navigator import navigate_tree
 from app.capabilities.retrieval.token_counter import count_tokens as default_count_tokens
-from app.shared.result.logging import log_expected_failure
+from app.platform.http.result.logging import log_expected_failure
 from app.utils import InfrastructureException, ServiceUnavailableException, to_sorted_key_bytes
 
 if TYPE_CHECKING:

@@ -602,7 +602,7 @@ section-order = [
     "PLC0415", # Late imports to break circular deps
     "TC001", # Use-case signatures reference DTO/repository types; resolved at runtime
 ]
-"src/app/middleware/server_middleware.py" = [
+"src/app/platform/http/middleware/server_middleware.py" = [
     "PLC0415", # Late imports to break circular deps
 ]
 "src/app/features/crawler/adapters/outbound/crawl4ai/connection.py" = [
@@ -950,7 +950,7 @@ ignore_imports = [
 [[tool.importlinter.contracts]]
 name = "Web and producers do not load worker execution"
 type = "forbidden"
-source_modules = ["app.api", "app.main", "app.lifecycle", "app.platform", "app.shared", "app.middleware"]
+source_modules = ["app.api", "app.main", "app.lifecycle", "app.platform", "app.shared"]
 forbidden_modules = ["app.worker"]
 
 [[tool.importlinter.contracts]]

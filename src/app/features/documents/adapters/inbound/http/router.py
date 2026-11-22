@@ -18,8 +18,8 @@ from app.features.documents.application.dto import (
 )
 from app.features.documents.domain.errors import DocumentValidationError
 from app.shared.rate_limit import get_rate_limiter
-from app.shared.result.render import APIResponse, render_result
-from app.shared.upload_validation import read_bounded_upload, upload_issue_details
+from app.platform.http.result.render import APIResponse, render_result
+from app.platform.http.upload_validation import read_bounded_upload, upload_issue_details
 
 from .dependencies import (
     DocumentAuthorizationDep,
