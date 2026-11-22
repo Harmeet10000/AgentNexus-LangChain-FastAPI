@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from kombu import Exchange, Queue
 
 from app.platform.config import get_settings
-from app.shared.jobs.catalog import JOB_CATALOG, JobQueue
+from app.platform.messaging.catalog import JOB_CATALOG, JobQueue
 
 if TYPE_CHECKING:
     from kombu import Connection

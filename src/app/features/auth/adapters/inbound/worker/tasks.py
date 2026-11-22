@@ -27,12 +27,12 @@ from app.platform.mailer import (
 )
 from app.features.auth.adapters.inbound.revocation import build_pending_revocation_reconciler
 from app.platform.observability.logging import logger
-from app.shared.jobs.names import (
+from app.platform.messaging.names import (
     AUTH_PENDING_REVOCATION_RECONCILE,
     SEND_PASSWORD_RESET_EMAIL,
     SEND_VERIFICATION_EMAIL,
 )
-from app.shared.jobs.payloads import PasswordResetEmailPayload, VerificationEmailPayload
+from app.platform.messaging.payloads import PasswordResetEmailPayload, VerificationEmailPayload
 from app.utils import ExternalServiceException
 from app.worker.celery.app import get_worker_celery_app
 from app.worker.celery.task import ResilientTask

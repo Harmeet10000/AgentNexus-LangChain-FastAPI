@@ -957,10 +957,10 @@ forbidden_modules = ["app.worker"]
 name = "Wire schemas are independent of feature implementations"
 type = "forbidden"
 source_modules = [
-    "app.shared.jobs.names",
-    "app.shared.jobs.payloads",
-    "app.shared.jobs.catalog",
-    "app.shared.jobs.bus",
+    "app.platform.messaging.names",
+    "app.platform.messaging.payloads",
+    "app.platform.messaging.catalog",
+    "app.platform.messaging.bus",
 ]
 forbidden_modules = ["app.features", "app.worker", "app.platform"]
 

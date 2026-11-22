@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
-from app.shared.jobs.bus import TransactionScope
+from app.platform.messaging.bus import TransactionScope
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

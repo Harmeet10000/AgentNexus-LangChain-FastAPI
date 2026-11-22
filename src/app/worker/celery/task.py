@@ -14,7 +14,7 @@ from app.platform.observability.logging import logger
 if TYPE_CHECKING:
     from typing import Any, ClassVar
 
-    from app.shared.jobs.payloads import CeleryTaskPayload
+    from app.platform.messaging.payloads import CeleryTaskPayload
     from app.utils.cache import Redis
 
 
@@ -22,7 +22,7 @@ import os
 
 from celery.exceptions import Reject
 
-from app.shared.jobs.registry import (
+from app.platform.messaging.registry import (
     CeleryTaskRegistry,
     TaskDispatchError,
     TaskPayloadValidationError,

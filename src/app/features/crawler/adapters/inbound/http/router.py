@@ -36,10 +36,10 @@ from app.features.crawler.domain.errors import (
 from app.features.crawler.domain.entities.job import CrawlJob
 from app.features.crawler.domain.enums import CrawlJobStatus
 from app.platform.observability.logging import logger
-from app.shared.jobs import JobBus
-from app.shared.jobs.catalog import JOB_CATALOG
-from app.shared.jobs.names import CRAWLER_CRAWL
-from app.shared.jobs.payloads import CrawlerJobPayload
+from app.platform.messaging import JobBus
+from app.platform.messaging.catalog import JOB_CATALOG
+from app.platform.messaging.names import CRAWLER_CRAWL
+from app.platform.messaging.payloads import CrawlerJobPayload
 from app.shared.rate_limit import RateLimiter, RateLimitScope
 from app.platform.http.result.render import APIResponse, http_response, render_result
 from app.utils import (

@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from app.platform.config.settings import Settings
 
 
-from app.shared.jobs.errors import CircuitBreakerOpenError, IdempotencyLockError
+from app.platform.messaging.errors import CircuitBreakerOpenError, IdempotencyLockError
 from app.worker.execution.runtime import run
 
 type JsonValue = str | int | float | bool | list[JsonValue] | dict[str, JsonValue] | None

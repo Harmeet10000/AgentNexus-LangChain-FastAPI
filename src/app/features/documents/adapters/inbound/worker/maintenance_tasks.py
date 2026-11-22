@@ -21,7 +21,7 @@ from app.features.documents.adapters.outbound.postgres.document_repository impor
 )
 from app.platform.observability.degradation import STUCK_DOCUMENTS, record_degradation
 from app.platform.observability.logging import logger
-from app.shared.jobs.names import DOCUMENTS_STUCK_SWEEP
+from app.platform.messaging.names import DOCUMENTS_STUCK_SWEEP
 from app.utils import ServiceUnavailableException
 from app.worker.celery.app import get_worker_celery_app
 from app.worker.celery.task import ResilientTask

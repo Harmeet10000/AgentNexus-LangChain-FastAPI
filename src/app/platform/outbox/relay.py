@@ -17,8 +17,8 @@ from app.platform.outbox.model import OutboxEvent
 from app.platform.outbox.writer import with_terminal_outbox
 from app.kernel.tenancy import personal_tenant_id
 from app.platform.observability.logging import logger
-from app.shared.jobs import EnqueueOptions, JobBus, prepare_job, require_direct_receipt
-from app.shared.jobs.names import DOCUMENTS_INGEST
+from app.platform.messaging import EnqueueOptions, JobBus, prepare_job, require_direct_receipt
+from app.platform.messaging.names import DOCUMENTS_INGEST
 from app.utils import ServiceUnavailableException
 
 if TYPE_CHECKING:
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-    from app.shared.jobs import DirectPublicationAdapter
+    from app.platform.messaging import DirectPublicationAdapter
 
 _MAX_RETRIES: Final[int] = 5
 _LISTENER_BACKOFF_INITIAL_SECONDS: Final[float] = 0.5

@@ -13,9 +13,9 @@ from kombu.exceptions import OperationalError
 
 from app.platform.config import get_settings
 from app.platform.observability.logging import logger
-from app.shared.jobs import DirectPublicationAdapter as DirectPublicationPort
-from app.shared.jobs.telemetry import log_task_published
-from app.shared.jobs.topology import (
+from app.platform.messaging import DirectPublicationAdapter as DirectPublicationPort
+from app.platform.messaging.telemetry import log_task_published
+from app.platform.messaging.topology import (
     TASK_EXCHANGE,
     dead_letter_queue,
     declare_dead_letter_topology,
@@ -26,7 +26,7 @@ from app.utils import ServiceUnavailableException
 if TYPE_CHECKING:
     from typing import Any
 
-    from app.shared.jobs import EnqueueOptions, TypedJob
+    from app.platform.messaging import EnqueueOptions, TypedJob
 
 before_task_publish.connect(log_task_published)
 settings = get_settings()
@@ -209,7 +209,7 @@ class DirectPublicationAdapter(DirectPublicationPort):
     @staticmethod
     def _validate(job: TypedJob[Any]) -> TypedJob[Any]:
         """Cross the JobBus validation seam before any broker side effect."""
-        from app.shared.jobs.bus import (  # noqa: PLC0415
+        from app.platform.messaging.bus import (  # noqa: PLC0415
             TypedJob,
             _validated_job,
         )

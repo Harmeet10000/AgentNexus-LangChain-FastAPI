@@ -3,10 +3,10 @@
 from app.platform.outbox.writer import stamp_outbox_payload_event_id
 from app.features.search.application.ports.job_queue import SearchIngestionJob
 from app.features.search.application.ports.repository import SearchTransaction
-from app.shared.jobs import AggregateRef, JobBus
-from app.shared.jobs.catalog import JOB_CATALOG
-from app.shared.jobs.names import SEARCH_INGEST
-from app.shared.jobs.payloads import SearchIngestPayload
+from app.platform.messaging import AggregateRef, JobBus
+from app.platform.messaging.catalog import JOB_CATALOG
+from app.platform.messaging.names import SEARCH_INGEST
+from app.platform.messaging.payloads import SearchIngestPayload
 
 
 class DurableSearchJobQueue:

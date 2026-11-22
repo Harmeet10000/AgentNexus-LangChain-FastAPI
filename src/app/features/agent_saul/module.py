@@ -32,7 +32,7 @@ def build_schedules() -> Mapping[str, Any]:
     """Build Agent Saul periodic work only in the scheduler process."""
     from celery.schedules import crontab  # noqa: PLC0415
 
-    from app.shared.jobs.names import (  # noqa: PLC0415
+    from app.platform.messaging.names import (  # noqa: PLC0415
         AGENT_MEMORY_CONSOLIDATION,
         AGENT_SAUL_TRANSCRIPT_SWEEP,
     )

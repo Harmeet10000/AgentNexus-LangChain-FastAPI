@@ -17,16 +17,16 @@ from typing import TYPE_CHECKING, cast
 from pydantic import BaseModel, ConfigDict
 
 from app.platform.config import get_settings
-from app.shared.jobs.catalog import JOB_CATALOG
-from app.shared.jobs.topology import task_routes
+from app.platform.messaging.catalog import JOB_CATALOG
+from app.platform.messaging.topology import task_routes
 from app.worker.celery.profiles import WorkerRole, profile_for_role
 from app.worker.celery.registration import TASK_DECLARING_MODULES, TASK_MODULES
 
 if TYPE_CHECKING:
     from celery import Celery
 
-    from app.shared.jobs.catalog import JobDefinition
-    from app.shared.jobs.payloads import CeleryTaskPayload
+    from app.platform.messaging.catalog import JobDefinition
+    from app.platform.messaging.payloads import CeleryTaskPayload
     from app.worker.celery.profiles import WorkerProfile
 
 

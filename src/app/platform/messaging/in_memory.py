@@ -9,7 +9,7 @@ from __future__ import annotations
 from contextlib import AbstractAsyncContextManager
 from typing import TYPE_CHECKING, override
 
-from app.shared.jobs.bus import (
+from app.platform.messaging.bus import (
     JobBus,
     _validated_job,
 )
@@ -17,8 +17,8 @@ from app.shared.jobs.bus import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from app.shared.jobs.bus import AggregateRef, TransactionScope, TypedJob
-    from app.shared.jobs.payloads import CeleryTaskPayload
+    from app.platform.messaging.bus import AggregateRef, TransactionScope, TypedJob
+    from app.platform.messaging.payloads import CeleryTaskPayload
 
 
 type FailureFactory = Callable[[], Exception]

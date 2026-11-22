@@ -25,7 +25,7 @@ from app.features.search.adapters.outbound.postgres.search_repository import (
 from app.features.search.application.service import SearchService
 
 if TYPE_CHECKING:
-    from app.shared.jobs import JobBus
+    from app.platform.messaging import JobBus
 
 
 async def get_search_repository(

@@ -10,13 +10,13 @@ from celery.exceptions import CeleryError
 from pydantic import ValidationError
 
 from app.platform.observability.logging import logger
-from app.shared.jobs.catalog import JOB_CATALOG, get_job, payload_models, registered_names
+from app.platform.messaging.catalog import JOB_CATALOG, get_job, payload_models, registered_names
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from typing import Any, ClassVar
 
-    from app.shared.jobs.payloads import CeleryTaskPayload
+    from app.platform.messaging.payloads import CeleryTaskPayload
 
 
 class TaskDispatchError(CeleryError):
@@ -32,7 +32,7 @@ class UnregisteredTaskError(TaskDispatchError):
         message = (
             f"Celery task {task_name!r} has no registered payload model, so the dispatch was "
             f"refused rather than sent to a name no consumer may answer to. Register a "
-            f"CeleryTaskPayload subclass for it in app.shared.jobs.payloads and the shared registry. "
+            f"CeleryTaskPayload subclass for it in app.platform.messaging.payloads and the shared registry. "
             f"Registered names: {sorted(known_names)}"
         )
         super().__init__(message)
@@ -82,7 +82,7 @@ class CeleryTaskRegistry:
     """Validate-only facade over the immutable job catalog.
 
     This registry publishes nothing: producers enqueue through
-    :class:`app.shared.jobs.bus.JobBus` (or the transactional JobBus seam), and
+    :class:`app.platform.messaging.bus.JobBus` (or the transactional JobBus seam), and
     this class only validates a payload against its catalog entry. Publication
     methods were removed on purpose — a second send path is a second failure
     mode under incident. ``register`` no longer exists either: allowing a

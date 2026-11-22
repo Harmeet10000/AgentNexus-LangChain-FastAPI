@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from app.shared.jobs.catalog import JOB_CATALOG
+from app.platform.messaging.catalog import JOB_CATALOG
 
 if TYPE_CHECKING:
     from typing import Final

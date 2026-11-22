@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING, Annotated, Literal, Protocol, cast
 
 from pydantic import BaseModel, ConfigDict, Field, SkipValidation, ValidationError
 
-from app.shared.jobs.catalog import JobDefinition, get_job, registered_names
-from app.shared.jobs.payloads import CeleryTaskPayload
+from app.platform.messaging.catalog import JobDefinition, get_job, registered_names
+from app.platform.messaging.payloads import CeleryTaskPayload
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -26,14 +26,14 @@ def _payload_error(task_name: str, error: ValidationError) -> Exception:
     interface.  The compatibility registry remains the owner of these error
     classes, so existing relay/dispatch catches retain their behavior.
     """
-    from app.shared.jobs.registry import TaskPayloadValidationError  # noqa: PLC0415
+    from app.platform.messaging.registry import TaskPayloadValidationError  # noqa: PLC0415
 
     return TaskPayloadValidationError(task_name, error)
 
 
 def _unknown_error(task_name: str, names: frozenset[str]) -> Exception:
     """Load the compatibility unknown-name error only when it is needed."""
-    from app.shared.jobs.registry import UnregisteredTaskError  # noqa: PLC0415
+    from app.platform.messaging.registry import UnregisteredTaskError  # noqa: PLC0415
 
     return UnregisteredTaskError(task_name, known_names=names)
 

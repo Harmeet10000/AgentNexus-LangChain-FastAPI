@@ -16,7 +16,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 from sqlalchemy import func, insert, text
 
 from app.platform.outbox.model import OutboxEvent
-from app.shared.jobs.bus import (
+from app.platform.messaging.bus import (
     AggregateRef,
     TransactionalStagingAdapter,
     TransactionScope,
@@ -25,8 +25,8 @@ from app.shared.jobs.bus import (
     is_transaction_scope,
     prepare_job,
 )
-from app.shared.jobs.names import DOCUMENTS_INGEST_TERMINAL
-from app.shared.jobs.payloads import CeleryTaskPayload
+from app.platform.messaging.names import DOCUMENTS_INGEST_TERMINAL
+from app.platform.messaging.payloads import CeleryTaskPayload
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession

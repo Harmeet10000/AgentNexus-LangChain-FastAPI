@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING, cast
 from app.platform.db.postgres import get_database_url
 from app.platform.outbox import OutboxRelay
 from app.platform.observability.logging import logger
-from app.shared.jobs import JobBus
+from app.platform.messaging import JobBus
 
 if TYPE_CHECKING:
     from celery import Celery
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-    from app.shared.jobs import DirectPublicationAdapter
+    from app.platform.messaging import DirectPublicationAdapter
 
 
 async def create_outbox_relay(

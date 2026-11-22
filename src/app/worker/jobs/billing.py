@@ -15,7 +15,7 @@ from app.features.billing.jobs import (
     run_billing_job,
 )
 from app.features.billing.providers.factory import build_billing_provider
-from app.shared.jobs.names import (
+from app.platform.messaging.names import (
     BILLING_DUNNING,
     BILLING_INVOICE_GENERATION,
     BILLING_PAUSE_RESUME,

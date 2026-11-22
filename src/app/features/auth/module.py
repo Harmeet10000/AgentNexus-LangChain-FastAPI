@@ -41,7 +41,7 @@ def build_schedules() -> Mapping[str, Any]:
     """Build the auth-owned periodic schedule only in a scheduler process."""
     from celery.schedules import crontab  # noqa: PLC0415
 
-    from app.shared.jobs.names import AUTH_PENDING_REVOCATION_RECONCILE  # noqa: PLC0415
+    from app.platform.messaging.names import AUTH_PENDING_REVOCATION_RECONCILE  # noqa: PLC0415
 
     return {
         "auth-pending-revocation-reconcile": {

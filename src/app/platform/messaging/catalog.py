@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, ConfigDict
 
-from app.shared.jobs.names import (
+from app.platform.messaging.names import (
     AGENT_MEMORY_CONSOLIDATION,
     AGENT_SAUL_TRANSCRIPT_SWEEP,
     AUTH_PENDING_REVOCATION_RECONCILE,
@@ -36,7 +36,7 @@ from app.shared.jobs.names import (
     SEND_PASSWORD_RESET_EMAIL,
     SEND_VERIFICATION_EMAIL,
 )
-from app.shared.jobs.payloads import (
+from app.platform.messaging.payloads import (
     AgentMemoryConsolidationPayload,
     CeleryTaskPayload,
     CrawlerJobPayload,
@@ -52,7 +52,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
     from typing import Final
 
-    from app.shared.jobs.bus import TypedJob
+    from app.platform.messaging.bus import TypedJob
 
 
 class JobQueue(StrEnum):
@@ -131,7 +131,7 @@ class JobDefinition[T: CeleryTaskPayload](BaseModel):
         never imports an adapter, a broker, or a database client.  Callers should
         use this method instead of constructing a job from a raw wire name.
         """
-        from app.shared.jobs.bus import TypedJob  # noqa: PLC0415
+        from app.platform.messaging.bus import TypedJob  # noqa: PLC0415
 
         # Specializing at runtime keeps the Pydantic field annotation precise
         # for introspection while the generic return type carries that same

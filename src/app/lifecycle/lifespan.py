@@ -69,7 +69,7 @@ from app.platform.outbox.factory import create_outbox_relay
 from app.platform.outbox.writer import PostgresOutboxAdapter
 from app.platform.resilience.circuit_breaker import CircuitBreakerService, RedisCircuitBreakerStore
 from app.platform.search.tavily import close_tavily_http_client, create_tavily_http_client
-from app.shared.jobs import JobBus
+from app.platform.messaging import JobBus
 from app.utils import ServiceUnavailableException
 from app.utils.storage import create_object_store
 
@@ -326,7 +326,7 @@ async def _setup_celery_state(app: FastAPI, _settings: Any) -> None:
         # publication continues through an in-memory JobBus so every producer
         # path keeps a single entrypoint; the real adapter stays on app.state
         # for the outbox relay, which keeps retrying recoverable events.
-        from app.shared.jobs.in_memory import InMemoryJobBus
+        from app.platform.messaging.in_memory import InMemoryJobBus
 
         app.state.job_bus = InMemoryJobBus()
         logger.bind(component="job_bus", mode="in_memory").info(

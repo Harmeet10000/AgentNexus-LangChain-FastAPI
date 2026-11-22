@@ -8,7 +8,7 @@ from app.features.crawler.adapters.outbound.crawl4ai.crawler import WebCrawler
 from app.features.crawler.adapters.outbound.redis.job_store import CrawlJobStore
 from app.features.crawler.application.processor import GeminiProcessor
 from app.features.crawler.application.service import CrawlerService
-from app.shared.jobs import JobBus
+from app.platform.messaging import JobBus
 from app.shared.rate_limit import RateLimiter, build_rate_limiter
 from app.utils import ServiceUnavailableException
 

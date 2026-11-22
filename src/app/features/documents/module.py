@@ -96,7 +96,7 @@ def build_schedules() -> Mapping[str, Any]:
     """Build the observation-only stuck-document sweep schedule."""
     from celery.schedules import crontab  # noqa: PLC0415
 
-    from app.shared.jobs.names import DOCUMENTS_STUCK_SWEEP  # noqa: PLC0415
+    from app.platform.messaging.names import DOCUMENTS_STUCK_SWEEP  # noqa: PLC0415
 
     return {
         "documents-stuck-sweep-periodic": {
