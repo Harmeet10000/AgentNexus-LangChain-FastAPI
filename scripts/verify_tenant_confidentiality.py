@@ -22,7 +22,7 @@ from neo4j import AsyncGraphDatabase
 from redis.asyncio import Redis
 
 from app.platform.config import get_settings
-from app.connections.postgres import get_database_url
+from app.platform.db.postgres import get_database_url
 
 if TYPE_CHECKING:
     from typing import Any

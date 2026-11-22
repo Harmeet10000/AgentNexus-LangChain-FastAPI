@@ -34,7 +34,7 @@ from returns.result import Failure
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.connections.postgres import get_database_url
+from app.platform.db.postgres import get_database_url
 
 REPO = Path(__file__).resolve().parents[2]
 CREDS = REPO / ".testing-credentials.json"
@@ -57,7 +57,7 @@ _CONTENT_TYPES = {
 
 
 async def _build_session_factory():
-    from app.connections.postgres import init_db
+    from app.platform.db.postgres import init_db
 
     _, session_factory = await init_db()
     return session_factory

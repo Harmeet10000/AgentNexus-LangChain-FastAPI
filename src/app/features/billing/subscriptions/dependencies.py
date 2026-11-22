@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.connections import get_postgres_db
+from app.platform.db.postgres import get_postgres_db
 from app.features.audit.module import build_audit_recorder
 from app.features.billing.credits.dependencies import get_credit_service
 from app.features.billing.credits.service import CreditService

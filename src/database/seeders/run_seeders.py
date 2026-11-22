@@ -65,7 +65,7 @@ async def run_all_seeders(session: AsyncSession | None = None) -> dict[str, int]
     Returns:
         Mapping seeder_name → rows inserted.
     """
-    from app.connections import init_db  # noqa: PLC0415 — avoid circular import at module load
+    from app.platform.db.postgres import init_db  # noqa: PLC0415 — avoid circular import at module load
 
     if session is not None:
         return await _run_in_transaction(session)

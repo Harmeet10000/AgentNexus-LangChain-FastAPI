@@ -1,6 +1,6 @@
 """Object-storage utilities: typed CRUD over an injected S3 client.
 
-The client itself is formed once in ``app.connections.object_storage``; this
+The client itself is formed once in ``app.platform.blob.object_storage``; this
 package owns the operations, the key/URI helpers, and the ``StorageResult``
 vocabulary, mirroring ``app.utils.cache``.
 """

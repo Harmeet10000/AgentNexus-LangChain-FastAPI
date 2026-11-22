@@ -58,7 +58,7 @@ from app.ai.evaluation.metrics import (  # noqa: E402
     reciprocal_rank,
 )
 from app.platform.config import get_settings  # noqa: E402
-from app.connections.postgres import get_database_url  # noqa: E402
+from app.platform.db.postgres import get_database_url  # noqa: E402
 from app.features.documents.adapters.outbound.postgres.document_repository import (  # noqa: E402
     DocumentRepository,
 )
@@ -221,7 +221,7 @@ class LiveIndex:
         self.chunks_by_source: dict[str, int] = {}
 
     async def connect(self) -> None:
-        from app.connections.postgres import init_db
+        from app.platform.db.postgres import init_db
 
         self.engine = create_async_engine(get_database_url(), pool_pre_ping=True)
         self._session_factory = (await init_db())[1]

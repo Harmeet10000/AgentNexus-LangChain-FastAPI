@@ -340,7 +340,7 @@ def _decode_cached(cached: object) -> str:
     """Return the cached payload as text, whether the client decodes responses or not.
 
     The prior helpers all called ``str(cached)`` directly, which is correct only because
-    ``connections/redis.py`` builds its client with ``decode_responses=True``. Handed a client
+    ``platform/db/redis.py`` builds its client with ``decode_responses=True``. Handed a client
     without it, ``str()`` on the returned ``bytes`` yields the *repr* — ``"b'[0.1, ...]'"`` —
     which is not JSON, and the resulting parse error names pydantic rather than the encoding.
     Decoding explicitly costs nothing on the configured path and removes that footgun.

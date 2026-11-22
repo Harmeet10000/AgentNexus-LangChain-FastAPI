@@ -7,7 +7,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.schema import SchemaItem
 
 from alembic import context
-from app.connections import init_db
+from app.platform.db.postgres import init_db
 from app.platform.observability.logging import logger
 from database import Base
 

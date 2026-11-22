@@ -3,7 +3,7 @@
 The handle owns configuration (bucket, optional public base URL) and the
 thread-hop/Result translation; the raw S3 calls themselves live in
 ``app.utils.storage.s3_func`` and the client is formed in
-``app.connections.object_storage``.
+``app.platform.blob.object_storage``.
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ class StorageService(BaseModel):  # noqa: PLR0904 — one method per S3 operatio
         if client is None:
             # Imported here so ``app.utils.storage`` never imports the transport
             # adapter at module import time.
-            from app.connections.object_storage import get_object_store  # noqa: PLC0415
+            from app.platform.blob.object_storage import get_object_store  # noqa: PLC0415
 
             client = get_object_store(settings)
         service = cls(

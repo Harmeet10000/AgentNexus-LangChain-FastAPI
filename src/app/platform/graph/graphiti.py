@@ -1,16 +1,14 @@
 """Knowledge-graph connection establishment (real implementation, not a seam).
 
-The lifecycle functions live HERE, in the connections package, because they
+The lifecycle functions live HERE, in the platform graph package, because they
 are what they say: external-system adapters. The domain RAG behavior that
 consumes a live Graphiti instance (the bound service, schemas, subgraph
 loading, clause-episode writers) lives in ``app.capabilities.retrieval.graphiti`` —
 multiple feature importers reach it directly.
 
 Split contracts (import-linter):
-- ``app.connections`` stays feature-free and worker-free here.
-- ``app.capabilities.retrieval`` stays feature-free except the one documented scheduled
-  move (the clause-episode writer's clause-type protocol), which this change
-  did not relocate.
+- ``app.platform`` stays feature-free and worker-free here.
+- ``app.capabilities.retrieval`` stays feature-free and worker-free.
 
 Lifespan usage:
     graphiti = await setup_graphiti(

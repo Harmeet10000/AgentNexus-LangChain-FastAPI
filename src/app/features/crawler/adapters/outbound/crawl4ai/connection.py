@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING
 from crawl4ai import AsyncWebCrawler, BrowserConfig
 from fastapi.requests import HTTPConnection
 
-from app.platform.config import get_settings
 from app.features.crawler.adapters.outbound.crawl4ai.config import get_crawler_config
+from app.platform.config import get_settings
 
 if TYPE_CHECKING:
     from redis.asyncio import Redis

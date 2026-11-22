@@ -605,7 +605,7 @@ section-order = [
 "src/app/middleware/server_middleware.py" = [
     "PLC0415", # Late imports to break circular deps
 ]
-"src/app/connections/crawl4ai.py" = [
+"src/app/features/crawler/adapters/outbound/crawl4ai/connection.py" = [
     "PLC0415", # Late imports to break circular deps
 ]
 "src/app/mcp/testing.py" = [
@@ -614,8 +614,8 @@ section-order = [
 # Adapter-owned error unions: Pydantic evaluates ClassVar at model build,
 # so typing imports stay runtime even under `from __future__ import annotations`.
 "src/app/utils/storage/models.py" = ["TC003"]
-"src/app/connections/tavily.py" = ["TC003"]
-"src/app/connections/mailer.py" = ["TC003"]
+"src/app/platform/search/tavily.py" = ["TC003"]
+"src/app/platform/mailer.py" = ["TC003"]
 "src/app/ai/tools/shell.py" = [
     "ASYNC240", # Blocking path methods in async — uses os.path intentionally
     "PLC0415",  # Local import re to avoid name collision
@@ -920,17 +920,13 @@ root_package = "app"
 [[tool.importlinter.contracts]]
 name = "Reusable runtime does not import domain implementations"
 type = "forbidden"
-source_modules = ["app.shared", "app.utils", "app.connections", "app.capabilities"]
+source_modules = ["app.shared", "app.utils", "app.platform", "app.capabilities"]
 forbidden_modules = ["app.features"]
 # Each entry below is a scheduled move with its owning task, not a blanket
 # exemption: 4.3 moves the domain legal tool, 5.2 splits the source chunking
 # engines (policy already moved).
 ignore_imports = [
     "app.capabilities.extraction.docling.chunker -> app.features.documents.application.ingestion.chunking.classification",
-    # The crawl4ai connection constructs the adapter's config by design.
-    "app.connections.crawl4ai -> app.features.crawler.adapters.outbound.crawl4ai.config",
-    # The crawl4ai connection exposes the feature's shared crawler adapter.
-    "app.connections.crawl4ai -> app.features.crawler.adapters.outbound.crawl4ai.crawler",
     # Pre-existing edge preserved through the 4.1 graph move and the shared/rag
     # relocation (clause-episode writer protocol references clause types);
     # consolidation is section 5 work.
@@ -954,7 +950,7 @@ ignore_imports = [
 [[tool.importlinter.contracts]]
 name = "Web and producers do not load worker execution"
 type = "forbidden"
-source_modules = ["app.api", "app.main", "app.lifecycle", "app.connections", "app.shared", "app.platform.config", "app.middleware"]
+source_modules = ["app.api", "app.main", "app.lifecycle", "app.platform", "app.shared", "app.middleware"]
 forbidden_modules = ["app.worker"]
 
 [[tool.importlinter.contracts]]
@@ -966,7 +962,7 @@ source_modules = [
     "app.shared.jobs.catalog",
     "app.shared.jobs.bus",
 ]
-forbidden_modules = ["app.features", "app.worker", "app.connections"]
+forbidden_modules = ["app.features", "app.worker", "app.platform"]
 
 [[tool.importlinter.contracts]]
 name = "Domain use cases do not import task entry points"
@@ -1001,7 +997,6 @@ source_modules = ["app.features.audit.domain"]
 allow_indirect_imports = true
 forbidden_modules = [
     "app.features",
-    "app.connections",
     "app.shared",
     "app.platform.config",
     "app.utils",
@@ -1019,7 +1014,6 @@ allow_indirect_imports = true
 forbidden_modules = [
     "app.features.auth.adapters",
     "app.features.auth.api",
-    "app.connections",
     "app.shared",
     "app.platform.config",
     "app.utils",
@@ -1044,7 +1038,6 @@ allow_indirect_imports = true
 forbidden_modules = [
     "app.features.documents.adapters",
     "app.features.documents.api",
-    "app.connections",
     "app.shared",
     "app.platform.config",
     "app.utils",
@@ -1069,7 +1062,6 @@ allow_indirect_imports = true
 forbidden_modules = [
     "app.features.agent_saul.adapters",
     "app.features.agent_saul.api",
-    "app.connections",
     "app.shared",
     "app.platform.config",
     "app.utils",
@@ -1106,7 +1098,6 @@ type = "forbidden"
 source_modules = ["app.features.search.domain"]
 allow_indirect_imports = true
 forbidden_modules = [
-    "app.connections",
     "app.shared",
     "app.platform.config",
     "app.utils",
@@ -1122,7 +1113,6 @@ type = "forbidden"
 source_modules = ["app.features.crawler.domain"]
 allow_indirect_imports = true
 forbidden_modules = [
-    "app.connections",
     "app.shared",
     "app.platform.config",
     "app.utils",
@@ -1187,4 +1177,4 @@ forbidden_modules = [
 name = "Feature contracts are dependency-free of implementations"
 type = "forbidden"
 source_modules = ["app.features.*.contracts"]
-forbidden_modules = ["app.features", "app.worker", "app.connections"]
+forbidden_modules = ["app.features", "app.worker", "app.platform"]

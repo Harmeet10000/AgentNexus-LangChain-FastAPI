@@ -13,7 +13,7 @@ Cognee does NOT replace Graphiti:
   Cognee   → episodic + procedural memory (final reports, workflow history)
 
 Initialization (in lifespan.py):
-    from app.connections.cognee import setup_cognee
+    from app.platform.graph.cognee import setup_cognee
 
     cognee_config = await setup_cognee(settings)
     app.state.cognee_config = cognee_config
@@ -29,12 +29,12 @@ from typing import TYPE_CHECKING
 import cognee
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.connections.postgres import get_database_fields as _database_fields
+from app.platform.db.postgres import get_database_fields as _database_fields
 from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from app.platform.config import Settings
-    from app.connections.postgres import DatabaseConnectionFields
+    from app.platform.db.postgres import DatabaseConnectionFields
 
 
 class CogneeSetupConfig(BaseModel):
@@ -119,7 +119,7 @@ async def setup_cognee(settings: Settings) -> CogneeSetupConfig:
         CogneeSetupError: On divergent or placeholder connection settings.
     """
     # Imported lazily: a module-level import edges this connection module into
-    # app.features' package init, which connections must never depend on.
+    # app.features' package init, which platform adapters must never depend on.
     from app.capabilities.retrieval.embeddings import CHUNK_EMBEDDING_DIM  # noqa: PLC0415
 
     logger.bind(service="cognee").info("Configuring Cognee")

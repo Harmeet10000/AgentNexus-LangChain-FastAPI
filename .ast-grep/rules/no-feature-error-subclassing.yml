@@ -24,7 +24,7 @@ ignores:
   # Examples demonstrate the error taxonomy but do not own production unions.
   - src/app/examples/*.py
   # Adapter-owned unions: each classifies its own third-party boundary.
-  - src/app/connections/object_storage.py
-  - src/app/connections/tavily.py
-  - src/app/connections/mailer.py
+  - src/app/platform/blob/object_storage.py
+  - src/app/platform/search/tavily.py
+  - src/app/platform/mailer.py
   - .ast-grep/fixtures/no-feature-error-subclassing/permit.py

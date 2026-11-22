@@ -1,7 +1,7 @@
 """Structural contract the storage CRUD layer needs from an S3 client.
 
 Defining the seam here — rather than importing the concrete client — keeps
-``app.utils.storage`` free of any dependency on ``app.connections``: the
+``app.utils.storage`` free of any dependency on platform implementations: the
 transport adapter satisfies this protocol structurally, so the CRUD layer can
 be driven by a real client, a test double, or a future provider.
 """

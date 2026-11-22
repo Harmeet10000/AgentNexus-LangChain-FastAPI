@@ -22,7 +22,7 @@ from langchain_core.tools import InjectedToolArg, tool
 from pydantic import BaseModel, ConfigDict
 from returns.result import Failure
 
-from app.connections.tavily import (
+from app.platform.search.tavily import (
     SearchResponse,
     search,
 )

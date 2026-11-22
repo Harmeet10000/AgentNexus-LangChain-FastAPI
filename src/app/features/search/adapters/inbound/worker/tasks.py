@@ -57,7 +57,7 @@ async def run_search_ingestion_task(
     doc_metadata: dict[str, object] | None = None,
 ) -> dict[str, object]:
     """Compose task-local adapters around the search ingestion use case."""
-    from app.connections import init_db  # noqa: PLC0415 — worker-only composition
+    from app.platform.db.postgres import init_db  # noqa: PLC0415 — worker-only composition
 
     engine, session_local = await init_db()
     try:

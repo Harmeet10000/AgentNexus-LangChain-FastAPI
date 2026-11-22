@@ -22,7 +22,7 @@ async def main() -> None:
     from app.utils.storage import StorageService
     from sqlalchemy.ext.asyncio import create_async_engine
 
-    from app.connections.postgres import get_database_url, init_db
+    from app.platform.db.postgres import get_database_url, init_db
     from app.extraction.langextract.service import AsyncExtractionService
     from app.features.documents.adapters.outbound.postgres.ingestion_repository import (
         PostgresDocumentIngestionRepository,
@@ -33,14 +33,14 @@ async def main() -> None:
     )
     from app.resilience.idempotency import IdempotencyGuard
     from app.lifecycle.graphs import graphiti_service
-    from app.connections.graphiti import setup_graphiti, setup_graphiti_indices
+    from app.platform.graph.graphiti import setup_graphiti, setup_graphiti_indices
     settings = get_settings()
     creds = json.loads((REPO / ".testing-credentials.json").read_text())
     mapping = json.loads((REPO / ".live-ingestion-mapping.json").read_text())
 
     engine, session_local = await init_db()
     redis_url = settings.REDIS_URL
-    from app.connections.redis import create_redis_client
+    from app.platform.db.redis import create_redis_client
 
     redis = create_redis_client(redis_url)
     await redis.ping()

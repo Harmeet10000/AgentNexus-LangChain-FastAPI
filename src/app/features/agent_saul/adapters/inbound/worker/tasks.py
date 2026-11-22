@@ -22,9 +22,9 @@ from app.capabilities.ai.memory.agent_memory_service import (
     memory_partition,
 )
 from app.platform.config import get_settings
-from app.connections.checkpointer import setup_langgraph_checkpointer
-from app.connections.postgres import init_db
-from app.connections.redis import close_redis_client, create_redis_client
+from app.platform.db.checkpointer import setup_langgraph_checkpointer
+from app.platform.db.postgres import init_db
+from app.platform.db.redis import close_redis_client, create_redis_client
 from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
     PostgresTranscriptRepository,
 )

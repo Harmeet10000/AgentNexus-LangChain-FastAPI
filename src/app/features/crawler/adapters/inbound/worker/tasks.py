@@ -19,7 +19,7 @@ from redis.exceptions import RedisError
 from returns.result import Failure
 
 from app.platform.config import get_settings
-from app.connections.redis import create_redis_client
+from app.platform.db.redis import create_redis_client
 from app.features.crawler.adapters.inbound.worker.capabilities import (
     aprobe_crawler_browser,
     areset_crawler_worker,
@@ -110,7 +110,7 @@ def _create_store_redis() -> Redis:
     unavailable boundary must still let a terminal job state land instead of
     leaving zombie ``pending``/``cancelling`` rows behind. This is the same
     plain client every other worker builds via
-    :func:`app.connections.redis.create_redis_client` — no egress-policy
+    :func:`app.platform.db.redis.create_redis_client` — no egress-policy
     dependency — so the H1 misconfiguration class can only fail the crawl,
     never the failure write.
     """

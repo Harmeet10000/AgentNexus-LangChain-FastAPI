@@ -10,13 +10,13 @@ from pydantic import ValidationError
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.connections.celery_producer import (
+from app.platform.broker.celery_producer import (
     DirectPublicationAdapter as CeleryDirectPublicationAdapter,
 )
-from app.connections.celery_producer import (
+from app.platform.broker.celery_producer import (
     celery_app,
 )
-from app.connections.postgres import get_database_url
+from app.platform.db.postgres import get_database_url
 from app.platform.outbox.model import DeadLetterEvent
 from app.platform.outbox.outbox_adapter import PostgresOutboxAdapter
 from app.platform.observability.logging import logger

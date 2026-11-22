@@ -5,7 +5,7 @@ from __future__ import annotations
 from returns.result import Failure
 from sqlalchemy import select
 
-from app.connections.postgres import init_db
+from app.platform.db.postgres import init_db
 from app.features.audit.module import build_audit_recorder
 from app.features.audit.public import RecordAuditEntryInput
 from app.features.billing.credits.models import UserCredit

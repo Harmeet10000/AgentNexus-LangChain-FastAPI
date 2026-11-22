@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse, Response
 from returns.result import Failure
 
 from app.platform.config import get_settings
-from app.connections.redis import get_redis
+from app.platform.db.redis import get_redis
 from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RedisRefreshTokenRepository,
 )

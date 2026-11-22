@@ -28,7 +28,7 @@ from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
-from app.connections.postgres import get_database_url
+from app.platform.db.postgres import get_database_url
 from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:

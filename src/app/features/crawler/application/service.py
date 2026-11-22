@@ -9,7 +9,7 @@ from uuid import uuid4
 from redis.asyncio import Redis
 from returns.result import Failure, Success
 
-from app.connections.tavily import TavilyValidationError, search
+from app.platform.search.tavily import TavilyValidationError, search
 from app.features.crawler.application.contracts import (
     CrawlRequest,
     CrawlResponse,

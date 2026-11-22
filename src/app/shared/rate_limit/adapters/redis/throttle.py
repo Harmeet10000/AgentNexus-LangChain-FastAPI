@@ -88,7 +88,7 @@ class RateLimitService:
             # silently disabled for the outage's duration; the alternative
             # (fail closed) turns every limiter-guarded route into a 503 and
             # magnifies an infrastructure failure into a full API outage.
-            # Contrast with AUTH session storage (app/connections/redis.py),
+            # Contrast with AUTH session storage (app/platform/db/redis.py),
             # which fails closed as honest typed 503 degradation — sessions
             # cannot be served without Redis, and faking availability would
             # break the auth invariant rather than preserve it.

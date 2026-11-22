@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
-from app.connections.postgres import get_database_url
+from app.platform.db.postgres import get_database_url
 from app.platform.outbox import OutboxRelay
 from app.platform.observability.logging import logger
 from app.shared.jobs import JobBus
@@ -32,7 +32,7 @@ async def create_outbox_relay(
         resolved_publisher = cast("DirectPublicationAdapter | JobBus", publisher)
     else:
         # Keep the legacy raw-Celery call shape at this composition seam only.
-        from app.connections.celery_producer import (  # noqa: PLC0415
+        from app.platform.broker.celery_producer import (  # noqa: PLC0415
             DirectPublicationAdapter as CeleryDirectPublicationAdapter,
         )
 

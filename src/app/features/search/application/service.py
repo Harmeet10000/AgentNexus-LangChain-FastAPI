@@ -335,7 +335,7 @@ class SearchService:
         on a worker thread keeps the loop free (P5a guard on the dynamic
         result payload is unchanged).
         """
-        from app.connections import (  # noqa: PLC0415 — keeps the web import graph broker-free until the first status read
+        from app.platform.broker.celery_producer import (  # noqa: PLC0415 — keeps the web import graph broker-free until the first status read
             celery_app,
         )
 

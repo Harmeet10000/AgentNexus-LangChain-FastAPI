@@ -2,7 +2,7 @@
 
 Connection LIFECYCLE is not here: ``setup_graphiti`` /
 ``setup_graphiti_indices`` / ``close_graphiti`` are real implementations in
-``app.connections.graphiti`` (the lifespan-facing adapters package). This
+``app.platform.graph.graphiti`` (the lifespan-facing adapter module). This
 package owns the domain behavior bound to a live Graphiti instance:
 
 - Bound service: every Graphiti operation below one wrapper
@@ -21,7 +21,7 @@ Usage:
     )
 
     # in lifespan wiring
-    graphiti = await setup_graphiti(...)  # app.connections.graphiti
+    graphiti = await setup_graphiti(...)  # app.platform.graph.graphiti
     await setup_graphiti_indices(graphiti)
     bound = BoundGraphitiService(graphiti)
 """

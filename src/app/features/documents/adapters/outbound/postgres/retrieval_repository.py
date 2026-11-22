@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
-from app.connections.postgres import independent_session
+from app.platform.db.postgres import independent_session
 from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )

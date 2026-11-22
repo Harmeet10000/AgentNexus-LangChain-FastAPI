@@ -20,33 +20,6 @@ from starlette.requests import Request
 
 from app.capabilities.ai.generation import LangChainTextGenerator
 from app.capabilities.ai.llm import build_chat_model
-from app.platform.config import get_settings
-from app.connections import (
-    CogneeDimensionMismatchError,
-    CogneeSetupError,
-    celery_app,
-    close_crawl4ai_crawler,
-    close_db_engine,
-    close_graphiti,
-    close_httpx_client,
-    close_mongo_client,
-    close_neo4j_driver,
-    close_redis_client,
-    close_tavily_http_client,
-    create_crawl4ai_crawler,
-    create_httpx_client,
-    create_mongo_client,
-    create_outbox_relay,
-    create_tavily_http_client,
-    init_db,
-    init_neo4j,
-    setup_cognee,
-    setup_graphiti,
-    setup_graphiti_indices,
-    teardown_langgraph_checkpointer,
-)
-from app.connections.celery_producer import DirectPublicationAdapter
-from app.platform.outbox.writer import PostgresOutboxAdapter
 from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RedisRefreshTokenRepository,
 )
@@ -54,6 +27,10 @@ from app.features.auth.adapters.outbound.mongodb.models import UserDocument
 from app.features.auth.adapters.outbound.security.websocket import build_websocket_security_service
 from app.features.auth.application.token_audit_log import TokenAuditLog
 from app.features.billing.providers import RazorpayBillingProvider
+from app.features.crawler.adapters.outbound.crawl4ai.connection import (
+    close_crawl4ai_crawler,
+    create_crawl4ai_crawler,
+)
 from app.features.documents.module import build_evidence_service
 from app.features.health.adapters.outbound.neo4j.probe import check_cognee, check_graphiti
 from app.features.health.application.dto.result import DependencyHealth
@@ -68,9 +45,30 @@ from app.mcp.client.manager import build_mcp_client_manager
 from app.mcp.mcp import close_mcp_client_manager
 from app.mcp.server.tools import bind_mcp_client_manager
 from app.middleware import initialize_fastapi_guard
+from app.platform.broker.celery_producer import DirectPublicationAdapter, celery_app
+from app.platform.config import get_settings
+from app.platform.db.checkpointer import teardown_langgraph_checkpointer
+from app.platform.db.mongodb import close_mongo_client, create_mongo_client
+from app.platform.db.neo4j import close_neo4j_driver, init_neo4j
+from app.platform.db.postgres import close_db_engine, init_db
+from app.platform.db.redis import close_redis_client
+from app.platform.graph.cognee import (
+    CogneeDimensionMismatchError,
+    CogneeSetupError,
+    setup_cognee,
+)
+from app.platform.graph.graphiti import (
+    close_graphiti,
+    setup_graphiti,
+    setup_graphiti_indices,
+)
+from app.platform.http.client import close_httpx_client, create_httpx_client
 from app.platform.observability import shutdown_otel
 from app.platform.observability.logging import logger
+from app.platform.outbox.factory import create_outbox_relay
+from app.platform.outbox.writer import PostgresOutboxAdapter
 from app.platform.resilience.circuit_breaker import CircuitBreakerService, RedisCircuitBreakerStore
+from app.platform.search.tavily import close_tavily_http_client, create_tavily_http_client
 from app.shared.jobs import JobBus
 from app.utils import ServiceUnavailableException
 from app.utils.storage import create_object_store
@@ -349,7 +347,7 @@ async def _setup_outbox_relay_state(app: FastAPI, _settings: Any) -> None:
 
 async def _setup_checkpointer_state(app: FastAPI, _settings: Any) -> None:
     """Provision the process-owned LangGraph checkpointer pool."""
-    from app.connections.postgres import get_database_url
+    from app.platform.db.postgres import get_database_url
 
     app.state.langgraph_checkpointer = await provide_langgraph_checkpointer(
         get_database_url(flavour="plain")

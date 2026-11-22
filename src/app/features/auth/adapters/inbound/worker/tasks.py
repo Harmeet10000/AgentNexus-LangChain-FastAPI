@@ -19,7 +19,7 @@ from celery.exceptions import Reject
 from returns.result import Failure
 
 from app.platform.config import get_settings
-from app.connections.mailer import (
+from app.platform.mailer import (
     MailerDeliveryError,
     MailerUnavailableError,
     config_from_settings,
@@ -42,7 +42,7 @@ from app.worker.execution.runtime import run
 celery_app = get_worker_celery_app()
 
 if TYPE_CHECKING:
-    from app.connections.mailer import MailerError
+    from app.platform.mailer import MailerError
 
 _EMAIL_RETRYABLE: tuple[type[BaseException], ...] = (
     *ResilientTask.autoretry_for,

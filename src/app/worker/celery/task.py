@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, override
 from celery import Task
 
 from app.platform.config import get_settings
-from app.connections.redis import create_redis_client
+from app.platform.db.redis import create_redis_client
 from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:

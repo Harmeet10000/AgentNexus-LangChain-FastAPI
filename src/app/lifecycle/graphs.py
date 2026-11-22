@@ -18,7 +18,7 @@ from sqlalchemy import (
 
 from app.capabilities.ai.llm import build_chat_model
 from app.capabilities.ai.memory import AgentMemoryService
-from app.connections.checkpointer import (
+from app.platform.db.checkpointer import (
     setup_langgraph_checkpointer,
 )
 from app.features.agent_saul.graph.graph import build_saul_graph

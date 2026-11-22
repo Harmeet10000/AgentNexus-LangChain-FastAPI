@@ -9,8 +9,8 @@ from returns.result import Failure
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.platform.config import get_settings
-from app.connections import get_postgres_db, get_redis
-from app.connections.postgres import independent_session
+from app.platform.db.postgres import get_postgres_db, independent_session
+from app.platform.db.redis import get_redis
 from app.features.audit.module import build_audit_reader, build_audit_recorder
 from app.features.auth.adapters.inbound.http.dependencies import (
     CurrentAuthorizationContext,

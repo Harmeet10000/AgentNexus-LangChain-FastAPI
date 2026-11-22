@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from app.connections.mongodb import close_mongo_client, create_mongo_client
+from app.platform.db.mongodb import close_mongo_client, create_mongo_client
 from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RedisRefreshTokenRepository,
 )

@@ -12,7 +12,8 @@ from fastapi import Depends, Request
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.connections import get_postgres_db, get_redis
+from app.platform.db.postgres import get_postgres_db
+from app.platform.db.redis import get_redis
 from app.features.auth.adapters.inbound.http.dependencies import CurrentAuthorizationContext
 from app.features.auth.public import AuthorizationContext
 from app.features.search.adapters.outbound.embeddings import ProviderSearchEmbeddings

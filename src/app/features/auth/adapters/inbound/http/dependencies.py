@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from returns.result import Failure, Success
 from starlette.requests import HTTPConnection
 
-from app.connections.redis import get_redis
+from app.platform.db.redis import get_redis
 from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RedisRefreshTokenRepository,
 )

@@ -1741,7 +1741,7 @@ class AuthService:
                     create_async_engine,
                 )
 
-                from app.connections.postgres import (
+                from app.platform.db.postgres import (
                     get_database_url,
                 )
 
