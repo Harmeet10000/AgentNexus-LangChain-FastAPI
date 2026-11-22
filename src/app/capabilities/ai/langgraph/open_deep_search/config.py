@@ -21,7 +21,7 @@ class Configuration(BaseModel):
     """Runtime configuration for Tavily-backed deep research.
 
     The graph intentionally does not own MCP configuration or provider-native
-    web search. Those concerns live in ``app.shared.mcp`` and the shared
+    web search. Those concerns live in ``app.mcp`` and the shared
     Tavily service.
     """
 

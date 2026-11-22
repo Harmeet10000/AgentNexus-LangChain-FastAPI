@@ -59,7 +59,7 @@ from app.features.documents.domain.errors import (
     DocumentValidationError,
 )
 from app.platform.observability.logging import trace_layer
-from app.shared.db.postgres.diagnostics import add_database_error_note
+from app.platform.db.postgres.diagnostics import add_database_error_note
 from app.utils.embedding import stored_width_mismatch, width_mismatch_detail
 from app.utils.sql_binds import uuid_any, uuid_param
 

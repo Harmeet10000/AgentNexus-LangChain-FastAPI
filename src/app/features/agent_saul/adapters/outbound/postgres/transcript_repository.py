@@ -59,7 +59,7 @@ from app.features.agent_saul.application.transcript.projection import (
     TurnRows,
 )
 from app.platform.observability.logging import logger, trace_layer
-from app.shared.db.postgres.diagnostics import add_database_error_note
+from app.platform.db.postgres.diagnostics import add_database_error_note
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

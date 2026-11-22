@@ -40,7 +40,7 @@ from app.features.search.domain.errors import (
 )
 from app.features.search.domain.models import SearchDocument
 from app.capabilities.retrieval.fusion import RankedResultRow
-from app.shared.db.postgres.diagnostics import add_database_error_note
+from app.platform.db.postgres.diagnostics import add_database_error_note
 from app.utils.sql_binds import uuid_any, uuid_param
 
 if TYPE_CHECKING:

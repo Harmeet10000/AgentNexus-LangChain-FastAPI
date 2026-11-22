@@ -11,7 +11,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.platform.observability.logging import logger, trace_layer
-from app.shared.db.postgres.diagnostics import add_database_error_note
+from app.platform.db.postgres.diagnostics import add_database_error_note
 
 from .exceptions import PlanConflictError, PlanInfrastructureError, PlanNotFoundError
 from .models import Plan

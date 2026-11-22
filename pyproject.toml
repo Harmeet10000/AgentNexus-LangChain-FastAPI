@@ -920,7 +920,7 @@ root_package = "app"
 [[tool.importlinter.contracts]]
 name = "Reusable runtime does not import domain implementations"
 type = "forbidden"
-source_modules = ["app.shared", "app.utils", "app.platform", "app.capabilities"]
+source_modules = ["app.utils", "app.platform", "app.capabilities"]
 forbidden_modules = ["app.features"]
 # Each entry below is a scheduled move with its owning task, not a blanket
 # exemption: 4.3 moves the domain legal tool, 5.2 splits the source chunking
@@ -954,7 +954,7 @@ ignore_imports = [
 [[tool.importlinter.contracts]]
 name = "Web and producers do not load worker execution"
 type = "forbidden"
-source_modules = ["app.api", "app.main", "app.lifecycle", "app.platform", "app.shared"]
+source_modules = ["app.api", "app.main", "app.lifecycle", "app.platform"]
 forbidden_modules = ["app.platform.worker"]
 
 [[tool.importlinter.contracts]]
@@ -1001,7 +1001,6 @@ source_modules = ["app.features.audit.domain"]
 allow_indirect_imports = true
 forbidden_modules = [
     "app.features",
-    "app.shared",
     "app.platform.config",
     "app.utils",
     "app.platform",
@@ -1017,7 +1016,6 @@ allow_indirect_imports = true
 forbidden_modules = [
     "app.features.auth.adapters",
     "app.features.auth.api",
-    "app.shared",
     "app.platform.config",
     "app.utils",
     "app.observability",
@@ -1040,7 +1038,6 @@ allow_indirect_imports = true
 forbidden_modules = [
     "app.features.documents.adapters",
     "app.features.documents.api",
-    "app.shared",
     "app.platform.config",
     "app.utils",
     "app.observability",
@@ -1063,7 +1060,6 @@ allow_indirect_imports = true
 forbidden_modules = [
     "app.features.agent_saul.adapters",
     "app.features.agent_saul.api",
-    "app.shared",
     "app.platform.config",
     "app.utils",
     "app.observability",
@@ -1098,7 +1094,6 @@ type = "forbidden"
 source_modules = ["app.features.search.domain"]
 allow_indirect_imports = true
 forbidden_modules = [
-    "app.shared",
     "app.platform.config",
     "app.utils",
     "app.observability",
@@ -1112,7 +1107,6 @@ type = "forbidden"
 source_modules = ["app.features.crawler.domain"]
 allow_indirect_imports = true
 forbidden_modules = [
-    "app.shared",
     "app.platform.config",
     "app.utils",
     "app.observability",
