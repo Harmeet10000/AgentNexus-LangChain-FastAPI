@@ -15,7 +15,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 from returns.result import Failure, Result, Success
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.kernel.errors import ErrorKind, FeatureError
 from app.platform.observability.logging import logger
 

@@ -21,7 +21,7 @@ from tenacity import (
     wait_exponential,
 )
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 from app.utils import ExternalServiceException
 

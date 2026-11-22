@@ -6,6 +6,6 @@ and the mapped column all compare against one definition. Moving it here
 changes no persisted shape: the value is identical, only the owner changed.
 """
 
-from app.config import get_settings
+from app.platform.config import get_settings
 
 CHUNK_EMBEDDING_DIM = get_settings().EMBEDDING_DIMENSION

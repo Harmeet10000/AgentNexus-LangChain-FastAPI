@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from app.config import Settings
+    from app.platform.config import Settings
 
 #: The only browser destinations the crawler may request. Anything else is
 #: denied before it reaches the proxy. This is defense in depth: the proxy's

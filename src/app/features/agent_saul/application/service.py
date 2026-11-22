@@ -37,7 +37,7 @@ from pydantic import ValidationError
 from redis.exceptions import RedisError
 from returns.result import Failure, Success
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.agent_saul.application.dto import (
     CreateSessionResult,
     DoneEvent,

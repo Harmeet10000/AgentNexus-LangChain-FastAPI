@@ -35,7 +35,7 @@ from app.platform.observability.logging import logger
 if TYPE_CHECKING:
     from redis.asyncio import Redis
 
-    from app.config import Settings
+    from app.platform.config import Settings
     from app.features.auth.application.ports.sessions import RefreshTokenRepository
     from app.features.auth.application.revocation.websocket import WebSocketRevocationEvent
 

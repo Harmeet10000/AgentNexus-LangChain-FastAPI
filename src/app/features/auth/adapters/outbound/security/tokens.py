@@ -27,7 +27,7 @@ from joserfc.jwt import JWTClaimsRegistry
 from joserfc.jwt import decode as jwt_decode
 from joserfc.jwt import encode as jwt_encode
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.auth.application.dto.token_claims import TokenClaims
 from app.features.auth.application.ports.oauth_state import OAuthStateSigner, OAuthStateVerifier
 from app.features.auth.application.ports.session_tokens import (

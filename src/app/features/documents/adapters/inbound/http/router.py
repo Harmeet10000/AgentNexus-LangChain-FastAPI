@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import APIRouter, Depends, File, Path, Response, UploadFile, status
 from returns.result import Failure, Success
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.documents.application.dto import (
     DocumentStatusResponse,
     DocumentUploadResponse,

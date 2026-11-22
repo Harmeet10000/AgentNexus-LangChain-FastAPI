@@ -13,7 +13,7 @@ from returns.result import Failure, Success
 from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.audit.public import AuditAction, RecordAuditEntryInput
 from app.features.billing.invoices.receipt import PaymentReceipt
 from app.features.billing.invoices.repository import InvoiceRepository

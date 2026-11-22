@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Protocol
 
 import httpx
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.platform.observability.degradation import RERANK_FALLBACK, record_degradation
 from app.platform.observability.logging import logger
 

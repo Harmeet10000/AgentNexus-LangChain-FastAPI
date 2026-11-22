@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from fastmcp.server.middleware.response_limiting import ResponseLimitingMiddleware
 
-from app.config import get_settings
+from app.platform.config import get_settings
 
 from .factory import get_mcp_server
 from .middleware import build_mcp_http_middleware

@@ -22,7 +22,7 @@ from celery.signals import (
 from opentelemetry import context as otel_context
 from opentelemetry import metrics, propagate
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.platform.observability.logging import execution_path, logger, setup_logging
 
 if TYPE_CHECKING:

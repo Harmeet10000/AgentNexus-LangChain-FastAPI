@@ -53,7 +53,7 @@ from app.capabilities.ai.guardrails import (
 )
 from app.capabilities.ai.llm import build_chat_model
 from app.capabilities.ai.tools.registry import get_tool_registry
-from app.config import get_settings
+from app.platform.config import get_settings
 
 from ..prompts import AGENT_SYSTEM_PROMPT, SystemPromptParts
 

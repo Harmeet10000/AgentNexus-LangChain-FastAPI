@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi.requests import HTTPConnection
 from neo4j import AsyncDriver, AsyncGraphDatabase, AsyncSession, basic_auth
 
-from app.config import Settings, get_settings
+from app.platform.config import Settings, get_settings
 from app.platform.observability.logging import logger
 
 settings: Settings = get_settings()

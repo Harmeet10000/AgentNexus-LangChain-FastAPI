@@ -22,7 +22,7 @@ from fpdf import FPDF
 from pydantic import BaseModel, ConfigDict
 
 if TYPE_CHECKING:
-    from app.config import Settings
+    from app.platform.config import Settings
 
     from .models import Invoice
     from .receipt import PaymentReceipt

@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from crawl4ai import AsyncWebCrawler, BrowserConfig
 from fastapi.requests import HTTPConnection
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.crawler.adapters.outbound.crawl4ai.config import get_crawler_config
 
 if TYPE_CHECKING:

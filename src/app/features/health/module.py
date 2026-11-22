@@ -28,7 +28,7 @@ def get_health_service(request: Any) -> Any:
     descriptor for worker or scheduler discovery therefore remains cheap and
     independent of the API's database clients.
     """
-    from app.config import get_settings
+    from app.platform.config import get_settings
     from app.features.health.adapters.outbound.celery.probe import CeleryProbe
     from app.features.health.adapters.outbound.mongodb.probe import MongoDBProbe
     from app.features.health.adapters.outbound.neo4j.probe import (

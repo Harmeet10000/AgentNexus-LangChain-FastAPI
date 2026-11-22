@@ -6,7 +6,7 @@ from typing import get_origin, override
 
 from fastapi import APIRouter
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.shared.result.render import APIResponse
 
 

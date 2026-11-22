@@ -28,7 +28,7 @@ import asyncio
 import json
 import sys
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.connections.mongodb import close_mongo_client, create_mongo_client
 from app.connections.postgres import close_db_engine, init_db
 from app.features.auth.adapters.outbound.mongodb.models import UserDocument

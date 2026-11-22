@@ -59,7 +59,7 @@ from typing import TYPE_CHECKING
 
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 from app.utils.embedding import normalize_embedding
 from app.utils.exceptions import InfrastructureException, ValidationException

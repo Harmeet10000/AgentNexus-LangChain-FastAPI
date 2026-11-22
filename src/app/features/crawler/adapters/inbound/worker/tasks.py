@@ -18,7 +18,7 @@ from playwright.async_api import Error as PlaywrightError
 from redis.exceptions import RedisError
 from returns.result import Failure
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.connections.redis import create_redis_client
 from app.features.crawler.adapters.inbound.worker.capabilities import (
     aprobe_crawler_browser,

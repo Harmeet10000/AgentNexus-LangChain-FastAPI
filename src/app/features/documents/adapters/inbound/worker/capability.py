@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
 )
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.connections import init_db
 from app.connections.graphiti import (
     close_graphiti,

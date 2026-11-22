@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 
 from returns.result import Failure
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.documents.ingestion.chunking.classification import classify_document
 from app.features.documents.ingestion.parsing.parser import parse_document
 from app.shared.upload_validation import read_bounded_upload
@@ -30,7 +30,7 @@ from app.shared.upload_validation import read_bounded_upload
 if TYPE_CHECKING:
     from typing import Any
 
-    from app.config.settings import Settings
+    from app.platform.config.settings import Settings
 
 
 class _MemoryUpload:

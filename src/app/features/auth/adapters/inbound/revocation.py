@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from motor.motor_asyncio import AsyncIOMotorClient
     from redis.asyncio import Redis
 
-    from app.config import Settings
+    from app.platform.config import Settings
 
 _mongo_client: AsyncIOMotorClient[Any] | None = None
 

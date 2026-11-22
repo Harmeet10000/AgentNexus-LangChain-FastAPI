@@ -33,7 +33,7 @@ from app.connections.postgres import get_database_fields as _database_fields
 from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
-    from app.config import Settings
+    from app.platform.config import Settings
     from app.connections.postgres import DatabaseConnectionFields
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import shutil
 import subprocess  # noqa: S404 — fixed-argv boot-time provenance read
 
-from app.config import get_settings
+from app.platform.config import get_settings
 
 __all__ = ["resolve_git_sha"]
 

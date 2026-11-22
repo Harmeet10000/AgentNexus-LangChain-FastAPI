@@ -27,7 +27,7 @@ from sqlalchemy import and_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.search.adapters.outbound.postgres.models import (
     SearchChunk,
 )

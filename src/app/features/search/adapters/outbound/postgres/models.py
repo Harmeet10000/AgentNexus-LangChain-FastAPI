@@ -37,7 +37,7 @@ from sqlalchemy.orm import (  # noqa: TC002 — Mapped resolved at runtime by SQ
     relationship,
 )
 
-from app.config.settings import SEARCH_EMBEDDING_DIM as SEARCH_EMBEDDING_DIMENSION
+from app.platform.config.settings import SEARCH_EMBEDDING_DIM as SEARCH_EMBEDDING_DIMENSION
 from database.base import Base
 
 #: The width ``search_chunks.embedding`` is created with. Pinned in

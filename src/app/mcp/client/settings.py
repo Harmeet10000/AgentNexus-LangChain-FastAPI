@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pydantic import TypeAdapter, ValidationError
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.mcp.common.models import MCPClientServerConfig
 from app.utils import ValidationException
 

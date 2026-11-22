@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.search.adapters.outbound.embeddings import ProviderSearchEmbeddings
 from app.features.search.adapters.outbound.redis import RedisSearchCache
 from app.features.search.adapters.outbound.postgres.search_repository import (

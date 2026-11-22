@@ -7,7 +7,7 @@ from redis.backoff import ExponentialBackoff
 from redis.retry import Retry
 from starlette.requests import HTTPConnection
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.utils import InfrastructureException
 
 if TYPE_CHECKING:

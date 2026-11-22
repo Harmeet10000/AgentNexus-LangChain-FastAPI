@@ -20,7 +20,7 @@ from returns.result import Failure
 from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_text
 from app.capabilities.ai.generation import TextGenerationRequest
 from app.capabilities.ai.graph.retry import TransientExternalError, retry_immediate
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.documents.application.retrieval import row_hydration
 from app.features.documents.application.retrieval.reranking.reranker import get_configured_reranker
 from app.features.documents.application.retrieval.service import _is_graphiti_branch_failure

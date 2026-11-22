@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Any
 
-    from app.config.settings import Settings
+    from app.platform.config.settings import Settings
 
     from .errors import StorageResult
     from .models import (

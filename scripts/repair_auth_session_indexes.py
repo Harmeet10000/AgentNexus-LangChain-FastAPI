@@ -14,7 +14,7 @@ import json
 
 from redis.asyncio import Redis
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.auth.adapters.outbound.redis.session_index_repair_store import (
     RedisSessionIndexRepairStore,
 )

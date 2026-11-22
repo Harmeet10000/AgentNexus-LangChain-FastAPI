@@ -9,7 +9,7 @@ from fastapi import Request
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.config import get_settings
+from app.platform.config import get_settings
 
 from .execution import get_research_execution_gate
 

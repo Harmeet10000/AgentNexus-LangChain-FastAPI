@@ -61,7 +61,7 @@ from langchain_google_genai import (
 )
 from pydantic import BaseModel
 
-from app.config import get_settings
+from app.platform.config import get_settings
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
@@ -72,7 +72,7 @@ if TYPE_CHECKING:
     from langchain_core.messages.ai import AIMessage
     from langchain_core.tools import BaseTool
 
-    from app.config import Settings
+    from app.platform.config import Settings
 
 settings: Settings = get_settings()
 

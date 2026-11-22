@@ -17,7 +17,7 @@ from returns.result import Failure, Success
 from sqlalchemy import func, select
 
 from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_texts
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.platform.outbox import with_outbox, with_terminal_outbox
 from app.capabilities.extraction.langextract.langextract_to_graph import GraphIngestionContext
 from app.capabilities.extraction.langextract.relationships import (

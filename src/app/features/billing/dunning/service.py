@@ -10,7 +10,7 @@ from returns.result import Failure, Success
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.audit.public import RecordAuditEntryInput
 from app.features.billing.providers import (
     CreatePaymentLinkOperation,

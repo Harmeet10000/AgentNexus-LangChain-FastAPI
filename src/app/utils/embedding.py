@@ -27,7 +27,7 @@ def stored_width_mismatch(stored_dim: int) -> tuple[int, int] | None:
     runtime, because the vectors already in the column were produced by the old
     model and no conversion exists. The only remedy is re-embedding.
     """
-    from app.config import get_settings  # noqa: PLC0415 — lazy import to avoid circular dependency
+    from app.platform.config import get_settings  # noqa: PLC0415 — lazy import to avoid circular dependency
 
     expected = get_settings().EMBEDDING_DIMENSION
     if stored_dim == expected:
@@ -79,7 +79,7 @@ def normalize_embedding(embedding: list[float], expected_dim: int | None = None)
 
     Logs a warning if the actual dimension differs from the expected dimension.
     """
-    from app.config import get_settings  # noqa: PLC0415 — lazy import to avoid circular dependency
+    from app.platform.config import get_settings  # noqa: PLC0415 — lazy import to avoid circular dependency
 
     if expected_dim is None:
         expected_dim = get_settings().EMBEDDING_DIMENSION

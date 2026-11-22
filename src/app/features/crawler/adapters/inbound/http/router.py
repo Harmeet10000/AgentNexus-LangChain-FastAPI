@@ -8,7 +8,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from returns.result import Failure, Success
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.crawler.adapters.inbound.http.dependencies import (
     get_crawl_job_store,
     get_crawler_service,

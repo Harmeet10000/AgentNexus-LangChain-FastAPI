@@ -12,7 +12,7 @@ import argparse
 import asyncio
 from typing import TYPE_CHECKING
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.connections.redis import close_redis_client, create_redis_client
 from app.features.auth.adapters.inbound.revocation import (
     build_pending_revocation_reconciler,

@@ -16,13 +16,13 @@ from botocore.config import Config
 from mypy_boto3_s3 import S3Client
 from pydantic import BaseModel, ConfigDict, PrivateAttr
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from typing import Any
 
-    from app.config.settings import Settings
+    from app.platform.config.settings import Settings
 
 
 class S3ClientWrapper(BaseModel):

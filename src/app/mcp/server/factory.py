@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from fastmcp import FastMCP
 
-from app.config import get_settings
+from app.platform.config import get_settings
 
 from .resources import register_resources
 from .tools import _register_tools

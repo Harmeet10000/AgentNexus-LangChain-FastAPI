@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from redis.asyncio import Redis
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.crawler.application.contracts import (
     CrawlJobChunk,
     CrawlJobPageList,

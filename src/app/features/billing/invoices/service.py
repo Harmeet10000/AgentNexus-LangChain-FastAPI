@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from returns.result import Failure, Success
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.audit.public import AuditAction, RecordAuditEntryInput
 from app.features.billing.money import (
     paisa_to_rupees,

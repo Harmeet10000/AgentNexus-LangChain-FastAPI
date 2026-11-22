@@ -53,7 +53,7 @@ from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from app.config.settings import Settings
+    from app.platform.config.settings import Settings
     from app.features.documents.domain.errors import DocumentResult
 
 DELETION_SOFT_EVENT = "soft_delete"

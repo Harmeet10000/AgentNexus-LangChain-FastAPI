@@ -15,7 +15,7 @@ from app.platform.observability.logging import execution_path, logger, request_s
 from app.utils import RedisGuardAdapter
 
 if TYPE_CHECKING:
-    from app.config import Settings
+    from app.platform.config import Settings
 
 RATE_LIMIT_EXCLUDED_PATH_PREFIXES = ("/api-docs", "/api-redoc")
 RATE_LIMIT_EXCLUDED_PATHS = {"/metrics", "/swagger.json"}

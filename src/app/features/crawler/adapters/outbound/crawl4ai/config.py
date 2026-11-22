@@ -7,7 +7,7 @@ from crawl4ai.content_filter_strategy import PruningContentFilter
 from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.config import get_settings
+from app.platform.config import get_settings
 
 
 class CrawlerConfig(BaseModel):

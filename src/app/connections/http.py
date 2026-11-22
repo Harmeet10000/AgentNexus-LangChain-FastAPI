@@ -5,10 +5,10 @@ from typing import TYPE_CHECKING
 import httpx
 from fastapi.requests import HTTPConnection
 
-from app.config import get_settings
+from app.platform.config import get_settings
 
 if TYPE_CHECKING:
-    from app.config import Settings
+    from app.platform.config import Settings
 
 
 def create_httpx_client() -> httpx.AsyncClient:

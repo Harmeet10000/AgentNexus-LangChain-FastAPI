@@ -23,8 +23,8 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.config import get_settings
-from app.config.settings import Settings
+from app.platform.config import get_settings
+from app.platform.config.settings import Settings
 from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:

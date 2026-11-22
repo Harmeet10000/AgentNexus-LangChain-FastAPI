@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 import orjson
 from returns.result import Failure, Success
 
-from app.config import get_settings
-from app.config.settings import SEARCH_EMBEDDING_DIM
+from app.platform.config import get_settings
+from app.platform.config.settings import SEARCH_EMBEDDING_DIM
 from app.features.search.application.context_assembly import (
     SearchChunkRecord,
     assemble_rag_context,

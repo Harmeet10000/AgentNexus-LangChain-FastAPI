@@ -15,7 +15,7 @@ from loguru import logger as loguru_logger
 from opentelemetry.trace import Status, StatusCode
 from returns.result import Failure
 
-from app.config import get_settings
+from app.platform.config import get_settings
 
 # 1. Context Variables
 request_state: ContextVar[dict[str, Any]] = ContextVar("request_state")

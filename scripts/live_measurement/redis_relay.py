@@ -20,7 +20,7 @@ LISTEN_PORT = 6380
 
 
 def _target() -> tuple[str, int]:
-    from app.config import get_settings  # noqa: PLC0415 — repo-root import
+    from app.platform.config import get_settings  # noqa: PLC0415 — repo-root import
 
     parsed = urlparse(get_settings().REDIS_URL)
     return parsed.hostname or "", parsed.port or 6379

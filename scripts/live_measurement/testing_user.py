@@ -65,7 +65,7 @@ def _sha(token: str) -> str:
 
 async def _mongo_flip_and_identity() -> tuple[str, str]:
     """Seed the verification hash; return (user_id, mongo_collection)."""
-    from app.config import get_settings
+    from app.platform.config import get_settings
 
     settings = get_settings()
     client = AsyncMongoClient(settings.MONGODB_URI)

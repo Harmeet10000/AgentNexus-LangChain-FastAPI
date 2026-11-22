@@ -32,7 +32,7 @@ from graphiti_core.embedder.gemini import GeminiEmbedder, GeminiEmbedderConfig
 from graphiti_core.errors import GraphitiError
 from graphiti_core.llm_client.gemini_client import GeminiClient, LLMConfig
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 
 DEFAULT_NEO4J_DATABASE = "neo4j"

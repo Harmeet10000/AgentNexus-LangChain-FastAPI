@@ -57,7 +57,7 @@ from app.ai.evaluation.metrics import (  # noqa: E402
     recall_at_k,
     reciprocal_rank,
 )
-from app.config import get_settings  # noqa: E402
+from app.platform.config import get_settings  # noqa: E402
 from app.connections.postgres import get_database_url  # noqa: E402
 from app.features.documents.adapters.outbound.postgres.document_repository import (  # noqa: E402
     DocumentRepository,

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, assert_never
 from celery.exceptions import Reject
 from returns.result import Failure
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.connections.mailer import (
     MailerDeliveryError,
     MailerUnavailableError,

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 from pydantic import BaseModel, ConfigDict
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.utils import ValidationException
 
 if TYPE_CHECKING:

@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 
 import opentelemetry.metrics as otel_metrics
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 
 __all__ = [

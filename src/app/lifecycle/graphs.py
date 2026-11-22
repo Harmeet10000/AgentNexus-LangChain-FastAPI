@@ -48,7 +48,7 @@ if TYPE_CHECKING:
     from redis.asyncio import Redis
     from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-    from app.config.settings import Settings
+    from app.platform.config.settings import Settings
     from app.capabilities.extraction.langextract.service import AsyncExtractionService
     from app.features.documents.application.evidence.service import EvidenceService
     from app.features.documents.application.retrieval.graph.engine import RetrievalEngine

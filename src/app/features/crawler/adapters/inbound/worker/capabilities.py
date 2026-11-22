@@ -10,7 +10,7 @@ from celery.signals import worker_process_init, worker_process_shutdown, worker_
 from crawl4ai import AsyncWebCrawler
 from pydantic import BaseModel, ConfigDict
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.connections.crawl4ai import close_crawl4ai_crawler, create_crawl4ai_crawler
 from app.features.crawler.adapters.outbound.crawl4ai.request_guard import (
     install_egress_request_guard,

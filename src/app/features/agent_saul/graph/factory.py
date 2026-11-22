@@ -13,7 +13,7 @@ from app.capabilities.ai.tools.registry import (
     register_default_tools,
     register_portfolio_traversal_tools,
 )
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.agent_saul.domain.state import (
     ComplianceOutput,
     FinalReport,

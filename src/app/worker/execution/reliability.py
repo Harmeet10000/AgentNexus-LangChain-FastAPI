@@ -19,7 +19,7 @@ from app.utils.json_serializer import from_json, to_json_str
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable, Coroutine
 
-    from app.config.settings import Settings
+    from app.platform.config.settings import Settings
 
 
 from app.shared.jobs.errors import CircuitBreakerOpenError, IdempotencyLockError
@@ -337,7 +337,7 @@ class ReliabilitySystem:
         self._redis = redis_client
         self._circuit_breaker_name = circuit_breaker_name
         if settings is None:
-            from app.config.settings import get_settings  # noqa: PLC0415
+            from app.platform.config.settings import get_settings  # noqa: PLC0415
 
             settings = get_settings()
         self._failure_threshold = (

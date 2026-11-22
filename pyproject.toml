@@ -954,7 +954,7 @@ ignore_imports = [
 [[tool.importlinter.contracts]]
 name = "Web and producers do not load worker execution"
 type = "forbidden"
-source_modules = ["app.api", "app.main", "app.lifecycle", "app.connections", "app.shared", "app.config", "app.middleware"]
+source_modules = ["app.api", "app.main", "app.lifecycle", "app.connections", "app.shared", "app.platform.config", "app.middleware"]
 forbidden_modules = ["app.worker"]
 
 [[tool.importlinter.contracts]]
@@ -1003,7 +1003,7 @@ forbidden_modules = [
     "app.features",
     "app.connections",
     "app.shared",
-    "app.config",
+    "app.platform.config",
     "app.utils",
     "app.platform",
     "app.observability",
@@ -1021,7 +1021,7 @@ forbidden_modules = [
     "app.features.auth.api",
     "app.connections",
     "app.shared",
-    "app.config",
+    "app.platform.config",
     "app.utils",
     "app.observability",
     "app.resilience",
@@ -1046,7 +1046,7 @@ forbidden_modules = [
     "app.features.documents.api",
     "app.connections",
     "app.shared",
-    "app.config",
+    "app.platform.config",
     "app.utils",
     "app.observability",
     "app.resilience",
@@ -1071,7 +1071,7 @@ forbidden_modules = [
     "app.features.agent_saul.api",
     "app.connections",
     "app.shared",
-    "app.config",
+    "app.platform.config",
     "app.utils",
     "app.observability",
     "app.resilience",
@@ -1108,7 +1108,7 @@ allow_indirect_imports = true
 forbidden_modules = [
     "app.connections",
     "app.shared",
-    "app.config",
+    "app.platform.config",
     "app.utils",
     "app.observability",
     "app.resilience",
@@ -1124,7 +1124,7 @@ allow_indirect_imports = true
 forbidden_modules = [
     "app.connections",
     "app.shared",
-    "app.config",
+    "app.platform.config",
     "app.utils",
     "app.observability",
     "app.resilience",

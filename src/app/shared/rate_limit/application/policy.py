@@ -9,7 +9,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel
 
-from app.config import get_settings
+from app.platform.config import get_settings
 
 
 class RateLimitScope(StrEnum):

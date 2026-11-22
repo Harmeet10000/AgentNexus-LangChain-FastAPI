@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING, Any
 
-from app.config import get_settings
+from app.platform.config import get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

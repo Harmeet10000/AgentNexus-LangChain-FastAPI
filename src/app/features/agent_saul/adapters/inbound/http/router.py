@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, Path, Request, Response
 from fastapi.responses import StreamingResponse
 from returns.result import Failure
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.agent_saul.adapters.inbound.http.dependencies import (
     DocumentContentSourceDep,
     TranscriptExporterDep,

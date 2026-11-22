@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from uvicorn.config import Config
 from uvicorn.server import Server
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.mcp.server.http import get_mcp_http_app
 from app.platform.observability import setup_otel, shutdown_otel
 from app.platform.observability.logging import setup_logging

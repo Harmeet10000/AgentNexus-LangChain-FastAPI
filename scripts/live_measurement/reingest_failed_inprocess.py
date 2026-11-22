@@ -18,7 +18,7 @@ REPO = Path(__file__).resolve().parents[2]
 async def main() -> None:
     from sqlalchemy import text
 
-    from app.config import get_settings
+    from app.platform.config import get_settings
     from app.utils.storage import StorageService
     from sqlalchemy.ext.asyncio import create_async_engine
 

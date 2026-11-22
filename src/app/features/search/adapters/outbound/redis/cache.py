@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import orjson
 from pydantic import ValidationError
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.search.application.dto import SearchResponse
 from app.features.search.application.ports.cache import SearchTaskOwner
 from app.platform.observability.logging import logger

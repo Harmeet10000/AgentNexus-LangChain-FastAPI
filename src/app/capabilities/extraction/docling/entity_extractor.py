@@ -14,7 +14,7 @@ from typing import Any
 
 from graphiti_core.errors import GraphitiError
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 
 from .models import Entity, ExtractionResult, Relationship

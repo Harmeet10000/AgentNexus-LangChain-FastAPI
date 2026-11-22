@@ -44,7 +44,7 @@ def sweep_stuck_documents(_self: ResilientTask) -> dict[str, object]:
     belongs to the idempotent resume driver, not to a scheduler that cannot
     tell a lost worker from a legitimately long Docling run.
     """
-    from app.config import get_settings  # noqa: PLC0415 — task-time settings read
+    from app.platform.config import get_settings  # noqa: PLC0415 — task-time settings read
 
     threshold_seconds = get_settings().DOCUMENTS_STUCK_STATUS_HOURS * 3600
     resources: DocumentWorkerResources = get_document_worker_resources()

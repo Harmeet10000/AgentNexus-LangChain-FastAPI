@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from returns.result import Failure
 from sqlalchemy import select
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.connections.postgres import independent_session, init_db
 from app.features.audit.module import build_audit_recorder
 from app.features.audit.public import AuditAction, RecordAuditEntryInput

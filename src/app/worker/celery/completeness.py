@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, ConfigDict
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.shared.jobs.catalog import JOB_CATALOG
 from app.shared.jobs.topology import task_routes
 from app.worker.celery.profiles import WorkerRole, profile_for_role

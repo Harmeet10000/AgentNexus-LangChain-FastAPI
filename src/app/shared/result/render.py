@@ -10,7 +10,7 @@ from fastapi.utils import is_body_allowed_for_status_code
 from pydantic import BaseModel, ConfigDict, Field
 from returns.result import Failure
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.kernel.errors import ErrorKind
 from app.platform.observability.logging import request_state
 

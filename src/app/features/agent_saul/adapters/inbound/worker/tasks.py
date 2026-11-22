@@ -21,7 +21,7 @@ from app.capabilities.ai.memory.agent_memory_service import (
     make_neo4j_procedures_probe,
     memory_partition,
 )
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.connections.checkpointer import setup_langgraph_checkpointer
 from app.connections.postgres import init_db
 from app.connections.redis import close_redis_client, create_redis_client
@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 
     from neo4j import AsyncDriver
 
-    from app.config import Settings
+    from app.platform.config import Settings
     from app.features.agent_saul.application.ports.transcript_repository import (
         TranscriptRepository,
     )

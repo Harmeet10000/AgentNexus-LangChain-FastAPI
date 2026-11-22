@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.features.billing.plans.models import Plan
 from app.platform.observability.logging import logger
 

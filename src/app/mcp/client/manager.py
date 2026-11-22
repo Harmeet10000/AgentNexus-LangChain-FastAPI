@@ -10,7 +10,7 @@ from fastmcp import Client
 from fastmcp.client.auth import BearerAuth
 from opentelemetry import metrics
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.mcp.client.settings import load_mcp_client_server_configs
 from app.mcp.common.errors import McpErrorCode
 from app.mcp.common.models import MCPClientCircuitState

@@ -40,7 +40,7 @@ from .shared.langchain_layer import configure_langsmith
 if TYPE_CHECKING:
     from guard.models import SecurityConfig
 
-    from app.config.settings import Settings
+    from app.platform.config.settings import Settings
 
 configure_langsmith()
 setup_logging()

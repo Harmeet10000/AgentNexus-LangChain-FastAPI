@@ -8,7 +8,7 @@ from redis.asyncio import Redis
 from returns.result import Failure
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.connections import get_postgres_db, get_redis
 from app.connections.postgres import independent_session
 from app.features.audit.module import build_audit_reader, build_audit_recorder
@@ -53,7 +53,7 @@ from app.utils.storage import StorageService
 
 if TYPE_CHECKING:
     from app.capabilities.ai.generation import TextGenerator
-    from app.config.settings import Settings
+    from app.platform.config.settings import Settings
     from app.features.documents.application.access_audit import DocumentAccessAuditRecorder
 
 

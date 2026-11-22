@@ -11,7 +11,7 @@ from celery.signals import before_task_publish
 from kombu import Queue
 from kombu.exceptions import OperationalError
 
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 from app.shared.jobs import DirectPublicationAdapter as DirectPublicationPort
 from app.shared.jobs.telemetry import log_task_published

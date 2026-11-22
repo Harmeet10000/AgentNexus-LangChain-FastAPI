@@ -20,7 +20,7 @@ from starlette.requests import Request
 
 from app.capabilities.ai.generation import LangChainTextGenerator
 from app.capabilities.ai.llm import build_chat_model
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.connections import (
     CogneeDimensionMismatchError,
     CogneeSetupError,
