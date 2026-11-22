@@ -27,8 +27,8 @@ from app.features.auth.application.dto.authorization import (
 )
 from app.features.auth.domain.entities.user import User
 from app.features.auth.domain.enums import Permission, UserRole
-from app.shared.rate_limit import get_rate_limiter
 from app.platform.http.result.render import APIResponse, render_result
+from app.platform.resilience.rate_limit import get_rate_limiter
 
 if TYPE_CHECKING:
     from collections.abc import Callable

@@ -31,7 +31,7 @@ from app.features.crawler.domain.errors import (
 )
 from app.features.crawler.domain.entities.result import CrawlChunk, CrawlResultItem
 from app.platform.observability.logging import logger, trace_layer
-from app.shared.rate_limit import RateLimiter, RateLimitScope
+from app.platform.resilience.rate_limit import RateLimiter, RateLimitScope
 
 if TYPE_CHECKING:
     from app.features.crawler.application.processor import SchemaType

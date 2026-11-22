@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response, 
 
 from app.features.auth.adapters.inbound.http.dependencies import CurrentVerifiedUser
 from app.features.billing.subscriptions.models import SubscriptionStatus
-from app.shared.rate_limit import get_rate_limiter
 from app.platform.http.result.render import APIResponse, render_result
+from app.platform.resilience.rate_limit import get_rate_limiter
 
 from .dependencies import SubscriptionServiceDep
 from .dto import (

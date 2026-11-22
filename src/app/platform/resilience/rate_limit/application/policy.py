@@ -1,8 +1,8 @@
 """Rate limit policy: scopes, window configuration, per-provider limits.
 
-This is the inward face of ``app.shared.rate_limit`` — the quota semantics
+This is the inward face of ``app.platform.resilience.rate_limit`` — the quota semantics
 callers agree on, free of any Redis or transport binding. Concrete limiters
-live under ``app.shared.rate_limit.adapters``.
+live under ``app.platform.resilience.rate_limit.adapters``.
 """
 
 from enum import StrEnum

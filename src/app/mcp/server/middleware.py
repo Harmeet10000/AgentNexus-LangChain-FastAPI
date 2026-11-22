@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, cast
 from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
 from starlette.middleware import Middleware
 
-from app.platform.config import get_settings
 from app.features.auth.adapters.outbound.security.tokens import decode_token
-from app.shared.rate_limit import RateLimitService
+from app.platform.config import get_settings
+from app.platform.resilience.rate_limit import RateLimitService
 from app.utils import UnauthorizedException
 
 if TYPE_CHECKING:

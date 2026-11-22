@@ -5,8 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Response
 from returns.result import Failure, Success
 
-from app.shared.rate_limit import get_rate_limiter
 from app.platform.http.result.render import APIResponse, render_result
+from app.platform.resilience.rate_limit import get_rate_limiter
 
 from .dependencies import (
     TenantMembershipServiceDep,

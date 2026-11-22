@@ -7,8 +7,8 @@ not auth policy.
 
 `AuthService` receives the adapter classes below through application-owned
 ports. The module-level `decode_token` remains the read-only decoder used by
-HTTP/WebSocket and shared-rate-limit dependencies; it delegates to the same
-internal validator as `JwtRefreshTokenDecoder`.
+HTTP/WebSocket adapters; the rate-limit identity adapter below delegates to
+the same internal validator as `JwtRefreshTokenDecoder`.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from joserfc.errors import ExpiredTokenError, JoseError
 from joserfc.jwt import JWTClaimsRegistry
 from joserfc.jwt import decode as jwt_decode
 from joserfc.jwt import encode as jwt_encode
+from pydantic import ValidationError
 
 from app.platform.config import get_settings
 from app.features.auth.application.dto.token_claims import TokenClaims
@@ -184,6 +185,17 @@ def decode_token(token: str) -> TokenClaims:
     return _decode_token(token)
 
 
+def resolve_rate_limit_identity(raw_token: str) -> str | None:
+    """Resolve a valid access token to its namespaced rate-limit identity."""
+    try:
+        claims = decode_token(raw_token)
+    except (UnauthorizedException, ValidationError, KeyError):
+        return None
+    if claims.token_type != "access":
+        return None
+    return f"user:{claims.sub}"
+
+
 def create_impersonation_token(
     target_user_id: str,
     target_role: str,
@@ -329,4 +341,5 @@ __all__ = [
     "OAUTH_STATE_COOKIE",
     "create_impersonation_token",
     "decode_token",
+    "resolve_rate_limit_identity",
 ]

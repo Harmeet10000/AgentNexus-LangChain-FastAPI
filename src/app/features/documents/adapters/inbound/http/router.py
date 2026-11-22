@@ -17,9 +17,9 @@ from app.features.documents.application.dto import (
     UnifiedSearchResponse,
 )
 from app.features.documents.domain.errors import DocumentValidationError
-from app.shared.rate_limit import get_rate_limiter
 from app.platform.http.result.render import APIResponse, render_result
 from app.platform.http.upload_validation import read_bounded_upload, upload_issue_details
+from app.platform.resilience.rate_limit import get_rate_limiter
 
 from .dependencies import (
     DocumentAuthorizationDep,

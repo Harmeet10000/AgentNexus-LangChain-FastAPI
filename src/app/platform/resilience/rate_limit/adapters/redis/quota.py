@@ -4,7 +4,10 @@ from typing import Any
 
 from redis.asyncio import Redis
 
-from app.shared.rate_limit.application.policy import RATE_LIMIT_CONFIGS, RateLimitScope
+from app.platform.resilience.rate_limit.application.policy import (
+    RATE_LIMIT_CONFIGS,
+    RateLimitScope,
+)
 
 
 class RateLimiter:

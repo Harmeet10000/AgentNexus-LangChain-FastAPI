@@ -931,9 +931,6 @@ ignore_imports = [
     # relocation (clause-episode writer protocol references clause types);
     # consolidation is section 5 work.
     "app.capabilities.retrieval.graphiti.write_clause_episodes -> app.features.agent_saul.domain.state",
-    # Shared request throttling resolves optional authenticated identity through
-    # the auth-owned token adapter while retaining IP fallback for public routes.
-    "app.shared.rate_limit.adapters.redis.dependencies -> app.features.auth.adapters.security.tokens",
     # The platform worker is a composition root nested under app.platform. Its
     # scheduler and lifecycle signals intentionally assemble feature-owned
     # schedules and shutdown hooks.

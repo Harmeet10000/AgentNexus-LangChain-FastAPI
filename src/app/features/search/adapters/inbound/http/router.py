@@ -19,8 +19,8 @@ from app.features.search.application.dto import (
     SearchResponse,
     SearchTaskStatusResponse,
 )
-from app.shared.rate_limit import get_rate_limiter
 from app.platform.http.result.render import APIResponse, render_result
+from app.platform.resilience.rate_limit import get_rate_limiter
 
 from .dependencies import SearchAuthorizationDep, SearchServiceDep
 

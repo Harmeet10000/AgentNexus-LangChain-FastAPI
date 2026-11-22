@@ -5,8 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, Response
 
 from app.features.auth.adapters.inbound.http.dependencies import CurrentVerifiedUser
-from app.shared.rate_limit import get_rate_limiter
 from app.platform.http.result.render import APIResponse, render_result
+from app.platform.resilience.rate_limit import get_rate_limiter
 
 from .dependencies import InvoiceServiceDep
 from .dto import InvoiceListResponse, InvoiceResponse, VoidInvoiceDTO

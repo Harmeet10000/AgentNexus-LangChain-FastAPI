@@ -9,7 +9,7 @@ from app.features.crawler.adapters.outbound.redis.job_store import CrawlJobStore
 from app.features.crawler.application.processor import GeminiProcessor
 from app.features.crawler.application.service import CrawlerService
 from app.platform.messaging import JobBus
-from app.shared.rate_limit import RateLimiter, build_rate_limiter
+from app.platform.resilience.rate_limit import RateLimiter, build_rate_limiter
 from app.utils import ServiceUnavailableException
 
 if TYPE_CHECKING:

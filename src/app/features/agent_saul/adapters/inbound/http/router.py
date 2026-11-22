@@ -34,9 +34,9 @@ from app.features.agent_saul.application.service import AgentSaulService
 from app.features.agent_saul.application.transcript.export import ExportTranscript
 from app.features.auth.adapters.inbound.http.dependencies import CurrentAuthorizationContext, CurrentClaims
 from app.features.documents.adapters.inbound.http.dependencies import DocumentAuthorizationDep
-from app.platform.observability.logging import logger
-from app.shared.rate_limit import get_rate_limiter
 from app.platform.http.result.render import APIResponse, render_result
+from app.platform.observability.logging import logger
+from app.platform.resilience.rate_limit import get_rate_limiter
 
 if TYPE_CHECKING:
     from app.features.agent_saul.application.transcript.export import PreparedTranscriptExport

@@ -242,6 +242,15 @@ async def _setup_object_storage_state(app: FastAPI, settings: Any) -> None:
     await _init_object_storage(app, settings)
 
 
+def _setup_rate_limit_identity_state(app: FastAPI) -> None:
+    """Bind Auth's token adapter to the platform rate-limit identity port."""
+    from app.features.auth.adapters.outbound.security.tokens import (
+        resolve_rate_limit_identity,
+    )
+
+    app.state.rate_limit_identity_resolver = resolve_rate_limit_identity
+
+
 def _setup_profile_auth_state(app: FastAPI) -> None:
     """Bind auth's concrete collaborators for profile's public-only seam.
 
@@ -712,6 +721,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:  # noqa: PLR0912, PLR09
     else:
         app.state.redis = None
 
+    _setup_rate_limit_identity_state(app)
     _setup_profile_auth_state(app)
 
     _setup_text_generator_state(app, settings)

@@ -11,10 +11,14 @@ Layout: ``application/`` holds the policy (scopes, window configuration);
 ``adapters/redis/`` holds the Redis-bound limiters and the FastAPI dependency.
 """
 
-from app.shared.rate_limit.adapters.redis.dependencies import get_rate_limiter
-from app.shared.rate_limit.adapters.redis.quota import RateLimiter, build_rate_limiter
-from app.shared.rate_limit.adapters.redis.throttle import GCRA_LUA_SCRIPT, RateLimitService
-from app.shared.rate_limit.application.policy import (
+from app.platform.resilience.rate_limit.adapters.redis.dependencies import get_rate_limiter
+from app.platform.resilience.rate_limit.adapters.redis.quota import RateLimiter, build_rate_limiter
+from app.platform.resilience.rate_limit.adapters.redis.throttle import (
+    GCRA_LUA_SCRIPT,
+    RateLimitService,
+)
+from app.platform.resilience.rate_limit.application.identity import RateLimitIdentityResolver
+from app.platform.resilience.rate_limit.application.policy import (
     RATE_LIMIT_CONFIGS,
     RateLimitConfig,
     RateLimitScope,
@@ -24,6 +28,7 @@ __all__ = [
     "GCRA_LUA_SCRIPT",
     "RATE_LIMIT_CONFIGS",
     "RateLimitConfig",
+    "RateLimitIdentityResolver",
     "RateLimitScope",
     "RateLimitService",
     "RateLimiter",
