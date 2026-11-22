@@ -35,7 +35,7 @@ from .platform.http.middleware import (
     get_metrics,
     register_exception_handlers,
 )
-from .shared.langchain_layer import configure_langsmith
+from .capabilities.ai.langchain import configure_langsmith
 
 if TYPE_CHECKING:
     from guard.models import SecurityConfig

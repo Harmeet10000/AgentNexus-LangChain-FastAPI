@@ -227,7 +227,7 @@ class GuardrailMiddleware(BaseModel):
     def build(self) -> Any:
         # Keep this import local: importing the chains submodule imports the
         # langchain_layer package, whose public exports include this module.
-        from app.shared.langchain_layer.chains import build_guardrail_chain
+        from app.capabilities.ai.langchain.chains import build_guardrail_chain
 
         guardrail_chain = build_guardrail_chain()
         fallback = self.fallback_message

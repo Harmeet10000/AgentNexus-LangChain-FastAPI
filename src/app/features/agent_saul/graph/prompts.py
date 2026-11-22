@@ -1,6 +1,6 @@
 """System prompts for Agent Saul graph nodes."""
 
-from app.shared.langchain_layer.prompts import render_prompt_sections
+from app.capabilities.ai.langchain.prompts import render_prompt_sections
 
 _QNA_SYSTEM_PROMPT = render_prompt_sections(
     (

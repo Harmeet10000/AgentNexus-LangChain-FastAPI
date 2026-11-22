@@ -47,7 +47,7 @@ from app.features.documents.application.commands.delete_document import (
 )
 from app.features.documents.application.commands.upload_document import DocumentCommandService
 from app.features.documents.application.queries.documents import DocumentQueryService
-from app.shared.langchain_layer import build_chat_model
+from app.capabilities.ai.langchain import build_chat_model
 from app.utils import InfrastructureException
 from app.utils.storage import StorageService
 

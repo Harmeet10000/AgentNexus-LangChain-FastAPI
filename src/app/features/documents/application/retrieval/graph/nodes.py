@@ -33,7 +33,7 @@ from app.capabilities.retrieval.graphiti.grouping import (
     fanout_graphiti_group_ids,
 )
 from app.capabilities.retrieval.token_counter import count_tokens as default_count_tokens
-from app.shared.langchain_layer import render_prompt_sections, serialize_to_toon
+from app.capabilities.ai.langchain import render_prompt_sections, serialize_to_toon
 from app.platform.http.result.logging import log_expected_failure
 from app.utils import InfrastructureException, to_sorted_key_bytes
 

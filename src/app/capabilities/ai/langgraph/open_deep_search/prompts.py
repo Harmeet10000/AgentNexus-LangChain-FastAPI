@@ -1,6 +1,6 @@
 """System prompts and prompt templates for the Deep Research agent."""
 
-from app.shared.langchain_layer.prompts import render_prompt_sections
+from app.capabilities.ai.langchain.prompts import render_prompt_sections
 
 _CLARIFY_WITH_USER_PROMPT = render_prompt_sections(
     ("IDENTITY", "You are a research scope clarification engine."),
