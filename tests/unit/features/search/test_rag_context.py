@@ -8,11 +8,11 @@ particular tokenizer's numbers.
 
 from __future__ import annotations
 
+from app.capabilities.retrieval.fusion import RankedChunk
 from app.features.search.application.context_assembly import (
     SearchChunkRecord,
     assemble_rag_context,
 )
-from app.retrieval.fusion import RankedChunk
 
 
 def _chunk(

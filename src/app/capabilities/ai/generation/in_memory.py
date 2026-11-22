@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from pydantic import BaseModel
 from returns.result import Failure, Success
 
-from .exceptions import TextGenerationUnavailableError
+from .errors import TextGenerationUnavailableError
 from .models import TextGenerationRequest
 from .protocol import TextGenerationResult, TextGenerationStructuredResult
 

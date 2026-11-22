@@ -29,7 +29,7 @@ def _policy() -> CrawlerEgressPolicy:
 
 @pytest.mark.asyncio
 async def test_unsupported_browser_targets_are_refused_before_proxy_io() -> None:
-    from app.features.crawler.adapters.crawl4ai.request_guard import (
+    from app.features.crawler.adapters.outbound.crawl4ai.request_guard import (
         build_route_guard,
         evaluate_browser_target,
     )
@@ -52,7 +52,7 @@ async def test_unsupported_browser_targets_are_refused_before_proxy_io() -> None
 
 @pytest.mark.asyncio
 async def test_proxy_outage_does_not_attempt_direct_request() -> None:
-    from app.features.crawler.adapters.proxy.preflight import run_egress_preflight
+    from app.features.crawler.adapters.outbound.proxy.preflight import run_egress_preflight
 
     seen: list[httpx.Request] = []
 
@@ -71,7 +71,7 @@ async def test_proxy_outage_does_not_attempt_direct_request() -> None:
 
 @pytest.mark.asyncio
 async def test_permitted_loopback_probe_fails_closed() -> None:
-    from app.features.crawler.adapters.proxy.preflight import run_egress_preflight
+    from app.features.crawler.adapters.outbound.proxy.preflight import run_egress_preflight
 
     def transport(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(200)
@@ -87,7 +87,7 @@ async def test_permitted_loopback_probe_fails_closed() -> None:
 async def test_unavailable_preflight_prevents_browser_creation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from app.features.crawler.adapters.proxy.preflight import EgressPreflightResult
+    from app.features.crawler.adapters.outbound.proxy.preflight import EgressPreflightResult
 
     async def unavailable(_policy: CrawlerEgressPolicy) -> EgressPreflightResult:
         return EgressPreflightResult(available=False, reason="boundary unavailable")

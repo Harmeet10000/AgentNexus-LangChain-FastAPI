@@ -23,12 +23,15 @@ from langchain.tools import ToolRuntime
 from sqlalchemy import TextClause
 from sqlalchemy.dialects import postgresql
 
+from app.capabilities.retrieval.graphiti.schemas import GraphitiSearchOutcome
+from app.features.documents.adapters.outbound.postgres.legal_corpus import (
+    PostgresLegalCorpusReader,
+)
+from app.features.documents.application.ports.legal_corpus import StatuteSearchResult
 from app.features.documents.application.tools.search_legal_precedents import (
-    _search_statutes_postgres,
     make_search_legal_precedents_tool,
 )
-from app.resilience.idempotency import IdempotencyGuard
-from app.retrieval.graphiti.schemas import GraphitiSearchOutcome
+from app.platform.resilience.idempotency import IdempotencyGuard
 
 if TYPE_CHECKING:
     from typing import Any
@@ -189,8 +192,7 @@ async def test_identical_statute_chunks_resolve_only_through_the_callers_scope()
     tenant and A's allowlist only, even though both tenants hold the same
     chunk and the corpus resolves the same chunk id for both callers."""
     alice_engine = _CaptureEngine()
-    alice_rows = await _search_statutes_postgres(
-        db_engine=alice_engine,
+    alice_rows = await PostgresLegalCorpusReader(alice_engine).search_statutes(
         query="compensation for breach",
         jurisdiction="India",
         limit=5,
@@ -198,8 +200,7 @@ async def test_identical_statute_chunks_resolve_only_through_the_callers_scope()
         allowed_doc_ids=_ALICE_DOCS,
     )
     bob_engine = _CaptureEngine()
-    await _search_statutes_postgres(
-        db_engine=bob_engine,
+    await PostgresLegalCorpusReader(bob_engine).search_statutes(
         query="compensation for breach",
         jurisdiction="India",
         limit=5,
@@ -238,8 +239,7 @@ async def test_identical_statute_chunks_resolve_only_through_the_callers_scope()
 @pytest.mark.asyncio
 async def test_empty_allowlist_fails_closed_without_touching_the_corpus() -> None:
     engine = _CaptureEngine()
-    rows = await _search_statutes_postgres(
-        db_engine=engine,
+    rows = await PostgresLegalCorpusReader(engine).search_statutes(
         query="compensation for breach",
         jurisdiction="India",
         limit=5,
@@ -256,60 +256,48 @@ async def test_precedent_tool_derives_scope_from_runtime_never_from_the_model() 
     and by Bob scopes the Graphiti leg AND the Postgres leg to each caller's
     own tenant; neither invocation can bind the other's scope."""
     graphiti = _CaptureGraphiti()
-    tool = make_search_legal_precedents_tool(graphiti, object(), _null_idempotency())
+    engines: list[SimpleNamespace] = []
 
-    async def _scoped_search(**kwargs: Any) -> list[dict[str, Any]]:
-        return [
-            {
-                "id": _IDENTICAL_CHUNK_ID,
-                "title": "Indian Contract Act 1872",
-                "section_ref": "73",
-                "excerpt": _IDENTICAL_STATUTE,
-                "jurisdiction": None,
-                "act_name": "Indian Contract Act 1872",
-                "year": 1872,
-                "rank": 1.0,
-                "source": "unified_corpus",
-            }
-        ]
-
-    # Bypass the raw-SQL engine double here: the bind-level coverage lives in
-    # the statement-capture tests above. The tool-level check is about whose
-    # scope reaches the legs.
-    import app.features.documents.application.tools.search_legal_precedents as precedent_module
-
-    original = precedent_module._search_statutes_postgres
-    engines: list[_CaptureEngine] = []
-
-    async def _capturing_search(**kwargs: Any) -> list[dict[str, Any]]:
-        engines.append(
-            SimpleNamespace(
-                tenant_id=kwargs.get("tenant_id"),
-                allowed_doc_ids=kwargs.get("allowed_doc_ids"),
+    class _CapturingLegalCorpus:
+        async def search_statutes(self, **kwargs: Any) -> list[StatuteSearchResult]:
+            engines.append(
+                SimpleNamespace(
+                    tenant_id=kwargs.get("tenant_id"),
+                    allowed_doc_ids=kwargs.get("allowed_doc_ids"),
+                )
             )
-        )
-        return await _scoped_search(**kwargs)
+            return [
+                StatuteSearchResult(
+                    id=_IDENTICAL_CHUNK_ID,
+                    title="Indian Contract Act 1872",
+                    section_ref="73",
+                    excerpt=_IDENTICAL_STATUTE,
+                    jurisdiction=None,
+                    act_name="Indian Contract Act 1872",
+                    year=1872,
+                    rank=1.0,
+                    source="unified_corpus",
+                )
+            ]
 
-    precedent_module._search_statutes_postgres = _capturing_search  # type: ignore[method-assign]
-    try:
-        alice_result = await tool.ainvoke(
-            {
-                "query": "compensation for breach",
-                "clause_id": "c-1",
-                "jurisdiction": "India",
-                "runtime": _runtime(_ALICE_TENANT, _ALICE_DOCS),
-            }
-        )
-        bob_result = await tool.ainvoke(
-            {
-                "query": "compensation for breach",
-                "clause_id": "c-1",
-                "jurisdiction": "India",
-                "runtime": _runtime(_BOB_TENANT, _BOB_DOCS),
-            }
-        )
-    finally:
-        precedent_module._search_statutes_postgres = original  # type: ignore[method-assign]
+    tool = make_search_legal_precedents_tool(graphiti, _CapturingLegalCorpus(), _null_idempotency())
+
+    alice_result = await tool.ainvoke(
+        {
+            "query": "compensation for breach",
+            "clause_id": "c-1",
+            "jurisdiction": "India",
+            "runtime": _runtime(_ALICE_TENANT, _ALICE_DOCS),
+        }
+    )
+    bob_result = await tool.ainvoke(
+        {
+            "query": "compensation for breach",
+            "clause_id": "c-1",
+            "jurisdiction": "India",
+            "runtime": _runtime(_BOB_TENANT, _BOB_DOCS),
+        }
+    )
 
     assert not isinstance(alice_result, str)
     assert not isinstance(bob_result, str)

@@ -35,9 +35,9 @@ from app.platform.observability.logging import logger
 if TYPE_CHECKING:
     from redis.asyncio import Redis
 
-    from app.platform.config import Settings
     from app.features.auth.application.ports.sessions import RefreshTokenRepository
     from app.features.auth.application.revocation.websocket import WebSocketRevocationEvent
+    from app.platform.config import Settings
 
 # Task 3.2: New sorted set key patterns
 _USER_PRESENCE_KEY = "ws:user:{}"  # Sorted set: member=connection_id, score=last_touch_epoch

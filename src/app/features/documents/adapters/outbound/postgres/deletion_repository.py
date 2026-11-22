@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from returns.result import Failure, Success
 
-from app.features.documents.adapters.outbound.postgres.document_repository import (
-    DocumentRepository,
-)
 from app.features.documents.application.commands.delete_document import (
     DeletionDocumentRecord,
     DeletionInventory,
@@ -17,6 +14,9 @@ from app.features.documents.application.commands.delete_document import (
 from app.features.documents.domain.errors import DocumentNotFoundError
 
 if TYPE_CHECKING:
+    from app.features.documents.adapters.outbound.postgres.document_repository import (
+        DocumentRepository,
+    )
     from app.features.documents.domain.errors import DocumentResult
 
 
@@ -26,6 +26,7 @@ class PostgresDocumentDeletionRepository(DocumentDeletionRepository):
     def __init__(self, repository: DocumentRepository) -> None:
         self._repository = repository
 
+    @override
     async def load_document_for_deletion(
         self,
         *,
@@ -57,6 +58,7 @@ class PostgresDocumentDeletionRepository(DocumentDeletionRepository):
             )
         )
 
+    @override
     async def collect_deletion_inventory(
         self,
         *,
@@ -80,6 +82,7 @@ class PostgresDocumentDeletionRepository(DocumentDeletionRepository):
             )
         )
 
+    @override
     async def delete_document_artifacts(
         self,
         *,

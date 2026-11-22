@@ -3,7 +3,7 @@
 History this file exists to prevent: ``register_exception_handlers`` shipped for
 MONTHS with three of the four handler branches unreachable — ``setdefault``
 silently accepts an omitted registration, so deleting a row was invisible. The
-docstring in :func:`app.middleware.global_exception_handler.exception_handler_bindings`
+docstring in :func:`app.platform.http.middleware.global_exception_handler.exception_handler_bindings`
 tells the story; these tests turn that prose into CI enforcement:
 
 1. every binding row lands on ``app.exception_handlers`` — deleting a row fails;
@@ -27,8 +27,8 @@ from fastapi.exceptions import RequestValidationError, WebSocketRequestValidatio
 from fastapi.testclient import TestClient
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.middleware import register_exception_handlers
-from app.middleware.global_exception_handler import (
+from app.platform.http.middleware import register_exception_handlers
+from app.platform.http.middleware.global_exception_handler import (
     exception_handler_bindings,
     global_exception_handler,
 )

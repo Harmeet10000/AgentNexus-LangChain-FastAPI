@@ -12,7 +12,6 @@ from kombu import Queue
 from kombu.exceptions import OperationalError
 
 from app.platform.config import get_settings
-from app.platform.observability.logging import logger
 from app.platform.messaging import DirectPublicationAdapter as DirectPublicationPort
 from app.platform.messaging.telemetry import log_task_published
 from app.platform.messaging.topology import (
@@ -21,6 +20,7 @@ from app.platform.messaging.topology import (
     declare_dead_letter_topology,
     task_routes,
 )
+from app.platform.observability.logging import logger
 from app.utils import ServiceUnavailableException
 
 if TYPE_CHECKING:

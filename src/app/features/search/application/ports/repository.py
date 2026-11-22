@@ -8,9 +8,9 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
     from typing import Any
 
+    from app.capabilities.retrieval.fusion import RankedResultRow
     from app.features.search.domain.errors import SearchResult
     from app.features.search.domain.models import SearchChunkUpsert, SearchDocument
-    from app.capabilities.retrieval.fusion import RankedResultRow
 
 
 class SearchTransaction(Protocol):

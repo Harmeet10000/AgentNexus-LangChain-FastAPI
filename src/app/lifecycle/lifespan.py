@@ -44,7 +44,6 @@ from app.lifecycle.graphs import (
 from app.mcp.client.manager import build_mcp_client_manager
 from app.mcp.mcp import close_mcp_client_manager
 from app.mcp.server.tools import bind_mcp_client_manager
-from app.platform.http.middleware import initialize_fastapi_guard
 from app.platform.broker.celery_producer import DirectPublicationAdapter, celery_app
 from app.platform.config import get_settings
 from app.platform.db.checkpointer import teardown_langgraph_checkpointer
@@ -63,13 +62,14 @@ from app.platform.graph.graphiti import (
     setup_graphiti_indices,
 )
 from app.platform.http.client import close_httpx_client, create_httpx_client
+from app.platform.http.middleware import initialize_fastapi_guard
+from app.platform.messaging import JobBus
 from app.platform.observability import shutdown_otel
 from app.platform.observability.logging import logger
 from app.platform.outbox.factory import create_outbox_relay
 from app.platform.outbox.writer import PostgresOutboxAdapter
 from app.platform.resilience.circuit_breaker import CircuitBreakerService, RedisCircuitBreakerStore
 from app.platform.search.tavily import close_tavily_http_client, create_tavily_http_client
-from app.platform.messaging import JobBus
 from app.utils import ServiceUnavailableException
 from app.utils.storage import create_object_store
 
@@ -258,18 +258,20 @@ def _setup_profile_auth_state(app: FastAPI) -> None:
     is the only place that binds auth's persistence, security, and HTTP
     transport adapters for that slice.
     """
+    from app.features.auth.adapters.inbound.http.dependencies import (
+        resolve_profile_principal,
+    )
     from app.features.auth.adapters.outbound.mongodb.user_store import (
         BeanieAuthAccountStore,
     )
     from app.features.auth.adapters.outbound.security.passwords import Argon2PasswordHasher
-    from app.features.auth.adapters.inbound.http.dependencies import (
-        resolve_profile_principal,
-    )
 
     redis_client = getattr(app.state, "redis", None)
     app.state.profile_auth = SimpleNamespace(
         account_store=BeanieAuthAccountStore(),
-        session_port=RedisRefreshTokenRepository(redis_client) if redis_client is not None else None,
+        session_port=RedisRefreshTokenRepository(redis_client)
+        if redis_client is not None
+        else None,
         password_hasher=Argon2PasswordHasher(),
     )
     app.state.profile_principal_resolver = resolve_profile_principal

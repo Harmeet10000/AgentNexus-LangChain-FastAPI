@@ -45,8 +45,8 @@ from fastapi.exceptions import RequestValidationError, WebSocketRequestValidatio
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from app.middleware import RequestStateLoggingMiddleware, register_exception_handlers
-from app.observability.logging import logger
+from app.platform.http.middleware import RequestStateLoggingMiddleware, register_exception_handlers
+from app.platform.observability.logging import logger
 from app.utils import ErrorCode, UnauthorizedException
 
 if TYPE_CHECKING:

@@ -12,14 +12,14 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from returns.result import Failure, Success
 
-from app.ai.evaluation.ingestion import (
+from app.capabilities.ai.evaluation.ingestion import (
     MissingProvenanceError,
     PolicyValidationError,
     StateMismatchError,
     validate_ingestion_provenance,
     validate_ingestion_states,
 )
-from app.ai.evaluation.schema import (
+from app.capabilities.ai.evaluation.schema import (
     GoldenIngestionState,
     GoldenProvenanceManifest,
     GoldenQuery,
@@ -80,7 +80,7 @@ async def test_match_iff_states_equal(
 
     # Build a minimal no_evidence_vs_ingestion_failure row so the harness
     # processes it (the harness skips rows outside the ingestion-failure family).
-    from app.ai.evaluation.schema import ExpectedIngestionState
+    from app.capabilities.ai.evaluation.schema import ExpectedIngestionState
 
     row = GoldenQuery.model_construct(
         query="test query",
@@ -157,7 +157,7 @@ class TestStateMismatchError:
 
 class TestMissingProvenanceError:
     def test_is_ingestion_validation_error(self) -> None:
-        from app.ai.evaluation.ingestion import IngestionValidationError
+        from app.capabilities.ai.evaluation.ingestion import IngestionValidationError
 
         err = MissingProvenanceError("provenance missing")
         assert isinstance(err, IngestionValidationError)
@@ -165,7 +165,7 @@ class TestMissingProvenanceError:
 
 class TestPolicyValidationError:
     def test_is_ingestion_validation_error(self) -> None:
-        from app.ai.evaluation.ingestion import IngestionValidationError
+        from app.capabilities.ai.evaluation.ingestion import IngestionValidationError
 
         err = PolicyValidationError("policy failed")
         assert isinstance(err, IngestionValidationError)

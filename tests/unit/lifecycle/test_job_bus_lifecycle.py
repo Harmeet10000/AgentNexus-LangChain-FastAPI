@@ -66,7 +66,7 @@ async def test_dev_without_broker_publishes_through_in_memory_job_bus(
     app = FastAPI()
     await lifespan_module._setup_celery_state(app, SimpleNamespace(ENVIRONMENT="development"))
 
-    from app.shared.jobs.in_memory import InMemoryJobBus
+    from app.platform.messaging.in_memory import InMemoryJobBus
 
     assert isinstance(app.state.job_bus, InMemoryJobBus)
     # The real transport stays on app.state for the outbox relay, which keeps

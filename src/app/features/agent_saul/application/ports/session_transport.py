@@ -10,15 +10,15 @@ from typing import Protocol
 from app.features.agent_saul.application.dto import SessionCommand, SessionEvent
 
 
-class SessionTransportSecurityViolation(Exception):
+class SessionTransportSecurityViolationError(Exception):
     """Transport security rejected the session connection."""
 
 
-class SessionTransportIdleTimeout(Exception):
+class SessionTransportIdleTimeoutError(Exception):
     """No inbound frame arrived within the transport's idle window."""
 
 
-class InvalidInboundFrame(Exception):
+class InvalidInboundFrameError(Exception):
     """The received payload did not parse into any known session command."""
 
     def __init__(self, *, error_count: int) -> None:
@@ -34,6 +34,6 @@ class SessionTransport(Protocol):
         ...
 
     async def receive_command(self) -> SessionCommand:
-        """Await the next client command, raising ``InvalidInboundFrame`` when
+        """Await the next client command, raising ``InvalidInboundFrameError`` when
         the payload is unparseable."""
         ...

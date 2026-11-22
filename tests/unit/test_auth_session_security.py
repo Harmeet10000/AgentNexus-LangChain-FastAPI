@@ -13,32 +13,36 @@ from fakeredis.aioredis import FakeRedis
 from fastapi import Response
 from returns.result import Failure, Success
 
-from app.connections.redis import get_redis
-from app.features.auth.adapters.persistence.mongodb.account_repository import RefreshTokenRepository
-from app.features.auth.adapters.persistence.mongodb.user_store import InMemoryAuthAccountStore
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.api.http.dependencies import (
+from app.features.auth.adapters.inbound.http.dependencies import (
     AuthorizationContext,
     get_optional_refresh_token_repository,
     get_token_claims,
     require_permission,
     require_role,
 )
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
+    RedisRefreshTokenRepository,
+)
+from app.features.auth.adapters.outbound.mongodb.user_store import InMemoryAuthAccountStore
 from app.features.auth.application.dto.authentication import (
     NewAuthAccount,
     SessionData,
     SessionResponse,
 )
+from app.features.auth.application.dto.token_claims import TokenClaims
 from app.features.auth.application.oauth import (
     OAuthProviderConfig,
     OAuthUserInfo,
     fetch_oauth_userinfo,
 )
-from app.features.auth.application.service import AuthService
 from app.features.auth.application.token_audit_log import TokenAuditLog
+from app.features.auth.domain.enums import (
+    Permission,
+    UserRole,
+)
 from app.features.auth.domain.errors import AuthAuthenticationError, AuthInfrastructureError
-from app.features.auth.domain.user import Permission, UserRole
 from app.features.billing.credits.router import get_credit_balance, get_credit_history
+from app.platform.db.redis import get_redis
 from app.utils import ForbiddenException, InfrastructureException, UnauthorizedException
 
 pytestmark = pytest.mark.unit
@@ -78,7 +82,10 @@ async def test_http_claims_fail_closed_when_redis_session_is_missing() -> None:
     repo = AsyncMock()
     repo.get_session.return_value = Success(None)
     with (
-        patch("app.features.auth.api.http.dependencies.decode_token", return_value=_claims()),
+        patch(
+            "app.features.auth.adapters.inbound.http.dependencies.decode_token",
+            return_value=_claims(),
+        ),
         pytest.raises(UnauthorizedException, match="Session expired or revoked"),
     ):
         await get_token_claims("raw-token", repo)
@@ -101,7 +108,8 @@ async def test_redis_dependency_reports_retryable_startup_failure() -> None:
 async def test_http_claims_skip_redis_for_stateless_impersonation() -> None:
     repo = AsyncMock()
     with patch(
-        "app.features.auth.api.http.dependencies.decode_token", return_value=_claims(sid=None)
+        "app.features.auth.adapters.inbound.http.dependencies.decode_token",
+        return_value=_claims(sid=None),
     ):
         result = await get_token_claims("raw-token", repo)
     assert result.sid is None
@@ -110,7 +118,8 @@ async def test_http_claims_skip_redis_for_stateless_impersonation() -> None:
 
 async def test_stateless_impersonation_survives_missing_redis_dependency() -> None:
     with patch(
-        "app.features.auth.api.http.dependencies.decode_token", return_value=_claims(sid=None)
+        "app.features.auth.adapters.inbound.http.dependencies.decode_token",
+        return_value=_claims(sid=None),
     ):
         result = await get_token_claims("raw-token", None)
 
@@ -129,7 +138,10 @@ async def test_optional_session_repository_is_none_when_redis_failed_startup() -
 
 async def test_stateful_claims_fail_retryably_when_redis_dependency_is_missing() -> None:
     with (
-        patch("app.features.auth.api.http.dependencies.decode_token", return_value=_claims()),
+        patch(
+            "app.features.auth.adapters.inbound.http.dependencies.decode_token",
+            return_value=_claims(),
+        ),
         pytest.raises(InfrastructureException, match="Session store unavailable"),
     ):
         await get_token_claims("raw-token", None)
@@ -139,7 +151,10 @@ async def test_http_claims_fail_closed_when_redis_verification_fails() -> None:
     repo = AsyncMock()
     repo.get_session.return_value = Failure(RuntimeError("redis unavailable"))
     with (
-        patch("app.features.auth.api.http.dependencies.decode_token", return_value=_claims()),
+        patch(
+            "app.features.auth.adapters.inbound.http.dependencies.decode_token",
+            return_value=_claims(),
+        ),
         pytest.raises(UnauthorizedException, match="Unable to verify session"),
     ):
         await get_token_claims("raw-token", repo)
@@ -151,7 +166,10 @@ async def test_http_claims_surfaces_redis_outage_as_retryable_failure() -> None:
         AuthInfrastructureError(message="redis unavailable", source="test")
     )
     with (
-        patch("app.features.auth.api.http.dependencies.decode_token", return_value=_claims()),
+        patch(
+            "app.features.auth.adapters.inbound.http.dependencies.decode_token",
+            return_value=_claims(),
+        ),
         pytest.raises(InfrastructureException, match="Session store unavailable"),
     ):
         await get_token_claims("raw-token", repo)
@@ -159,7 +177,7 @@ async def test_http_claims_surfaces_redis_outage_as_retryable_failure() -> None:
 
 async def test_malformed_redis_session_fails_closed() -> None:
     redis = FakeRedis(decode_responses=True)
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     await redis.set("auth:session:session-1", "not-json")
 
     result = await repo.get_session("session-1")
@@ -169,7 +187,7 @@ async def test_malformed_redis_session_fails_closed() -> None:
 
 async def test_malformed_session_listing_returns_typed_failure() -> None:
     redis = FakeRedis(decode_responses=True)
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     await redis.sadd("auth:user_sessions:user-1", "bad")
     await redis.set("auth:session:bad", "not-json")
 
@@ -202,7 +220,10 @@ async def test_http_claims_validate_session_owner_and_expiry(
     repo = AsyncMock()
     repo.get_session.return_value = Success(session)
     with (
-        patch("app.features.auth.api.http.dependencies.decode_token", return_value=_claims()),
+        patch(
+            "app.features.auth.adapters.inbound.http.dependencies.decode_token",
+            return_value=_claims(),
+        ),
         pytest.raises(UnauthorizedException, match=message),
     ):
         await get_token_claims("raw-token", repo)
@@ -215,7 +236,7 @@ async def test_http_claims_reject_authorization_revision_mismatch() -> None:
     )
     with (
         patch(
-            "app.features.auth.api.http.dependencies.decode_token",
+            "app.features.auth.adapters.inbound.http.dependencies.decode_token",
             return_value=_claims(authz_revision=0),
         ),
         pytest.raises(UnauthorizedException, match="Session expired or revoked"),
@@ -225,7 +246,7 @@ async def test_http_claims_reject_authorization_revision_mismatch() -> None:
 
 async def test_revoke_all_is_atomic_and_returns_exact_ids(monkeypatch: pytest.MonkeyPatch) -> None:
     redis = FakeRedis(decode_responses=True)
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     original_eval = redis.eval
 
     async def traced_eval(*args: object, **kwargs: object) -> object:
@@ -266,7 +287,7 @@ async def test_mongo_audit_failure_does_not_report_failed_redis_revoke(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     redis = FakeRedis(decode_responses=True)
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     await redis.sadd("auth:user_sessions:user-1", "session-1")
     await redis.set("auth:session:session-1", "active")
     audit_called = False
@@ -293,7 +314,7 @@ async def test_mongo_store_audit_failure_does_not_report_failed_redis_store(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     redis = FakeRedis(decode_responses=True)
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
 
     async def fail_insert() -> None:
         from pymongo.errors import PyMongoError
@@ -315,7 +336,7 @@ async def test_session_index_ttl_never_shrinks_for_shorter_session(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     redis = FakeRedis(decode_responses=True)
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     monkeypatch.setattr(TokenAuditLog.return_value, "insert", AsyncMock(return_value=None))
     long_session = _session("long", user_id="507f1f77bcf86cd799439011")
     short_session = long_session.model_copy(update={"session_id": "short", "ttl": 30}, deep=True)
@@ -331,7 +352,7 @@ async def test_session_index_ttl_never_shrinks_for_shorter_session(
 
 async def test_session_store_rejects_stale_authorization_revision() -> None:
     redis = FakeRedis(decode_responses=True)
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     await redis.set("auth:user_authz_revision:user-1", "1")
 
     result = await repo.store_session(_session("stale").model_copy(update={"authz_revision": 0}))
@@ -343,7 +364,7 @@ async def test_session_store_rejects_stale_authorization_revision() -> None:
 
 async def test_session_store_advances_authorization_revision() -> None:
     redis = FakeRedis(decode_responses=True)
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     user_id = "507f1f77bcf86cd799439011"
     await redis.set(f"auth:user_authz_revision:{user_id}", "1")
 
@@ -357,7 +378,7 @@ async def test_session_store_advances_authorization_revision() -> None:
 
 async def test_older_role_revocation_cannot_undo_newer_revision() -> None:
     redis = FakeRedis(decode_responses=True)
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     user_id = "507f1f77bcf86cd799439011"
     current = _session("current", user_id=user_id).model_copy(update={"authz_revision": 2})
     assert isinstance(await repo.store_session(current), Success)
@@ -380,7 +401,7 @@ async def test_mongo_single_revoke_audit_failure_does_not_report_failed_redis_re
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     redis = FakeRedis(decode_responses=True)
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     await redis.sadd("auth:user_sessions:user-1", "session-1")
     await redis.set("auth:session:session-1", "active")
 
@@ -398,16 +419,18 @@ async def test_mongo_single_revoke_audit_failure_does_not_report_failed_redis_re
     assert await redis.get("auth:session:session-1") is None
 
 
-async def test_verified_provider_cannot_link_unverified_local_account() -> None:
+async def test_verified_provider_cannot_link_unverified_local_account(
+    auth_service_factory,
+) -> None:
     account_store = InMemoryAuthAccountStore()
     created = await account_store.create(
         NewAuthAccount(email="user@example.com", password_hash="hash", is_verified=False)
     )
     account = created.unwrap()
-    service = AuthService(account_store, AsyncMock())
+    service = auth_service_factory(account_store, AsyncMock())
 
     with (
-        patch("app.features.auth.application.service.verify_oauth_state", return_value=True),
+        patch.object(service._oauth_state_verifier, "verify", return_value=True),
         patch("app.features.auth.application.service.get_oauth_config"),
         patch(
             "app.features.auth.application.service.fetch_oauth_userinfo",
@@ -427,16 +450,18 @@ async def test_verified_provider_cannot_link_unverified_local_account() -> None:
     assert current.oauth_accounts == ()
 
 
-async def test_unverified_provider_cannot_link_verified_local_account() -> None:
+async def test_unverified_provider_cannot_link_verified_local_account(
+    auth_service_factory,
+) -> None:
     account_store = InMemoryAuthAccountStore()
     created = await account_store.create(
         NewAuthAccount(email="user@example.com", password_hash="hash", is_verified=True)
     )
     account = created.unwrap()
-    service = AuthService(account_store, AsyncMock())
+    service = auth_service_factory(account_store, AsyncMock())
 
     with (
-        patch("app.features.auth.application.service.verify_oauth_state", return_value=True),
+        patch.object(service._oauth_state_verifier, "verify", return_value=True),
         patch("app.features.auth.application.service.get_oauth_config"),
         patch(
             "app.features.auth.application.service.fetch_oauth_userinfo",
@@ -456,11 +481,11 @@ async def test_unverified_provider_cannot_link_verified_local_account() -> None:
     assert current.oauth_accounts == ()
 
 
-async def test_google_unverified_email_cannot_create_account() -> None:
+async def test_google_unverified_email_cannot_create_account(auth_service_factory) -> None:
     account_store = InMemoryAuthAccountStore()
-    service = AuthService(account_store, AsyncMock())
+    service = auth_service_factory(account_store, AsyncMock())
     with (
-        patch("app.features.auth.application.service.verify_oauth_state", return_value=True),
+        patch.object(service._oauth_state_verifier, "verify", return_value=True),
         patch("app.features.auth.application.service.get_oauth_config"),
         patch(
             "app.features.auth.application.service.fetch_oauth_userinfo",
@@ -476,11 +501,11 @@ async def test_google_unverified_email_cannot_create_account() -> None:
     assert (await account_store.find_by_email("new@example.com")).unwrap() is None
 
 
-async def test_oauth_authlib_failure_is_handled() -> None:
+async def test_oauth_authlib_failure_is_handled(auth_service_factory) -> None:
     account_store = InMemoryAuthAccountStore()
-    service = AuthService(account_store, AsyncMock())
+    service = auth_service_factory(account_store, AsyncMock())
     with (
-        patch("app.features.auth.application.service.verify_oauth_state", return_value=True),
+        patch.object(service._oauth_state_verifier, "verify", return_value=True),
         patch("app.features.auth.application.service.get_oauth_config"),
         patch(
             "app.features.auth.application.service.fetch_oauth_userinfo",
@@ -620,7 +645,9 @@ async def test_credit_routes_use_live_role_for_cross_user_access(
     service.get_credit_history.assert_not_awaited()
 
 
-async def test_revoking_an_unknown_session_is_session_not_found_not_user_not_found() -> None:
+async def test_revoking_an_unknown_session_is_session_not_found_not_user_not_found(
+    auth_service_factory,
+) -> None:
     """Sweep 2026-11-15: DELETE /auth/sessions/{bogus} mislabeled the 404.
 
     The route is session-scoped; the typed code must say which resource was
@@ -631,7 +658,7 @@ async def test_revoking_an_unknown_session_is_session_not_found_not_user_not_fou
 
     from app.features.auth.domain.errors import AuthSessionNotFoundError
 
-    service = AuthService(account_store=AsyncMock(), token_repo=AsyncMock())
+    service = auth_service_factory(account_store=AsyncMock(), token_repo=AsyncMock())
     service._token_repo.get_session.return_value = Success(None)
 
     result = await service.revoke_session("bogus-session", "user-1")

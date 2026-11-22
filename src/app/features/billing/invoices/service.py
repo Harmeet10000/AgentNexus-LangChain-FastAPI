@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 from returns.result import Failure, Success
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.platform.config import get_settings
 from app.features.audit.public import AuditAction, RecordAuditEntryInput
 from app.features.billing.money import (
     paisa_to_rupees,
@@ -17,8 +16,9 @@ from app.features.billing.money import (
     state_code_from_gstin,
 )
 from app.kernel.errors import ErrorKind
-from app.platform.observability.logging import trace_layer
+from app.platform.config import get_settings
 from app.platform.db.postgres.diagnostics import add_database_error_note
+from app.platform.observability.logging import trace_layer
 from app.utils.storage import uri_to_location
 
 from .dto import InvoiceLineItemDTO, InvoiceListResponse, InvoiceResponse

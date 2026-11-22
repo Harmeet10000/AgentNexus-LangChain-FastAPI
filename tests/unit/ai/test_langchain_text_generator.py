@@ -12,8 +12,8 @@ import pytest
 from pydantic import BaseModel, Field
 from returns.result import Failure, Success
 
-from app.ai.generation.langchain_adapter import LangChainTextGenerator
-from app.ai.generation.models import GeneratedText, TextGenerationRequest
+from app.capabilities.ai.generation.langchain_adapter import LangChainTextGenerator
+from app.capabilities.ai.generation.models import GeneratedText, TextGenerationRequest
 
 if TYPE_CHECKING:
     from typing import Any
@@ -102,7 +102,7 @@ async def test_retries_transient_provider_failure_and_counts_one_logical_failure
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.ai.generation.langchain_adapter.asyncio.sleep",
+        "app.capabilities.ai.generation.langchain_adapter.asyncio.sleep",
         _no_wait,
     )
     model = _FakeModel(httpx.ConnectError("offline"), SimpleNamespace(content="ok"))
@@ -126,7 +126,7 @@ async def test_exhausted_transient_sequence_is_one_breaker_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.ai.generation.langchain_adapter.asyncio.sleep",
+        "app.capabilities.ai.generation.langchain_adapter.asyncio.sleep",
         _no_wait,
     )
     model = _FakeModel(
@@ -172,7 +172,7 @@ async def test_retries_503_then_succeeds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.ai.generation.langchain_adapter.asyncio.sleep",
+        "app.capabilities.ai.generation.langchain_adapter.asyncio.sleep",
         _no_wait,
     )
     model = _FakeModel(_status_error(503), SimpleNamespace(content="ok"))
@@ -195,7 +195,7 @@ async def test_exhausted_503_is_one_breaker_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.ai.generation.langchain_adapter.asyncio.sleep",
+        "app.capabilities.ai.generation.langchain_adapter.asyncio.sleep",
         _no_wait,
     )
     model = _FakeModel(_status_error(503), _status_error(503), _status_error(503))
@@ -218,7 +218,7 @@ async def test_retries_429_then_succeeds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.ai.generation.langchain_adapter.asyncio.sleep",
+        "app.capabilities.ai.generation.langchain_adapter.asyncio.sleep",
         _no_wait,
     )
     model = _FakeModel(_status_error(429), SimpleNamespace(content="ok"))
@@ -378,7 +378,7 @@ async def test_structured_retries_transient_provider_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "app.ai.generation.langchain_adapter.asyncio.sleep",
+        "app.capabilities.ai.generation.langchain_adapter.asyncio.sleep",
         _no_wait,
     )
     model = _FakeModel(httpx.ConnectError("offline"), _Grade(sufficient=True))

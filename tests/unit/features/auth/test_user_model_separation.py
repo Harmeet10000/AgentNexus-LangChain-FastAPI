@@ -4,13 +4,13 @@ from pathlib import Path
 
 from beanie import Document
 
-from app.features.auth.adapters.persistence.mongodb.models import UserDocument
-from app.features.auth.domain.user import User
+from app.features.auth.adapters.outbound.mongodb.models import UserDocument
+from app.features.auth.domain.entities.user import User
 
 
 def test_domain_user_is_not_a_beanie_document() -> None:
     assert not issubclass(User, Document)
-    source = Path("src/app/features/auth/domain/user.py").read_text(encoding="utf-8")
+    source = Path("src/app/features/auth/domain/entities/user.py").read_text(encoding="utf-8")
     assert "from beanie" not in source
     assert "from pymongo" not in source
 

@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from app.worker.celery.cli import build_worker_argv
-from app.worker.celery.profiles import WorkerRole, profile_for_role
+from app.platform.worker.celery.cli import build_worker_argv
+from app.platform.worker.celery.profiles import WorkerRole, profile_for_role
 
 pytestmark = pytest.mark.unit
 

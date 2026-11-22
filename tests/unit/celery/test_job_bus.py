@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, assert_type, cast
 import pytest
 from pydantic import ValidationError
 
-from app.shared.jobs import (
+from app.platform.messaging import (
     AggregateRef,
     DirectEnqueueReceipt,
     DurableEnqueueReceipt,
@@ -20,16 +20,16 @@ from app.shared.jobs import (
     prepare_job,
     require_direct_receipt,
 )
-from app.shared.jobs.catalog import JOB_CATALOG, get_job
-from app.shared.jobs.names import CRAWLER_CRAWL, DOCUMENTS_INGEST
-from app.shared.jobs.registry import TaskPayloadValidationError, UnregisteredTaskError
+from app.platform.messaging.catalog import JOB_CATALOG, get_job
+from app.platform.messaging.names import CRAWLER_CRAWL, DOCUMENTS_INGEST
+from app.platform.messaging.registry import TaskPayloadValidationError, UnregisteredTaskError
 from app.utils import ServiceUnavailableException
 
 if TYPE_CHECKING:
-    from app.shared.jobs.catalog import JobDefinition
-    from app.shared.jobs.payloads import CeleryTaskPayload, CrawlerJobPayload
+    from app.platform.messaging.catalog import JobDefinition
+    from app.platform.messaging.payloads import CeleryTaskPayload, CrawlerJobPayload
 else:
-    from app.shared.jobs.payloads import CrawlerJobPayload
+    from app.platform.messaging.payloads import CrawlerJobPayload
 
 _CRAWL_PAYLOAD = {
     "crawl_id": "crawl-1",
@@ -272,9 +272,9 @@ async def test_adapter_failures_are_injected_without_feature_results() -> None:
 def test_producer_interface_import_does_not_load_workers_or_transports() -> None:
     script = """
 import sys
-from app.shared.jobs import InMemoryJobBus, JobBus, TypedJob
+from app.platform.messaging import InMemoryJobBus, JobBus, TypedJob
 assert InMemoryJobBus and JobBus and TypedJob
-assert not any(name == "app.worker" or name.startswith("app.worker.") for name in sys.modules)
+assert not any(name == "app.platform.worker" or name.startswith("app.platform.worker.") for name in sys.modules)
 assert not any(name == "celery" or name.startswith("celery.") for name in sys.modules)
 assert not any(name == "sqlalchemy" or name.startswith("sqlalchemy.") for name in sys.modules)
 """

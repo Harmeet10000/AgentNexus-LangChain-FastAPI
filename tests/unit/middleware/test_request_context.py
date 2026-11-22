@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from app.middleware.server_middleware import RequestStateLoggingMiddleware
-from app.observability.logging import request_state
+from app.platform.http.middleware.server_middleware import RequestStateLoggingMiddleware
+from app.platform.observability.logging import request_state
 
 
 def test_correlation_id_accepts_bounded_safe_values() -> None:
@@ -21,7 +21,7 @@ def test_correlation_id_rejects_control_characters_and_oversized_values() -> Non
 
 
 def test_request_actor_updates_context_used_by_downstream_logs() -> None:
-    from app.observability.logging import set_request_actor
+    from app.platform.observability.logging import set_request_actor
 
     token = request_state.set({"request_id": "request-1", "user_id": None})
     try:

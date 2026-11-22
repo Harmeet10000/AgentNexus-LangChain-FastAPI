@@ -17,7 +17,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from returns.result import Success
 
-from app.features.agent_saul.adapters.document_source import (
+from app.features.agent_saul.application.ports.document_source import (
     DOCUMENT_SOURCE_CONFIG_KEY,
     CanonicalDocumentChunk,
 )
@@ -29,12 +29,12 @@ from app.features.agent_saul.domain.state import (
     EvidenceRef,
     GroundingStatus,
     GroundingVerificationOutput,
-    LegalAgentState,
     RiskAnalysisOutput,
     RiskLabel,
     WorkflowStatus,
 )
 from app.features.agent_saul.graph.nodes import make_grounding_verification_node
+from app.features.agent_saul.graph.state import LegalAgentState
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

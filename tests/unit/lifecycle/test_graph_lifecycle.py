@@ -18,7 +18,7 @@ from langgraph.graph.state import CompiledStateGraph
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.features.agent_saul.api.http.dependencies import get_agent_saul_deps
+from app.features.agent_saul.adapters.inbound.http.dependencies import get_agent_saul_deps
 from app.lifecycle import graphs
 
 lifespan_module = importlib.import_module("app.lifecycle.lifespan")
@@ -84,9 +84,9 @@ def test_open_deep_search_import_compiles_no_graph(monkeypatch: pytest.MonkeyPat
         return original_compile(self, *args, **kwargs)
 
     monkeypatch.setattr(StateGraph, "compile", recording_compile)
-    sys.modules.pop("app.shared.langgraph_layer.open_deep_search.graph", None)
+    sys.modules.pop("app.capabilities.ai.langgraph.open_deep_search.graph", None)
 
-    module = importlib.import_module("app.shared.langgraph_layer.open_deep_search.graph")
+    module = importlib.import_module("app.capabilities.ai.langgraph.open_deep_search.graph")
 
     assert compile_calls == []
     assert module.supervisor_subgraph is None

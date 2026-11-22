@@ -1,6 +1,6 @@
 """Provider-neutral text-generation Module and its test Adapter."""
 
-from .exceptions import (
+from .errors import (
     TextGenerationCode,
     TextGenerationError,
     TextGenerationProtocolError,

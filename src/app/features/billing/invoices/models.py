@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
@@ -68,7 +69,7 @@ class Invoice(Base):
     total: Mapped[Decimal] = mapped_column(Numeric(20, 2), nullable=False)
     # Payment-method credit offset; GST fields remain based on ``total``.
     credit_applied: Mapped[Decimal] = mapped_column(
-        Numeric(20, 2), nullable=False, default=Decimal(0)
+        Numeric(20, 2), nullable=False, default=Decimal(0), server_default=text("0")
     )
     currency: Mapped[str] = mapped_column(String(length=3), nullable=False, default="INR")
 

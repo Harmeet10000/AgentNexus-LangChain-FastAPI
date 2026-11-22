@@ -9,11 +9,8 @@ from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 from returns.result import Failure, Success
 
 from app.features.audit.public import (
-    AuditReader,
-    AuditRecorder,
     ListAuditEntriesInput,
     RecordAuditEntryInput,
-    RecordAuditEntryOutput,
 )
 from app.features.documents.application.commands.delete_document import (
     DELETION_TOMBSTONE_ACTION,
@@ -23,6 +20,7 @@ from app.features.documents.domain.errors import DocumentDatabaseError
 from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
+    from app.features.audit.public import AuditReader, AuditRecorder, RecordAuditEntryOutput
     from app.features.documents.domain.errors import DocumentResult
 
 
@@ -75,15 +73,11 @@ class AuditLogDeletionTombstoneStore:
 
     async def exists(self, *, tenant_id: str, document_id: str) -> bool:
         return bool(
-            await self._tenant_tombstone_entries(
-                tenant_id=tenant_id, document_id=document_id
-            )
+            await self._tenant_tombstone_entries(tenant_id=tenant_id, document_id=document_id)
         )
 
     async def latest(self, *, tenant_id: str, document_id: str) -> DeletionTombstone | None:
-        entries = await self._tenant_tombstone_entries(
-            tenant_id=tenant_id, document_id=document_id
-        )
+        entries = await self._tenant_tombstone_entries(tenant_id=tenant_id, document_id=document_id)
         if not entries:
             return None
         entry = entries[0]

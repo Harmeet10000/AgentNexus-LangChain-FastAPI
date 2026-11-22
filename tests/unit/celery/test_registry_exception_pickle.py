@@ -27,8 +27,8 @@ from pickle import HIGHEST_PROTOCOL  # noqa: S403
 import pytest
 from pydantic import ValidationError
 
-from app.shared.jobs.names import DOCUMENTS_INGEST
-from app.shared.jobs.registry import (
+from app.platform.messaging.names import DOCUMENTS_INGEST
+from app.platform.messaging.registry import (
     CeleryTaskRegistry,
     TaskPayloadValidationError,
     UnregisteredTaskError,

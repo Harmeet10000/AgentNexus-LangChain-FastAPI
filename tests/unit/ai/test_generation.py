@@ -4,7 +4,7 @@ import pytest
 from pydantic import BaseModel, Field, ValidationError
 from returns.result import Failure, Success
 
-from app.ai.generation import (
+from app.capabilities.ai.generation import (
     GeneratedStructured,
     GeneratedText,
     InMemoryTextGenerator,

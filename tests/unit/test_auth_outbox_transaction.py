@@ -9,13 +9,13 @@ import pytest
 from returns.result import Failure, Success
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.features.auth.adapters.persistence.mongodb.user_store import AuthAccount
-from app.features.auth.adapters.security.passwords import hash_token
-from app.features.auth.application.service import AuthService
-from app.features.auth.domain.user import UserRole
+from app.features.auth.adapters.outbound.mongodb.user_store import AuthAccount
+from app.features.auth.domain.enums import UserRole
 
 if TYPE_CHECKING:
     from typing import Any
+
+    from app.features.auth.application.service import AuthService
 
 
 class _Transaction:
@@ -83,19 +83,21 @@ class _AccountStore:
         return Success(None)
 
 
-def _service(factory: _SessionFactory) -> AuthService:
-    return AuthService(_AccountStore(), object(), session_factory=factory)
+def _service(factory: _SessionFactory, auth_service_factory) -> AuthService:
+    return auth_service_factory(_AccountStore(), object(), session_factory=factory)
 
 
 @pytest.mark.asyncio
-async def test_publish_outbox_commits_staged_email_intent(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_publish_outbox_commits_staged_email_intent(
+    monkeypatch: pytest.MonkeyPatch, auth_service_factory
+) -> None:
     factory = _SessionFactory()
-    service = _service(factory)
+    service = _service(factory, auth_service_factory)
 
     async def stage(**_kwargs: object) -> str:
         return "event-1"
 
-    monkeypatch.setattr("app.events.with_outbox", stage)
+    monkeypatch.setattr("app.platform.outbox.with_outbox", stage)
 
     result = await service._publish_outbox_event(
         aggregate_type="auth_email",
@@ -112,15 +114,16 @@ async def test_publish_outbox_commits_staged_email_intent(monkeypatch: pytest.Mo
 @pytest.mark.asyncio
 async def test_publish_outbox_rolls_back_and_returns_typed_failure(
     monkeypatch: pytest.MonkeyPatch,
+    auth_service_factory,
 ) -> None:
     factory = _SessionFactory()
-    service = _service(factory)
+    service = _service(factory, auth_service_factory)
 
     async def stage(**_kwargs: object) -> str:
         error_message = "postgres unavailable"
         raise SQLAlchemyError(error_message)
 
-    monkeypatch.setattr("app.events.with_outbox", stage)
+    monkeypatch.setattr("app.platform.outbox.with_outbox", stage)
 
     result = await service._publish_outbox_event(
         aggregate_type="auth_email",
@@ -138,9 +141,10 @@ async def test_publish_outbox_rolls_back_and_returns_typed_failure(
 @pytest.mark.asyncio
 async def test_publish_outbox_preserves_diagnostics_in_internal_log_only(
     monkeypatch: pytest.MonkeyPatch,
+    auth_service_factory,
 ) -> None:
     factory = _SessionFactory()
-    service = _service(factory)
+    service = _service(factory, auth_service_factory)
     bound_fields: dict[str, object] = {}
 
     class _BoundLogger:
@@ -159,7 +163,7 @@ async def test_publish_outbox_preserves_diagnostics_in_internal_log_only(
         exc.add_note("driver diagnostic=connection refused")
         raise exc
 
-    monkeypatch.setattr("app.events.with_outbox", stage)
+    monkeypatch.setattr("app.platform.outbox.with_outbox", stage)
 
     result = await service._publish_outbox_event(
         aggregate_type="auth_email",
@@ -183,15 +187,16 @@ async def test_publish_outbox_preserves_diagnostics_in_internal_log_only(
 @pytest.mark.asyncio
 async def test_publish_outbox_does_not_swallow_unexpected_failures(
     monkeypatch: pytest.MonkeyPatch,
+    auth_service_factory,
 ) -> None:
     factory = _SessionFactory()
-    service = _service(factory)
+    service = _service(factory, auth_service_factory)
 
     async def stage(**_kwargs: object) -> str:
         error_message = "unexpected programmer failure"
         raise RuntimeError(error_message)
 
-    monkeypatch.setattr("app.events.with_outbox", stage)
+    monkeypatch.setattr("app.platform.outbox.with_outbox", stage)
 
     with pytest.raises(RuntimeError, match="unexpected programmer failure"):
         await service._publish_outbox_event(
@@ -208,17 +213,16 @@ async def test_publish_outbox_does_not_swallow_unexpected_failures(
 @pytest.mark.asyncio
 async def test_resend_failure_is_visible_and_retry_stages_fresh_current_intent(
     monkeypatch: pytest.MonkeyPatch,
+    auth_service_factory,
 ) -> None:
     account_store = _AccountStore()
     factory = _SessionFactory()
-    service = AuthService(account_store, object(), session_factory=factory)
+    service = auth_service_factory(account_store, object(), session_factory=factory)
     tokens = iter(("first-token", "second-token"))
     payloads: list[dict[str, object]] = []
     attempts = 0
 
-    monkeypatch.setattr(
-        "app.features.auth.application.service.generate_token", lambda: next(tokens)
-    )
+    monkeypatch.setattr(service._token_issuer, "issue", lambda: next(tokens))
 
     async def stage(**kwargs: object) -> str:
         nonlocal attempts
@@ -231,14 +235,17 @@ async def test_resend_failure_is_visible_and_retry_stages_fresh_current_intent(
             raise SQLAlchemyError(error_message)
         return "event-2"
 
-    monkeypatch.setattr("app.events.with_outbox", stage)
+    monkeypatch.setattr("app.platform.outbox.with_outbox", stage)
 
     first = await service.resend_verification("test@example.com")
     second = await service.resend_verification("test@example.com")
 
     assert isinstance(first, Failure)
     assert isinstance(second, Success)
-    assert account_store.token_hashes == [hash_token("first-token"), hash_token("second-token")]
+    assert account_store.token_hashes == [
+        service._token_digester.digest("first-token"),
+        service._token_digester.digest("second-token"),
+    ]
     assert payloads[0]["token"] == "first-token"
     assert payloads[1]["token"] == "second-token"
     assert payloads[0]["idempotency_key"] != payloads[1]["idempotency_key"]

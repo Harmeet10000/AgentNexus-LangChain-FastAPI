@@ -16,12 +16,12 @@ from typing import TYPE_CHECKING
 import pytest
 from graphiti_core.errors import GraphitiError
 
-from app.retrieval.graphiti import client as client_module
-from app.retrieval.graphiti.client import (
+from app.capabilities.retrieval.graphiti import client as client_module
+from app.capabilities.retrieval.graphiti.client import (
     _parse_relationship_edge,
     fetch_relationship_edges,
 )
-from app.retrieval.graphiti.grouping import build_graphiti_group_id
+from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
 
 if TYPE_CHECKING:
     from typing import Any

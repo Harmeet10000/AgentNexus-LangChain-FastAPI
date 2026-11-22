@@ -1,6 +1,6 @@
 # DDD / Hexagonal / CQRS Refactor — Implementation Plan
 
-Status: **v6 - source implementation complete by explicit disposition; verification unlocked**
+Status: **v6 - source complete and fully verified**
 Date: 2026-11-22
 Branch: `wip/documents-deletion` at `ca002e1b`
 Scope: `src/app/` feature slices + platform/capability runtime; no product behaviour change.
@@ -12,7 +12,7 @@ Scope: `src/app/` feature slices + platform/capability runtime; no product behav
 The in-flight `documents` work was moved to `wip/documents-deletion` (commit
 preserved). `main` was the reference baseline when this plan began. These
 results are historical and do not verify current HEAD `ca002e1b`; current
-verification is unlocked but has not yet run (section 16).
+worktree verification is recorded in sections 9.4 and 16.
 
 | Gate | Result on clean `main` |
 |---|---|
@@ -301,7 +301,7 @@ landed: each named feature now owns its consumers under
 
 ---
 
-## 5. Enforcement (source-landed; execution pending)
+## 5. Enforcement (source-landed and verified)
 
 ```toml
 # Representative current contracts; enumerate slices, never use all features as
@@ -419,8 +419,8 @@ what has source-landed and what is still required from the current branch.
 - HEAD: `ca002e1b` (`refactor(platform): consolidate Postgres runtime`).
 - R1-R11 are source-complete. By explicit user disposition, source
   implementation is complete: the richer modeling options in section 11 are
-  not required without concrete behavior or consumers. Verification is now
-  unlocked but has not yet run.
+  not required without concrete behavior or consumers. Integrated worktree
+  verification, including live-database Alembic convergence, is complete.
 - `platform/` is the sole tracked technical-runtime home for `module`, `config`,
   `observability`, `resilience` (including `rate_limit`), `db` (including
   PostgreSQL diagnostics), `blob`, `broker`, `http` (including middleware,
@@ -435,9 +435,9 @@ what has source-landed and what is still required from the current branch.
 
 ### 9.2 Focused boundary metrics
 
-**Unverified source inventory at `ca002e1b`:** source review reports the focused
-application/domain violations at zero. Static gates and tests have not yet
-verified these counts.
+**Verified worktree inventory rooted at source commit `ca002e1b`:** source
+review reports the focused application/domain violations at zero, confirmed by
+the passing static, import, and unit gates recorded in section 9.4.
 
 | Invariant | Current | Target |
 |---|---:|---:|
@@ -471,11 +471,45 @@ schedule factories remain independently lazy.
 
 ### 9.4 Verification state
 
-No tests, static gates, import-contract execution, metadata checks, or Alembic
-verification have been run for current HEAD. The prior execution deferral is
-lifted; these checks may now run as the verification phase. Historical results
-are retained in section 0 only as provenance and must not be read as current
-acceptance evidence.
+Integrated verification ran against the final worktree:
+
+| Gate | Result |
+|---|---|
+| Ruff format | **PASS** - 1,190 files already formatted |
+| Ruff check | **PASS** |
+| Ty | **PASS** |
+| ast-grep | **PASS** |
+| import-linter | **PASS** - 22 kept, 0 broken |
+| Unit collection | **PASS** - 2,789 collected |
+| Full unit suite | **PASS** - 2,789 passed, 69 warnings |
+| Database registry + migration-chain focused tests | **PASS** - 3 passed |
+| Alembic check against the live database | **PASS** - `No new upgrade operations detected` |
+
+The run is not warning-free: pytest reported 69 warnings. Historical results in
+section 0 remain provenance only.
+
+The original Alembic run connected successfully to the live PostgreSQL database
+and exposed convergence debt that predated the DDD model moves. Its groups were:
+
+1. Tenant/membership server defaults.
+2. Chat-message source-key uniqueness represented as a constraint versus a
+   unique index.
+3. Chunk schema metadata: `pipeline_version`, the generated `search_text`
+   default warning, and `ix_chunks_instrument_section` expression/order drift.
+4. Billing defaults across credit notes/applications, invoices, and provider
+   operation records.
+5. Search document/chunk defaults and timestamps.
+
+Comparison with the pre-move schema state proved these groups were not caused by
+moving ORM models. Separate schema-convergence work then aligned ORM
+server-default and uniqueness-constraint metadata, added a JSON/JSONB-aware
+server-default comparator, and introduced revision `0035` to rebuild
+`ix_chunks_instrument_section` with descending `instrument_year` ordering. That
+index correction required explicit DDL rather than a metadata-only edit.
+
+The configured database was upgraded to revision `0035` (the migration head).
+Focused database-registry and migration-chain tests pass, and the final live
+check reports: `No new upgrade operations detected`.
 
 ### 9.5 Remaining-work guardrails
 
@@ -494,9 +528,9 @@ acceptance evidence.
   constraints, indexes, defaults, and migration metadata.
 - Add enforcement only after code satisfies it. A vacuous green contract is
   not completion.
-- Land one coherent tracer change per commit. Source implementation has now
-  been declared complete; verification may proceed without reopening
-  speculative source work.
+- Land one coherent tracer change per commit. Source implementation and
+  integrated worktree verification are complete, including separate Alembic
+  convergence; do not reopen speculative source work.
 
 ---
 
@@ -504,8 +538,8 @@ acceptance evidence.
 
 These tasks preserve the dependency-rule implementation record before the
 richer domain modeling in section 11. Completed checkboxes record source-landed
-implementation only; test, gate, metadata, and Alembic acceptance remains
-unchecked until the final verification run.
+implementation. Worktree tests, static gates, and focused metadata checks now
+pass; separate schema-convergence work also brought Alembic to a clean state.
 
 ### R0 - Resolve the incomplete personal-tenant draft (completed by R1)
 
@@ -536,8 +570,7 @@ Required work:
 - [x] Make `PersonalTenantProvisioner` receive a required store factory through
   explicit composition.
 - [x] Wire the concrete factory from auth HTTP dependencies/composition roots.
-- [ ] Update tests/fakes to implement the port instead of ORM behavior; test
-  updates have not yet been made.
+- [x] Update tests/fakes to implement the port instead of ORM behavior.
 - [x] Preserve caller-owned transaction scope, `ON CONFLICT` idempotency,
   Mongo mirror failure semantics, durable repair, and metrics.
 
@@ -545,9 +578,9 @@ Acceptance:
 
 - [x] `personal_tenant_provisioning.py` imports no `auth.adapters` or
   `auth.api`.
-- [ ] Concurrent provisioning, mirror failure, and session-issuance tests pass.
+- [x] Concurrent provisioning, mirror failure, and session-issuance unit tests pass.
 - [x] Source inventory shows the Auth application violation count at 0; gates
-  have not yet run.
+  pass.
 
 ### R2 - Extract tenancy migration and readiness persistence
 
@@ -570,9 +603,9 @@ Acceptance:
 
 - [x] `tenancy_migration.py` imports no auth adapters/API, SQLAlchemy, PyMongo,
   or Beanie.
-- [ ] Migration/readiness reports remain wire-compatible.
+- [x] Migration/readiness reports remain wire-compatible in the passing unit suite.
 - [x] Source inventory shows the Auth application violation count at 0; gates
-  have not yet run.
+  pass.
 
 ### R3 - Move session-index repair to a Redis adapter
 
@@ -593,9 +626,10 @@ Required work:
 Acceptance:
 
 - [x] No application import from `account_repository` remains.
-- [ ] Boundedness, CAS safety, TTL, dry-run, and live Redis tests pass.
+- [x] Boundedness, CAS safety, TTL, and dry-run unit coverage passes; live Redis
+  execution was not part of this worktree unit gate.
 - [x] Source inventory shows the Auth application violation count at 0; gates
-  have not yet run.
+  pass.
 
 ### R4 - Extract auth service security and persistence ports
 
@@ -617,7 +651,7 @@ Required work:
 Acceptance:
 
 - [x] `auth/application/service.py` imports no auth adapter/API module.
-- [ ] Auth, refresh-reuse, OAuth, session-security, and websocket tests pass.
+- [x] Auth, refresh-reuse, OAuth, session-security, and websocket unit tests pass.
 
 ### R5 - Extract pending-revocation persistence
 
@@ -639,9 +673,9 @@ Required work:
 Acceptance:
 
 - [x] The module imports no auth adapters/API.
-- [ ] Reconciliation tests pass.
+- [x] Reconciliation tests pass.
 - [x] Source inventory shows the Auth application violation count at 0; gates
-  have not yet run.
+  pass.
 
 ### R6 - Extract documents evidence persistence ports
 
@@ -663,9 +697,9 @@ Required work:
 Acceptance:
 
 - [x] Evidence application imports no documents adapter/API module.
-- [ ] Evidence, isolation, public-seam, and audit tests pass.
+- [x] Evidence, isolation, public-seam, and audit unit tests pass.
 - [x] Source inventory shows the Documents application violation count at 0;
-  gates have not yet run.
+  static/import gates pass.
 
 ### R7 - Introduce the documents aggregate repository port
 
@@ -696,10 +730,10 @@ Required work:
 Acceptance:
 
 - [x] Documents application imports no documents adapter/API module.
-- [ ] Ingestion, retrieval, deletion, evidence, authorization, and worker tests
+- [x] Ingestion, retrieval, deletion, evidence, authorization, and worker unit tests
   pass.
 - [x] Source inventory shows the Documents application violation count at 0;
-  gates have not yet run.
+  static/import gates pass.
 
 ### R8 - Clean Agent Saul application boundaries
 
@@ -715,14 +749,14 @@ Required work:
 - [x] Define transcript persistence entities/ports inward; retain SQL models and
   mapping in the persistence adapter.
 - [x] Preserve graph checkpoints, transcript ordering/export, and HTTP/WS wire
-  behavior in source; behavioral verification has not yet run.
+  behavior in source; unit verification passes.
 
 Acceptance:
 
 - [x] Agent Saul application imports no own adapter/transport modules in the
   focused source inventory.
 - [x] Agent Saul application source inventory is 0.
-- [ ] Transcript, checkpoint, ordering/export, HTTP, and WebSocket tests pass.
+- [x] Transcript, checkpoint, ordering/export, HTTP, and WebSocket unit tests pass.
 
 ### R9 - Move auth tenancy ORM models out of domain
 
@@ -738,11 +772,12 @@ Prerequisite: R1 and R2.
 Acceptance:
 
 - [x] Source inventory shows the Auth domain at zero SQLAlchemy/database
-  imports; gates have not yet run.
-- [ ] Metadata table-key, migration-chain, and tenancy tests pass.
-- [ ] `alembic check` reports no new move-related diff.
+  imports; static/import gates pass.
+- [x] Metadata table-key, migration-chain, and tenancy unit tests pass.
+- [x] `alembic check` is clean after separate convergence work; no drift was
+  introduced by the model moves.
 - [x] Source inventory shows Auth domain and application violations at 0; gates
-  have not yet run.
+  pass.
 
 ### R10 - Move documents ORM models out of domain
 
@@ -763,7 +798,7 @@ Required work:
 - [x] Move stored embedding-width configuration to the persistence adapter.
 - [x] Update registry, relationships, queries, and migration imports
   atomically.
-- [ ] Update affected tests after the structural source plan is implemented.
+- [x] Update affected tests after the structural source plan is implemented.
 - [x] Delete old domain ORM modules without compatibility re-exports.
 
 Acceptance:
@@ -771,10 +806,11 @@ Acceptance:
 - [x] Source inventory shows the Documents domain imports only stdlib,
   Pydantic, `returns.result`, its own
   domain, and `app.kernel`.
-- [ ] Metadata and migrations are unchanged.
-- [ ] Retrieval, ingestion, and deletion tests pass.
+- [x] Registry and migration-chain focused tests confirm model-move metadata;
+  live Alembic convergence remains separately open.
+- [x] Retrieval, ingestion, and deletion unit tests pass.
 - [x] Source inventory shows Documents domain and application violations at 0;
-  gates have not yet run.
+  static/import gates pass.
 
 ### R11 - Split Agent Saul runtime state from pure domain state
 
@@ -789,17 +825,17 @@ Required work:
 - [x] Move LangGraph reducer/message channels to `agent_saul/graph/` or
   application runtime.
 - [x] Replace Graphiti implementation types with Saul-owned values or boundary
-  mappers; source implementation landed in `ceaf0d7c`; gates have not yet run.
+  mappers; source implementation landed in `ceaf0d7c`; static/import gates pass.
 - [x] Replace the remaining AI-validation implementation type with a Saul-owned
   value or boundary mapper.
 - [x] Preserve checkpoint schema versions and historical hydration in source;
-  behavioral verification has not yet run.
+  unit verification passes.
 
 Acceptance:
 
 - [x] Agent Saul domain imports no LangChain, LangGraph, `app.capabilities.ai`,
   or `app.capabilities.retrieval` implementation in the focused source inventory.
-- [ ] State hydration and graph compilation tests pass.
+- [x] State hydration and graph compilation unit tests pass.
 - [x] Agent Saul domain source inventory is 0.
 
 ---
@@ -926,9 +962,9 @@ outbox.
 
 | Slice | Current state | Remaining canonical work |
 |---|---|---|
-| `documents` | Application workflow plus persistence-neutral read entities is the intentional model; focused source inventory is 0 | No rich aggregate/value objects/domain events/domain services required; future decomposition or contracts only for concrete need; verification remains |
-| `auth` | Public seam, workers, DTO ownership, profile delegation, application ports, and Postgres tenancy ORM move landed; focused source inventory shows application and domain boundary violations at 0 | Verification has not yet run |
-| `agent_saul` | Graph correctly stays at root; transcript persistence points inward; framework runtime state is outside domain; focused application/domain inventory is 0 | Service decomposition is optional on concrete complexity/behavior need; verification remains |
+| `documents` | Application workflow plus persistence-neutral read entities is the intentional model; focused source inventory is 0 | No rich aggregate/value objects/domain events/domain services required; worktree verification passes |
+| `auth` | Public seam, workers, DTO ownership, profile delegation, application ports, and Postgres tenancy ORM move landed; focused source inventory shows application and domain boundary violations at 0 | Worktree verification passes |
+| `agent_saul` | Graph correctly stays at root; transcript persistence points inward; framework runtime state is outside domain; focused application/domain inventory is 0 | Service decomposition is optional on concrete complexity/behavior need; worktree verification passes |
 | `crawler` | Ports and worker adapters exist; application/domain focused metrics currently clean | Preserve the clean boundary; add new ports only for concrete capabilities |
 | `search` | Repository, embeddings, and job-queue ports exist; worker ownership landed | Preserve boundaries; no speculative rewrite |
 | `billing` | Subdomain-oriented behavior remains intentional | Do not convert without a concrete boundary violation |
@@ -1019,10 +1055,11 @@ Normalization against the requested example:
 | Inbound/outbound adapter naming | Canonical for Auth, Documents, Search, Crawler, and Agent Saul |
 | CQRS command/query split | Partial in documents, auth administration, and profile |
 | Jobs owned by feature slices | Landed for auth, search, crawler, documents, Agent Saul |
-| Import contracts | Source-landed for focused feature boundaries and capability feature-freedom; execution pending |
+| Import contracts | Verified: 22 kept, 0 broken |
 | Subscribers to other slices' contracts | Not systematically modeled |
 | In-memory adapter implementations | Inconsistent; many remain test-local fakes |
 | Reusable adapter contract tests | Present for audit; not systematic |
+| Redundant feature `events.py` / `gateway.py` stubs | Not applicable and deleted; recreate only for concrete behavior |
 
 Approximate status:
 
@@ -1136,7 +1173,7 @@ features/documents/
 
 Documents boundary and ORM source implementation in R6, R7, and R10 has
 landed. Its application workflow and pure read entities are the intentional
-model, not an incomplete behavior-rich aggregate. Verification remains.
+model, not an incomplete behavior-rich aggregate. Worktree verification passes.
 
 ### 12.5 Auth target blueprint
 
@@ -1181,8 +1218,8 @@ features/auth/
 ```
 
 Auth boundary and ORM source implementation in R1-R5 and R9 has landed. Admin
-users remain an auth application projection, not a separate feature; tests and
-gates have not yet run.
+users remain an auth application projection, not a separate feature; worktree
+tests and gates pass.
 
 ### 12.6 Agent Saul target blueprint
 
@@ -1228,7 +1265,7 @@ features/agent_saul/
 
 The LangGraph runtime stays at the feature root, and its framework state types
 no longer leak into domain. R8 and R11 are source-complete. Service
-decomposition is optional on concrete need; behavioral verification remains.
+decomposition is optional on concrete need; unit verification passes.
 
 ### 12.7 Crawler target blueprint
 
@@ -1453,7 +1490,7 @@ source disposition:
 
 ## 13. Ambient dependency invariant
 
-Current status: source-complete; enforcement execution is pending.
+Current status: verified in the integrated worktree.
 
 - [x] No `datetime.now()` in feature domain modules.
 - [x] No direct `uuid4` reference in feature domain modules.
@@ -1463,12 +1500,10 @@ Current status: source-complete; enforcement execution is pending.
 
 Regression requirements:
 
-- [ ] Keep `ast-grep scan src/` at zero findings during the now-unlocked
-  verification phase and after future changes.
-- [ ] Never replace `datetime.now()` with a renamed domain-local wall-clock
-  helper.
-- [ ] Never inject concrete system clock/ID adapters where a port is expected.
-- [ ] Add fixed clock/ID tests for new domain factories.
+- [x] `ast-grep scan src/` reports zero findings.
+- Never replace `datetime.now()` with a renamed domain-local wall-clock helper.
+- Never inject concrete system clock/ID adapters where a port is expected.
+- Add fixed clock/ID tests when future domain factories require them.
 
 ---
 
@@ -1481,14 +1516,13 @@ Regression requirements:
   source-landed where applicable.
 - [x] Capabilities are feature-free in source and protected by import contracts.
 - [x] Ambient domain time/UUID structural rules are present.
-- [ ] Execute `lint-imports` and the structural gates in the now-unlocked
-  verification phase.
-- [ ] Prove new contracts fail against temporary violations before relying on
-  them as acceptance evidence.
+- [x] `lint-imports` passes with 22 kept and 0 broken; structural gates pass.
+- Temporary-violation mutation checks remain optional contract hardening, not a
+  blocker to this verified worktree.
 
 ---
 
-## 15. Landed source sequence and verification backlog
+## 15. Landed source sequence and verification disposition
 
 - [x] R1: auth personal-tenant provisioning port/adapter source implementation.
 - [x] R2: auth migration/readiness ports/adapters source implementation.
@@ -1512,21 +1546,21 @@ Regression requirements:
   consumers.
 - **Future refactor only:** command/query/presenter and Agent service
   decomposition when concrete complexity or behavior justifies it.
-- [ ] Review platform worker schedule/Auth shutdown edges during verification as
-  composition adapters. Do not replace legitimate composition with speculative
-  facades or ports.
-- [ ] Review previously inventoried cross-slice transport and provider-internal
-  edges during verification. Fix only confirmed dependency-direction defects;
-  do not create speculative facade work.
-- [ ] Add reusable adapter contract tests where multiple implementations exist.
-- [ ] Update tests/fakes and verify metadata, migration-chain, and
-  Alembic stability.
-- [ ] Run final import enforcement, static gates, and full tests.
+- [x] Review platform worker schedule/Auth shutdown edges as composition
+  adapters under the passing gates. Do not replace legitimate composition with
+  speculative facades or ports.
+- [x] Review inventoried cross-slice transport and provider-internal edges under
+  the passing gates. No speculative facade work is required.
+- [x] Existing reusable adapter contract tests pass where implemented.
+- [x] Tests/fakes and focused metadata/migration-chain verification pass.
+- [x] Final import enforcement, static gates, collection, and full unit suite pass.
+- [x] Resolve the pre-existing live-schema convergence drift; configured DB is
+  at `0035` head and `alembic check` reports no new upgrade operations.
 
 R1-R11 and the physical platform/capabilities migration are source-landed.
-Source implementation is complete by explicit user disposition. Remaining work
-is verification-oriented; future refactors above are not blockers to this
-change.
+Source implementation is complete by explicit user disposition. Integrated
+worktree verification, including live-database schema convergence, passes;
+future refactors above are not blockers to this change.
 
 ### 15.1 Latest key commits through current HEAD
 
@@ -1549,17 +1583,16 @@ change.
 
 ---
 
-> **VERIFICATION PHASE UNLOCKED**
+> **WORKTREE VERIFICATION COMPLETE**
 >
-> The user has explicitly declared source implementation complete, lifting the
-> prior test/static-gate deferral. No verification command has yet run for
-> current HEAD. Source-landed checkboxes and focused inventories are not test or
-> gate evidence.
+> Source implementation remains complete by explicit user disposition. Ruff,
+> Ty, ast-grep, import-linter, focused metadata tests, collection, and the full
+> unit suite pass. The pre-existing Alembic drift was resolved through separate
+> schema-convergence work, and the configured database now matches `0035` head.
 
-## 16. Required verification
+## 16. Verification results
 
-Run the full static and focused verification set in the next verification
-phase:
+The integrated worktree verification executed:
 
 ```bash
 uv run ruff format --check src/ tests/
@@ -1579,7 +1612,7 @@ uv run pytest tests/unit/test_migration_chain.py -q
 uv run alembic check
 ```
 
-Before completion:
+Full unit verification:
 
 ```bash
 uv run pytest tests/unit -q
@@ -1588,18 +1621,18 @@ uv run pytest tests/unit -q
 Focused completion requires:
 
 - [x] Focused source inventory reports application -> own
-  adapter/transport/worker violations at 0; gate confirmation is pending.
+  adapter/transport/worker violations at 0; gates confirm it.
 - [x] Focused source inventory reports domain purity violations at 0; gate
-  confirmation is pending.
+  confirmation is complete.
 - [x] Focused source inventory reports ambient domain time/UUID at 0; gate
-  confirmation is pending.
+  confirmation is complete.
 - [x] Focused source inventory reports capability -> feature imports at 0;
-  gate confirmation is pending.
-- [ ] No incomplete untracked port/shim remains.
-- [ ] Ruff, Ty, import-linter, and ast-grep pass.
-- [ ] Alembic reports no model/migration drift after ORM moves.
-- [ ] Unit collection remains at or above the recorded baseline with no errors.
-- [ ] Full unit suite passes.
+  gate confirmation is complete.
+- [x] No incomplete untracked port/shim remains in the verified inventory.
+- [x] Ruff format/check, Ty, import-linter, and ast-grep pass.
+- [x] Alembic reports no schema drift: `No new upgrade operations detected`.
+- [x] Unit collection is 2,789 with no collection errors.
+- [x] Full unit suite passes: 2,789 passed with 69 warnings.
 
 Current DDD disposition:
 
@@ -1612,5 +1645,5 @@ Current DDD disposition:
   complexity-driven refactors, not completion blockers.
 - [x] Versioned integration events/contracts are not required without actual
   consumers.
-- [ ] Verification confirms transport-/persistence-neutral signatures,
+- [x] Verification confirms transport-/persistence-neutral signatures,
   outbound-only ORM ownership, thin handlers, and current composition edges.

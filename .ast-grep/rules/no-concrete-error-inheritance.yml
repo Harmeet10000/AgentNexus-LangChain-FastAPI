@@ -17,5 +17,5 @@ rule:
         regex: '\(BaseModel'
 files:
   - src/app/features/**/errors.py
-  - src/app/shared/result/errors.py
+  - src/app/capabilities/**/errors.py
   - .ast-grep/fixtures/no-concrete-error-inheritance/**

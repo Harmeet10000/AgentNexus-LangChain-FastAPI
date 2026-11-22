@@ -20,8 +20,8 @@ from typing import TYPE_CHECKING
 from returns.result import Success
 from sqlalchemy.dialects.postgresql import asyncpg as pg_asyncpg
 
-from app.features.agent_saul.application.transcript.repository import (
-    ChatTranscriptRepository,
+from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
+    PostgresTranscriptRepository,
 )
 
 if TYPE_CHECKING:
@@ -30,11 +30,11 @@ if TYPE_CHECKING:
 
     from sqlalchemy import Select
 
-    from app.features.agent_saul.adapters.persistence.models import ChatSession
+    from app.features.agent_saul.adapters.outbound.postgres.models import ChatSession
 
-_REPO_SOURCE = Path("src/app/features/agent_saul/application/transcript/repository.py").read_text(
-    encoding="utf-8"
-)
+_REPO_SOURCE = Path(
+    "src/app/features/agent_saul/adapters/outbound/postgres/transcript_repository.py"
+).read_text(encoding="utf-8")
 
 
 class _ScalarRows:
@@ -81,7 +81,7 @@ def test_the_arrow_right_operator_results_are_explicitly_text_typed() -> None:
 
 async def test_gc_predicate_binds_plain_text_not_json() -> None:
     session = _CapturingSession()
-    repository = ChatTranscriptRepository(_SessionFactory(session))  # type: ignore[arg-type]
+    repository = PostgresTranscriptRepository(_SessionFactory(session))  # type: ignore[arg-type]
 
     result = await repository.list_gc_candidates(
         older_than=datetime(2026, 1, 1, tzinfo=UTC),

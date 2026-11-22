@@ -3,9 +3,9 @@ from types import SimpleNamespace
 from opentelemetry import propagate, trace
 from opentelemetry.trace import NonRecordingSpan, SpanContext, TraceFlags, TraceState
 
-from app.observability.logging import execution_path
-from app.shared.jobs.telemetry import _inject_trace_context
-from app.worker.celery.observability import log_task_postrun, log_task_prerun
+from app.platform.messaging.telemetry import _inject_trace_context
+from app.platform.observability.logging import execution_path
+from app.platform.worker.celery.observability import log_task_postrun, log_task_prerun
 
 
 def _span_context() -> SpanContext:
@@ -56,17 +56,19 @@ def test_task_signals_scope_trace_and_logging_context() -> None:
 def test_celery_process_bootstrap_owns_logging_and_otel_lifecycle(monkeypatch) -> None:
     import importlib
 
-    celery_module = importlib.import_module("app.worker.celery.observability")
+    celery_module = importlib.import_module("app.platform.worker.celery.observability")
     calls: list[tuple[str, str | None]] = []
     settings = SimpleNamespace(OTEL_ENABLED=True, OTEL_SERVICE_NAME="celery-worker")
 
     monkeypatch.setattr(celery_module, "get_settings", lambda: settings)
     monkeypatch.setattr(celery_module, "setup_logging", lambda: calls.append(("logging", None)))
     monkeypatch.setattr(
-        "app.observability.setup_otel",
+        "app.platform.observability.setup_otel",
         lambda service_name: calls.append(("otel", service_name)),
     )
-    monkeypatch.setattr("app.observability.shutdown_otel", lambda: calls.append(("shutdown", None)))
+    monkeypatch.setattr(
+        "app.platform.observability.shutdown_otel", lambda: calls.append(("shutdown", None))
+    )
 
     celery_module.initialize_celery_observability()
     celery_module.shutdown_celery_observability()

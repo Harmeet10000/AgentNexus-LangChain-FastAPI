@@ -28,6 +28,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
@@ -73,18 +74,24 @@ class SearchDocument(Base):
     source_uri: Mapped[str | None] = mapped_column(Text, nullable=True)
     title: Mapped[str] = mapped_column(String(length=500), nullable=False)
     content_hash: Mapped[str] = mapped_column(String(length=64), nullable=False)
-    status: Mapped[str] = mapped_column(String(length=32), nullable=False, default="pending")
-    doc_metadata: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(length=32), nullable=False, default="pending", server_default=text("'pending'")
+    )
+    doc_metadata: Mapped[dict[str, object]] = mapped_column(
+        JSONB, default=dict, nullable=False, server_default=text("'{}'::jsonb")
+    )
     ingested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(tz=UTC),
         nullable=False,
+        server_default=text("now()"),
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(tz=UTC),
         onupdate=lambda: datetime.now(tz=UTC),
         nullable=False,
+        server_default=text("now()"),
     )
 
     chunks: Mapped[list[SearchChunk]] = relationship(
@@ -150,7 +157,9 @@ class SearchChunk(Base):
     embedding: Mapped[list[float] | None] = mapped_column(
         Vector(SEARCH_EMBEDDING_DIM), nullable=True
     )
-    chunk_metadata: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict, nullable=False)
+    chunk_metadata: Mapped[dict[str, object]] = mapped_column(
+        JSONB, default=dict, nullable=False, server_default=text("'{}'::jsonb")
+    )
     # No text-search vector column: the lexical leg is pg_textsearch's bm25 access method
     # directly on ``content`` (see search_repository.bm25_search). A full-text vector
     # would double-count the lexical signal in the three-branch fusion — the
@@ -159,12 +168,14 @@ class SearchChunk(Base):
         DateTime(timezone=True),
         default=lambda: datetime.now(tz=UTC),
         nullable=False,
+        server_default=text("now()"),
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(tz=UTC),
         onupdate=lambda: datetime.now(tz=UTC),
         nullable=False,
+        server_default=text("now()"),
     )
 
     document: Mapped[SearchDocument] = relationship("SearchDocument", back_populates="chunks")

@@ -10,7 +10,7 @@ from pydantic import ValidationError
 if TYPE_CHECKING:
     from typing import Any
 
-from app.shared.langchain_layer.prompts import (
+from app.capabilities.ai.langchain.prompts import (
     PromptSection,
     SectionKind,
     SystemPromptParts,

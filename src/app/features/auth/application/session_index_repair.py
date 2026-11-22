@@ -22,8 +22,6 @@ from pydantic import Field, ValidationError
 
 from app.features.auth.application.dto.authentication import SessionData
 from app.features.auth.application.ports.session_index_repair import (
-    IndexRef,
-    SessionIndexRepairStore,
     SessionIndexStoreError,
 )
 from app.kernel.models import MutableModel, StrictModel
@@ -31,6 +29,12 @@ from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from typing import Any
+
+    from app.features.auth.application.ports.session_index_repair import (
+        IndexRef,
+        SessionIndexRepairStore,
+        SessionRecordRef,
+    )
 
 
 class RepairPolicy(StrictModel):
@@ -178,9 +182,7 @@ class SessionIndexRepair:
             live_members = 0
             malformed_members = 0
             max_ttl = 0
-            for session_id, raw_value in zip(
-                snapshot.members, snapshot.record_values, strict=True
-            ):
+            for session_id, raw_value in zip(snapshot.members, snapshot.record_values, strict=True):
                 raw_text = "" if raw_value is None else raw_value
                 if raw_value is None:
                     stale_pairs.append((session_id, raw_text))
@@ -202,9 +204,7 @@ class SessionIndexRepair:
                 live_members += 1
                 max_ttl = max(max_ttl, remaining)
 
-            ttl_after = (
-                snapshot.ttl if snapshot.ttl == -1 else max(snapshot.ttl, max_ttl)
-            )
+            ttl_after = snapshot.ttl if snapshot.ttl == -1 else max(snapshot.ttl, max_ttl)
             repair = IndexRepair(
                 key=ref.key,
                 user_id=ref.user_id,
@@ -251,9 +251,7 @@ class SessionIndexRepair:
                 )
             except SessionIndexStoreError as exc:
                 summary.failures += 1
-                summary.next_orphan_cursor = (
-                    exc.cursor if exc.cursor is not None else current
-                )
+                summary.next_orphan_cursor = exc.cursor if exc.cursor is not None else current
                 logger.bind(
                     error=str(exc),
                     cursor=summary.next_orphan_cursor,
@@ -267,54 +265,65 @@ class SessionIndexRepair:
 
             for record in records:
                 checked += 1
-                if record.error is not None:
-                    summary.failures += 1
-                    continue
-                if record.raw_value is None:
-                    continue
-                try:
-                    session = SessionData.model_validate_json(record.raw_value)
-                except ValidationError:
-                    summary.malformed_records += 1
-                    continue
-                remaining = self._remaining_ttl(session, datetime.now(UTC))
-                if remaining == 0:
-                    continue
-                try:
-                    indexed = await self._store.is_member(session.user_id, session.session_id)
-                except SessionIndexStoreError as exc:
-                    summary.failures += 1
-                    logger.bind(key=record.key, error=str(exc)).warning(
-                        "auth_session_index_orphan_check_failed"
-                    )
-                    continue
-                if not indexed:
-                    summary.orphan_sessions += 1
-                    if len(summary.orphan_session_ids) < 100:
-                        summary.orphan_session_ids.append(session.session_id)
-                    if request.dry_run:
-                        continue
-                    try:
-                        async with asyncio.timeout(self._policy.operation_timeout):
-                            restored = await self._store.restore_orphan(
-                                session.session_id,
-                                user_id=session.user_id,
-                                raw_value=record.raw_value,
-                                ttl=remaining,
-                            )
-                        if restored.restored:
-                            summary.orphan_memberships_restored += 1
-                    except TimeoutError:
-                        summary.timed_out += 1
-                        summary.failures += 1
-                    except SessionIndexStoreError as exc:
-                        summary.failures += 1
-                        logger.bind(key=record.key, error=str(exc)).warning(
-                            "auth_session_index_orphan_repair_failed"
-                        )
+                await self._repair_orphan_record(record, request=request, summary=summary)
             if current == 0 or checked >= request.orphan_limit:
                 break
         summary.next_orphan_cursor = int(current)
+
+    async def _repair_orphan_record(
+        self,
+        record: SessionRecordRef,
+        *,
+        request: RepairRequest,
+        summary: RepairSummary,
+    ) -> None:
+        if record.error is not None:
+            summary.failures += 1
+            return
+        if record.raw_value is None:
+            return
+        try:
+            session = SessionData.model_validate_json(record.raw_value)
+        except ValidationError:
+            summary.malformed_records += 1
+            return
+        remaining = self._remaining_ttl(session, datetime.now(UTC))
+        if remaining == 0:
+            return
+        try:
+            indexed = await self._store.is_member(session.user_id, session.session_id)
+        except SessionIndexStoreError as exc:
+            summary.failures += 1
+            logger.bind(key=record.key, error=str(exc)).warning(
+                "auth_session_index_orphan_check_failed"
+            )
+            return
+        if indexed:
+            return
+
+        summary.orphan_sessions += 1
+        if len(summary.orphan_session_ids) < 100:
+            summary.orphan_session_ids.append(session.session_id)
+        if request.dry_run:
+            return
+        try:
+            async with asyncio.timeout(self._policy.operation_timeout):
+                restored = await self._store.restore_orphan(
+                    session.session_id,
+                    user_id=session.user_id,
+                    raw_value=record.raw_value,
+                    ttl=remaining,
+                )
+            if restored.restored:
+                summary.orphan_memberships_restored += 1
+        except TimeoutError:
+            summary.timed_out += 1
+            summary.failures += 1
+        except SessionIndexStoreError as exc:
+            summary.failures += 1
+            logger.bind(key=record.key, error=str(exc)).warning(
+                "auth_session_index_orphan_repair_failed"
+            )
 
     async def run(
         self,

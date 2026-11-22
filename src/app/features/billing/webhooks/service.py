@@ -13,7 +13,6 @@ from returns.result import Failure, Success
 from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.platform.config import get_settings
 from app.features.audit.public import AuditAction, RecordAuditEntryInput
 from app.features.billing.invoices.receipt import PaymentReceipt
 from app.features.billing.invoices.repository import InvoiceRepository
@@ -47,8 +46,9 @@ from app.features.billing.webhooks.models import (
     WebhookEventStatus,
     WebhookEventType,
 )
-from app.platform.observability.logging import logger, trace_layer
+from app.platform.config import get_settings
 from app.platform.db.postgres.diagnostics import add_database_error_note
+from app.platform.observability.logging import logger, trace_layer
 
 from .exceptions import (
     WebhookCollaboratorError,

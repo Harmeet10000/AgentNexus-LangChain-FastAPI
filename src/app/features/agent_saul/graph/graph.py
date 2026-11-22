@@ -14,9 +14,9 @@ if TYPE_CHECKING:
     from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
     from langgraph.graph.state import CompiledStateGraph
 
+    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService
     from app.features.documents.application.tools.bundle import AgentToolBundle
     from app.features.documents.application.tools.portfolio import RelationshipEdgeProbe
-    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService
 
     from .factory import SaulGraphNodes
 

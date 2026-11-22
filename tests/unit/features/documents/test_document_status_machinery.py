@@ -21,10 +21,10 @@ from typing import TYPE_CHECKING
 import pytest
 from returns.result import Failure, Success
 
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
-from app.features.documents.domain.document import (
+from app.features.documents.domain.enums import (
     DOCUMENT_STATUS_VALUES,
     EXTRACTION_FAILURE_UNRECORDED,
     TERMINAL_DOCUMENT_STATUSES,

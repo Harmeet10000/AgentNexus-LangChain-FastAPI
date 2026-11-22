@@ -12,7 +12,7 @@ from returns.result import Success
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.features.documents.application.ingestion.workflow as ingestion_graph_module
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
 from app.features.documents.application.ingestion.workflow import (

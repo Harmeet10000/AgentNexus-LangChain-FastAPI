@@ -2,7 +2,6 @@
 
 from fastapi import APIRouter
 
-from app.platform.http.envelope import StrictEnvelopeAPIRouter
 from app.features.agent_saul.adapters.inbound.http.router import router as agent_saul_router
 from app.features.auth.adapters.inbound.http.admin_users_router import router as users_router
 from app.features.auth.adapters.inbound.http.router import router as auth_router
@@ -20,6 +19,7 @@ from app.features.documents.adapters.inbound.http.router import router as docume
 from app.features.health.adapters.inbound.http.router import router as health_router
 from app.features.profile.adapters.inbound.http.router import router as profile_router
 from app.features.search.adapters.inbound.http.router import router as search_router
+from app.platform.http.envelope import StrictEnvelopeAPIRouter
 
 billing_router = APIRouter(tags=["billing"])
 for _router in (

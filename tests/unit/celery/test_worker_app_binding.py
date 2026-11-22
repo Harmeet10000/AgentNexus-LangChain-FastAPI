@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.worker.celery import app as worker_app_module
-from app.worker.celery.app import CatalogValidatingWorker
+from app.platform.worker.celery import app as worker_app_module
+from app.platform.worker.celery.app import CatalogValidatingWorker
 
 if TYPE_CHECKING:
     from collections.abc import Callable

@@ -13,6 +13,10 @@ from typing import (
 from langgraph.graph import MessagesState
 from pydantic import BaseModel, ConfigDict, Field
 
+# Same runtime-import discipline: RetrievalGraphContext is a LangGraph context
+# schema, so its annotations resolve too and CountTokens must be present.
+from app.capabilities.retrieval.token_counter import CountTokens  # noqa: TC001
+
 # Runtime imports: LangGraph evaluates state and context type hints via
 # get_type_hints, so these types must be present in this module's namespace.
 from app.features.documents.application.ports.retrieval import (
@@ -24,10 +28,6 @@ from app.features.documents.application.retrieval.context_assembly import (
 from app.features.documents.application.retrieval.graph.budgets import (
     StageBudgetTracker,  # noqa: TC001
 )
-
-# Same runtime-import discipline: RetrievalGraphContext is a LangGraph context
-# schema, so its annotations resolve too and CountTokens must be present.
-from app.capabilities.retrieval.token_counter import CountTokens  # noqa: TC001
 
 
 class QueryPlan(BaseModel):

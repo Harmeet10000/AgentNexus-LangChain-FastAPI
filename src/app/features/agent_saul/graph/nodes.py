@@ -20,6 +20,7 @@ from langgraph.types import Send, interrupt
 from pydantic import BaseModel, Field, ValidationError
 from returns.result import Failure, Success
 
+from app.capabilities.ai.langchain.messages import make_delegation_pair
 from app.capabilities.ai.tools.policy import grants_for
 from app.capabilities.ai.validation import (
     EvaluationContext,
@@ -75,7 +76,6 @@ from app.features.agent_saul.domain.state import (
 from app.features.agent_saul.graph.state import GRAPH_NODE_NAMES, LegalAgentState, hydrate_state
 from app.features.documents.public import ToolRuntimeContext
 from app.platform.observability.logging import logger
-from app.capabilities.ai.langchain.messages import make_delegation_pair
 
 from .deep_research import make_deep_research_tool
 from .prompts import (

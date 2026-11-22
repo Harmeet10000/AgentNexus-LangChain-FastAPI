@@ -67,7 +67,10 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Final
 
-    from app.capabilities.ai.evaluation.schema import IngestionFidelityExpectation, IngestionFidelityRow
+    from app.capabilities.ai.evaluation.schema import (
+        IngestionFidelityExpectation,
+        IngestionFidelityRow,
+    )
 
 REPORT_VERSION: Final[str] = "ingestion_fidelity_report_v1"
 

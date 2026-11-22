@@ -8,7 +8,6 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from returns.result import Failure, Success
 from starlette.requests import HTTPConnection
 
-from app.platform.db.redis import get_redis
 from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RedisRefreshTokenRepository,
 )
@@ -42,6 +41,7 @@ from app.features.auth.application.personal_tenant_provisioning import (
 from app.features.auth.application.ports.accounts import AuthAccountStore
 from app.features.auth.application.ports.sessions import RefreshTokenRepository
 from app.features.auth.application.service import AuthService
+from app.features.auth.domain.enums import Permission, UserRole
 from app.features.auth.domain.errors import (
     AuthAdminAuthorizationError,
     AuthAdminConflictError,
@@ -57,8 +57,8 @@ from app.features.auth.domain.errors import (
     AuthSessionNotFoundError,
     AuthValidationError,
 )
-from app.features.auth.domain.enums import Permission, UserRole
 from app.features.auth.domain.tenancy import LegalRole
+from app.platform.db.redis import get_redis
 from app.platform.observability.logging import set_request_actor
 from app.utils import (
     ConflictException,

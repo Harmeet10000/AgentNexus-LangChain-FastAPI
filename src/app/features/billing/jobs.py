@@ -8,8 +8,6 @@ from typing import TYPE_CHECKING
 from returns.result import Failure
 from sqlalchemy import select
 
-from app.platform.config import get_settings
-from app.platform.db.postgres import independent_session, init_db
 from app.features.audit.module import build_audit_recorder
 from app.features.audit.public import AuditAction, RecordAuditEntryInput
 from app.features.billing.dunning.service import DunningService
@@ -45,6 +43,8 @@ from app.features.billing.subscriptions.repository import (
     SqlAlchemyLifecyclePersistence,
     SubscriptionRepository,
 )
+from app.platform.config import get_settings
+from app.platform.db.postgres import independent_session, init_db
 from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:

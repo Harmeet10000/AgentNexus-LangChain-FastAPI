@@ -7,9 +7,8 @@ itself stays scheduler- and persistence-agnostic.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from app.platform.db.mongodb import close_mongo_client, create_mongo_client
 from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RedisRefreshTokenRepository,
 )
@@ -35,23 +34,30 @@ from app.features.auth.application.revocation.pending import (
     PendingRevocationReconciler,
 )
 from app.features.auth.application.token_audit_log import TokenAuditLog
+from app.platform.db.mongodb import close_mongo_client, create_mongo_client
 
 if TYPE_CHECKING:
+    from typing import Any
+
     from motor.motor_asyncio import AsyncIOMotorClient
     from redis.asyncio import Redis
 
     from app.platform.config import Settings
 
-_mongo_client: AsyncIOMotorClient[Any] | None = None
+
+class _PendingRevocationResources:
+    mongo_client: AsyncIOMotorClient[Any] | None = None
+
+
+_resources = _PendingRevocationResources()
 
 
 async def build_pending_revocation_reconciler(
     redis: Redis, settings: Settings
 ) -> PendingRevocationReconciler:
     """Wire application policy to concrete Mongo and Redis outbound adapters."""
-    global _mongo_client
-    if _mongo_client is None:
-        _mongo_client, _ = await create_mongo_client(
+    if _resources.mongo_client is None:
+        _resources.mongo_client, _ = await create_mongo_client(
             uri=settings.MONGODB_URI,
             db_name=settings.MONGODB_DB_NAME,
             document_models=[UserDocument, TokenAuditLog],
@@ -90,10 +96,9 @@ async def build_pending_revocation_reconciler(
 
 def close_pending_revocation_resources() -> None:
     """Close the child-owned Mongo client during Celery/CLI shutdown."""
-    global _mongo_client
-    if _mongo_client is not None:
-        close_mongo_client(_mongo_client)
-        _mongo_client = None
+    if _resources.mongo_client is not None:
+        close_mongo_client(_resources.mongo_client)
+        _resources.mongo_client = None
 
 
 __all__ = ["build_pending_revocation_reconciler", "close_pending_revocation_resources"]

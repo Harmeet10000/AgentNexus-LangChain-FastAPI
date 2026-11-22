@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.ai.evaluation.signal_ingestion import (
+from app.capabilities.ai.evaluation.signal_ingestion import (
     GoldenQueryCandidate,
     JiraTicketParser,
     SalesforceTicketParser,

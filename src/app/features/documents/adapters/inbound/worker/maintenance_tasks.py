@@ -19,12 +19,12 @@ from app.features.documents.adapters.inbound.worker.capability import (
 from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
+from app.platform.messaging.names import DOCUMENTS_STUCK_SWEEP
 from app.platform.observability.degradation import STUCK_DOCUMENTS, record_degradation
 from app.platform.observability.logging import logger
-from app.platform.messaging.names import DOCUMENTS_STUCK_SWEEP
-from app.utils import ServiceUnavailableException
 from app.platform.worker.celery.app import get_worker_celery_app
 from app.platform.worker.celery.task import ResilientTask
+from app.utils import ServiceUnavailableException
 
 if TYPE_CHECKING:
     from app.features.documents.adapters.inbound.worker.capability import DocumentWorkerResources

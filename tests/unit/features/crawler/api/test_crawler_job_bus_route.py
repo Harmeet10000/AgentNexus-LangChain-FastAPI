@@ -9,11 +9,12 @@ from unittest.mock import Mock
 import pytest
 from fastapi import FastAPI, Request, Response
 
-from app.features.crawler.api.http import router as crawler_router
-from app.features.crawler.api.http.dto import CrawlRequest
-from app.features.crawler.domain.models import CrawlJob, CrawlJobStatus
-from app.shared.jobs import DirectEnqueueReceipt
-from app.shared.jobs.names import CRAWLER_CRAWL
+from app.features.crawler.adapters.inbound.http import router as crawler_router
+from app.features.crawler.adapters.inbound.http.dto import CrawlRequest
+from app.features.crawler.domain.entities.job import CrawlJob
+from app.features.crawler.domain.enums import CrawlJobStatus
+from app.platform.messaging import DirectEnqueueReceipt
+from app.platform.messaging.names import CRAWLER_CRAWL
 from app.utils import ServiceUnavailableException
 
 pytestmark = pytest.mark.unit

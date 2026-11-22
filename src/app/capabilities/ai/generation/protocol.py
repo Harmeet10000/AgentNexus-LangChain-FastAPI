@@ -5,7 +5,7 @@ from typing import Protocol, runtime_checkable
 
 from returns.result import Result
 
-from .exceptions import TextGenerationError
+from .errors import TextGenerationError
 from .models import GeneratedStructured, GeneratedText, TextGenerationRequest
 
 type TextGenerationResult = Result[GeneratedText, TextGenerationError]

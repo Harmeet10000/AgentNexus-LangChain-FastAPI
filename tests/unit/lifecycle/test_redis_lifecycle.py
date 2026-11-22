@@ -6,8 +6,8 @@ from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from starlette.requests import Request
 
-from app.connections.redis import close_redis_client, create_redis_client
 from app.lifecycle.lifespan import setup_redis
+from app.platform.db.redis import close_redis_client, create_redis_client
 
 
 @pytest.mark.anyio

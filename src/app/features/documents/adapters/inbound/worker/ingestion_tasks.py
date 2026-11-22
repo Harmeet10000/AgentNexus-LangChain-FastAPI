@@ -6,24 +6,24 @@ from typing import TYPE_CHECKING, override
 
 from returns.result import Failure
 
-from app.platform.config import get_settings
-from app.platform.outbox import with_terminal_outbox
 from app.features.documents.adapters.inbound.worker.capability import (
     get_document_worker_resources,
     run_on_document_worker_loop,
 )
-from app.features.documents.adapters.outbound.postgres.ingestion_repository import (
-    PostgresDocumentIngestionRepository,
-)
 from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
+from app.features.documents.adapters.outbound.postgres.ingestion_repository import (
+    PostgresDocumentIngestionRepository,
+)
 from app.features.documents.application.commands.upload_document import run_document_ingestion_task
-from app.platform.observability.logging import logger
+from app.platform.config import get_settings
 from app.platform.messaging.names import DOCUMENTS_INGEST, DOCUMENTS_INGEST_TERMINAL
-from app.utils import InfrastructureException, ServiceUnavailableException
+from app.platform.observability.logging import logger
+from app.platform.outbox import with_terminal_outbox
 from app.platform.worker.celery.app import get_worker_celery_app
 from app.platform.worker.celery.task import ResilientTask
+from app.utils import InfrastructureException, ServiceUnavailableException
 
 celery_app = get_worker_celery_app()
 

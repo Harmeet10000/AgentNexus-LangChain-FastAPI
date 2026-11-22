@@ -11,7 +11,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.ai.evaluation.signal_ingestion import (
+from app.capabilities.ai.evaluation.signal_ingestion import (
     CandidateGenerationError,
     SupportTicket,
     TaxonomyCandidateGenerator,

@@ -1,7 +1,7 @@
 """Transport-level status rendering — domain errors carry only ErrorKind."""
 
 from app.kernel.errors import ErrorKind
-from app.shared.result.render import STATUS_BY_KIND, http_status_for_kind
+from app.platform.http.result.render import STATUS_BY_KIND, http_status_for_kind
 
 
 def test_status_by_kind_covers_seven():

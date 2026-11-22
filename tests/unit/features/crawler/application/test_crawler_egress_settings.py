@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import pytest
 
-from app.config import Settings
 from app.features.crawler.application.egress import (
     CrawlerEgressConfigError,
     build_egress_policy,
     parse_bypass_destinations,
 )
+from app.platform.config import Settings
 
 pytestmark = pytest.mark.unit
 

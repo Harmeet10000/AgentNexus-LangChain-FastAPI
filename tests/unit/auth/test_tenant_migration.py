@@ -6,14 +6,17 @@ import pytest
 from pymongo.errors import PyMongoError
 from returns.result import Failure, Success
 
-from app.features.auth.adapters.persistence.postgres.tenancy_repository import (
+from app.features.auth.adapters.outbound.postgres.models import Tenant, TenantMembership
+from app.features.auth.adapters.outbound.postgres.tenancy_migration_store import (
+    PostgresTenantMigrationStore,
+)
+from app.features.auth.adapters.outbound.postgres.tenancy_repository import (
     TenantMembershipService,
 )
+from app.features.auth.application.ports.tenancy_migration import MigrationPersistenceError
 from app.features.auth.application.tenancy_migration import PersonalTenantMigration
 from app.features.auth.domain.errors import AuthInfrastructureError
-from app.features.auth.domain.tenancy import personal_tenant_id
-from app.features.auth.domain.tenancy_models import Tenant, TenantMembership
-from app.features.auth.domain.user import LegalRole
+from app.features.auth.domain.tenancy import LegalRole, personal_tenant_id
 
 
 class FakeUser:
@@ -30,6 +33,7 @@ class FakeUser:
         self.tenant_id = tenant_id
         self.legal_roles = legal_roles
         self.role_revision = role_revision
+        self.tenant_role_revision: int | None = None
         self.is_active = is_active
         self.save_calls = 0
         self.fail_save = False
@@ -84,6 +88,44 @@ class FakeStore:
         return FakeSession(self)
 
 
+class FakeMigrationAccountStore:
+    def __init__(self, accounts: tuple[FakeUser, ...]) -> None:
+        self._accounts = {account.id: account for account in accounts}
+
+    async def iter_accounts(self):
+        for account in self._accounts.values():
+            yield account
+
+    async def save_binding(
+        self,
+        account_id: str,
+        *,
+        tenant_id: str,
+        legal_roles: tuple[LegalRole, ...],
+        tenant_role_revision: int,
+    ) -> None:
+        account = self._accounts[account_id]
+        account.tenant_id = tenant_id
+        account.legal_roles = legal_roles
+        account.tenant_role_revision = tenant_role_revision
+        try:
+            await account.save()
+        except PyMongoError as exc:
+            raise MigrationPersistenceError(str(exc), source_error_type=type(exc).__name__) from exc
+
+
+def migration_runner(
+    store: FakeStore, *accounts: FakeUser, dry_run: bool = False
+) -> PersonalTenantMigration:
+    account_store = FakeMigrationAccountStore(accounts)
+    return PersonalTenantMigration(
+        store.factory,
+        PostgresTenantMigrationStore,
+        lambda: account_store,
+        dry_run=dry_run,
+    )
+
+
 def users(*items: FakeUser):
     async def iterator():
         for item in items:
@@ -96,7 +138,7 @@ def users(*items: FakeUser):
 async def test_personal_tenant_migration_is_idempotent() -> None:
     store = FakeStore()
     user = FakeUser("user-1", legal_roles=(LegalRole.ANALYST, LegalRole.REVIEWER))
-    runner = PersonalTenantMigration(store.factory, dry_run=False)
+    runner = migration_runner(store, user)
 
     first = await runner.run(users(user))
     second = await runner.run(users(user))
@@ -114,7 +156,7 @@ async def test_partial_migration_recovers_after_mongo_failure() -> None:
     store = FakeStore()
     user = FakeUser("user-2")
     user.fail_save = True
-    runner = PersonalTenantMigration(store.factory, dry_run=False)
+    runner = migration_runner(store, user)
 
     failed = await runner.run(users(user))
     assert failed.failures
@@ -131,7 +173,7 @@ async def test_existing_non_personal_tenant_is_reported_without_overwrite() -> N
     store = FakeStore()
     user = FakeUser("user-3", tenant_id="firm-existing")
 
-    report = await PersonalTenantMigration(store.factory).run(users(user))
+    report = await migration_runner(store, user).run(users(user))
 
     assert report.conflicts == [
         {
@@ -149,7 +191,7 @@ async def test_disabled_users_are_migrated_and_reported() -> None:
     store = FakeStore()
     user = FakeUser("user-4", is_active=False)
 
-    report = await PersonalTenantMigration(store.factory).run(users(user))
+    report = await migration_runner(store, user).run(users(user))
 
     assert report.disabled == 1
     assert report.migrated == 1
@@ -242,7 +284,7 @@ async def test_sql_commit_marks_failed_mongo_mirror_for_reconciliation() -> None
 
 
 def test_legacy_admin_legal_role_normalizes_to_corpus_admin() -> None:
-    from app.features.auth.adapters.persistence.postgres.tenancy_repository import (
+    from app.features.auth.adapters.outbound.postgres.tenancy_repository import (
         normalize_legal_roles,
     )
 
@@ -292,7 +334,12 @@ async def test_readiness_accepts_personal_plus_valid_team_memberships() -> None:
             legal_roles=["analyst"],
         )
 
-    report = await check_tenant_readiness(store.factory, users(user))
+    report = await check_tenant_readiness(
+        store.factory,
+        lambda: FakeMigrationAccountStore((user,)),
+        PostgresTenantMigrationStore,
+        accounts=users(user),
+    )
 
     assert report.ready
     assert report.duplicate_membership == []

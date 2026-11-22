@@ -4,12 +4,12 @@ import inspect
 
 import pytest
 
-from app.config.settings import Settings, get_settings
 from app.features.documents.application.retrieval.reranking.reranker import (
     HostedReranker,
     get_configured_reranker,
     get_shared_reranker,
 )
+from app.platform.config.settings import Settings, get_settings
 
 
 @pytest.fixture(autouse=True)

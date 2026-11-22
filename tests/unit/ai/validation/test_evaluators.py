@@ -8,24 +8,24 @@ import pytest
 from conftest import Clause, RecordingBudget
 from returns.result import Failure, Success
 
-from app.ai.generation import (
+from app.capabilities.ai.generation import (
     GeneratedStructured,
     InMemoryTextGenerator,
     TextGenerationUnavailableError,
 )
-from app.ai.validation import (
+from app.capabilities.ai.validation import (
     CompositeEvaluator,
     LLMEvaluator,
     MechanicalEvaluator,
     SemanticFinding,
     SemanticReport,
 )
-from app.ai.validation.evaluators.llm import LLMEvaluationOutput
+from app.capabilities.ai.validation.evaluators.llm import LLMEvaluationOutput
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from app.ai.validation import (
+    from app.capabilities.ai.validation import (
         EvaluationContext,
     )
 

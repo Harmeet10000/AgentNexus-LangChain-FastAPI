@@ -22,7 +22,7 @@ from redis.asyncio import Redis
 from returns.result import Failure, Success
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.features.agent_saul.api.http.dependencies import (
+from app.features.agent_saul.adapters.inbound.http.dependencies import (
     get_agent_saul_deps,
     get_agent_saul_deps_ws,
     get_agent_saul_ws_security_context,
@@ -38,14 +38,14 @@ from app.features.agent_saul.application.runtime import (
     resolve_ws_session,
     thread_owner_violates,
 )
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.adapters.security.websocket import (
+from app.features.auth.adapters.outbound.security.websocket import (
     WebSocketSecurityContext,
     WebSocketSecurityService,
 )
 from app.features.auth.application.dto.authentication import (
     SessionData,
 )
+from app.features.auth.application.dto.token_claims import TokenClaims
 from app.features.auth.domain.errors import AuthInfrastructureError
 from app.utils import ServiceUnavailableException
 

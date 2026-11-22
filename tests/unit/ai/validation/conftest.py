@@ -15,7 +15,7 @@ import pytest
 from loguru import logger as loguru_logger
 from pydantic import BaseModel, Field
 
-from app.ai.validation import EvaluationContext, SemanticFinding, SemanticReport
+from app.capabilities.ai.validation import EvaluationContext, SemanticFinding, SemanticReport
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

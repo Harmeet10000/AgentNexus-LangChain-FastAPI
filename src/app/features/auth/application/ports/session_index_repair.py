@@ -23,9 +23,7 @@ class SessionIndexStoreError(Exception):
     store command names.
     """
 
-    def __init__(
-        self, message: str, *, operation: str, cursor: int | None = None
-    ) -> None:
+    def __init__(self, message: str, *, operation: str, cursor: int | None = None) -> None:
         super().__init__(message)
         self.operation = operation
         self.cursor = cursor

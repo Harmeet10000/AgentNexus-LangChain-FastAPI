@@ -11,7 +11,10 @@ still accepted across checkpoint hydration.
 import pytest
 from pydantic import ValidationError
 
-from app.features.agent_saul.domain.state import DocumentSection, NormalizedDocument
+from app.features.agent_saul.domain.state import (
+    DocumentSection,
+    NormalizedDocument,
+)
 
 
 def test_document_section_infers_omitted_level_only_from_numeric_hierarchy() -> None:

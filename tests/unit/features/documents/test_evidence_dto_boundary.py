@@ -50,7 +50,7 @@ def _api_imports_for_moved_names(path: Path) -> set[str]:
     for node in ast.walk(tree):
         if (
             isinstance(node, ast.ImportFrom)
-            and node.module == "app.features.documents.api.http.dto"
+            and node.module == "app.features.documents.adapters.inbound.http.dto"
             and node.names
         ):
             names.update(alias.name for alias in node.names)

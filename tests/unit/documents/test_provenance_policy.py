@@ -9,11 +9,11 @@ import pytest
 from graphiti_core.errors import GraphitiError
 from sqlalchemy.dialects import postgresql
 
-from app.ai.graph.retry import TransientExternalError
-from app.features.documents.adapters.persistence.postgres.document_repository import (
-    build_chunk_rows,
+from app.capabilities.ai.graph.retry import TransientExternalError
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     build_chunk_upsert_statement,
 )
+from app.features.documents.adapters.outbound.postgres.ingestion_repository import _build_chunk_rows
 from app.features.documents.application.dto import UnifiedAskResponse
 from app.features.documents.application.queries.documents import _build_answer_cache_key
 from app.features.documents.application.retrieval.graph.nodes import make_graph_retrieval_node
@@ -21,6 +21,9 @@ from app.features.documents.application.retrieval.graph.state import (
     QueryPlan,
     RetrievalGraphContext,
 )
+from app.features.documents.domain.constants import CANONICAL_PIPELINE_VERSION
+
+from .chunk_fixtures import store_document_chunks
 
 
 def _answer_key(*, require_graphiti_verified: bool) -> str:
@@ -86,26 +89,32 @@ async def test_graphiti_filter_degrades_to_unfiltered_postgres_candidates(error:
 
 
 def test_chunk_rows_and_upsert_carry_explicit_provenance() -> None:
-    indexed_at = datetime(2026, 10, 27, tzinfo=UTC)
-    rows = build_chunk_rows(
-        document_id="00000000-0000-0000-0000-000000000001",
-        user_id="alice",
-        tenant_id="tenant-a",
-        chunks=[
-            {
-                "content": "clause",
-                "chunk_index": 0,
-                "document_version": 2,
-                "pipeline_version": "documents-v2",
-                "graphiti_verified": True,
-                "graph_indexed_at": indexed_at,
-            }
-        ],
+    rows = _build_chunk_rows(
+        store_document_chunks(
+            document_id="00000000-0000-0000-0000-000000000001",
+            user_id="alice",
+            tenant_id="tenant-a",
+            chunks=[
+                {
+                    "content": "verified clause",
+                    "chunk_index": 0,
+                    "document_version": 2,
+                    "graphiti_verified": True,
+                },
+                {
+                    "content": "unverified clause",
+                    "chunk_index": 1,
+                    "document_version": 2,
+                    "graphiti_verified": False,
+                },
+            ],
+        )
     )
-    row = rows[0]
     sql = str(build_chunk_upsert_statement(rows).compile(dialect=postgresql.dialect()))
 
-    assert row["pipeline_version"] == "documents-v2"
-    assert row["graph_indexed_at"] == indexed_at
+    assert {row["pipeline_version"] for row in rows} == {CANONICAL_PIPELINE_VERSION}
+    assert isinstance(rows[0]["graph_indexed_at"], datetime)
+    assert rows[0]["graph_indexed_at"].tzinfo is UTC
+    assert rows[1]["graph_indexed_at"] is None
     assert "pipeline_version" in sql
     assert "graph_indexed_at" in sql

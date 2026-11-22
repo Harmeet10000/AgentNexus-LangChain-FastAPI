@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from returns.result import Success
 from sqlalchemy.dialects import postgresql
 
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     _phrase_like_pattern,
 )
 from app.features.documents.domain.constants import PHRASE_OVERFETCH_MULTIPLE
@@ -21,7 +21,7 @@ from app.features.documents.domain.constants import PHRASE_OVERFETCH_MULTIPLE
 if TYPE_CHECKING:
     from typing import Any
 
-    from app.features.documents.adapters.persistence.postgres.document_repository import (
+    from app.features.documents.adapters.outbound.postgres.document_repository import (
         DocumentRepository,
     )
 
@@ -62,7 +62,7 @@ class _CapturingSession:
 
 
 def _repository(session: _CapturingSession) -> DocumentRepository:
-    from app.features.documents.adapters.persistence.postgres.document_repository import (
+    from app.features.documents.adapters.outbound.postgres.document_repository import (
         DocumentRepository,
     )
 

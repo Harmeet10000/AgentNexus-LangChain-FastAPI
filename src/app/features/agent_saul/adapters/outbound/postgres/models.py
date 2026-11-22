@@ -28,6 +28,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -118,7 +119,7 @@ class ChatMessage(Base):
     __table_args__: tuple[Any, ...] = (
         CheckConstraint(_KIND_CHECK_SQL, name="ck_chat_messages_kind"),
         # Item-level idempotency: one row per projected item across replays (§4.3).
-        Index("uq_chat_messages_session_source_key", "session_id", "source_key", unique=True),
+        UniqueConstraint("session_id", "source_key", name="uq_chat_messages_session_source_key"),
         # Display order is (turn_seq, ordinal), NOT insert order — reconciliation
         # inserts late and ordering must survive that (D3).
         Index("ix_chat_messages_session_turn", "session_id", "turn_seq", "ordinal"),

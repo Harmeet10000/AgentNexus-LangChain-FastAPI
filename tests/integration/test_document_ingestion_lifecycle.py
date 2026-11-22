@@ -12,19 +12,18 @@ from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from returns.result import Success
 from sqlalchemy import delete, func, select
 
-from app.config import get_settings
-from app.connections import init_db
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
+from app.features.documents.adapters.outbound.postgres.models import UnifiedChunk, UnifiedDocument
 from app.features.documents.application.commands.upload_document import (
     process_document_ingestion,
     run_document_ingestion_task,
 )
 from app.features.documents.application.ingestion.workflow import build_document_ingestion_graph
-from app.features.documents.domain.chunk import UnifiedChunk
-from app.features.documents.domain.document import UnifiedDocument
-from app.resilience.idempotency import IdempotencyGuard
+from app.platform.config import get_settings
+from app.platform.db.postgres import init_db
+from app.platform.resilience.idempotency import IdempotencyGuard
 from app.utils.storage import StorageService
 
 if TYPE_CHECKING:

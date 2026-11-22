@@ -20,16 +20,16 @@ from pathlib import Path
 import pytest
 from returns.result import Success
 
-from app.ai.evaluation.ingestion_fidelity import (
-    GateOutcome,
-    OfflineArtifactFidelity,
-    evaluate_row,
-)
-from app.ai.evaluation.schema import (
+from app.capabilities.ai.evaluation.schema import (
     INGESTION_FIDELITY_SET_VERSION,
     IngestionFidelityExpectation,
     IngestionFidelityRow,
     load_ingestion_fidelity_set,
+)
+from app.features.documents.application.ingestion.evaluation.ingestion_fidelity import (
+    GateOutcome,
+    OfflineArtifactFidelity,
+    evaluate_row,
 )
 
 GOLD_SET_PATH = Path("evals/golden/ingestion_fidelity_v1.jsonl")
@@ -236,7 +236,10 @@ def test_normalized_source_locates_chunks_the_raw_text_hides() -> None:
     span search must run over the normalized source too: a recorded
     ``payment\\u00a0terms`` is the intact ``payment terms`` chunk, not missing
     content."""
-    from app.ai.evaluation.ingestion_fidelity import convention_chunks, reconstruct_markdown
+    from app.features.documents.application.ingestion.evaluation.ingestion_fidelity import (
+        convention_chunks,
+        reconstruct_markdown,
+    )
 
     page = {
         "page_no": 1,
@@ -264,7 +267,9 @@ def test_boundary_findings_read_the_supplied_sibling_manifest(tmp_path: Path) ->
     """The boundary cross-check reads the gold set's own sibling manifest — a
     custom gold set or ``--corpus-root`` run is never silently checked against
     the default corpus manifest."""
-    from app.ai.evaluation.ingestion_fidelity import _corpus_findings
+    from app.features.documents.application.ingestion.evaluation.ingestion_fidelity import (
+        _corpus_findings,
+    )
 
     manifest = tmp_path / "custom.manifest.json"
     manifest.write_text(
@@ -287,8 +292,13 @@ def test_cli_exits_nonzero_on_a_failed_gate(
     written, but the exit code must not read it as success."""
     import sys as _sys
 
-    from app.ai.evaluation import ingestion_fidelity as fidelity_module
-    from app.ai.evaluation.ingestion_fidelity import GateOutcome, IngestionFidelityReport
+    from app.features.documents.application.ingestion.evaluation import (
+        ingestion_fidelity as fidelity_module,
+    )
+    from app.features.documents.application.ingestion.evaluation.ingestion_fidelity import (
+        GateOutcome,
+        IngestionFidelityReport,
+    )
 
     report = IngestionFidelityReport(
         generated_at_utc="2026-01-01T00:00:00+00:00",
@@ -432,7 +442,9 @@ def test_fresh_evaluate_gold_set_passes_on_the_current_code() -> None:
     ~3s) and asserts the live verdict; the saved-report checks above stay
     separate (they pin what was published).
     """
-    from app.ai.evaluation.ingestion_fidelity import evaluate_gold_set
+    from app.features.documents.application.ingestion.evaluation.ingestion_fidelity import (
+        evaluate_gold_set,
+    )
 
     # Sync entry point: returns the report, or raises when the set fails to load.
     report = evaluate_gold_set(

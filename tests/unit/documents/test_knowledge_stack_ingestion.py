@@ -6,11 +6,11 @@ from typing import TYPE_CHECKING, cast
 import langextract as lx
 from returns.result import Failure, Success
 
-from app.extraction.langextract.relationships import (
+from app.capabilities.extraction.langextract.relationships import (
     RELATIONSHIP_CONFIG_DISABLED_REASON,
     RelationshipPassResult,
 )
-from app.extraction.langextract.service import (
+from app.capabilities.extraction.langextract.service import (
     AsyncExtractionService,
     ExtractionBudget,
     ExtractionSucceeded,
@@ -39,7 +39,7 @@ from app.features.documents.domain.fidelity import GraphRelationshipsStatus
 if TYPE_CHECKING:
     from typing import Any
 
-    from app.extraction.langextract.service import ExtractionRequest
+    from app.capabilities.extraction.langextract.service import ExtractionRequest
 
 
 class _ObjectStore:
@@ -59,8 +59,8 @@ class _Repo:
         self.status_calls.append(kwargs)
         return Success(None)
 
-    async def upsert_chunks(self, rows: object) -> Success[None]:
-        self.chunk_rows = list(cast("Any", rows))
+    async def store_chunks(self, command: object) -> Success[None]:
+        self.chunk_rows = list(cast("Any", command).chunks)
         return Success(None)
 
     async def fetch_structural_trees(self, **_kwargs: object) -> Success[list[dict[str, Any]]]:

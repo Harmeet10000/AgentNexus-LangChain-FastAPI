@@ -23,14 +23,15 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
-from app.connections import checkpointer as checkpointer_module
-from app.connections import postgres as postgres_module
-from app.connections.checkpointer import (
+from app.platform.db import checkpointer as checkpointer_module
+from app.platform.db import postgres as postgres_facade
+from app.platform.db.checkpointer import (
     CheckpointerTeardown,
     setup_langgraph_checkpointer,
     teardown_langgraph_checkpointer,
 )
-from app.observability.logging import logger
+from app.platform.db.postgres import client as postgres_module
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -225,7 +226,7 @@ async def test_the_default_dsn_is_the_plain_accessor_flavour(spy: _Spy) -> None:
     """No argument, no repair: the module asks the accessor for its own flavour."""
     await setup_langgraph_checkpointer()
 
-    assert spy.conninfo == postgres_module.get_database_url(flavour="plain")
+    assert spy.conninfo == postgres_facade.get_database_url(flavour="plain")
 
 
 @pytest.mark.usefixtures("_controlled_settings")
@@ -266,7 +267,7 @@ async def test_a_failed_setup_logs_no_credential_even_when_the_driver_quotes_the
     the error, since the DSN carries one and the driver's own parser returns the other.
     """
     spy.open_error = psycopg.OperationalError(
-        f'connection failed: dsn="{postgres_module.get_database_url(flavour="plain")}" '
+        f'connection failed: dsn="{postgres_facade.get_database_url(flavour="plain")}" '
         f"password={_SECRET_DECODED}"
     )
 

@@ -21,7 +21,7 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from returns.result import Failure, Success
 
-from app.features.auth.api.http.dependencies import get_current_verified_user
+from app.features.auth.adapters.inbound.http.dependencies import get_current_verified_user
 from app.features.billing.providers import (
     CreateRefundOperation,
     CreateSubscriptionOperation,
@@ -55,7 +55,7 @@ from app.features.billing.subscriptions.models import SubscriptionStatus
 from app.features.billing.subscriptions.repository import SqlAlchemyLifecyclePersistence
 from app.features.billing.subscriptions.router import router as subscriptions_router
 from app.features.billing.subscriptions.service import SubscriptionService
-from app.middleware import RequestStateLoggingMiddleware
+from app.platform.http.middleware import RequestStateLoggingMiddleware
 
 if TYPE_CHECKING:
     from typing import Any

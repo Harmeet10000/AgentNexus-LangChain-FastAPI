@@ -18,6 +18,11 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.types import StateSnapshot
 from returns.result import Success
 
+from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
+    ApplyOutcome,
+    PostgresTranscriptRepository,
+    TranscriptTurnContext,
+)
 from app.features.agent_saul.application.reconcile import _reconcile_once, _ThreadReconcileOutcome
 from app.features.agent_saul.application.transcript.projection import (
     SessionStatus,
@@ -25,12 +30,7 @@ from app.features.agent_saul.application.transcript.projection import (
     TurnRows,
 )
 from app.features.agent_saul.application.transcript.recorder import TurnRecorder
-from app.features.agent_saul.application.transcript.repository import (
-    ApplyOutcome,
-    ChatTranscriptRepository,
-    TranscriptTurnContext,
-)
-from app.features.agent_saul.domain.state import STATE_SCHEMA_VERSION
+from app.features.agent_saul.graph.state import STATE_SCHEMA_VERSION
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -61,7 +61,7 @@ class _ProjectionCall:
     prior_checkpoint_id: str | None
 
 
-class _CaptureRepository(ChatTranscriptRepository):
+class _CaptureRepository(PostgresTranscriptRepository):
     """Concrete repository subtype with only the caller-facing seams replaced."""
 
     def __init__(self, context: TranscriptTurnContext, outcome: ApplyOutcome) -> None:

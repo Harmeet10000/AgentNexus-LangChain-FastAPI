@@ -84,7 +84,7 @@ from app.features.profile.domain.errors import (
     ProfileValidationError,
 )
 from app.kernel.errors import ErrorKind, FeatureError
-from app.shared.result.render import http_status_for_kind
+from app.platform.http.result.render import http_status_for_kind
 
 _FEATURES_ROOT = Path(__file__).parents[2] / "src/app/features"
 _ERROR_UNIONS = (

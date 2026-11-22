@@ -19,12 +19,12 @@ from fastapi.routing import APIWebSocketRoute
 from fastapi.security import HTTPBearer
 from returns.result import Failure, Success
 
-import app.features.agent_saul.api.websocket.endpoint  # noqa: F401 — registers WS route
-from app.features.agent_saul.api.http.router import router
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.api.http.dependencies import AuthorizationContext
-from app.features.documents.api.http import dependencies as document_dependencies
-from app.features.documents.api.http.dependencies import get_document_authorization_ws
+import app.features.agent_saul.adapters.inbound.websocket.endpoint  # noqa: F401 — registers WS route
+from app.features.agent_saul.adapters.inbound.http.router import router
+from app.features.auth.adapters.inbound.http.dependencies import AuthorizationContext
+from app.features.auth.application.dto.token_claims import TokenClaims
+from app.features.documents.adapters.inbound.http import dependencies as document_dependencies
+from app.features.documents.adapters.inbound.http.dependencies import get_document_authorization_ws
 from app.utils import InfrastructureException
 
 if TYPE_CHECKING:

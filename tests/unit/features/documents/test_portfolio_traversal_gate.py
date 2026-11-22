@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 import pytest
 from pydantic import ValidationError
 
+from app.capabilities.retrieval.edge_expansion import LegalEdgeRecord
 from app.features.documents.application.tools.portfolio import (
     GATE_PROBE_QUERY,
     MAX_CONFLICTING_CLAUSE_MATCHES,
@@ -30,7 +31,6 @@ from app.features.documents.application.tools.portfolio import (
     relationship_edges_available,
     require_traversal_gate,
 )
-from app.retrieval.edge_expansion import LegalEdgeRecord
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

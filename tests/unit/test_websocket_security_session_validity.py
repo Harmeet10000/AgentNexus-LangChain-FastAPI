@@ -14,9 +14,7 @@ from uuid import uuid4
 import pytest
 from returns.result import Failure, Success
 
-from app.config import get_settings
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.adapters.security.websocket import (
+from app.features.auth.adapters.outbound.security.websocket import (
     WebSocketSecurityContext,
     WebSocketSessionRevokedError,
     build_websocket_security_service,
@@ -24,8 +22,10 @@ from app.features.auth.adapters.security.websocket import (
 from app.features.auth.application.dto.authentication import (
     SessionData,
 )
+from app.features.auth.application.dto.token_claims import TokenClaims
 from app.features.auth.domain.errors import AuthInfrastructureError
-from app.observability.logging import logger
+from app.platform.config import get_settings
+from app.platform.observability.logging import logger
 
 pytestmark = pytest.mark.unit
 
@@ -106,12 +106,12 @@ def logs():
 @pytest.fixture
 async def service_with_store(redis):
     """Service with the session-repo slot ready for callers to swap a stub."""
-    from app.features.auth.adapters.persistence.mongodb.account_repository import (
-        RefreshTokenRepository,
+    from app.features.auth.adapters.outbound.mongodb.account_repository import (
+        RedisRefreshTokenRepository,
     )
 
     service = await build_websocket_security_service(redis, get_settings())
-    yield service, RefreshTokenRepository(redis)
+    yield service, RedisRefreshTokenRepository(redis)
     service.close()
 
 

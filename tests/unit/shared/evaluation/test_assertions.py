@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.ai.evaluation.assertions import (
+from app.capabilities.ai.evaluation.assertions import (
     AssertionThresholds,
     collect_metrics,
     evaluate_assertions,

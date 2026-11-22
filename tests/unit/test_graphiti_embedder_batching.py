@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from app.connections import graphiti as graphiti_connection
+from app.platform.graph import graphiti as graphiti_connection
 
 if TYPE_CHECKING:
     from typing import Any

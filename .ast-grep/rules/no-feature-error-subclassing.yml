@@ -10,16 +10,10 @@ rule:
   kind: class_definition
   regex: '\(FeatureError'
 ignores:
-  - src/app/features/*/errors.py
-  - src/app/features/*/exceptions.py
-  - src/app/features/*/domain/errors.py
-  - src/app/features/*/application/errors.py
-  - src/app/features/*/ingestion/legacy_errors.py
-  - src/app/features/*/transcript/errors.py
-  - src/app/features/crawler/engine_errors.py
-  - src/app/ai/**/exceptions.py
-  - src/app/shared/**/errors.py
-  - src/app/retrieval/**/errors.py
+  - src/app/features/**/errors.py
+  - src/app/features/**/exceptions.py
+  - src/app/capabilities/**/errors.py
+  - src/app/capabilities/**/exceptions.py
   - src/app/utils/**/errors.py
   # Examples demonstrate the error taxonomy but do not own production unions.
   - src/app/examples/*.py

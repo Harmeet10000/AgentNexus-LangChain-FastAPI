@@ -17,14 +17,11 @@ import pytest
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.config import get_settings
-from app.connections.postgres import get_database_url
-from app.features.documents.adapters.persistence.postgres.document_repository import (
-    DocumentRepository,
-    build_search_filter_params,
-)
-from app.features.documents.domain.chunk import UnifiedChunk
-from app.features.documents.domain.document import UnifiedDocument
+from app.features.documents.adapters.outbound.postgres.document_repository import DocumentRepository
+from app.features.documents.adapters.outbound.postgres.models import UnifiedChunk, UnifiedDocument
+from app.features.documents.application.retrieval.filters import build_search_filter_params
+from app.platform.config import get_settings
+from app.platform.db.postgres import get_database_url
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_db]
 

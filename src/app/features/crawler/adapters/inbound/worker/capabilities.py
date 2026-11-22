@@ -10,7 +10,6 @@ from celery.signals import worker_process_init, worker_process_shutdown, worker_
 from crawl4ai import AsyncWebCrawler
 from pydantic import BaseModel, ConfigDict
 
-from app.platform.config import get_settings
 from app.features.crawler.adapters.outbound.crawl4ai.connection import (
     close_crawl4ai_crawler,
     create_crawl4ai_crawler,
@@ -20,13 +19,14 @@ from app.features.crawler.adapters.outbound.crawl4ai.request_guard import (
 )
 from app.features.crawler.adapters.outbound.proxy.preflight import run_egress_preflight
 from app.features.crawler.application.egress import CrawlerEgressConfigError, build_egress_policy
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
-from app.utils import ServiceUnavailableException
 from app.platform.worker.capabilities.owner import (
     CapabilityLifecycle,
     CapabilityOwner,
     CapabilityUsageError,
 )
+from app.utils import ServiceUnavailableException
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine

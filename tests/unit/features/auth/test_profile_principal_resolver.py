@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock
 import pytest
 from returns.result import Success
 
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.api.http import dependencies
+from app.features.auth.adapters.inbound.http import dependencies
+from app.features.auth.application.dto.token_claims import TokenClaims
 
 
 async def test_resolve_profile_principal_reuses_the_existing_auth_chain(

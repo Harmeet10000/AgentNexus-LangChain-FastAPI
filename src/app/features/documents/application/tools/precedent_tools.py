@@ -14,12 +14,12 @@ from langchain.tools import ToolRuntime
 from langchain_core.tools import InjectedToolArg, tool
 from langchain_core.tools.base import BaseTool
 
-from app.platform.observability.logging import logger
-from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
 from app.capabilities.retrieval.graphiti.grouping import (
     GraphitiDocumentScope,
     fanout_graphiti_group_ids,
 )
+from app.platform.observability.logging import logger
+from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
 
 from .authorization import trusted_tool_context
 

@@ -5,7 +5,6 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.platform.db.postgres import get_postgres_db
 from app.features.audit.module import build_audit_recorder
 from app.features.billing.credits.dependencies import get_credit_service
 from app.features.billing.credits.service import CreditService
@@ -14,6 +13,7 @@ from app.features.billing.payments.repository import PaymentRepository
 from app.features.billing.payments.service import PaymentService
 from app.features.billing.plans.repository import PlanRepository
 from app.features.billing.providers import BillingProvider
+from app.platform.db.postgres import get_postgres_db
 
 from .coordinator import SubscriptionLifecycleCoordinator
 from .repository import SqlAlchemyLifecyclePersistence, SubscriptionRepository

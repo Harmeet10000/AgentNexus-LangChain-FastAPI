@@ -15,8 +15,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.ai.tools.policy import ROLE_CAPABILITY_GRANTS
-from app.ai.tools.registry import (
+from app.capabilities.ai.tools.policy import ROLE_CAPABILITY_GRANTS
+from app.capabilities.ai.tools.registry import (
     get_tool_registry,
     register_default_tools,
     register_portfolio_traversal_tools,

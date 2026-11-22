@@ -10,9 +10,7 @@ from unittest.mock import AsyncMock
 import pytest
 from returns.result import Failure, Success
 
-from app.config import get_settings
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.adapters.security.websocket import (
+from app.features.auth.adapters.outbound.security.websocket import (
     WebSocketSecurityContext,
     WebSocketSecurityService,
     WebSocketSessionRevokedError,
@@ -20,11 +18,13 @@ from app.features.auth.adapters.security.websocket import (
 from app.features.auth.application.dto.authentication import (
     SessionData,
 )
+from app.features.auth.application.dto.token_claims import TokenClaims
+from app.platform.config import get_settings
 
 if TYPE_CHECKING:
     from typing import Any
 
-    from app.features.auth.adapters.persistence.mongodb.account_repository import (
+    from app.features.auth.adapters.outbound.mongodb.account_repository import (
         RefreshTokenRepository,
     )
 

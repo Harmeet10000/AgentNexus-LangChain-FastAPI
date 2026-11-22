@@ -5,13 +5,13 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.platform.db.postgres import get_postgres_db
 from app.features.audit.module import build_audit_recorder
 from app.features.audit.public import AuditRecorder
 from app.features.billing.providers import BillingProvider
 from app.features.billing.providers.dependencies import get_lifespan_billing_provider
 from app.features.billing.subscriptions.coordinator import SubscriptionLifecycleCoordinator
 from app.features.billing.subscriptions.repository import SqlAlchemyLifecyclePersistence
+from app.platform.db.postgres import get_postgres_db
 
 from .repository import PlanRepository
 from .service import PlanService

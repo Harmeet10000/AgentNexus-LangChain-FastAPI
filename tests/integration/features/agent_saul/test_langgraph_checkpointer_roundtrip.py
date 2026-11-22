@@ -16,7 +16,7 @@ import pytest
 from langgraph.checkpoint.base import empty_checkpoint
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-from app.connections.checkpointer import setup_langgraph_checkpointer
+from app.platform.db.checkpointer import setup_langgraph_checkpointer
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator

@@ -21,10 +21,10 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 from returns.result import Success
 
-from app.ai import guardrails
-from app.ai.tools import web_search as web_search_module
-from app.ai.tools.policy import ROLE_CAPABILITY_GRANTS, grants_for, validate_policy
-from app.ai.tools.registry import (
+from app.capabilities.ai import guardrails
+from app.capabilities.ai.tools import web_search as web_search_module
+from app.capabilities.ai.tools.policy import ROLE_CAPABILITY_GRANTS, grants_for, validate_policy
+from app.capabilities.ai.tools.registry import (
     DEEP_RESEARCH_TOOL_NAME,
     PORTFOLIO_TRAVERSAL_TOOL_NAMES,
     get_tool_registry,
@@ -32,9 +32,9 @@ from app.ai.tools.registry import (
     register_default_tools,
     register_portfolio_traversal_tools,
 )
-from app.ai.tools.web_search import CAP_WEB_SEARCH, WebSearchInput, web_search
+from app.capabilities.ai.tools.web_search import CAP_WEB_SEARCH, WebSearchInput, web_search
 from app.features.documents.application.tools.portfolio import make_portfolio_traversal_tools
-from app.resilience.idempotency import ToolResult
+from app.platform.resilience.idempotency import ToolResult
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -195,7 +195,7 @@ def test_policy_unknown_capability_identifier_fails_startup() -> None:
 
 def test_policy_typo_fails_startup() -> None:
     """A typo'd capability identifier cannot silently grant nothing."""
-    import app.ai.tools.policy as policy_module
+    import app.capabilities.ai.tools.policy as policy_module
 
     original = policy_module.ROLE_CAPABILITY_GRANTS
     _register_stub_deep_research()

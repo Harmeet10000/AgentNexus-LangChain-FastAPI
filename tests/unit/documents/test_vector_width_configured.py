@@ -21,12 +21,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from returns.result import Failure, Success
 
-from app.config import get_settings
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.capabilities.retrieval.embeddings import CHUNK_EMBEDDING_DIM
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
-from app.features.documents.domain.chunk import UnifiedChunk
-from app.retrieval.embeddings import CHUNK_EMBEDDING_DIM
+from app.features.documents.adapters.outbound.postgres.models import UnifiedChunk
+from app.platform.config import get_settings
 from app.utils.embedding import (
     assert_stored_width_matches_configured,
     stored_width_mismatch,
@@ -97,7 +97,9 @@ def test_the_named_constant_matches_the_column_it_built() -> None:
 
 async def test_stored_width_differing_from_configured_refuses_writes() -> None:
     stored = _stored_width()
-    with patch("app.config.get_settings", return_value=_settings_with_dimension(stored + 256)):
+    with patch(
+        "app.utils.embedding.get_settings", return_value=_settings_with_dimension(stored + 256)
+    ):
         session = _mock_session()
         repository = DocumentRepository(session)
         result = await repository.upsert_chunks(

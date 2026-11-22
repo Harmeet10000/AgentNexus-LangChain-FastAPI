@@ -21,10 +21,14 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from app.ai.evaluation.deterministic import OfflineCorpusIndex, fuse_branch_ranks
-from app.ai.evaluation.harness import _run
-from app.ai.evaluation.runner import BranchAwareRetrieval, BranchContribution, run_retrieval_eval
-from app.ai.evaluation.schema import GoldenQuery, load_golden_set
+from app.capabilities.ai.evaluation.deterministic import OfflineCorpusIndex, fuse_branch_ranks
+from app.capabilities.ai.evaluation.harness import _run
+from app.capabilities.ai.evaluation.runner import (
+    BranchAwareRetrieval,
+    BranchContribution,
+    run_retrieval_eval,
+)
+from app.capabilities.ai.evaluation.schema import GoldenQuery, load_golden_set
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

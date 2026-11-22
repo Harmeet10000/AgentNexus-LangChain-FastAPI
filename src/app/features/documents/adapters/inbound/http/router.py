@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import APIRouter, Depends, File, Path, Response, UploadFile, status
 from returns.result import Failure, Success
 
-from app.platform.config import get_settings
 from app.features.documents.application.dto import (
     DocumentStatusResponse,
     DocumentUploadResponse,
@@ -17,6 +16,7 @@ from app.features.documents.application.dto import (
     UnifiedSearchResponse,
 )
 from app.features.documents.domain.errors import DocumentValidationError
+from app.platform.config import get_settings
 from app.platform.http.result.render import APIResponse, render_result
 from app.platform.http.upload_validation import read_bounded_upload, upload_issue_details
 from app.platform.resilience.rate_limit import get_rate_limiter

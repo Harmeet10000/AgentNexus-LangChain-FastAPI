@@ -9,13 +9,11 @@ from __future__ import annotations
 
 import inspect
 
-from app.features.documents.adapters.persistence.postgres.document_repository import (
-    _FILTER_SQL,
-    build_search_filter_params,
-)
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import _FILTER_SQL
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository as _Repository,
 )
+from app.features.documents.application.retrieval.filters import build_search_filter_params
 
 _BRANCH_METHODS = ("bm25_search", "vector_search", "trigram_search")
 

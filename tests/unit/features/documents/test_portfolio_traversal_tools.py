@@ -19,6 +19,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
 
+from app.capabilities.retrieval.edge_expansion import LegalEdgeRecord
 from app.features.documents.application.tools.portfolio import (
     _TRAVERSAL_READ_CAP,
     MAX_CROSS_DOCUMENT_OBLIGATION_MATCHES,
@@ -28,7 +29,6 @@ from app.features.documents.application.tools.portfolio import (
     make_find_conflicting_clauses_tool,
     make_party_obligation_map_tool,
 )
-from app.retrieval.edge_expansion import LegalEdgeRecord
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

@@ -21,7 +21,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 from returns.result import Success
 
-from app.ai.tools.registry import (
+from app.capabilities.ai.tools.registry import (
     deep_research_role_projection,
     get_tool_registry,
     register_deep_research_tool,
@@ -516,7 +516,7 @@ def real_service(monkeypatch: pytest.MonkeyPatch) -> EvidenceService:
 
 
 def _ranked(*, chunk_id: str) -> Any:
-    from app.retrieval.fusion import RankedChunk
+    from app.capabilities.retrieval.fusion import RankedChunk
 
     return RankedChunk(chunk_id=chunk_id, score=0.9, rank=1)
 

@@ -10,6 +10,7 @@ recording behaviour.
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
 import pytest
@@ -116,6 +117,12 @@ def _wired(monkeypatch: pytest.MonkeyPatch) -> None:
 def _service(repo: Any) -> DocumentQueryService:
     """The graph-served ask path (mount-retrieval-graph 4.x): the recording
     wrapper is unchanged, the engine is the compile-once graph."""
+
+    class _RepositoryProvider:
+        @asynccontextmanager
+        async def open(self) -> Any:
+            yield repo
+
     return DocumentQueryService(
         repo,  # ty: ignore[invalid-argument-type]
         _ScriptedAskLLM,
@@ -123,7 +130,7 @@ def _service(repo: Any) -> DocumentQueryService:
         None,
         audit_recorder=InMemoryDocumentAccessAuditRecorder(),
         retrieval_engine=RetrievalEngine(
-            session_factory=None,  # ty: ignore[invalid-argument-type]
+            repository_provider=_RepositoryProvider(),
             redis=None,
             graphiti=None,
             llm_factory=_ScriptedAskLLM,

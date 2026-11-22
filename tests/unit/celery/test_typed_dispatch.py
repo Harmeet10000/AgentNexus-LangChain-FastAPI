@@ -18,8 +18,8 @@ records every send, which is indistinguishable from the defect being tested for.
 import celery.exceptions
 import pytest
 
-from app.shared.jobs.names import DOCUMENTS_INGEST
-from app.worker.celery.registration import TASK_DECLARING_MODULES
+from app.platform.messaging.names import DOCUMENTS_INGEST
+from app.platform.worker.celery.registration import TASK_DECLARING_MODULES
 
 _VALID_INGEST_PAYLOAD = {
     "document_id": "doc-1",

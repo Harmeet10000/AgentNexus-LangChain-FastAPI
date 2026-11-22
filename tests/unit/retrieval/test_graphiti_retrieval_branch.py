@@ -16,8 +16,8 @@ from typing import TYPE_CHECKING
 import pytest
 from graphiti_core.errors import GraphitiError
 
-from app.retrieval.graphiti.grouping import build_graphiti_group_id
-from app.retrieval.graphiti.retrieval_branch import fetch_ranked_chunk_ids
+from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
+from app.capabilities.retrieval.graphiti.retrieval_branch import fetch_ranked_chunk_ids
 
 if TYPE_CHECKING:
     from typing import Any

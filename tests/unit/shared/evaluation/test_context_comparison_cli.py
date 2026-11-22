@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app.ai.evaluation.context_comparison import run_comparison
+from app.capabilities.ai.evaluation.context_comparison import run_comparison
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 GOLDEN_V1 = REPO_ROOT / "evals/golden/legal_retrieval_v1.jsonl"

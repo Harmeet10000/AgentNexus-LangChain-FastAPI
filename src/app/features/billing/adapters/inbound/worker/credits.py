@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.features.billing.credits.jobs import expire_credits_job, reconcile_credits_job
-from app.platform.observability.logging import logger
 from app.platform.messaging.names import CREDITS_EXPIRE, CREDITS_RECONCILE
+from app.platform.observability.logging import logger
 from app.platform.worker.celery.app import get_worker_celery_app
 from app.platform.worker.celery.task import ResilientTask
 from app.platform.worker.execution.runtime import run

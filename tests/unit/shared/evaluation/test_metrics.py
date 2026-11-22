@@ -1,6 +1,6 @@
 import pytest
 
-from app.ai.evaluation.metrics import (
+from app.capabilities.ai.evaluation.metrics import (
     ndcg_at_k,
     precision_at_k,
     recall_at_k,

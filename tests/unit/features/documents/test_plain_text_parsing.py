@@ -139,7 +139,7 @@ async def test_headless_plain_text_gets_a_flat_paragraph_tree() -> None:
 
 async def test_the_plain_text_tree_drives_the_structural_navigator() -> None:
     """The built tree resolves a query to its section via navigate_tree."""
-    from app.retrieval.structural_navigator import navigate_tree
+    from app.capabilities.retrieval.structural_navigator import navigate_tree
 
     raw = (
         b"# Termination\n\nThe agreement ends on ninety days notice.\n\n"

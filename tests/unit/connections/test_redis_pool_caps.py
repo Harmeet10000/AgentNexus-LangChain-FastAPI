@@ -19,9 +19,9 @@ import socket
 import pytest
 from redis import RedisError
 
-from app.config import get_settings
-from app.connections.redis import create_redis_client
-from app.shared.rate_limit.adapters.redis.throttle import RateLimitService
+from app.platform.config import get_settings
+from app.platform.db.redis import create_redis_client
+from app.platform.resilience.rate_limit.adapters.redis.throttle import RateLimitService
 
 pytestmark = pytest.mark.unit
 

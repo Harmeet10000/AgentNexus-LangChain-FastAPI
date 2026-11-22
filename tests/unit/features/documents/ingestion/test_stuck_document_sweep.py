@@ -21,12 +21,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
-from app.features.documents.domain.document import DocumentStatus
-from app.shared.jobs.names import DOCUMENTS_STUCK_SWEEP
-from app.worker.celery.schedules import BEAT_SCHEDULE
+from app.features.documents.domain.enums import DocumentStatus
+from app.platform.messaging.names import DOCUMENTS_STUCK_SWEEP
+from app.platform.worker.celery.schedules import BEAT_SCHEDULE
 
 if TYPE_CHECKING:
     from typing import Any
@@ -111,7 +111,7 @@ def test_beat_schedule_carries_the_sweep_with_expiry() -> None:
 
 
 def test_catalog_registers_the_sweep_on_the_default_queue() -> None:
-    from app.shared.jobs.catalog import JOB_CATALOG, JobQueue
+    from app.platform.messaging.catalog import JOB_CATALOG, JobQueue
 
     entry = JOB_CATALOG[DOCUMENTS_STUCK_SWEEP]
     assert entry.queue is JobQueue.DEFAULT

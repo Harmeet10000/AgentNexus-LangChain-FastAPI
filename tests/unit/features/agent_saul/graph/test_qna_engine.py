@@ -305,7 +305,7 @@ def _isolated_tool_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     registration set (the task-1.1 authority tripwire) sees two phantom
     entries and fails — the ordering pollution the full-suite runs flagged.
     """
-    from app.ai.tools import registry as tool_registry_module
+    from app.capabilities.ai.tools import registry as tool_registry_module
 
     original = tool_registry_module._registry
     monkeypatch.setattr(tool_registry_module, "_registry", None)
@@ -331,8 +331,8 @@ def test_no_toolset_gains_a_retrieval_engine_surface(monkeypatch: pytest.MonkeyP
         captured[kwargs["system_prompt"][:24]] = kwargs
         return object()
 
-    from app.ai.tools import register_default_tools
-    from app.ai.tools.registry import deep_research_role_projection, get_tool_registry
+    from app.capabilities.ai.tools import register_default_tools
+    from app.capabilities.ai.tools.registry import deep_research_role_projection, get_tool_registry
     from app.features.agent_saul.graph import factory as saul_factory
     from app.features.documents.application.evidence.service import EvidenceService
     from app.features.documents.application.tools.bundle import AgentToolBundle

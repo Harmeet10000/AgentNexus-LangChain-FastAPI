@@ -7,12 +7,12 @@ from itertools import count
 
 import pytest
 
-from app.ai.evaluation.deep_research_integration import (
+from app.capabilities.ai.evaluation.deep_research_integration import (
     DeepResearchInstrumentation,
     spot_check_deep_research_result,
 )
-from app.ai.evaluation.process_metrics import ProcessMetricsTracker
-from app.ai.evaluation.spot_check import RetrievedChunk
+from app.capabilities.ai.evaluation.process_metrics import ProcessMetricsTracker
+from app.capabilities.ai.evaluation.spot_check import RetrievedChunk
 from app.features.agent_saul.graph.deep_research import compile_deep_research_subgraph
 from app.features.documents.application.evidence.dto import (
     EvidenceCoverage,

@@ -8,12 +8,12 @@ import pytest
 from botocore.exceptions import ClientError
 from returns.result import Failure, Success
 
-from app.config.settings import Settings
-from app.connections.object_storage import (
+from app.platform.blob.object_storage import (
     get_object_store,
     get_s3_client,
     reset_object_storage,
 )
+from app.platform.config.settings import Settings
 from app.utils.storage import (
     StorageService,
     StorageUnavailableError,

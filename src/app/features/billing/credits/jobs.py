@@ -5,12 +5,12 @@ from __future__ import annotations
 from returns.result import Failure
 from sqlalchemy import select
 
-from app.platform.db.postgres import init_db
 from app.features.audit.module import build_audit_recorder
 from app.features.audit.public import RecordAuditEntryInput
 from app.features.billing.credits.models import UserCredit
 from app.features.billing.credits.repository import ConsumptionRepository, CreditRepository
 from app.features.billing.credits.service import CreditService
+from app.platform.db.postgres import init_db
 from app.platform.observability.logging import logger
 
 

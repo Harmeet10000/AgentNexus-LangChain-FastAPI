@@ -8,7 +8,6 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from returns.result import Failure, Success
 
-from app.platform.config import get_settings
 from app.features.crawler.adapters.inbound.http.dependencies import (
     get_crawl_job_store,
     get_crawler_service,
@@ -27,20 +26,21 @@ from app.features.crawler.adapters.inbound.http.dto import (
 from app.features.crawler.adapters.outbound.redis.job_store import CrawlJobStore
 from app.features.crawler.application.service import CrawlerService
 from app.features.crawler.domain.constants import CRAWLER_PREFIX, CRAWLER_TAG
+from app.features.crawler.domain.entities.job import CrawlJob
+from app.features.crawler.domain.enums import CrawlJobStatus
 from app.features.crawler.domain.errors import (
     CrawlerJobNotFoundError,
     CrawlerQueueUnavailableError,
     CrawlerResult,
     CrawlerResultNotReadyError,
 )
-from app.features.crawler.domain.entities.job import CrawlJob
-from app.features.crawler.domain.enums import CrawlJobStatus
-from app.platform.observability.logging import logger
+from app.platform.config import get_settings
 from app.platform.http.result.render import APIResponse, http_response, render_result
 from app.platform.messaging import JobBus
 from app.platform.messaging.catalog import JOB_CATALOG
 from app.platform.messaging.names import CRAWLER_CRAWL
 from app.platform.messaging.payloads import CrawlerJobPayload
+from app.platform.observability.logging import logger
 from app.platform.resilience.rate_limit import RateLimiter, RateLimitScope
 from app.utils import (
     ServiceUnavailableException,

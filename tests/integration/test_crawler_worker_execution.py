@@ -18,12 +18,12 @@ from fakeredis.aioredis import FakeRedis
 from loguru import logger as loguru_logger
 from redis.exceptions import RedisError
 
-from app.features.crawler.adapters.crawl4ai.config import CrawlerConfig
+from app.features.crawler.adapters.inbound.http.dto import CrawlRequest
 from app.features.crawler.adapters.inbound.worker import tasks as crawler_job
-from app.features.crawler.adapters.persistence.redis.job_store import CrawlJobStore
-from app.features.crawler.api.http.dto import CrawlRequest
+from app.features.crawler.adapters.outbound.crawl4ai.config import CrawlerConfig
+from app.features.crawler.adapters.outbound.redis.job_store import CrawlJobStore
 from app.features.crawler.application.egress import CrawlerEgressConfigError
-from app.features.crawler.domain.models import CrawlJobStatus
+from app.features.crawler.domain.enums import CrawlJobStatus
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -119,14 +119,15 @@ async def _arrange_job(
     monkeypatch.setattr(crawler_job, "create_redis_client", lambda _url, **_kwargs: worker_redis)
     monkeypatch.setattr(crawler_job, "get_processor", _no_processor)
     monkeypatch.setattr(
-        "app.features.crawler.adapters.crawl4ai.crawler.get_crawler_config",
+        "app.features.crawler.adapters.outbound.crawl4ai.crawler.get_crawler_config",
         lambda: CrawlerConfig(geolocation_lat=28.6139, geolocation_lon=77.2090),
     )
     monkeypatch.setattr(
-        "app.features.crawler.adapters.crawl4ai.crawler.validate_url_for_fetch", _allow_seed
+        "app.features.crawler.adapters.outbound.crawl4ai.crawler.validate_url_for_fetch",
+        _allow_seed,
     )
     monkeypatch.setattr(
-        "app.features.crawler.adapters.crawl4ai.crawler.validate_navigation_destination",
+        "app.features.crawler.adapters.outbound.crawl4ai.crawler.validate_navigation_destination",
         _allow_navigation,
     )
     return store, payload, inspection_redis
@@ -425,8 +426,8 @@ from unittest.mock import patch
 
 from celery.signals import worker_ready
 
-from app.worker.celery.app import CatalogValidatingWorker, create_worker_celery_app
-from app.worker.celery.profiles import profile_for_role
+from app.platform.worker.celery.app import CatalogValidatingWorker, create_worker_celery_app
+from app.platform.worker.celery.profiles import profile_for_role
 
 profile = profile_for_role("crawler")
 app = create_worker_celery_app("crawler")

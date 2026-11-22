@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol
 
-from app.features.auth.domain.tenancy import LegalRole
+from app.features.auth.domain.tenancy import (
+    LegalRole,  # noqa: TC001 — Pydantic resolves model fields at runtime
+)
 from app.kernel.models import StrictModel
 
 if TYPE_CHECKING:
@@ -91,9 +93,7 @@ class MigrationTenantStore(Protocol):
 
     async def ensure_tenant(self, tenant_id: str, *, display_name: str) -> None: ...
 
-    async def get_membership(
-        self, tenant_id: str, user_id: str
-    ) -> MigrationMembership | None: ...
+    async def get_membership(self, tenant_id: str, user_id: str) -> MigrationMembership | None: ...
 
     async def ensure_membership(
         self,

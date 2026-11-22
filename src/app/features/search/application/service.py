@@ -10,8 +10,7 @@ from typing import TYPE_CHECKING
 import orjson
 from returns.result import Failure, Success
 
-from app.platform.config import get_settings
-from app.platform.config.settings import SEARCH_EMBEDDING_DIM
+from app.capabilities.retrieval.fusion import RankedChunk, reciprocal_rank_fusion
 from app.features.search.application.context_assembly import (
     SearchChunkRecord,
     assemble_rag_context,
@@ -30,15 +29,17 @@ from app.features.search.domain.errors import (
     SearchNotFoundError,
 )
 from app.features.search.domain.models import SearchDocumentStatus
-from app.platform.observability.logging import logger, trace_layer
-from app.capabilities.retrieval.fusion import RankedChunk, reciprocal_rank_fusion
+from app.platform.config import get_settings
+from app.platform.config.settings import SEARCH_EMBEDDING_DIM
 from app.platform.http.result.logging import log_expected_failure
+from app.platform.observability.logging import logger, trace_layer
 from app.utils.embedding import stored_width_mismatch, width_mismatch_detail
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Any, TypeGuard
 
+    from app.capabilities.retrieval.fusion import RankedResultRow
     from app.features.search.application.dto import (
         HybridSearchRequest,
         RagSearchRequest,
@@ -53,7 +54,6 @@ if TYPE_CHECKING:
     )
     from app.features.search.domain.errors import SearchResult
     from app.features.search.domain.models import SearchDocument
-    from app.capabilities.retrieval.fusion import RankedResultRow
 
 
 def _is_search_transaction(value: object) -> TypeGuard[SearchTransaction]:
@@ -363,8 +363,6 @@ class SearchService:
 
         limit = payload.limit or get_settings().SEARCH_DEFAULT_PAGE_SIZE
         candidate_limit = payload.candidate_limit or get_settings().SEARCH_HYBRID_CANDIDATE_LIMIT
-        metadata_filter = payload.metadata_filter.chunk_metadata
-
         # The tenant's cache version is part of the digest: the ingest worker
         # bumps it on completion, so post-ingest searches miss instead of
         # serving the pre-ingest corpus for up to the cache TTL.
@@ -399,7 +397,7 @@ class SearchService:
             query=payload.query,
             query_embedding=query_embedding,
             candidate_limit=candidate_limit,
-            metadata_filter=metadata_filter,
+            metadata_filter=payload.metadata_filter.chunk_metadata,
         )
         rows_result = _resolve_branch_rows(branch_results)
         if isinstance(rows_result, Failure):
@@ -503,6 +501,7 @@ class SearchService:
             metadata_filter=metadata_filter,
         )
         return [("bm25", bm25), ("vector", vector), ("trigram", trigram)]
+
 
 def _width_guard_failure() -> SearchInfrastructureError | None:
     """The typed failure for a column/setting width drift, or ``None``.

@@ -36,16 +36,15 @@ class RedisPendingRevocationLeaseStore(PendingRevocationLeaseStore):
     def __init__(self, redis: Redis) -> None:
         self._redis = redis
 
-    def _key(self, user_id: str) -> str:
+    @staticmethod
+    def _key(user_id: str) -> str:
         return LEASE_PREFIX + user_id
 
     @override
     async def acquire(self, user_id: str, *, ttl_seconds: int) -> PendingRevocationLease | None:
         token = secrets.token_urlsafe(18)
         try:
-            claimed = await self._redis.set(
-                self._key(user_id), token, nx=True, ex=ttl_seconds
-            )
+            claimed = await self._redis.set(self._key(user_id), token, nx=True, ex=ttl_seconds)
         except RedisError as exc:
             raise PendingRevocationStateError(
                 str(exc), operation="pending_lease_acquire", user_id=user_id

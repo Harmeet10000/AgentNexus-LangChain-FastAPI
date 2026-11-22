@@ -24,7 +24,9 @@ from redis.asyncio import Redis
 from returns.result import Failure
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.features.agent_saul.adapters.outbound.documents.document_source import PostgresDocumentContentSource
+from app.features.agent_saul.adapters.outbound.documents.document_source import (
+    PostgresDocumentContentSource,
+)
 from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
     PostgresTranscriptRepository,
 )
@@ -46,11 +48,14 @@ from app.features.agent_saul.application.runtime import (
     resolve_ws_session,
 )
 from app.features.agent_saul.application.transcript.export import TranscriptExporter
+from app.features.auth.adapters.inbound.http.dependencies import (
+    WebSocketClaims,
+    get_refresh_token_repository,
+)
 from app.features.auth.adapters.outbound.security.websocket import (
     WebSocketSecurityContext,
     WebSocketSecurityService,
 )
-from app.features.auth.adapters.inbound.http.dependencies import WebSocketClaims, get_refresh_token_repository
 from app.platform.observability.logging import logger
 
 # The `_ws` variants below are WS-scoped siblings of their HTTP twins, not

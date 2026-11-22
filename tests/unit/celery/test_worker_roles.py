@@ -7,15 +7,15 @@ import sys
 
 import pytest
 
-from app.config import get_settings
-from app.shared.jobs.names import SEARCH_INGEST
-from app.worker.celery.app import celery_app
-from app.worker.celery.cli import build_worker_argv
-from app.worker.celery.completeness import (
+from app.platform.config import get_settings
+from app.platform.messaging.names import SEARCH_INGEST
+from app.platform.worker.celery.app import celery_app
+from app.platform.worker.celery.cli import build_worker_argv
+from app.platform.worker.celery.completeness import (
     check_worker_profile_completeness,
     ensure_worker_profile_completeness,
 )
-from app.worker.celery.profiles import profile_for_role
+from app.platform.worker.celery.profiles import profile_for_role
 
 
 @pytest.mark.parametrize("role", ["default", "ingestion", "crawler"])
@@ -66,7 +66,7 @@ def test_role_concurrency_code_defaults_are_pinned(
     defaults themselves must be a visible, deliberate diff. Asserted against
     pristine settings (env file disabled); the profile singleton cannot show
     pristine values inside a configured process."""
-    from app.config import Settings
+    from app.platform.config import Settings
 
     pristine = Settings(_env_file=None)
     assert getattr(pristine, setting_name) == default_concurrency
@@ -146,17 +146,18 @@ def test_role_process_imports_only_its_canonical_job_subset(role: str) -> None:
 
     script = f"""
 import sys
-from app.worker.celery.app import create_worker_celery_app
-from app.worker.celery.profiles import profile_for_role
+from app.platform.worker.celery.app import create_worker_celery_app
+from app.platform.worker.celery.profiles import profile_for_role
 
 app = create_worker_celery_app({role!r})
 profile = profile_for_role({role!r})
 assert tuple(app.conf.include) == profile.task_modules
 assert all(
-    module.startswith("app.worker.jobs.")
-    or module in {{
+    module in {{
         "app.features.auth.adapters.inbound.worker.tasks",
         "app.features.agent_saul.adapters.inbound.worker.tasks",
+        "app.features.billing.adapters.inbound.worker.billing",
+        "app.features.billing.adapters.inbound.worker.credits",
         "app.features.crawler.adapters.inbound.worker.tasks",
         "app.features.documents.adapters.inbound.worker.ingestion_tasks",
         "app.features.documents.adapters.inbound.worker.maintenance_tasks",
@@ -180,8 +181,8 @@ assert profile.task_names <= set(app.tasks)
 def test_cli_import_does_not_construct_an_app_before_role_selection() -> None:
     script = """
 import sys
-import app.worker.celery.cli
-assert "app.worker.celery.app" not in sys.modules
+import app.platform.worker.celery.cli
+assert "app.platform.worker.celery.app" not in sys.modules
 """
     result = subprocess.run(  # noqa: S603 — literal script with trusted interpreter
         [sys.executable, "-c", script], capture_output=True, text=True, timeout=60, check=False
@@ -190,7 +191,7 @@ assert "app.worker.celery.app" not in sys.modules
 
 
 def test_beat_rejects_short_and_long_schedule_overrides() -> None:
-    from app.worker.celery import cli
+    from app.platform.worker.celery import cli
 
     for option in ("--schedule", "--schedule=/tmp/other", "-s", "-s/tmp/other"):
         with pytest.raises(ValueError, match="schedule/-s"):
@@ -238,8 +239,8 @@ def test_real_worker_pre_readiness_startup_is_clean_in_a_fresh_process(role: str
     """Celery framework builtins must not make a role worker fail startup."""
 
     script = f"""
-from app.worker.celery.app import create_worker_celery_app
-from app.worker.celery.profiles import profile_for_role
+from app.platform.worker.celery.app import create_worker_celery_app
+from app.platform.worker.celery.profiles import profile_for_role
 
 app = create_worker_celery_app({role!r})
 profile = profile_for_role({role!r})

@@ -13,7 +13,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 
-from app.ai.validation import EvaluationContext, ValidationDecision, ValidationReason
+from app.capabilities.ai.validation import EvaluationContext, ValidationDecision, ValidationReason
 from app.features.agent_saul.domain.state import (
     Citation,
     ComplianceFinding,
@@ -21,7 +21,6 @@ from app.features.agent_saul.domain.state import (
     ComplianceStatus,
     GroundingStatus,
     GroundingVerificationOutput,
-    LegalAgentState,
     RiskAnalysisOutput,
     RiskLabel,
     WorkflowStatus,
@@ -31,6 +30,7 @@ from app.features.agent_saul.graph.nodes import (
     make_human_review_entry,
     verdict_outcome,
 )
+from app.features.agent_saul.graph.state import LegalAgentState
 
 pytestmark = pytest.mark.unit
 
@@ -359,7 +359,10 @@ async def test_verdict_escalations_never_leak_across_threads() -> None:
 
 
 def _review_state() -> dict[str, Any]:
-    from app.features.agent_saul.domain.state import ClauseSegment, ClauseType
+    from app.features.agent_saul.domain.state import (
+        ClauseSegment,
+        ClauseType,
+    )
 
     state = _state()
     state["segments"] = [
@@ -466,7 +469,11 @@ async def test_review_payload_renders_unsupported_contradicted_and_not_assessed(
 
 
 async def test_supported_items_do_not_render_as_unsupported() -> None:
-    from app.features.agent_saul.domain.state import Citation, ClaimSupportStatus, RiskFinding
+    from app.features.agent_saul.domain.state import (
+        Citation,
+        ClaimSupportStatus,
+        RiskFinding,
+    )
 
     _sink, review_node = make_human_review_entry()
     state = _review_state()

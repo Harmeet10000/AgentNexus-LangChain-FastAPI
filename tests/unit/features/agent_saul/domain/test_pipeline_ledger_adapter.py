@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from app.ai.validation import (
+from app.capabilities.ai.validation import (
     BudgetLedger as BudgetLedgerPort,
 )
-from app.ai.validation import (
+from app.capabilities.ai.validation import (
     EvaluationContext,
     MechanicalEvaluator,
     SemanticFinding,

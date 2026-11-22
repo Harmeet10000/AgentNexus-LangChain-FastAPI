@@ -47,34 +47,6 @@ class DocumentRetrievalRepository(Protocol):
     ) -> DocumentResult[dict[str, dict[str, Any]]]: ...
 
 
-class DocumentQueryRepository(DocumentRetrievalRepository, Protocol):
-    """Retrieval plus the additional reads used by document query services."""
-
-    async def fetch_structural_trees(
-        self,
-        *,
-        user_id: str,
-        document_ids: list[str],
-        tenant_id: str | None = None,
-    ) -> DocumentResult[list[dict[str, Any]]]: ...
-
-    async def resolve_scope_versions(
-        self,
-        *,
-        tenant_id: str,
-        document_ids: Sequence[str],
-    ) -> DocumentResult[tuple[tuple[str, int, str], ...]]: ...
-
-    async def resolve_scope_contracts(
-        self,
-        *,
-        tenant_id: str,
-        document_ids: Sequence[str],
-    ) -> DocumentResult[
-        tuple[tuple[str, int, tuple[int | None, ...], bool], ...]
-    ]: ...
-
-
 class DocumentGraphRetrievalRepository(DocumentRetrievalRepository, Protocol):
     """Retrieval plus the source and structure reads used by graph nodes."""
 
@@ -96,6 +68,24 @@ class DocumentGraphRetrievalRepository(DocumentRetrievalRepository, Protocol):
         document_ids: list[str],
         tenant_id: str | None = None,
     ) -> DocumentResult[list[dict[str, Any]]]: ...
+
+
+class DocumentQueryRepository(DocumentGraphRetrievalRepository, Protocol):
+    """Graph retrieval plus scope reads used by document query services."""
+
+    async def resolve_scope_versions(
+        self,
+        *,
+        tenant_id: str,
+        document_ids: Sequence[str],
+    ) -> DocumentResult[tuple[tuple[str, int, str], ...]]: ...
+
+    async def resolve_scope_contracts(
+        self,
+        *,
+        tenant_id: str,
+        document_ids: Sequence[str],
+    ) -> DocumentResult[tuple[tuple[str, int, tuple[int | None, ...], bool], ...]]: ...
 
 
 class DocumentGraphRetrievalRepositoryProvider(Protocol):

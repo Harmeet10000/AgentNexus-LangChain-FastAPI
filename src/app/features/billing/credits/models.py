@@ -223,18 +223,27 @@ class CreditNote(Base):
     remaining_paisa: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(length=3), nullable=False)
     applies_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    status: Mapped[str] = mapped_column(String(length=16), nullable=False, default="available")
+    status: Mapped[str] = mapped_column(
+        String(length=16), nullable=False, default="available", server_default="available"
+    )
     metadata_: Mapped[dict[str, object]] = mapped_column(
-        MutableDict.as_mutable(JSONB), default=dict, nullable=False
+        MutableDict.as_mutable(JSONB),
+        default=dict,
+        nullable=False,
+        server_default=text("'{}'::jsonb"),
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(tz=UTC), nullable=False
+        DateTime(timezone=True),
+        default=lambda: datetime.now(tz=UTC),
+        nullable=False,
+        server_default=text("now()"),
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(tz=UTC),
         onupdate=lambda: datetime.now(tz=UTC),
         nullable=False,
+        server_default=text("now()"),
     )
 
 
@@ -269,5 +278,8 @@ class CreditNoteApplication(Base):
     )
     amount_paisa: Mapped[int] = mapped_column(BigInteger, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(tz=UTC), nullable=False
+        DateTime(timezone=True),
+        default=lambda: datetime.now(tz=UTC),
+        nullable=False,
+        server_default=text("now()"),
     )

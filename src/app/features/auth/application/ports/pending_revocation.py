@@ -7,7 +7,7 @@ TTLs, raw encodings and driver errors stay in outbound adapters.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime  # noqa: TC003 — Pydantic resolves model fields at runtime
 from typing import TYPE_CHECKING, Protocol
 
 from pydantic import Field

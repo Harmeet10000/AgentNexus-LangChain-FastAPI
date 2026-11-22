@@ -33,8 +33,8 @@ from app.features.agent_saul.graph.nodes import (
     _WORKER_NODE_REQUIRED_OPERATION,
     make_orchestrator_node,
 )
+from app.features.auth.domain.enums import Permission
 from app.features.auth.domain.tenancy import LegalRole
-from app.features.auth.domain.user import Permission
 
 if TYPE_CHECKING:
     from typing import Any
@@ -48,7 +48,7 @@ pytestmark = pytest.mark.unit
 
 
 def _operations(roles: tuple[LegalRole, ...], permissions: tuple[str, ...] = ()) -> set[str]:
-    from app.features.auth.api.http.dependencies import _allowed_operations
+    from app.features.auth.adapters.inbound.http.dependencies import _allowed_operations
 
     granted = permissions
 

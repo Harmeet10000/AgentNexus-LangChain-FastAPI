@@ -14,9 +14,9 @@ from typing import TYPE_CHECKING
 
 from langchain_core.tools import BaseTool
 
-from app.ai.tools import shell
-from app.ai.tools.registry import register_default_tools
-from app.ai.tools.web_search import WebSearchInput
+from app.capabilities.ai.tools import shell
+from app.capabilities.ai.tools.registry import register_default_tools
+from app.capabilities.ai.tools.web_search import WebSearchInput
 
 if TYPE_CHECKING:
     from pathlib import Path

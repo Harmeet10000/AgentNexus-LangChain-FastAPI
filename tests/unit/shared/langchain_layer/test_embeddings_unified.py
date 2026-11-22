@@ -37,8 +37,8 @@ from fakeredis.aioredis import FakeRedis
 if TYPE_CHECKING:
     from typing import ClassVar
 
-import app.ai.embeddings as embeddings_module
-from app.ai.embeddings import (
+import app.capabilities.ai.embeddings as embeddings_module
+from app.capabilities.ai.embeddings import (
     DOCUMENT_BATCH_SIZE,
     EmbeddingTaskType,
     _cache_key,
@@ -46,7 +46,7 @@ from app.ai.embeddings import (
     embed_texts,
     get_embedding_client,
 )
-from app.config import get_settings
+from app.platform.config import get_settings
 from app.utils.exceptions import InfrastructureException, ValidationException
 from app.utils.json_serializer import from_json_float_list
 

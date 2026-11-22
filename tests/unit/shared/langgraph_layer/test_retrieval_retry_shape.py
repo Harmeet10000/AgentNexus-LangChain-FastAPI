@@ -12,14 +12,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.ai.graph.retry import TransientExternalError
+from app.capabilities.ai.graph.retry import TransientExternalError
+from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
 from app.features.documents.application.retrieval.graph import nodes as retrieval_nodes
 from app.features.documents.application.retrieval.graph.nodes import (
     make_graph_retrieval_node,
     make_query_analyzer_node,
 )
 from app.features.documents.application.retrieval.graph.state import QueryPlan
-from app.retrieval.graphiti.grouping import build_graphiti_group_id
 
 if TYPE_CHECKING:
     from collections.abc import Callable

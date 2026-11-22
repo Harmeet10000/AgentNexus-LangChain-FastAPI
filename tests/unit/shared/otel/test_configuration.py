@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.observability.configuration import exporter_enabled
-from app.observability.logs import normalize_otel_attributes
+from app.platform.observability.configuration import exporter_enabled
+from app.platform.observability.logs import normalize_otel_attributes
 
 
 def test_exporter_policy_disables_none_and_empty_values() -> None:
@@ -20,7 +20,7 @@ def test_exporter_policy_enables_configured_exporters() -> None:
 def test_observability_policy_is_derived_from_settings() -> None:
     from types import SimpleNamespace
 
-    from app.observability.configuration import ObservabilityPolicy
+    from app.platform.observability.configuration import ObservabilityPolicy
 
     policy = ObservabilityPolicy.from_settings(
         SimpleNamespace(
@@ -64,7 +64,7 @@ def test_otlp_reader_receives_exporter_as_named_argument(monkeypatch) -> None:
     from opentelemetry import metrics as otel_metrics
     from opentelemetry.sdk.resources import Resource
 
-    from app.observability import metrics as metrics_module
+    from app.platform.observability import metrics as metrics_module
 
     captured: dict[str, object] = {}
 
@@ -107,7 +107,7 @@ def test_otlp_reader_receives_exporter_as_named_argument(monkeypatch) -> None:
 def test_shutdown_otel_clears_provider_references() -> None:
     import importlib
 
-    otel_module = importlib.import_module("app.observability")
+    otel_module = importlib.import_module("app.platform.observability")
 
     class Provider:
         def force_flush(self, *, timeout_millis: int) -> None:
@@ -132,7 +132,7 @@ def test_shutdown_otel_clears_provider_references() -> None:
 def test_shutdown_otel_continues_after_provider_flush_failure() -> None:
     import importlib
 
-    otel_module = importlib.import_module("app.observability")
+    otel_module = importlib.import_module("app.platform.observability")
     shutdowns: list[str] = []
 
     class BrokenProvider:

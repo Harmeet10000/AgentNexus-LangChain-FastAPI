@@ -1,6 +1,5 @@
 # src/app/api/versions.py
 
-from app.platform.http.envelope import StrictEnvelopeAPIRouter
 from app.features.agent_saul.adapters.inbound.http.router import router as agent_saul_router
 from app.features.auth.adapters.inbound.http.admin_users_router import router as users_router
 from app.features.auth.adapters.inbound.http.router import router as auth_router
@@ -9,6 +8,7 @@ from app.features.crawler.adapters.inbound.http.router import router as crawler_
 from app.features.documents.adapters.inbound.http.router import router as documents_router
 from app.features.health.adapters.inbound.http.router import router as health_router
 from app.features.profile.adapters.inbound.http.router import router as profile_router
+from app.platform.http.envelope import StrictEnvelopeAPIRouter
 
 v1_router = StrictEnvelopeAPIRouter(prefix="/api/v1", deprecated=True)
 v1_router.include_router(auth_router)

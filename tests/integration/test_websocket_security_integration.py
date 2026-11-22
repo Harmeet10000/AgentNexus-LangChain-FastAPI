@@ -16,12 +16,10 @@ from uuid import uuid4
 import pytest
 from returns.result import Success
 
-from app.config import get_settings
-from app.features.auth.adapters.persistence.mongodb.account_repository import (
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RefreshTokenRepository,
 )
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.adapters.security.websocket import (
+from app.features.auth.adapters.outbound.security.websocket import (
     WebSocketRateLimitExceededError,
     WebSocketSecurityContext,
     WebSocketSessionRevokedError,
@@ -30,6 +28,8 @@ from app.features.auth.adapters.security.websocket import (
 from app.features.auth.application.dto.authentication import (
     SessionData,
 )
+from app.features.auth.application.dto.token_claims import TokenClaims
+from app.platform.config import get_settings
 
 pytestmark = pytest.mark.integration
 

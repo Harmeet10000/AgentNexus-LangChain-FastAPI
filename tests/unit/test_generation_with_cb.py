@@ -9,7 +9,7 @@ from starlette.requests import Request
 
 import app.examples.generation_with_cb as gen_mod
 import app.lifecycle.lifespan as lifespan_module
-from app.ai.generation import (
+from app.capabilities.ai.generation import (
     GeneratedText,
     InMemoryTextGenerator,
     TextGenerationProtocolError,

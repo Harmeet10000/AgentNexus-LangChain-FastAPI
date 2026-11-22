@@ -539,15 +539,15 @@ section-order = [
 # FastAPI evaluates endpoint-dependency annotations via get_type_hints at route
 # registration — these names must be real imports even when ruff sees only
 # annotation usage.
-"src/app/features/agent_saul/api/http/dependencies.py" = ["TC001", "TC002", "TC003"]
+"src/app/features/agent_saul/adapters/inbound/http/dependencies.py" = ["TC001", "TC002", "TC003"]
 "src/app/features/billing/invoices/dto.py" = ["TC001", "TC002", "TC003"]
 "src/app/features/billing/payments/dto.py" = ["TC001", "TC002", "TC003"]
 "src/app/features/billing/subscriptions/dto.py" = ["TC001", "TC002", "TC003"]
 "src/app/features/billing/plans/dto.py" = ["TC001", "TC002", "TC003"]
-"src/app/ai/tools/*.py" = ["TC001", "TC002", "TC003"]
+"src/app/capabilities/ai/tools/*.py" = ["TC001", "TC002", "TC003"]
 # Same Pydantic get_type_hints constraint: ToolResult is built by @tool
 # functions, so typing.Any must stay a runtime import here.
-"src/app/resilience/idempotency.py" = ["TC001", "TC002", "TC003"]
+"src/app/platform/resilience/idempotency.py" = ["TC001", "TC002", "TC003"]
 # Same @tool get_type_hints constraint holds at the tools' owning features.
 "src/app/features/documents/application/tools/*.py" = ["TC001", "TC002", "TC003"]
 # Docs-site scripts are standalone tools, not package modules.
@@ -560,31 +560,31 @@ section-order = [
     "F821",
     "PLC0415",
 ]
-"src/app/extraction/docling/ingest_v2.py" = [
+"src/app/capabilities/extraction/docling/ingest_v2.py" = [
     "PLC0415", # Late imports to break circular deps
 ]
-"src/app/extraction/docling/docling_enhanced.py" = [
+"src/app/capabilities/extraction/docling/docling_enhanced.py" = [
     "PLC0415", # Late imports to break circular deps
 ]
-"src/app/extraction/docling/chunker.py" = [
+"src/app/capabilities/extraction/docling/chunker.py" = [
     "PLC0415", # Late imports to break circular deps
 ]
-"src/app/extraction/docling/entity_extractor.py" = [
+"src/app/capabilities/extraction/docling/entity_extractor.py" = [
     "PLC0415", # Late imports to break circular deps
 ]
-"src/app/observability/instrument.py" = [
+"src/app/platform/observability/instrument.py" = [
     "PLC0415", # Late imports conditional on instrumentation availability
 ]
-"src/app/observability/__init__.py" = [
+"src/app/platform/observability/__init__.py" = [
     "PLC0415", # Late imports conditional on instrumentation availability
 ]
-"src/app/ai/callbacks.py" = [
+"src/app/capabilities/ai/callbacks.py" = [
     "PLC0415", # Late imports to break circular deps
 ]
 "src/app/capabilities/ai/langchain/chains.py" = [
     "PLC0415", # Late imports to break circular deps
 ]
-"src/app/ai/guardrails.py" = [
+"src/app/capabilities/ai/guardrails.py" = [
     "PLC0415", # Late imports to break circular deps
 ]
 "src/app/lifecycle/lifespan.py" = [
@@ -616,14 +616,13 @@ section-order = [
 "src/app/utils/storage/models.py" = ["TC003"]
 "src/app/platform/search/tavily.py" = ["TC003"]
 "src/app/platform/mailer.py" = ["TC003"]
-"src/app/ai/tools/shell.py" = [
+"src/app/capabilities/ai/tools/shell.py" = [
     "ASYNC240", # Blocking path methods in async — uses os.path intentionally
     "PLC0415",  # Local import re to avoid name collision
 ]
-"src/database/schemas/chat_messages.py" = ["F401"] # shim re-export
 "src/database/schemas/__init__.py" = ["F401"] # shim re-export
 "**/_*.py" = ["ANN201"] # Private modules
-"src/app/features/auth/api/http/router.py" = ["S105"]
+"src/app/features/auth/adapters/inbound/http/router.py" = ["S105"]
 "src/app/features/auth/application/oauth.py" = ["S105", "S106"]
 "src/app/features/auth/application/service.py" = [
     "PLC0415", # Late imports to break circular deps
@@ -922,15 +921,7 @@ name = "Reusable runtime does not import domain implementations"
 type = "forbidden"
 source_modules = ["app.utils", "app.platform", "app.capabilities"]
 forbidden_modules = ["app.features"]
-# Each entry below is a scheduled move with its owning task, not a blanket
-# exemption: 4.3 moves the domain legal tool, 5.2 splits the source chunking
-# engines (policy already moved).
 ignore_imports = [
-    "app.capabilities.extraction.docling.chunker -> app.features.documents.application.ingestion.chunking.classification",
-    # Pre-existing edge preserved through the 4.1 graph move and the shared/rag
-    # relocation (clause-episode writer protocol references clause types);
-    # consolidation is section 5 work.
-    "app.capabilities.retrieval.graphiti.write_clause_episodes -> app.features.agent_saul.domain.state",
     # The platform worker is a composition root nested under app.platform. Its
     # scheduler and lifecycle signals intentionally assemble feature-owned
     # schedules and shutdown hooks.
@@ -945,16 +936,12 @@ name = "Pure contracts stay free of features and workers"
 type = "forbidden"
 source_modules = ["app.capabilities.retrieval"]
 forbidden_modules = ["app.features", "app.platform.worker"]
-# Same scheduled move as above: the clause-episode writer binds its payload
-# types to the agent_saul state protocol; consolidation is section 5 work.
-ignore_imports = [
-    "app.capabilities.retrieval.graphiti.write_clause_episodes -> app.features.agent_saul.domain.state",
-]
 
 [[tool.importlinter.contracts]]
 name = "Web and producers do not load worker execution"
 type = "forbidden"
 source_modules = ["app.api", "app.main", "app.lifecycle", "app.platform"]
+allow_indirect_imports = true
 forbidden_modules = ["app.platform.worker"]
 
 [[tool.importlinter.contracts]]

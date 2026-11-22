@@ -7,14 +7,17 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.ai.evaluation.golden_set_validator import GoldenSetValidationError
-from app.ai.evaluation.schema import (
+from app.capabilities.ai.evaluation.golden_set_validator import GoldenSetValidationError
+from app.capabilities.ai.evaluation.schema import (
     ExpectedSpan,
     GoldenQuery,
     TaxonomyCandidate,
 )
-from app.ai.evaluation.signal_ingestion import SupportTicket, TaxonomyCandidateGenerator
-from app.ai.evaluation.taxonomy_feeder import DefaultTaxonomyCandidateFeeder
+from app.capabilities.ai.evaluation.signal_ingestion import (
+    SupportTicket,
+    TaxonomyCandidateGenerator,
+)
+from app.capabilities.ai.evaluation.taxonomy_feeder import DefaultTaxonomyCandidateFeeder
 
 pytestmark = pytest.mark.unit
 
@@ -189,7 +192,7 @@ def test_validate_before_commit_rejects_invalid_rows() -> None:
 
 def test_ab_pair_rows_validate_together_without_duplicate_ids() -> None:
     """The pair must pass the set-level gate with distinct case_ids."""
-    from app.ai.evaluation.schema import (
+    from app.capabilities.ai.evaluation.schema import (
         AnnotatorRoles,
         GoldenItemProvenance,
         GoldenSet,

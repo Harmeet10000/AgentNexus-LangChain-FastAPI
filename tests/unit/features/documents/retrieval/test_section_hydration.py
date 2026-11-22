@@ -13,11 +13,11 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from app.config.settings import get_settings
 from app.features.documents.application.retrieval.graph.hydration import (
     hydrate_sections_for_chunks,
     section_text_for_heading_path,
 )
+from app.platform.config.settings import get_settings
 
 if TYPE_CHECKING:
     from typing import Any
@@ -242,7 +242,7 @@ def _hydration_on(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_hydration_flag_defaults_off() -> None:
-    from app.config.settings import Settings
+    from app.platform.config.settings import Settings
 
     assert Settings().DOCUMENTS_SECTION_HYDRATION_ENABLED is False
 

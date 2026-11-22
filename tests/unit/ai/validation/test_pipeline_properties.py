@@ -24,7 +24,7 @@ from conftest import (
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.ai.validation import (
+from app.capabilities.ai.validation import (
     EvaluationContext,
     RetryFeedback,
     ValidationDecision,

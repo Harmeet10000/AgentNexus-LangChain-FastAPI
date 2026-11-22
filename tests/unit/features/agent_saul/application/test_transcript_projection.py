@@ -29,7 +29,7 @@ from app.features.agent_saul.application.transcript.projection import (
     project,
     snapshot_to_view,
 )
-from app.features.agent_saul.domain.state import STATE_SCHEMA_VERSION
+from app.features.agent_saul.graph.state import STATE_SCHEMA_VERSION
 
 NOW = datetime(2026, 10, 17, 12, 0, tzinfo=UTC)
 THREAD = "thread-0001"

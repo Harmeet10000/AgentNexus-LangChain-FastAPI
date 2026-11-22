@@ -17,28 +17,27 @@ import pytest
 from returns.result import Success
 from sqlalchemy import select
 
-from app.ai.evaluation.report import EvaluationReport, write_report
-from app.ai.evaluation.schema import load_golden_set
-from app.config import get_settings
-from app.connections import init_db
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.capabilities.ai.evaluation.report import EvaluationReport, write_report
+from app.capabilities.ai.evaluation.schema import load_golden_set
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
+from app.features.documents.adapters.outbound.postgres.models import UnifiedChunk, UnifiedDocument
 from app.features.documents.application.evaluation import (
     run_live_retrieval_eval,
     stored_document_kind,
     stored_jurisdiction,
 )
 from app.features.documents.application.queries.documents import DocumentQueryService
-from app.features.documents.domain.chunk import UnifiedChunk
-from app.features.documents.domain.document import UnifiedDocument
+from app.platform.config import get_settings
+from app.platform.db.postgres import init_db
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from langchain_core.language_models import BaseChatModel
 
-    from app.ai.evaluation.schema import GoldenQuery
+    from app.capabilities.ai.evaluation.schema import GoldenQuery
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_db]
 

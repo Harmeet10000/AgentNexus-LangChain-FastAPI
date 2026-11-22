@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, assert_never
 from celery.exceptions import Reject
 from returns.result import Failure
 
+from app.features.auth.adapters.inbound.revocation import build_pending_revocation_reconciler
 from app.platform.config import get_settings
 from app.platform.mailer import (
     MailerDeliveryError,
@@ -25,19 +26,18 @@ from app.platform.mailer import (
     config_from_settings,
     send_template,
 )
-from app.features.auth.adapters.inbound.revocation import build_pending_revocation_reconciler
-from app.platform.observability.logging import logger
 from app.platform.messaging.names import (
     AUTH_PENDING_REVOCATION_RECONCILE,
     SEND_PASSWORD_RESET_EMAIL,
     SEND_VERIFICATION_EMAIL,
 )
 from app.platform.messaging.payloads import PasswordResetEmailPayload, VerificationEmailPayload
-from app.utils import ExternalServiceException
+from app.platform.observability.logging import logger
 from app.platform.worker.celery.app import get_worker_celery_app
 from app.platform.worker.celery.task import ResilientTask
 from app.platform.worker.execution.reliability import CircuitBreakerOpenError, IdempotencyLockError
 from app.platform.worker.execution.runtime import run
+from app.utils import ExternalServiceException
 
 celery_app = get_worker_celery_app()
 

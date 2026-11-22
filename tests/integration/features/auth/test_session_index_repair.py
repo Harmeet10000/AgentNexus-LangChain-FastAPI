@@ -16,8 +16,8 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from returns.result import Success
 
-from app.features.auth.adapters.persistence.mongodb import account_repository as repository_module
-from app.features.auth.adapters.persistence.mongodb.account_repository import (
+from app.features.auth.adapters.outbound.mongodb import account_repository as repository_module
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RefreshTokenRepository,
 )
 from app.features.auth.application.dto.authentication import (

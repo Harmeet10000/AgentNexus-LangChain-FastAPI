@@ -19,8 +19,8 @@ import weakref
 
 import pytest
 
-from app.config import get_settings
-from app.shared.jobs.topology import (
+from app.platform.config import get_settings
+from app.platform.messaging.topology import (
     DLQ_MAX_LENGTH,
     DLQ_MESSAGE_TTL_MS,
     dead_letter_queue,
@@ -133,7 +133,7 @@ def test_declared_binding_matches_what_the_producer_publishes(real_celery) -> No
     drift guard: a renamed exchange or routing key in either place drops
     poisons on the broker floor again.
     """
-    from app.shared.jobs.topology import TASK_DLX_EXCHANGE
+    from app.platform.messaging.topology import TASK_DLX_EXCHANGE
 
     queues = real_celery.app.amqp.queues
     dlq = queues[_settings.CELERY_DEAD_LETTER_QUEUE]
@@ -153,7 +153,7 @@ def test_declared_binding_matches_what_the_producer_publishes(real_celery) -> No
 
 def test_producer_declares_before_first_publish_and_only_once() -> None:
     """The declaration is per-process, idempotent, and failure-tolerant."""
-    from app.connections.celery_producer import _dead_letter_state, ensure_dead_letter_declared
+    from app.platform.broker.celery_producer import _dead_letter_state, ensure_dead_letter_declared
 
     channel = _RecordingChannel()
     connection = _RecordingConnection(channel)
@@ -183,7 +183,7 @@ def test_worker_start_declares_the_topology() -> None:
     """
     from celery.signals import celeryd_after_setup
 
-    from app.worker.celery.signals import declare_broker_topology
+    from app.platform.worker.celery.signals import declare_broker_topology
 
     receivers = [
         receiver() if isinstance(receiver, weakref.ref) else receiver
@@ -201,7 +201,7 @@ def test_a_failing_declaration_never_blocks_publishing() -> None:
     """
     from kombu.exceptions import OperationalError
 
-    from app.connections.celery_producer import _dead_letter_state, ensure_dead_letter_declared
+    from app.platform.broker.celery_producer import _dead_letter_state, ensure_dead_letter_declared
 
     broker_error = OperationalError("broker down")
 

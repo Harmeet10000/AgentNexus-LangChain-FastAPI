@@ -16,10 +16,12 @@ from datetime import UTC, datetime
 
 from sqlalchemy.dialects import postgresql
 
-from app.features.documents.adapters.persistence.postgres.document_repository import (
-    build_chunk_rows,
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     build_chunk_upsert_statement,
 )
+from app.features.documents.adapters.outbound.postgres.ingestion_repository import _build_chunk_rows
+
+from .chunk_fixtures import store_document_chunks
 
 _CONFLICT_SET_COLUMNS = (
     "chunk_kind",
@@ -47,10 +49,12 @@ def _rendered_upsert_sql(rows: list[dict[str, object]]) -> str:
 
 
 def test_conflict_set_refreshes_every_mutable_column() -> None:
-    rows = build_chunk_rows(
-        document_id="00000000-0000-0000-0000-000000000001",
-        user_id="user-1",
-        chunks=[{"content": "body", "chunk_index": 0}],
+    rows = _build_chunk_rows(
+        store_document_chunks(
+            document_id="00000000-0000-0000-0000-000000000001",
+            user_id="user-1",
+            chunks=[{"content": "body", "chunk_index": 0}],
+        )
     )
     sql = _rendered_upsert_sql(rows)
 
@@ -63,10 +67,15 @@ def test_conflict_set_refreshes_every_mutable_column() -> None:
 
 
 def test_build_chunk_rows_carries_updated_at() -> None:
-    rows = build_chunk_rows(
-        document_id="00000000-0000-0000-0000-000000000001",
-        user_id="user-1",
-        chunks=[{"content": "body", "chunk_index": 0}, {"content": "more", "chunk_index": 1}],
+    rows = _build_chunk_rows(
+        store_document_chunks(
+            document_id="00000000-0000-0000-0000-000000000001",
+            user_id="user-1",
+            chunks=[
+                {"content": "body", "chunk_index": 0},
+                {"content": "more", "chunk_index": 1},
+            ],
+        )
     )
 
     for row in rows:
@@ -75,12 +84,18 @@ def test_build_chunk_rows_carries_updated_at() -> None:
         )
 
 
-def test_build_chunk_rows_honours_caller_supplied_updated_at() -> None:
-    pinned = datetime(2026, 1, 1, tzinfo=UTC)
-    (row,) = build_chunk_rows(
-        document_id="00000000-0000-0000-0000-000000000001",
-        user_id="user-1",
-        chunks=[{"content": "body", "chunk_index": 0, "updated_at": pinned}],
+def test_build_chunk_rows_uses_one_server_owned_utc_timestamp_per_batch() -> None:
+    rows = _build_chunk_rows(
+        store_document_chunks(
+            document_id="00000000-0000-0000-0000-000000000001",
+            user_id="user-1",
+            chunks=[
+                {"content": "body", "chunk_index": 0},
+                {"content": "more", "chunk_index": 1},
+            ],
+        )
     )
 
-    assert row["updated_at"] == pinned
+    assert {row["updated_at"] for row in rows} == {rows[0]["updated_at"]}
+    assert isinstance(rows[0]["updated_at"], datetime)
+    assert rows[0]["updated_at"].tzinfo is UTC

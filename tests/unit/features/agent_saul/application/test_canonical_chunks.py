@@ -8,7 +8,7 @@ import pytest
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from returns.result import Success
 
-from app.features.agent_saul.adapters.document_source import (
+from app.features.agent_saul.application.ports.document_source import (
     DOCUMENT_SOURCE_CONFIG_KEY,
     CanonicalDocumentChunk,
 )
@@ -18,13 +18,13 @@ from app.features.agent_saul.domain.state import (
     PlanActionType,
     PlanStep,
     WorkflowStatus,
-    hydrate_state,
 )
 from app.features.agent_saul.graph.nodes import (
     make_ingestion_node,
     make_normalization_node,
     make_segmentation_node,
 )
+from app.features.agent_saul.graph.state import hydrate_state
 
 if TYPE_CHECKING:
     from typing import Any

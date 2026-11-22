@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from sqlalchemy import String, cast, func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.capabilities.retrieval.fusion import RankedResultRow, reciprocal_rank_fusion
 from app.features.documents.adapters.outbound.postgres.models import UnifiedChunk
 from app.features.documents.application.ports.legal_corpus import (
     LegalCorpusReader,
@@ -19,7 +20,6 @@ from app.features.documents.domain.constants import (
     RRF_K,
     TRIGRAM_SIMILARITY_THRESHOLD,
 )
-from app.capabilities.retrieval.fusion import RankedResultRow, reciprocal_rank_fusion
 from app.platform.db.postgres.diagnostics import add_database_error_note
 from app.utils.sql_binds import uuid_any
 
@@ -34,6 +34,7 @@ class PostgresLegalCorpusReader(LegalCorpusReader):
     def __init__(self, db_engine: AsyncEngine) -> None:
         self._db_engine = db_engine
 
+    @override
     async def get_statute_section(
         self,
         *,
@@ -45,9 +46,7 @@ class PostgresLegalCorpusReader(LegalCorpusReader):
         legacy_user_id: str | None,
     ) -> StatuteSection | None:
         del jurisdiction
-        legacy_scope = (
-            tenant_id is not None and not allowed_doc_ids and legacy_user_id is not None
-        )
+        legacy_scope = tenant_id is not None and not allowed_doc_ids and legacy_user_id is not None
         if not legacy_scope and not allowed_doc_ids:
             return None
         columns = (
@@ -67,8 +66,7 @@ class PostgresLegalCorpusReader(LegalCorpusReader):
         else:
             query = query.where(
                 UnifiedChunk.tenant_id == tenant_id,
-                UnifiedChunk.document_id
-                == uuid_any("allowed_doc_ids", allowed_doc_ids or ()),
+                UnifiedChunk.document_id == uuid_any("allowed_doc_ids", allowed_doc_ids or ()),
             )
         query = query.order_by(UnifiedChunk.instrument_year.desc().nulls_last()).limit(1)
         try:
@@ -95,6 +93,7 @@ class PostgresLegalCorpusReader(LegalCorpusReader):
             year=int(row[5]) if row[5] is not None else None,
         )
 
+    @override
     async def search_statutes(
         self,
         *,
@@ -175,8 +174,7 @@ class PostgresLegalCorpusReader(LegalCorpusReader):
             ).where(
                 UnifiedChunk.id == uuid_any("chunk_ids", chunk_ids),
                 UnifiedChunk.tenant_id == tenant_id,
-                UnifiedChunk.document_id
-                == uuid_any("allowed_doc_ids", allowed_doc_ids),
+                UnifiedChunk.document_id == uuid_any("allowed_doc_ids", allowed_doc_ids),
             )
 
         async with self._db_engine.connect() as connection:
@@ -231,9 +229,7 @@ class PostgresLegalCorpusReader(LegalCorpusReader):
                 jurisdiction=None,
                 act_name=str(by_id[item.chunk_id][5]),
                 year=(
-                    int(by_id[item.chunk_id][6])
-                    if by_id[item.chunk_id][6] is not None
-                    else None
+                    int(by_id[item.chunk_id][6]) if by_id[item.chunk_id][6] is not None else None
                 ),
                 rank=float(score_by_id[item.chunk_id]),
                 source="unified_corpus",

@@ -3,9 +3,13 @@
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-from app.features.crawler.adapters.persistence.redis.job_store import CrawlJobStore
-from app.features.crawler.api.http.dto import CrawlRequest, CrawlResponse
-from app.features.crawler.domain.models import CrawlChunk, CrawlJobStatus, CrawlResultItem
+from app.features.crawler.adapters.inbound.http.dto import CrawlRequest, CrawlResponse
+from app.features.crawler.adapters.outbound.redis.job_store import CrawlJobStore
+from app.features.crawler.domain.entities.result import (
+    CrawlChunk,
+    CrawlResultItem,
+)
+from app.features.crawler.domain.enums import CrawlJobStatus
 
 pytestmark = pytest.mark.unit
 
@@ -128,8 +132,8 @@ async def test_cancel_route_reports_truthful_status_for_a_finished_crawl(monkeyp
     """The route must not claim 'cancellation requested' for a terminal job."""
     from fakeredis.aioredis import FakeRedis as _FakeRedis
 
-    from app.features.crawler.adapters.persistence.redis.job_store import CrawlJobStore as _Store
-    from app.features.crawler.api.http import router as crawler_router
+    from app.features.crawler.adapters.inbound.http import router as crawler_router
+    from app.features.crawler.adapters.outbound.redis.job_store import CrawlJobStore as _Store
 
     store = _Store(_FakeRedis(decode_responses=True), ttl_seconds=300)
     payload = CrawlRequest(url="https://example.com").model_dump(mode="json")

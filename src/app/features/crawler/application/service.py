@@ -9,7 +9,6 @@ from uuid import uuid4
 from redis.asyncio import Redis
 from returns.result import Failure, Success
 
-from app.platform.search.tavily import TavilyValidationError, search
 from app.features.crawler.application.contracts import (
     CrawlRequest,
     CrawlResponse,
@@ -23,15 +22,16 @@ from app.features.crawler.application.processor import GeminiProcessor
 from app.features.crawler.application.processor import SchemaType as ProcessorSchemaType
 from app.features.crawler.domain.chunker import smart_chunk_markdown, truncate_content
 from app.features.crawler.domain.constants import CrawlMode
+from app.features.crawler.domain.entities.result import CrawlChunk, CrawlResultItem
 from app.features.crawler.domain.errors import (
     CrawlerCrawlError,
     CrawlerResult,
     CrawlerSearchError,
     CrawlerValidationError,
 )
-from app.features.crawler.domain.entities.result import CrawlChunk, CrawlResultItem
 from app.platform.observability.logging import logger, trace_layer
 from app.platform.resilience.rate_limit import RateLimiter, RateLimitScope
+from app.platform.search.tavily import TavilyValidationError, search
 
 if TYPE_CHECKING:
     from app.features.crawler.application.processor import SchemaType

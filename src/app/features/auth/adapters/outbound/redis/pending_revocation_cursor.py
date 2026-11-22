@@ -31,24 +31,18 @@ class RedisPendingRevocationCursorStore(PendingRevocationCursorStore):
         try:
             raw = await self._redis.get(CURSOR_KEY)
         except RedisError as exc:
-            raise PendingRevocationStateError(
-                str(exc), operation="pending_cursor_read"
-            ) from exc
+            raise PendingRevocationStateError(str(exc), operation="pending_cursor_read") from exc
         try:
             return int(_text(raw) if raw is not None else "0")
         except (TypeError, ValueError) as exc:
-            raise PendingRevocationStateError(
-                str(exc), operation="pending_cursor_decode"
-            ) from exc
+            raise PendingRevocationStateError(str(exc), operation="pending_cursor_decode") from exc
 
     @override
     async def write_offset(self, offset: int, *, ttl_seconds: int) -> None:
         try:
             await self._redis.set(CURSOR_KEY, str(offset), ex=ttl_seconds)
         except RedisError as exc:
-            raise PendingRevocationStateError(
-                str(exc), operation="pending_cursor_write"
-            ) from exc
+            raise PendingRevocationStateError(str(exc), operation="pending_cursor_write") from exc
 
 
 __all__ = ["RedisPendingRevocationCursorStore"]

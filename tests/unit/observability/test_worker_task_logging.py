@@ -31,7 +31,7 @@ from celery.signals import setup_logging as celery_setup_logging
 from celery.utils.log import LoggingProxy, get_logger
 from loguru import logger as loguru_logger
 
-from app.observability.logging import logger, setup_logging
+from app.platform.observability.logging import logger, setup_logging
 
 pytestmark = pytest.mark.unit
 
@@ -79,7 +79,7 @@ def test_task_time_logging_reaches_a_current_stderr_sink_without_a_proxy(capfd) 
 
 def test_worker_composition_owns_celerys_setup_logging_signal() -> None:
     """The signal receiver keeps the main worker from hijacking/redirecting."""
-    from app.worker.celery.observability import configure_celery_logging
+    from app.platform.worker.celery.observability import configure_celery_logging
 
     receivers = [
         receiver() if isinstance(receiver, weakref.ref) else receiver

@@ -17,7 +17,7 @@ import langextract as lx
 import pytest
 from returns.result import Failure, Success
 
-from app.extraction.langextract.service import (
+from app.capabilities.extraction.langextract.service import (
     AsyncExtractionService,
     ExtractionBudget,
     ExtractionFailed,
@@ -57,7 +57,7 @@ from app.features.documents.domain.fidelity import (
 if TYPE_CHECKING:
     from typing import Any
 
-    from app.extraction.langextract.service import ExtractionRequest
+    from app.capabilities.extraction.langextract.service import ExtractionRequest
 
 
 # ---------------------------------------------------------------------------
@@ -79,8 +79,8 @@ class _Repo:
         self.status_calls.append(kwargs)
         return Success(None)
 
-    async def upsert_chunks(self, rows: object) -> Success[None]:
-        self.chunk_rows = list(cast("Any", rows))
+    async def store_chunks(self, command: object) -> Success[None]:
+        self.chunk_rows = list(cast("Any", command).chunks)
         return Success(None)
 
 
@@ -247,7 +247,7 @@ async def test_zero_chunks_for_non_empty_document_is_not_a_success(
 
 
 async def test_write_phase_reports_succeeded_zero_edge_pass_with_clause_counts() -> None:
-    from app.extraction.langextract.relationships import RelationshipPassResult
+    from app.capabilities.extraction.langextract.relationships import RelationshipPassResult
 
     extraction = lx.data.Extraction(
         extraction_class="payment",
@@ -287,7 +287,7 @@ async def test_provider_error_on_ran_pass_is_failed_not_succeeded() -> None:
     provider failure; the empty write results must not collapse into a
     successful pass with zero edges.
     """
-    from app.extraction.langextract.relationships import RelationshipPassResult
+    from app.capabilities.extraction.langextract.relationships import RelationshipPassResult
 
     extraction = lx.data.Extraction(
         extraction_class="payment",
@@ -528,7 +528,9 @@ async def test_checkpoint_reuse_restores_persisted_budget_ledger() -> None:
 
     from returns.result import Success as _Success
 
-    from app.extraction.langextract.service import ExtractionSucceeded as _ExtractionSucceeded
+    from app.capabilities.extraction.langextract.service import (
+        ExtractionSucceeded as _ExtractionSucceeded,
+    )
     from app.features.documents.application.commands.upload_document import (
         _extract_document_knowledge,
     )
@@ -639,7 +641,7 @@ async def test_later_boundary_extraction_failure_keeps_earlier_states() -> None:
 
     import langextract as lx
 
-    from app.extraction.langextract.service import ExtractionFailed
+    from app.capabilities.extraction.langextract.service import ExtractionFailed
     from app.features.documents.application.commands.upload_document import (
         _extract_document_knowledge,
     )
@@ -1121,8 +1123,12 @@ async def test_failed_edge_write_fails_the_write_phase() -> None:
     """
     import langextract as lx
 
-    from app.extraction.langextract.relationships import RelationshipPassResult
-    from app.features.agent_saul.domain.state import Citation, LegalRelationship, RelationshipType
+    from app.capabilities.extraction.langextract.relationships import RelationshipPassResult
+    from app.features.agent_saul.domain.state import (
+        Citation,
+        LegalRelationship,
+        RelationshipType,
+    )
 
     extraction = lx.data.Extraction(
         extraction_class="payment",
@@ -1183,7 +1189,7 @@ async def test_provider_failure_fails_the_write_phase_for_retry() -> None:
     """
     import langextract as lx
 
-    from app.extraction.langextract.relationships import RelationshipPassResult
+    from app.capabilities.extraction.langextract.relationships import RelationshipPassResult
 
     extraction = lx.data.Extraction(
         extraction_class="payment",
@@ -1327,8 +1333,8 @@ class _CheckpointStatusRepo:
             return Success(None)
         return Success({"document_metadata": self.checkpoint_metadata})
 
-    async def upsert_chunks(self, rows: object) -> Success[None]:
-        del rows
+    async def store_chunks(self, command: object) -> Success[None]:
+        del command
         return Success(None)
 
 

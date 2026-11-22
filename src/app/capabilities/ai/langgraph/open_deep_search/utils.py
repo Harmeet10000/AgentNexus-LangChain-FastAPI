@@ -22,12 +22,12 @@ from langchain_core.tools import InjectedToolArg, tool
 from pydantic import BaseModel, ConfigDict
 from returns.result import Failure
 
+from app.capabilities.ai.langchain import build_chat_model
+from app.platform.observability.logging import logger
 from app.platform.search.tavily import (
     SearchResponse,
     search,
 )
-from app.platform.observability.logging import logger
-from app.capabilities.ai.langchain import build_chat_model
 from app.utils import ExternalServiceException
 
 from .config import Configuration

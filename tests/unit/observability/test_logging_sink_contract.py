@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 from loguru import logger as loguru_logger
 
-from app.observability.logging import setup_logging
+from app.platform.observability.logging import setup_logging
 
 pytestmark = pytest.mark.unit
 

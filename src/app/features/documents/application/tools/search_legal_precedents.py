@@ -25,6 +25,7 @@ from langchain.tools import ToolRuntime
 from langchain_core.tools import InjectedToolArg, tool
 from langchain_core.tools.base import BaseTool
 
+from app.capabilities.retrieval.graphiti.schemas import GraphitiAvailability, GraphitiSearchOutcome
 from app.features.documents.application.ports.legal_corpus import (
     LegalCorpusReader,
     LegalCorpusUnavailableError,
@@ -32,7 +33,6 @@ from app.features.documents.application.ports.legal_corpus import (
 from app.platform.observability.degradation import GRAPHITI_UNAVAILABLE, record_degradation
 from app.platform.observability.logging import logger
 from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
-from app.capabilities.retrieval.graphiti.schemas import GraphitiAvailability, GraphitiSearchOutcome
 
 from .authorization import trusted_tool_context
 from .deadlines import GRAPHTI_DEADLINE_MISSED, with_graphiti_deadline

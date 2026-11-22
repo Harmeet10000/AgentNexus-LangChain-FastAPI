@@ -12,12 +12,15 @@ from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.features.documents.adapters.inbound.worker import capability as document_worker
+from app.features.documents.adapters.outbound.postgres.ingestion_repository import (
+    PostgresDocumentIngestionRepository,
+)
 from app.features.documents.application.commands.upload_document import (
     _document_ingestion_lock_key,
     _release_document_ingestion_lock,
     run_document_ingestion_task,
 )
-from app.resilience.idempotency import IdempotencyGuard
+from app.platform.resilience.idempotency import IdempotencyGuard
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -274,6 +277,7 @@ def test_worker_compiles_once_and_two_service_invocations_reuse_the_graph(
                 engine=resources.engine,
                 session_local=resources.session_local,
                 idempotency=resources.idempotency,
+                repository_factory=PostgresDocumentIngestionRepository,
             )
         )
         assert result == {"status": "completed"}
@@ -335,6 +339,7 @@ async def test_busy_document_advisory_lock_skips_without_waiting_or_ingesting() 
         engine=cast("Any", SimpleNamespace(connect=BusyConnection)),
         session_local=cast("Any", session_local),
         idempotency=cast("Any", object()),
+        repository_factory=PostgresDocumentIngestionRepository,
     )
 
     assert result == {"status": "skipped", "document_id": "doc-1"}

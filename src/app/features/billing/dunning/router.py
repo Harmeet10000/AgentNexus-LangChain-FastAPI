@@ -5,9 +5,9 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import APIRouter, Depends, Query, Response
 from returns.result import Failure, Success
 
-from app.platform.config import get_settings
 from app.features.auth.adapters.inbound.http.dependencies import require_role
 from app.features.auth.public import UserRole
+from app.platform.config import get_settings
 from app.platform.http.result.render import APIResponse, http_response, render_result
 
 from .dependencies import DunningServiceDep

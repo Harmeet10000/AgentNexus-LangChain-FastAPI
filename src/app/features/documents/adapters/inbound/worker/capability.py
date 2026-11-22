@@ -15,26 +15,26 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
 )
 
+from app.capabilities.extraction.langextract.service import AsyncExtractionService
+from app.features.documents.application.commands.upload_document import process_document_ingestion
+from app.lifecycle.graphs import graphiti_service, provide_document_ingestion_graph
 from app.platform.config import get_settings
 from app.platform.db.postgres import init_db
+from app.platform.db.redis import create_redis_client
 from app.platform.graph.graphiti import (
     close_graphiti,
     setup_graphiti,
     setup_graphiti_indices,
 )
-from app.platform.db.redis import create_redis_client
-from app.capabilities.extraction.langextract.service import AsyncExtractionService
-from app.features.documents.application.commands.upload_document import process_document_ingestion
-from app.lifecycle.graphs import graphiti_service, provide_document_ingestion_graph
 from app.platform.observability.logging import logger
 from app.platform.resilience.idempotency import IdempotencyGuard
-from app.utils import ServiceUnavailableException
-from app.utils.storage import StorageService
 from app.platform.worker.capabilities.owner import (
     CapabilityLifecycle,
     CapabilityOwner,
     CapabilityUsageError,
 )
+from app.utils import ServiceUnavailableException
+from app.utils.storage import StorageService
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Coroutine

@@ -47,7 +47,11 @@ def _segment(*, index: int = 0, metadata: dict[str, Any] | None = None) -> Claus
 
 
 def _entity() -> Any:
-    from app.features.agent_saul.domain.state import Citation, CitedEntity, EntityType
+    from app.features.agent_saul.domain.state import (
+        Citation,
+        CitedEntity,
+        EntityType,
+    )
 
     return CitedEntity(
         entity_id=f"E-{_entity.counter}",
@@ -176,8 +180,11 @@ async def test_entity_node_discloses_incomplete_persisted_extraction() -> None:
 
 
 def _relationship_result() -> Any:
-    from app.features.agent_saul.domain.state import Citation, LegalRelationship
-    from app.retrieval.graphiti.schemas import RelationshipType
+    from app.capabilities.retrieval.graphiti.schemas import RelationshipType
+    from app.features.agent_saul.domain.state import (
+        Citation,
+        LegalRelationship,
+    )
 
     relationship = LegalRelationship(
         edge_id="E-1",

@@ -13,7 +13,10 @@ from returns.result import Failure, Success
 
 from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_text
 from app.capabilities.ai.generation import TextGenerationRequest
-from app.kernel.tenancy import personal_tenant_id
+from app.capabilities.retrieval.fusion import RankedChunk, RankedResultRow, reciprocal_rank_fusion
+from app.capabilities.retrieval.graphiti.retrieval_branch import fetch_ranked_chunk_ids
+from app.capabilities.retrieval.structural_navigator import navigate_tree
+from app.capabilities.retrieval.token_counter import count_tokens as default_count_tokens
 from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,
@@ -56,12 +59,9 @@ from app.features.documents.domain.constants import (
     RRF_K,
 )
 from app.features.documents.domain.errors import DocumentDatabaseError
-from app.platform.observability.logging import logger, trace_layer
-from app.capabilities.retrieval.fusion import RankedChunk, RankedResultRow, reciprocal_rank_fusion
-from app.capabilities.retrieval.graphiti.retrieval_branch import fetch_ranked_chunk_ids
-from app.capabilities.retrieval.structural_navigator import navigate_tree
-from app.capabilities.retrieval.token_counter import count_tokens as default_count_tokens
+from app.kernel.tenancy import personal_tenant_id
 from app.platform.http.result.logging import log_expected_failure
+from app.platform.observability.logging import logger, trace_layer
 from app.utils import InfrastructureException, ServiceUnavailableException, to_sorted_key_bytes
 
 if TYPE_CHECKING:

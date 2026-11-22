@@ -3,12 +3,12 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-from app.platform.config import get_settings
 from app.mcp.server.tools import (
     _tool_catalog,
     get_bound_mcp_client_manager,
     get_bound_mcp_parent_app,
 )
+from app.platform.config import get_settings
 
 if TYPE_CHECKING:
     from typing import Any

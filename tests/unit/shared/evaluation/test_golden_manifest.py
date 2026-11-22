@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 from returns.result import Failure, Success
 
-from app.ai.evaluation.schema import (
+from app.capabilities.ai.evaluation.schema import (
     AdjudicationRecord,
     GoldenProvenanceManifest,
     GoldenQuery,
@@ -685,7 +685,7 @@ async def test_corrupted_manifest_failure_carries_cause_details(tmp_path: Path) 
 
 def test_sme_requirements_accepts_plain_human_name() -> None:
     """A human name with no model tokens passes the adjudicator guard."""
-    from app.ai.evaluation.schema import SmeRequirements
+    from app.capabilities.ai.evaluation.schema import SmeRequirements
 
     assert (
         SmeRequirements(
@@ -704,7 +704,7 @@ def test_adjudicator_guard_rejects_compound_model_names() -> None:
     """ChatGPT-style compounds are rejected even though their tokens sit inside letters."""
     import pytest
 
-    from app.ai.evaluation.schema import AdjudicationRecord, SmeRequirements
+    from app.capabilities.ai.evaluation.schema import AdjudicationRecord, SmeRequirements
 
     with pytest.raises(ValueError, match="human reviewer"):
         SmeRequirements(
@@ -725,7 +725,7 @@ def test_adjudicator_guard_rejects_compound_model_names() -> None:
 
 def test_adjudicator_guard_accepts_surname_with_guarded_token() -> None:
     """Surnames merely containing guarded substrings (Gellman, Modelski) pass."""
-    from app.ai.evaluation.schema import SmeRequirements
+    from app.capabilities.ai.evaluation.schema import SmeRequirements
 
     assert (
         SmeRequirements(

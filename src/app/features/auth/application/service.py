@@ -17,8 +17,8 @@ from returns.result import Failure, Success
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.platform.config import get_settings
-from app.platform.observability.logging import logger, trace_layer
 from app.platform.http.result.logging import log_expected_failure
+from app.platform.observability.logging import logger, trace_layer
 from app.utils import ValidationException
 
 if TYPE_CHECKING:
@@ -26,7 +26,12 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
     from sqlalchemy.ext.asyncio.engine import AsyncEngine
 
-    from app.features.auth.application.dto.authentication import LoginRequest, RegisterRequest
+    from app.features.auth.application.dto.authentication import (
+        AuthAccount,
+        LoginRequest,
+        OAuthLinkIntent,
+        RegisterRequest,
+    )
     from app.features.auth.application.personal_tenant_provisioning import (
         PersonalTenantProvisioner,
     )
@@ -50,11 +55,9 @@ if TYPE_CHECKING:
     from app.features.auth.domain.errors import AuthResult
 
 from app.features.auth.application.dto.authentication import (
-    AuthAccount,
     NewAuthAccount,
     OAuthAccountInput,
     OAuthLinkConfirmationResponse,
-    OAuthLinkIntent,
     SessionData,
     SessionResponse,
     TokenResponse,

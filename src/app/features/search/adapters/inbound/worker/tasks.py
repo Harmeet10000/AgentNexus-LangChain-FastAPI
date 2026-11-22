@@ -20,22 +20,22 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.platform.config import get_settings
 from app.features.search.adapters.outbound.embeddings import ProviderSearchEmbeddings
-from app.features.search.adapters.outbound.redis import RedisSearchCache
 from app.features.search.adapters.outbound.postgres.search_repository import (
     PostgresSearchRepository,
 )
+from app.features.search.adapters.outbound.redis import RedisSearchCache
 from app.features.search.application.ingestion import (
     SearchIngestTerminalError,
     process_search_ingestion_document,
 )
-from app.platform.observability.logging import logger
+from app.platform.config import get_settings
 from app.platform.messaging.names import SEARCH_INGEST
-from app.utils import InfrastructureException, ServiceUnavailableException
+from app.platform.observability.logging import logger
 from app.platform.worker.celery.app import get_worker_celery_app
 from app.platform.worker.celery.task import ResilientTask
 from app.platform.worker.execution.runtime import run
+from app.utils import InfrastructureException, ServiceUnavailableException
 
 celery_app = get_worker_celery_app()
 

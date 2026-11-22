@@ -24,24 +24,26 @@ pytestmark = [pytest.mark.integration, pytest.mark.requires_db]
 # Every model module must be imported before ``Base.metadata`` is read; this mirrors
 # the side-effect import block in src/alembic/env.py.
 _MODEL_MODULES = (
-    "app.features.audit.model",
+    "app.features.audit.adapters.outbound.postgres.models",
+    "app.features.agent_saul.adapters.outbound.postgres.models",
     "app.features.billing.credits.models",
-    "app.features.billing.credits.models",
-    "app.features.documents.domain.document",
-    "app.features.documents.domain.chunk",
+    "app.features.documents.adapters.outbound.postgres.models",
+    "app.features.search.adapters.outbound.postgres.models",
+    "app.features.auth.adapters.outbound.postgres.models",
     "app.features.billing.invoices.invoice_batch",
     "app.features.billing.invoices.invoice_void",
-    "app.features.billing.invoices.model",
+    "app.features.billing.invoices.models",
     "app.features.billing.invoices.receipt",
     "app.features.billing.invoices.report",
     "app.features.billing.payments.currency",
-    "app.features.billing.payments.model",
-    "app.features.billing.plans.model",
-    "app.features.billing.subscriptions.model",
+    "app.features.billing.payments.models",
+    "app.features.billing.plans.models",
+    "app.features.billing.subscriptions.models",
     "app.features.billing.subscriptions.trial_extension",
     "app.features.billing.webhooks.email_template",
-    "app.features.billing.webhooks.model",
-    "app.events.model",
+    "app.features.billing.webhooks.models",
+    "app.platform.outbox.model",
+    "database.schemas.document_vectors",
 )
 
 
@@ -55,7 +57,7 @@ def engine() -> Engine:
     for module_name in _MODEL_MODULES:
         importlib.import_module(module_name)
 
-    from app.connections.postgres import get_database_url
+    from app.platform.db.postgres import get_database_url
 
     url = create_engine(get_database_url(flavour="plain")).url
     print(f"target: host={url.host} port={url.port} database={url.database}")

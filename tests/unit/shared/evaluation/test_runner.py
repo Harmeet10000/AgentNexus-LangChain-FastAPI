@@ -1,7 +1,7 @@
 import pytest
 
-from app.ai.evaluation.runner import run_retrieval_eval
-from app.ai.evaluation.schema import GoldenQuery
+from app.capabilities.ai.evaluation.runner import run_retrieval_eval
+from app.capabilities.ai.evaluation.schema import GoldenQuery
 
 
 def _query(*, text: str, expected: list[str]) -> GoldenQuery:

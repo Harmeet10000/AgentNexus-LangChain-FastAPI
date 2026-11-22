@@ -17,8 +17,6 @@ from returns.result import Failure, Success
 from sqlalchemy import func, select
 
 from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_texts
-from app.platform.config import get_settings
-from app.platform.outbox import with_outbox, with_terminal_outbox
 from app.capabilities.extraction.langextract.langextract_to_graph import GraphIngestionContext
 from app.capabilities.extraction.langextract.relationships import (
     RELATIONSHIP_BUDGET_EXHAUSTED_REASON,
@@ -38,13 +36,17 @@ from app.capabilities.extraction.langextract.service import (
     ExtractionRequest,
     ExtractionSucceeded,
 )
+from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
+from app.capabilities.retrieval.graphiti.write_clause_episodes import (
+    write_clause_episodes_to_graphiti,
+)
+from app.features.agent_saul.domain.enums import RelationshipType as AgentRelationshipType
 from app.features.agent_saul.domain.state import (
     Citation,
     ClauseSegment,
     ClauseType,
     LegalRelationship,
 )
-from app.kernel.tenancy import personal_tenant_id
 from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,
@@ -113,12 +115,13 @@ from app.features.documents.domain.fidelity import (
     IngestionFidelityMetrics,
     aggregate_relationship_states,
 )
+from app.kernel.tenancy import personal_tenant_id
+from app.platform.config import get_settings
+from app.platform.http.result.logging import log_expected_failure
+from app.platform.messaging.names import DOCUMENTS_INGEST
 from app.platform.observability.degradation import STUCK_DOCUMENTS, record_degradation
 from app.platform.observability.logging import logger, trace_layer
-from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
-from app.capabilities.retrieval.graphiti.write_clause_episodes import write_clause_episodes_to_graphiti
-from app.platform.messaging.names import DOCUMENTS_INGEST
-from app.platform.http.result.logging import log_expected_failure
+from app.platform.outbox import with_outbox, with_terminal_outbox
 from app.utils.storage import build_s3_key, key_from_s3_uri
 
 _GRAPHITI_TRANSPORT_ERRORS = (GraphitiError, Neo4jError, AsyncTimeoutError, OSError)
@@ -301,6 +304,9 @@ if TYPE_CHECKING:
     from langgraph.graph.state import CompiledStateGraph
     from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, async_sessionmaker
 
+    from app.capabilities.retrieval.graphiti.write_clause_episodes import (
+        GraphitiService as ClauseWriterService,
+    )
     from app.features.documents.application.ingestion.chunking.classification import PreparedChunk
     from app.features.documents.application.ingestion.dto import IngestionJob, IngestionRuntime
     from app.features.documents.application.ingestion.enrichment.legal_metadata import (
@@ -308,9 +314,6 @@ if TYPE_CHECKING:
     )
     from app.features.documents.domain.errors import DocumentResult
     from app.platform.resilience.idempotency import IdempotencyGuard
-    from app.capabilities.retrieval.graphiti.write_clause_episodes import (
-        GraphitiService as ClauseWriterService,
-    )
     from app.utils.storage import StorageService
 
 
@@ -2077,7 +2080,7 @@ def _legal_relationship_from_grounded(
             edge=edge,
         ),
         from_node=edge.from_entity,
-        relationship=edge.relationship,
+        relationship=AgentRelationshipType(edge.relationship.value),
         to_node=edge.to_entity,
         clause_id=edge.clause_id,
         citation=Citation(

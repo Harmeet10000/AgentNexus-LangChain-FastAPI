@@ -26,14 +26,14 @@ from app.capabilities.extraction.docling.docling_enhanced import (
     ExtractionStage,
 )
 from app.capabilities.extraction.docling.models import DoclingEnhancementConfig
-from app.features.documents.application.retrieval.filters import (
-    build_search_filter_params,
-)
 from app.features.documents.application.queries.documents import (
     RETRIEVAL_BRANCHES,
     RetrievalBranchPolicy,
     _BranchInput,
     retrieve_fused,
+)
+from app.features.documents.application.retrieval.filters import (
+    build_search_filter_params,
 )
 from app.features.health.module import build_startup_probes
 from app.lifecycle.lifespan import (

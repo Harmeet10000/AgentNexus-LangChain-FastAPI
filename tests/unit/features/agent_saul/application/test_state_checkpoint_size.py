@@ -30,8 +30,8 @@ from app.features.agent_saul.domain.state import (
     IngestionDocumentStatus,
     PlanActionType,
     PlanStep,
-    hydrate_state,
 )
+from app.features.agent_saul.graph.state import hydrate_state
 
 if TYPE_CHECKING:
     from typing import Any

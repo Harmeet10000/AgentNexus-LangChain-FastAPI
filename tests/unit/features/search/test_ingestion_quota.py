@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from app.ai.embeddings import EmbeddingQuotaExhaustedError
+from app.capabilities.ai.embeddings import EmbeddingQuotaExhaustedError
 from app.features.search.application.ingestion import (
     SearchIngestQuotaExhaustedError,
     SearchIngestTerminalError,

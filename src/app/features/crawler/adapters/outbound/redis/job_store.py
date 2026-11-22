@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from redis.asyncio import Redis
 
-from app.platform.config import get_settings
 from app.features.crawler.application.contracts import (
     CrawlJobChunk,
     CrawlJobPageList,
@@ -19,6 +18,7 @@ from app.features.crawler.application.contracts import (
 from app.features.crawler.domain.entities.job import CrawlJob
 from app.features.crawler.domain.enums import CrawlJobStatus
 from app.kernel.clock import utc_now
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 
 

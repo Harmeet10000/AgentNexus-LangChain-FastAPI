@@ -9,15 +9,13 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, StateSnapshot, interrupt
 from returns.result import Success
 
-from app.features.agent_saul.api.dto import WSResumeMessage
+from app.features.agent_saul.adapters.inbound.http.dto import WSResumeMessage
 from app.features.agent_saul.application.service import (
     AgentSaulService,
     _legacy_planner_proposal,
 )
 from app.features.agent_saul.application.transcript.projection import snapshot_to_view
 from app.features.agent_saul.domain.state import (
-    STATE_SCHEMA_VERSION,
-    LegalAgentState,
     OrchestratorAction,
     OrchestratorActionType,
     PlanActionType,
@@ -31,7 +29,11 @@ from app.features.agent_saul.graph.nodes import (
     route_deep_research,
     route_from_orchestrator,
 )
-from app.observability.logging import logger
+from app.features.agent_saul.graph.state import (
+    STATE_SCHEMA_VERSION,
+    LegalAgentState,
+)
+from app.platform.observability.logging import logger
 
 
 class _PlannerState(TypedDict, total=False):
@@ -326,7 +328,6 @@ async def test_legacy_paused_planner_checkpoint_resumes_the_shown_plan() -> None
     recorder = _ResumeRecorder()
     command = await service._apply_resume(
         WSResumeMessage(thread_id="thread-legacy", action="approve"),
-        ws=SimpleNamespace(),
         thread_id="thread-legacy",
         recorder=recorder,
         config={"configurable": {"thread_id": "thread-legacy"}},
@@ -357,7 +358,6 @@ async def test_reject_does_not_record_approval_evidence() -> None:
 
     command = await service._apply_resume(
         WSResumeMessage(thread_id="thread-legacy", action="reject"),
-        ws=SimpleNamespace(),
         thread_id="thread-legacy",
         recorder=recorder,
         config={"configurable": {"thread_id": "thread-legacy"}},
@@ -411,7 +411,6 @@ async def test_legacy_checkpoint_resume_reuses_displayed_plan_end_to_end() -> No
     recorder = _ResumeRecorder()
     command = await service._apply_resume(
         WSResumeMessage(thread_id="legacy-e2e", action="approve"),
-        ws=SimpleNamespace(),
         thread_id="legacy-e2e",
         recorder=recorder,
         config=config,

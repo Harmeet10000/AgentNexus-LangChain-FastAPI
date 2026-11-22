@@ -41,7 +41,7 @@ from tests.unit.features.documents.retrieval.test_ask_inline_graph_parity import
     _wired,  # noqa: F401 — re-exported so pytest collects the fixture here
 )
 
-from app.features.documents.adapters.persistence.postgres.document_repository import _FILTER_SQL
+from app.features.documents.adapters.outbound.postgres.document_repository import _FILTER_SQL
 from app.features.documents.application.retrieval.graph.state import Citation, GeneratedAnswer
 
 if TYPE_CHECKING:

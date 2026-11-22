@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from celery.schedules import crontab
 
-from app.platform.config import get_settings
 from app.features.agent_saul.module import MODULE as AGENT_SAUL_MODULE
 from app.features.auth.module import MODULE as AUTH_MODULE
 from app.features.documents.module import MODULE as DOCUMENTS_MODULE
+from app.platform.config import get_settings
 from app.platform.messaging.names import (
     BILLING_DUNNING,
     BILLING_INVOICE_GENERATION,

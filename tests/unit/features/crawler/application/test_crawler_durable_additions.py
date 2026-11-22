@@ -7,11 +7,14 @@ import pytest
 from crawl4ai import AsyncWebCrawler
 from fakeredis.aioredis import FakeRedis
 
-from app.features.crawler.adapters.crawl4ai.crawler import WebCrawler
-from app.features.crawler.adapters.persistence.redis.job_store import CrawlJobStore
-from app.features.crawler.api.http.dto import CrawlResponse
+from app.features.crawler.adapters.inbound.http.dto import CrawlResponse
+from app.features.crawler.adapters.outbound.crawl4ai.crawler import WebCrawler
+from app.features.crawler.adapters.outbound.redis.job_store import CrawlJobStore
 from app.features.crawler.application.tools.crawl_jobs import get_crawl_job_tools
-from app.features.crawler.domain.models import CrawlChunk, CrawlResultItem
+from app.features.crawler.domain.entities.result import (
+    CrawlChunk,
+    CrawlResultItem,
+)
 from app.features.crawler.domain.validator import validate_browser_result_urls
 
 
@@ -28,7 +31,7 @@ def test_browser_result_urls_reject_non_http_schemes() -> None:
 def test_cache_key_is_isolated_by_crawler_version(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import app.features.crawler.adapters.crawl4ai.crawler as crawler_module
+    import app.features.crawler.adapters.outbound.crawl4ai.crawler as crawler_module
 
     monkeypatch.setattr(crawler_module, "_crawl4ai_version", lambda: "1.0.0")
     first = WebCrawler()._get_cache_key("https://example.com")
@@ -49,7 +52,8 @@ async def test_finish_single_result_rejects_private_redirect(
         return True, ""
 
     monkeypatch.setattr(
-        "app.features.crawler.adapters.crawl4ai.crawler.validate_navigation_destination", deny
+        "app.features.crawler.adapters.outbound.crawl4ai.crawler.validate_navigation_destination",
+        deny,
     )
     raw = SimpleNamespace(
         success=True,

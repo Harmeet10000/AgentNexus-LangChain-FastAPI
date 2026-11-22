@@ -24,12 +24,10 @@ import pytest
 from fastapi import WebSocketException
 from returns.result import Success
 
-from app.config import get_settings
-from app.features.auth.adapters.persistence.mongodb.account_repository import (
-    RefreshTokenRepository,
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
+    RedisRefreshTokenRepository,
 )
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.adapters.security.websocket import (
+from app.features.auth.adapters.outbound.security.websocket import (
     WebSocketRateLimitExceededError,
     WebSocketSecurityContext,
     WebSocketSessionRevokedError,
@@ -38,6 +36,8 @@ from app.features.auth.adapters.security.websocket import (
 from app.features.auth.application.dto.authentication import (
     SessionData,
 )
+from app.features.auth.application.dto.token_claims import TokenClaims
+from app.platform.config import get_settings
 
 pytestmark = pytest.mark.unit
 
@@ -99,7 +99,7 @@ class TestBugCondition1SessionRevocationGap:
         await ws_security_service.register_connection(ws_security_context)
 
         # AND a session record exists in Redis
-        token_repo = RefreshTokenRepository(redis)
+        token_repo = RedisRefreshTokenRepository(redis)
         session_data = SessionData(
             session_id=ws_security_context.session_id,
             user_id=ws_security_context.user_id,
@@ -147,7 +147,7 @@ class TestBugCondition2JWTExpiryIgnored:
         expired_session_id = "expired-session"
         user_id = "507f1f77bcf86cd799439012"
 
-        token_repo = RefreshTokenRepository(redis)
+        token_repo = RedisRefreshTokenRepository(redis)
 
         # Create a session that expires immediately
         session_data = SessionData(

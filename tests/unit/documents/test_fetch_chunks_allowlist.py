@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, cast
 from returns.result import Success
 from sqlalchemy.dialects import postgresql
 
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
 

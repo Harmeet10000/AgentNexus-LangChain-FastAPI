@@ -40,7 +40,7 @@ def _client(handler: Any) -> httpx.AsyncClient:
 
 @pytest.mark.asyncio
 async def test_public_probe_allowed_and_loopback_denied_provisions_capability() -> None:
-    from app.features.crawler.adapters.proxy.preflight import run_egress_preflight
+    from app.features.crawler.adapters.outbound.proxy.preflight import run_egress_preflight
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == "127.0.0.1":
@@ -57,7 +57,7 @@ async def test_public_probe_allowed_and_loopback_denied_provisions_capability() 
 
 @pytest.mark.asyncio
 async def test_loopback_probe_that_is_permitted_fails_closed() -> None:
-    from app.features.crawler.adapters.proxy.preflight import run_egress_preflight
+    from app.features.crawler.adapters.outbound.proxy.preflight import run_egress_preflight
 
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, text="ok")
@@ -71,7 +71,7 @@ async def test_loopback_probe_that_is_permitted_fails_closed() -> None:
 
 @pytest.mark.asyncio
 async def test_ambiguous_denial_without_the_proxy_error_header_fails_closed() -> None:
-    from app.features.crawler.adapters.proxy.preflight import run_egress_preflight
+    from app.features.crawler.adapters.outbound.proxy.preflight import run_egress_preflight
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == "127.0.0.1":
@@ -86,7 +86,7 @@ async def test_ambiguous_denial_without_the_proxy_error_header_fails_closed() ->
 
 @pytest.mark.asyncio
 async def test_failing_public_probe_fails_closed() -> None:
-    from app.features.crawler.adapters.proxy.preflight import run_egress_preflight
+    from app.features.crawler.adapters.outbound.proxy.preflight import run_egress_preflight
 
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(503, text="unavailable")
@@ -100,7 +100,7 @@ async def test_failing_public_probe_fails_closed() -> None:
 
 @pytest.mark.asyncio
 async def test_unreachable_proxy_fails_closed_without_a_direct_fallback() -> None:
-    from app.features.crawler.adapters.proxy.preflight import run_egress_preflight
+    from app.features.crawler.adapters.outbound.proxy.preflight import run_egress_preflight
 
     def handler(request: httpx.Request) -> httpx.Response:
         message = "proxy unreachable"

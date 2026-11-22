@@ -17,7 +17,7 @@ import hmac
 import time
 from datetime import timedelta
 from hashlib import sha256
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 from uuid import uuid4
 
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
@@ -28,20 +28,21 @@ from joserfc.jwt import decode as jwt_decode
 from joserfc.jwt import encode as jwt_encode
 from pydantic import ValidationError
 
-from app.platform.config import get_settings
 from app.features.auth.application.dto.token_claims import TokenClaims
 from app.features.auth.application.ports.oauth_state import OAuthStateSigner, OAuthStateVerifier
 from app.features.auth.application.ports.session_tokens import (
     AccessTokenIssuer,
-    DecodedRefreshToken,
     RefreshTokenDecoder,
     RefreshTokenIssuer,
     RefreshTokenMaterialDeriver,
 )
+from app.platform.config import get_settings
 from app.utils import UnauthorizedException
 
 if TYPE_CHECKING:
     from typing import Any
+
+    from app.features.auth.application.ports.session_tokens import DecodedRefreshToken
 
 _JWT_HEADER: dict[str, str] = {"alg": "HS256"}
 
@@ -191,7 +192,7 @@ def resolve_rate_limit_identity(raw_token: str) -> str | None:
         claims = decode_token(raw_token)
     except (UnauthorizedException, ValidationError, KeyError):
         return None
-    if claims.token_type != "access":
+    if claims.token_type != "access":  # noqa: S105 — JWT type discriminator, not a credential
         return None
     return f"user:{claims.sub}"
 
@@ -252,6 +253,7 @@ def _verify_oauth_state(
 class JwtAccessTokenIssuer(AccessTokenIssuer):
     """Concrete HS256 access-token issuer."""
 
+    @override
     def issue(
         self,
         user_id: str,
@@ -275,6 +277,7 @@ class JwtAccessTokenIssuer(AccessTokenIssuer):
 class JwtRefreshTokenIssuer(RefreshTokenIssuer):
     """Concrete HS256 refresh-token issuer."""
 
+    @override
     def issue(
         self,
         *,
@@ -306,6 +309,7 @@ class JwtRefreshTokenIssuer(RefreshTokenIssuer):
 class HmacRefreshTokenMaterialDeriver(RefreshTokenMaterialDeriver):
     """Concrete HMAC-SHA256 refresh material derivation."""
 
+    @override
     def derive(self, family_id: str, generation: int) -> tuple[str, str]:
         return _derive_refresh_material(family_id, generation)
 
@@ -313,6 +317,7 @@ class HmacRefreshTokenMaterialDeriver(RefreshTokenMaterialDeriver):
 class JwtRefreshTokenDecoder(RefreshTokenDecoder):
     """Concrete refresh-token decoder/validator."""
 
+    @override
     def decode(self, token: str) -> DecodedRefreshToken:
         return _decode_token(token)
 
@@ -320,6 +325,7 @@ class JwtRefreshTokenDecoder(RefreshTokenDecoder):
 class ItsDangerousOAuthStateSigner(OAuthStateSigner):
     """Concrete stateless OAuth state signer."""
 
+    @override
     def sign(self, state: str, provider: str) -> str:
         return _sign_oauth_state(state, provider)
 
@@ -327,18 +333,19 @@ class ItsDangerousOAuthStateSigner(OAuthStateSigner):
 class ItsDangerousOAuthStateVerifier(OAuthStateVerifier):
     """Concrete stateless OAuth state verifier."""
 
+    @override
     def verify(self, signed: str, state: str, provider: str) -> bool:
         return _verify_oauth_state(signed, state, provider)
 
 
 __all__ = [
+    "OAUTH_STATE_COOKIE",
     "HmacRefreshTokenMaterialDeriver",
     "ItsDangerousOAuthStateSigner",
     "ItsDangerousOAuthStateVerifier",
     "JwtAccessTokenIssuer",
     "JwtRefreshTokenDecoder",
     "JwtRefreshTokenIssuer",
-    "OAUTH_STATE_COOKIE",
     "create_impersonation_token",
     "decode_token",
     "resolve_rate_limit_identity",

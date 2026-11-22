@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from app.platform.db.postgres import get_database_url
-from app.platform.outbox import OutboxRelay
-from app.platform.observability.logging import logger
 from app.platform.messaging import JobBus
+from app.platform.observability.logging import logger
+from app.platform.outbox import OutboxRelay
 
 if TYPE_CHECKING:
     from celery import Celery

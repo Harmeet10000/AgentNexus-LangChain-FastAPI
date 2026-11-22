@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Insert, Select
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.features.auth.domain.tenancy_models import Tenant, TenantMembership
+from app.features.auth.adapters.outbound.postgres.models import Tenant, TenantMembership
 
 if TYPE_CHECKING:
     from typing import Any

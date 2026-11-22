@@ -10,11 +10,10 @@ from langgraph.graph.state import CompiledStateGraph
 from returns.result import Failure
 
 from app.capabilities.ai.embeddings import EmbeddingQuotaExhaustedError
-from app.platform.outbox import with_terminal_outbox
 from app.features.documents.application.ingestion.dto import IngestionJob, IngestionRuntime
-from app.features.documents.application.ports.ingestion import DocumentIngestionRepository
-from app.platform.observability.logging import logger
 from app.platform.http.result.logging import log_expected_failure
+from app.platform.observability.logging import logger
+from app.platform.outbox import with_terminal_outbox
 from app.utils import ServiceUnavailableException
 
 if TYPE_CHECKING:
@@ -25,6 +24,7 @@ if TYPE_CHECKING:
     from langchain_core.runnables import RunnableConfig
 
     from app.capabilities.extraction.langextract.service import AsyncExtractionService
+    from app.features.documents.application.ports.ingestion import DocumentIngestionRepository
     from app.features.documents.domain.errors import DocumentResult
     from app.utils.storage import StorageService
 

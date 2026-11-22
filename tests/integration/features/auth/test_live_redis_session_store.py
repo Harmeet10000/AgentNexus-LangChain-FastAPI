@@ -20,11 +20,11 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from returns.result import Failure, Success
 
-from app.features.auth.adapters.persistence.mongodb import account_repository as repository_module
-from app.features.auth.adapters.persistence.mongodb.account_repository import (
+from app.features.auth.adapters.outbound.mongodb import account_repository as repository_module
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RefreshTokenRepository,
 )
-from app.features.auth.adapters.security.tokens import derive_refresh_token_material
+from app.features.auth.adapters.outbound.security.tokens import HmacRefreshTokenMaterialDeriver
 from app.features.auth.application.dto.authentication import (
     SessionData,
 )
@@ -260,8 +260,8 @@ async def test_real_redis_refresh_rotation_concurrent_requests(
     user_id = _user_id()
     family_id = f"live-family-{uuid4().hex}"
     session = _session(user_id, ttl=120).model_copy(update={"family_id": family_id})
-    token_id, token_secret = derive_refresh_token_material(family_id, 0)
-    child_id, child_secret = derive_refresh_token_material(family_id, 1)
+    token_id, token_secret = HmacRefreshTokenMaterialDeriver().derive(family_id, 0)
+    child_id, child_secret = HmacRefreshTokenMaterialDeriver().derive(family_id, 1)
     try:
         assert isinstance(await repo.store_session(session), Success)
         assert isinstance(

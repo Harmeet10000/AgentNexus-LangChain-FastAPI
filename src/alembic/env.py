@@ -10,6 +10,7 @@ from alembic import context
 from app.platform.db.postgres import init_db
 from app.platform.observability.logging import logger
 from database import Base
+from database.alembic_defaults import compare_json_server_default
 
 # ---------------------------------------------------------------------------
 # Drop-safety contract: every module below declares SQLAlchemy models that
@@ -91,7 +92,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
-        compare_server_default=True,
+        compare_server_default=compare_json_server_default,
         include_object=include_object,
         include_name=include_name,
     )
@@ -106,7 +107,7 @@ def do_run_migrations(connection: Connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         compare_type=True,
-        compare_server_default=True,
+        compare_server_default=compare_json_server_default,
         render_as_batch=True,
         include_object=include_object,
         include_name=include_name,

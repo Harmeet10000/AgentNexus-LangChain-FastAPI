@@ -23,17 +23,22 @@ from fastapi import APIRouter, Depends, Path, Request, Response
 from fastapi.responses import StreamingResponse
 from returns.result import Failure
 
-from app.platform.config import get_settings
 from app.features.agent_saul.adapters.inbound.http.dependencies import (
     DocumentContentSourceDep,
     TranscriptExporterDep,
 )
-from app.features.agent_saul.adapters.inbound.http.dto import CreateSessionRequest
-from app.features.agent_saul.application.dto import CreateSessionResponse
+from app.features.agent_saul.adapters.inbound.http.dto import (
+    CreateSessionRequest,
+    CreateSessionResponse,
+)
 from app.features.agent_saul.application.service import AgentSaulService
 from app.features.agent_saul.application.transcript.export import ExportTranscript
-from app.features.auth.adapters.inbound.http.dependencies import CurrentAuthorizationContext, CurrentClaims
+from app.features.auth.adapters.inbound.http.dependencies import (
+    CurrentAuthorizationContext,
+    CurrentClaims,
+)
 from app.features.documents.adapters.inbound.http.dependencies import DocumentAuthorizationDep
+from app.platform.config import get_settings
 from app.platform.http.result.render import APIResponse, render_result
 from app.platform.observability.logging import logger
 from app.platform.resilience.rate_limit import get_rate_limiter
@@ -130,8 +135,14 @@ async def create_session(  # noqa: PLR0917 — FastAPI dependency injection boun
         )
     else:
         log.info("saul_session_created")
+    transport_result = result.map(
+        lambda created: CreateSessionResponse(
+            thread_id=created.thread_id,
+            ws_url=created.ws_url,
+        )
+    )
     return render_result(
-        result,
+        transport_result,
         response,
         message="Session created",
     )
@@ -185,4 +196,6 @@ async def export_session_transcript(
 # ---------------------------------------------------------------------------
 
 
-from app.features.agent_saul.adapters.inbound.websocket import endpoint as _saul_ws_endpoint  # noqa: E402, F401
+from app.features.agent_saul.adapters.inbound.websocket import (  # noqa: E402 — import registers the route on the shared router
+    endpoint as _saul_ws_endpoint,  # noqa: F401
+)

@@ -9,9 +9,9 @@ import types
 
 from conftest import Clause
 
-import app.ai.validation
-import app.ai.validation.pipeline as pipeline_module
-from app.ai.validation import (
+import app.capabilities.ai.validation
+import app.capabilities.ai.validation.pipeline as pipeline_module
+from app.capabilities.ai.validation import (
     DeadLetterSink,
     EscalationSink,
     EvaluationContext,
@@ -89,11 +89,11 @@ def test_pipeline_module_imports_no_sink_implementation() -> None:
 
 def test_validation_package_imports_nothing_from_features() -> None:
     """Import boundary: app/ai/validation never touches app.features."""
-    modules = [app.ai.validation]
+    modules = [app.capabilities.ai.validation]
     modules.extend(
         importlib.import_module(module_info.name)
         for module_info in pkgutil.walk_packages(
-            app.ai.validation.__path__, prefix="app.ai.validation."
+            app.capabilities.ai.validation.__path__, prefix="app.capabilities.ai.validation."
         )
     )
 

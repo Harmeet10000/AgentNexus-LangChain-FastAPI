@@ -16,15 +16,15 @@ from returns.result import Failure, Success
 if TYPE_CHECKING:
     from typing import Any
 
-from app.features.auth.adapters.persistence.mongodb import admin_accounts
-from app.features.auth.adapters.persistence.mongodb.admin_accounts import AdminAccountRepository
+from app.features.auth.adapters.outbound.mongodb import admin_accounts
+from app.features.auth.adapters.outbound.mongodb.admin_accounts import AdminAccountRepository
+from app.features.auth.domain.enums import UserRole
 from app.features.auth.domain.errors import (
     AuthAdminInfrastructureError,
     AuthInfrastructureError,
     AuthNotFoundError,
     AuthValidationError,
 )
-from app.features.auth.domain.user import UserRole
 
 pytestmark = pytest.mark.unit
 

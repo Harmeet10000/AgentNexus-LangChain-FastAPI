@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.retrieval.edge_expansion import (
+from app.capabilities.retrieval.edge_expansion import (
     EdgeSeedChunk,
     LegalEdgeRecord,
     expand_along_edges,

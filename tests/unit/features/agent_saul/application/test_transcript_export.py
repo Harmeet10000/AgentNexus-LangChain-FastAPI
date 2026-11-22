@@ -8,6 +8,10 @@ from typing import TYPE_CHECKING
 
 from returns.result import Failure, Success
 
+from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
+    SessionMeta,
+    TranscriptMessage,
+)
 from app.features.agent_saul.application.transcript.errors import (
     TranscriptInfrastructureError,
     TranscriptNotFoundError,
@@ -20,7 +24,6 @@ from app.features.agent_saul.application.transcript.export import (
     TranscriptExportError,
     TranscriptExportRow,
 )
-from app.features.agent_saul.application.transcript.repository import SessionMeta, TranscriptMessage
 
 if TYPE_CHECKING:
     from typing import Any

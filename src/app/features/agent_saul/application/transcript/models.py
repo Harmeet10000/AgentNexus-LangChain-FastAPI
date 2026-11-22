@@ -6,8 +6,8 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.features.agent_saul.application.transcript.projection import (
-    SessionStatus,
     TRANSCRIPT_SCHEMA_VERSION,
+    SessionStatus,
     TurnRows,
 )
 

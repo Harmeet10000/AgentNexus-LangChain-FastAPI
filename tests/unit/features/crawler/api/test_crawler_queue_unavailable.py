@@ -7,15 +7,15 @@ from fakeredis.aioredis import FakeRedis
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.features.crawler.adapters.persistence.redis.job_store import CrawlJobStore
-from app.features.crawler.api.http import router as crawler_router
-from app.features.crawler.api.http.dependencies import (
+from app.features.crawler.adapters.inbound.http import router as crawler_router
+from app.features.crawler.adapters.inbound.http.dependencies import (
     get_crawl_job_store,
     get_job_bus,
     get_rate_limiter,
 )
-from app.features.crawler.api.http.router import router
-from app.features.crawler.domain.models import CrawlJobStatus
+from app.features.crawler.adapters.inbound.http.router import router
+from app.features.crawler.adapters.outbound.redis.job_store import CrawlJobStore
+from app.features.crawler.domain.enums import CrawlJobStatus
 from app.utils import ServiceUnavailableException
 
 pytestmark = pytest.mark.unit

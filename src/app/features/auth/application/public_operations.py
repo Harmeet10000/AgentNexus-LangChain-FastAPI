@@ -16,7 +16,7 @@ from app.features.auth.application.dto.public import (
     ImpersonationToken,
     SessionRevocation,
 )
-from app.features.auth.application.ports.credentials import PasswordHasher
+from app.features.auth.domain.enums import UserRole
 from app.features.auth.domain.errors import (
     AuthAuthenticationError,
     AuthAuthorizationError,
@@ -25,7 +25,6 @@ from app.features.auth.domain.errors import (
     AuthSessionNotFoundError,
     AuthValidationError,
 )
-from app.features.auth.domain.enums import UserRole
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -38,6 +37,7 @@ if TYPE_CHECKING:
         RoleAdministration,
         StatusAdministration,
     )
+    from app.features.auth.application.ports.credentials import PasswordHasher
     from app.features.auth.domain.errors import AuthError, AuthResult
 
 

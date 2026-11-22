@@ -18,15 +18,15 @@ import pytest
 from loguru import logger as loguru_logger
 from pydantic import ValidationError
 
-from app.config.settings import get_settings
 from app.features.documents.application.access_audit import DocumentAccessAuditEvent
 from app.features.documents.application.retrieval.graph.budgets import (
     StageBudget,
     StageBudgetTracker,
     reset_degradation_window,
 )
-from app.observability import degradation
-from app.resilience.retry import _before_sleep_log
+from app.platform.config.settings import get_settings
+from app.platform.observability import degradation
+from app.platform.resilience.retry import _before_sleep_log
 
 if TYPE_CHECKING:
     from typing import Any

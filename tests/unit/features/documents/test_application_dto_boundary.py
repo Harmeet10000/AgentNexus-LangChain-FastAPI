@@ -5,13 +5,13 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-import app.features.documents.api.http.dto as api_dto
+import app.features.documents.adapters.inbound.http.dto as api_dto
 import app.features.documents.application.dto as application_dto
 import app.features.documents.application.ingestion.dto as application_ingestion_dto
 
 _APP_ROOT = Path(__file__).parents[4] / "src/app/features/documents/application"
-_API_DTO = Path(__file__).parents[4] / "src/app/features/documents/api/http/dto.py"
-_ROUTER = Path(__file__).parents[4] / "src/app/features/documents/api/http/router.py"
+_API_DTO = Path(__file__).parents[4] / "src/app/features/documents/adapters/inbound/http/dto.py"
+_ROUTER = Path(__file__).parents[4] / "src/app/features/documents/adapters/inbound/http/router.py"
 _LEGACY_DTO_NAMES = {
     "SearchMetadataFilter",
     "UnifiedSearchRequest",
@@ -60,7 +60,8 @@ def test_legacy_documents_dtos_have_one_definition() -> None:
 def test_documents_application_does_not_import_api_dto_for_legacy_family() -> None:
     for path in _APP_ROOT.rglob("*.py"):
         assert (
-            not _ast_import_names(path, "app.features.documents.api.http.dto") & _LEGACY_DTO_NAMES
+            not _ast_import_names(path, "app.features.documents.adapters.inbound.http.dto")
+            & _LEGACY_DTO_NAMES
         )
 
 

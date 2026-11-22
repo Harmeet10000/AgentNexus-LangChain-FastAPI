@@ -17,9 +17,9 @@ from app.features.auth.application.dto.public import (
     StatusAdministration,
 )
 from app.features.auth.application.dto.token_claims import TokenClaims
+from app.features.auth.application.ports.credentials import PasswordHasher
 from app.features.auth.application.public_operations import (
     CredentialAccountPort,
-    PasswordHasher,
     ProfileAccountPort,
     SessionPort,
     change_password,

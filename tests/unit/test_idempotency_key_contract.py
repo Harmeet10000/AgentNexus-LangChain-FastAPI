@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.resilience.idempotency import (
+from app.platform.resilience.idempotency import (
     IdempotencyGuard,
     IdempotencyPersistenceError,
     ToolResult,

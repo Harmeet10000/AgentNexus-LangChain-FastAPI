@@ -17,13 +17,13 @@ import pytest
 from returns.result import Failure, Success
 
 import app.features.agent_saul.application.reconcile as reconcile_module
+from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import SessionMeta
 from app.features.agent_saul.application.reconcile import (
     TRANSCRIPT_RETENTION,
     _gc_checkpointed_threads,
     _gc_one_session,
     _ThreadReconcileOutcome,
 )
-from app.features.agent_saul.application.transcript.repository import SessionMeta
 
 if TYPE_CHECKING:
     from typing import Any

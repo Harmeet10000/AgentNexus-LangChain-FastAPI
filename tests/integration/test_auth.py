@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -15,12 +16,11 @@ from fakeredis.aioredis import FakeRedis
 from returns.result import Failure, Success
 from tests.unit.features.auth.provisioning_fakes import FakeTenantSQLStore
 
-from app.features.auth.adapters.persistence.mongodb.account_repository import RefreshTokenRepository
-from app.features.auth.adapters.persistence.mongodb.user_store import (
+from app.features.auth.adapters.outbound.mongodb.account_repository import RefreshTokenRepository
+from app.features.auth.adapters.outbound.mongodb.user_store import (
     InMemoryAuthAccountStore,
 )
-from app.features.auth.adapters.security.passwords import hash_password
-from app.features.auth.adapters.security.tokens import decode_token
+from app.features.auth.adapters.outbound.security.passwords import Argon2PasswordHasher
 from app.features.auth.application.dto.authentication import (
     LoginRequest,
     NewAuthAccount,
@@ -30,11 +30,13 @@ from app.features.auth.application.dto.authentication import (
 from app.features.auth.application.personal_tenant_provisioning import (
     PersonalTenantProvisioner,
 )
-from app.features.auth.application.service import AuthService
 from app.features.auth.domain.errors import AuthConflictError
 from app.utils.exceptions import (
     UnauthorizedException,
 )
+
+if TYPE_CHECKING:
+    from app.features.auth.application.service import AuthService
 
 # ─── Test Helpers ───────────────────────────────────────────────────────────────
 
@@ -68,11 +70,11 @@ async def create_account_in_store(
     provisioner runs against the fake SQL store, mirroring what production
     registration now guarantees before any session can be issued.
     """
-    from app.features.auth.adapters.security.passwords import hash_password
+    from app.features.auth.adapters.outbound.security.passwords import Argon2PasswordHasher
 
     new_account = NewAuthAccount(
         email=email.lower(),
-        password_hash=hash_password(password),
+        password_hash=Argon2PasswordHasher().hash(password),
         full_name=kwargs.get("full_name"),
         role=kwargs.get("role", "user"),
         is_verified=is_verified,
@@ -146,9 +148,11 @@ def provisioning_sql() -> FakeTenantSQLStore:
 
 
 @pytest.fixture
-def auth_service(account_store, refresh_token_repo, provisioning_sql) -> AuthService:
+def auth_service(
+    account_store, refresh_token_repo, provisioning_sql, auth_service_factory
+) -> AuthService:
     provisioner = PersonalTenantProvisioner(provisioning_sql.factory, account_store)
-    return AuthService(account_store, refresh_token_repo, provisioner=provisioner)
+    return auth_service_factory(account_store, refresh_token_repo, provisioner=provisioner)
 
 
 # ─── Test Classes ───────────────────────────────────────────────────────────────
@@ -265,13 +269,15 @@ class TestAuthRefresh:
 
         assert session.access_token is not None
         assert session.refresh_token != tokens.refresh_token
-        original_claims = decode_token(tokens.refresh_token)
-        rotated_claims = decode_token(session.refresh_token)
+        original_claims = auth_service._refresh_token_decoder.decode(tokens.refresh_token)
+        rotated_claims = auth_service._refresh_token_decoder.decode(session.refresh_token)
         assert rotated_claims.family_id == original_claims.family_id
         assert rotated_claims.refresh_generation == 1
         assert rotated_claims.parent_jti == original_claims.jti
         second_result = await auth_service.refresh(session.refresh_token)
-        second_claims = decode_token(second_result.unwrap().refresh_token)
+        second_claims = auth_service._refresh_token_decoder.decode(
+            second_result.unwrap().refresh_token
+        )
         assert second_claims.family_id == original_claims.family_id
         assert second_claims.refresh_generation == 2
         assert second_claims.parent_jti == rotated_claims.jti
@@ -360,8 +366,8 @@ class TestAuthSessions:
         account = account.unwrap()
 
         # Decode refresh tokens to get session IDs (jti claim)
-        session_id1 = decode_token(tokens1.refresh_token).sid
-        session_id2 = decode_token(tokens2.refresh_token).sid
+        session_id1 = auth_service._refresh_token_decoder.decode(tokens1.refresh_token).sid
+        session_id2 = auth_service._refresh_token_decoder.decode(tokens2.refresh_token).sid
 
         # Revoke all except first session
         await auth_service.revoke_all_sessions(account.id, except_session_id=session_id1)
@@ -400,7 +406,7 @@ class TestAuthOAuth:
         with (
             patch("app.features.auth.application.service.fetch_oauth_userinfo") as mock_fetch,
             patch("app.features.auth.application.service.get_oauth_config") as mock_config,
-            patch("app.features.auth.application.service.verify_oauth_state", return_value=True),
+            patch.object(auth_service._oauth_state_verifier, "verify", return_value=True),
         ):
             mock_fetch.return_value = MagicMock(
                 email="oauth@example.com",
@@ -440,7 +446,9 @@ class TestInMemoryAuthAccountStore:
 
     async def test_find_by_email_returns_account(self, account_store: InMemoryAuthAccountStore):
         await account_store.create(
-            NewAuthAccount(email="test@example.com", password_hash=hash_password("ValidPass1"))
+            NewAuthAccount(
+                email="test@example.com", password_hash=Argon2PasswordHasher().hash("ValidPass1")
+            )
         )
         result = await account_store.find_by_email("test@example.com")
         account = result.unwrap()
@@ -449,7 +457,9 @@ class TestInMemoryAuthAccountStore:
 
     async def test_find_by_id(self, account_store: InMemoryAuthAccountStore):
         create_result = await account_store.create(
-            NewAuthAccount(email="test@example.com", password_hash=hash_password("ValidPass1"))
+            NewAuthAccount(
+                email="test@example.com", password_hash=Argon2PasswordHasher().hash("ValidPass1")
+            )
         )
         created = create_result.unwrap()
         result = await account_store.find_by_id(created.id)
@@ -463,16 +473,22 @@ class TestInMemoryAuthAccountStore:
         self, account_store: InMemoryAuthAccountStore
     ):
         await account_store.create(
-            NewAuthAccount(email="test@example.com", password_hash=hash_password("ValidPass1"))
+            NewAuthAccount(
+                email="test@example.com", password_hash=Argon2PasswordHasher().hash("ValidPass1")
+            )
         )
         result = await account_store.create(
-            NewAuthAccount(email="test@example.com", password_hash=hash_password("ValidPass2"))
+            NewAuthAccount(
+                email="test@example.com", password_hash=Argon2PasswordHasher().hash("ValidPass2")
+            )
         )
         assert isinstance(result, Failure)
 
     async def test_replace_password_hash(self, account_store: InMemoryAuthAccountStore):
         create_result = await account_store.create(
-            NewAuthAccount(email="test@example.com", password_hash=hash_password("ValidPass1"))
+            NewAuthAccount(
+                email="test@example.com", password_hash=Argon2PasswordHasher().hash("ValidPass1")
+            )
         )
         created = create_result.unwrap()
         old_hash = created.password_hash
@@ -486,7 +502,9 @@ class TestInMemoryAuthAccountStore:
 
     async def test_mark_email_verified(self, account_store: InMemoryAuthAccountStore):
         create_result = await account_store.create(
-            NewAuthAccount(email="test@example.com", password_hash=hash_password("ValidPass1"))
+            NewAuthAccount(
+                email="test@example.com", password_hash=Argon2PasswordHasher().hash("ValidPass1")
+            )
         )
         created = create_result.unwrap()
         assert created.is_verified is False
@@ -500,7 +518,9 @@ class TestInMemoryAuthAccountStore:
 
     async def test_set_and_consume_reset_token(self, account_store: InMemoryAuthAccountStore):
         create_result = await account_store.create(
-            NewAuthAccount(email="test@example.com", password_hash=hash_password("ValidPass1"))
+            NewAuthAccount(
+                email="test@example.com", password_hash=Argon2PasswordHasher().hash("ValidPass1")
+            )
         )
         created = create_result.unwrap()
 
@@ -529,7 +549,9 @@ class TestInMemoryAuthAccountStore:
         self, account_store: InMemoryAuthAccountStore
     ):
         create_result = await account_store.create(
-            NewAuthAccount(email="test@example.com", password_hash=hash_password("ValidPass1"))
+            NewAuthAccount(
+                email="test@example.com", password_hash=Argon2PasswordHasher().hash("ValidPass1")
+            )
         )
         created = create_result.unwrap()
 
@@ -546,7 +568,9 @@ class TestInMemoryAuthAccountStore:
 
     async def test_consume_expired_reset_token_fails(self, account_store: InMemoryAuthAccountStore):
         create_result = await account_store.create(
-            NewAuthAccount(email="test@example.com", password_hash=hash_password("ValidPass1"))
+            NewAuthAccount(
+                email="test@example.com", password_hash=Argon2PasswordHasher().hash("ValidPass1")
+            )
         )
         created = create_result.unwrap()
 
@@ -564,7 +588,9 @@ class TestInMemoryAuthAccountStore:
         self, account_store: InMemoryAuthAccountStore
     ):
         create_result = await account_store.create(
-            NewAuthAccount(email="test@example.com", password_hash=hash_password("ValidPass1"))
+            NewAuthAccount(
+                email="test@example.com", password_hash=Argon2PasswordHasher().hash("ValidPass1")
+            )
         )
         created = create_result.unwrap()
 
@@ -578,7 +604,9 @@ class TestInMemoryAuthAccountStore:
     async def test_email_exists(self, account_store: InMemoryAuthAccountStore):
         assert (await account_store.email_exists("test@example.com")).unwrap() is False
         await account_store.create(
-            NewAuthAccount(email="test@example.com", password_hash=hash_password("ValidPass1"))
+            NewAuthAccount(
+                email="test@example.com", password_hash=Argon2PasswordHasher().hash("ValidPass1")
+            )
         )
         assert (await account_store.email_exists("test@example.com")).unwrap() is True
 
@@ -589,7 +617,7 @@ async def test_account_store_profile_and_oauth_mutations_are_replayable() -> Non
         await store.create(
             NewAuthAccount(
                 email="test@example.com",
-                password_hash=hash_password("ValidPass1"),
+                password_hash=Argon2PasswordHasher().hash("ValidPass1"),
                 oauth_account=OAuthAccountInput(
                     provider="google",
                     provider_user_id="google-1",
@@ -628,7 +656,7 @@ async def test_account_store_rejects_second_identity_for_same_oauth_provider() -
         await store.create(
             NewAuthAccount(
                 email="test@example.com",
-                password_hash=hash_password("ValidPass1"),
+                password_hash=Argon2PasswordHasher().hash("ValidPass1"),
                 oauth_account=OAuthAccountInput(
                     provider="google",
                     provider_user_id="google-1",

@@ -9,7 +9,7 @@ receives only opaque projections and reports errors as
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from redis.exceptions import RedisError, ResponseError
 
@@ -85,16 +85,12 @@ return {1, current_ttl}
 
 
 @asynccontextmanager
-async def _translated(
-    operation: str, *, cursor: int | None = None
-) -> AsyncIterator[None]:
+async def _translated(operation: str, *, cursor: int | None = None) -> AsyncIterator[None]:
     """Translate Redis failures into an application-owned exception."""
     try:
         yield
     except RedisError as exc:
-        raise SessionIndexStoreError(
-            str(exc), operation=operation, cursor=cursor
-        ) from exc
+        raise SessionIndexStoreError(str(exc), operation=operation, cursor=cursor) from exc
 
 
 def _text(value: object) -> str:
@@ -129,6 +125,7 @@ class RedisSessionIndexRepairStore(SessionIndexRepairStore):
     def _session_key_prefix(self) -> str:
         return f"{self._key_prefix}{_SESSION_KEY_PREFIX}"
 
+    @override
     async def scan_indexes(
         self, *, cursor: int, limit: int, scan_count: int
     ) -> tuple[int, tuple[IndexRef, ...]]:
@@ -143,6 +140,7 @@ class RedisSessionIndexRepairStore(SessionIndexRepairStore):
         )
         return int(current), refs
 
+    @override
     async def read_index(
         self,
         ref: IndexRef,
@@ -195,6 +193,7 @@ class RedisSessionIndexRepairStore(SessionIndexRepairStore):
                 record_values=tuple(None if raw is None else _text(raw) for raw in raw_values),
             )
 
+    @override
     async def remove_stale_members(
         self,
         ref: IndexRef,
@@ -220,6 +219,7 @@ class RedisSessionIndexRepairStore(SessionIndexRepairStore):
             ttl=int(result[2]),
         )
 
+    @override
     async def scan_sessions(
         self, *, cursor: int, limit: int, scan_count: int
     ) -> tuple[int, tuple[SessionRecordRef, ...]]:
@@ -258,20 +258,20 @@ class RedisSessionIndexRepairStore(SessionIndexRepairStore):
                 if raw is None:
                     records.append(SessionRecordRef(key=_text(key), raw_value=None))
                 elif isinstance(raw, ResponseError):
-                    records.append(
-                        SessionRecordRef(key=_text(key), raw_value=None, error=str(raw))
-                    )
+                    records.append(SessionRecordRef(key=_text(key), raw_value=None, error=str(raw)))
                 else:
                     records.append(SessionRecordRef(key=_text(key), raw_value=_text(raw)))
             if current == 0 or checked >= limit:
                 break
         return int(current), tuple(records)
 
+    @override
     async def is_member(self, user_id: str, session_id: str) -> bool:
         async with _translated("orphan_check"):
             indexed = await self._redis.sismember(self._user_index_key(user_id), session_id)
         return bool(indexed)
 
+    @override
     async def restore_orphan(
         self, session_id: str, *, user_id: str, raw_value: str, ttl: int
     ) -> OrphanRestore:

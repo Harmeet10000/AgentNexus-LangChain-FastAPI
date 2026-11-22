@@ -10,8 +10,8 @@ from returns.result import Failure, Success
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from app.platform.observability.logging import trace_layer
 from app.platform.db.postgres.diagnostics import add_database_error_note
+from app.platform.observability.logging import trace_layer
 
 from .exceptions import WebhookConflictError, WebhookInfrastructureError, WebhookNotFoundError
 from .models import WebhookEvent

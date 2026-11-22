@@ -17,9 +17,7 @@ def build_search_filter_params(*, metadata_filter: dict[str, Any]) -> dict[str, 
     chunk_ids = metadata_filter.get("chunk_ids") or []
     return {
         "document_ids": document_ids,
-        "scope_bound": bool(
-            metadata_filter.get("scope_bound", raw_document_ids is not None)
-        ),
+        "scope_bound": bool(metadata_filter.get("scope_bound", raw_document_ids is not None)),
         "chunk_ids": chunk_ids,
         "document_kind": metadata_filter.get("document_kind"),
         "jurisdiction": metadata_filter.get("jurisdiction"),

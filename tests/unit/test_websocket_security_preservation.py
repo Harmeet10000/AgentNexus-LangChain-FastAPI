@@ -12,12 +12,12 @@ from uuid import uuid4
 import pytest
 from fastapi import WebSocketException
 
-from app.config import get_settings
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.adapters.security.websocket import (
+from app.features.auth.adapters.outbound.security.websocket import (
     WebSocketSecurityContext,
     build_websocket_security_service,
 )
+from app.features.auth.application.dto.token_claims import TokenClaims
+from app.platform.config import get_settings
 
 pytestmark = pytest.mark.unit
 

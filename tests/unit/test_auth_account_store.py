@@ -9,7 +9,7 @@ import pytest
 from fastapi import Response
 from returns.result import Failure, Success
 
-from app.features.auth.adapters.persistence.mongodb.user_store import (
+from app.features.auth.adapters.outbound.mongodb.user_store import (
     BeanieAuthAccountStore,
     InMemoryAuthAccountStore,
 )
@@ -17,13 +17,14 @@ from app.features.auth.application.dto.authentication import (
     NewAuthAccount,
     OAuthAccountInput,
 )
+from app.features.auth.domain.enums import UserRole
 from app.features.auth.domain.errors import (
     AuthConflictError,
     AuthInfrastructureError,
     AuthValidationError,
 )
-from app.features.auth.domain.user import LegalRole, UserRole
-from app.shared.result.render import render_result
+from app.features.auth.domain.tenancy import LegalRole
+from app.platform.http.result.render import render_result
 
 pytestmark = pytest.mark.unit
 

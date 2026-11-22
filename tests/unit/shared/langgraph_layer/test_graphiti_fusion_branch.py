@@ -14,13 +14,13 @@ from typing import TYPE_CHECKING
 from graphiti_core.errors import GraphitiError
 from returns.result import Success
 
-from app.config.settings import get_settings
 from app.features.documents.application.queries.documents import (
     GRAPHITI_BRANCH_NAME,
     RETRIEVAL_BRANCHES,
     fused_branches,
     retrieve_fused,
 )
+from app.platform.config.settings import get_settings
 
 if TYPE_CHECKING:
     from typing import Any

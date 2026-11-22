@@ -5,12 +5,18 @@ Identity policy: per-user from validated access-token claims
 unchanged on unauthenticated endpoints.
 """
 
-from collections.abc import Awaitable, Callable
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from fastapi import Request
 
 from app.platform.resilience.rate_limit.adapters.redis.throttle import RateLimitService
-from app.platform.resilience.rate_limit.application.identity import RateLimitIdentityResolver
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
+    from app.platform.resilience.rate_limit.application.identity import RateLimitIdentityResolver
 
 
 def _extract_presented_token(request: Request) -> str | None:

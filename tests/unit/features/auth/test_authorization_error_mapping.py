@@ -13,20 +13,20 @@ from typing import TYPE_CHECKING
 import pytest
 from returns.result import Failure, Success
 
-from app.features.auth.adapters.persistence.mongodb.user_store import AuthAccount
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.api.http.dependencies import (
+from app.features.auth.adapters.inbound.http.dependencies import (
     _raise_tenant_selection_failure,
     get_current_authorization_context,
     get_current_websocket_authorization_context,
 )
+from app.features.auth.adapters.outbound.mongodb.user_store import AuthAccount
+from app.features.auth.application.dto.token_claims import TokenClaims
+from app.features.auth.domain.enums import UserRole
 from app.features.auth.domain.errors import (
     AuthInfrastructureError,
     AuthNotFoundError,
     AuthProvisioningPendingError,
 )
-from app.features.auth.domain.user import UserRole
-from app.shared.result.render import http_status_for_kind
+from app.platform.http.result.render import http_status_for_kind
 from app.utils import ConflictException, ForbiddenException, InfrastructureException
 
 if TYPE_CHECKING:

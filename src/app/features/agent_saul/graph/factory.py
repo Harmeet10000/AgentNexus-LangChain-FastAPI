@@ -13,7 +13,7 @@ from app.capabilities.ai.tools.registry import (
     register_default_tools,
     register_portfolio_traversal_tools,
 )
-from app.platform.config import get_settings
+from app.capabilities.retrieval.graphiti.client import BoundGraphitiService
 from app.features.agent_saul.domain.state import (
     ComplianceOutput,
     FinalReport,
@@ -30,7 +30,7 @@ from app.features.documents.application.tools.portfolio import (
 )
 from app.features.documents.application.tools.registry import assert_role_bindings
 from app.features.documents.public import ToolRuntimeContext
-from app.capabilities.retrieval.graphiti.client import BoundGraphitiService
+from app.platform.config import get_settings
 
 from .deep_research import make_deep_research_tool
 from .nodes import (

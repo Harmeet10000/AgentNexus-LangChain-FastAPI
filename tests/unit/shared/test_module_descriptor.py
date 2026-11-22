@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.shared.module import Module
+from app.platform.module import Module
 
 
 def test_module_defaults_are_empty_and_immutable() -> None:

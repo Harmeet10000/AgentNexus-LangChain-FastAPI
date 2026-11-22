@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 from returns.result import Failure, Success
 
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
 from app.features.documents.application.dto import UnifiedSearchRequest

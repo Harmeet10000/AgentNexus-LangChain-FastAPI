@@ -4,9 +4,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.ai.embeddings import EmbeddingTaskType
-from app.extraction.docling import ingest_v2
-from app.extraction.docling.models import Chunk
+from app.capabilities.ai.embeddings import EmbeddingTaskType
+from app.capabilities.extraction.docling import ingest_v2
+from app.capabilities.extraction.docling.models import Chunk
 
 
 def _chunks() -> list[Chunk]:

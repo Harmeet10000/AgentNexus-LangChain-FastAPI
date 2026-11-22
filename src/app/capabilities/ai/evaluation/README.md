@@ -207,7 +207,7 @@ from app.capabilities.ai.evaluation.report import (
 Evaluation-specific exceptions.
 
 ```python
-from app.capabilities.ai.evaluation.exceptions import (
+from app.capabilities.ai.evaluation.errors import (
     EvaluationError,              # Base exception
     GoldenSetValidationError,     # Golden set validation failure
     ProvenanceValidationError,    # Provenance validation failure
@@ -858,7 +858,7 @@ EvaluationError (Base)
 ### Error Handling Patterns
 
 ```python
-from app.capabilities.ai.evaluation.exceptions import (
+from app.capabilities.ai.evaluation.errors import (
     GoldenSetValidationError,
     IngestionValidationError,
     ProcessMetricsError,

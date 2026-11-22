@@ -11,9 +11,9 @@ import os
 
 import pytest
 
-from app.config import get_settings
-from app.features.crawler.adapters.proxy.preflight import run_egress_preflight
+from app.features.crawler.adapters.outbound.proxy.preflight import run_egress_preflight
 from app.features.crawler.application.egress import build_egress_policy
+from app.platform.config import get_settings
 
 
 @pytest.mark.skipif(

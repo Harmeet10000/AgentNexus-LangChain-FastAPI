@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING, cast, override
 from celery.apps.beat import Beat
 from celery.apps.worker import Worker
 
-from app.platform.config import get_settings
 from app.platform.broker.celery_producer import create_celery_app
+from app.platform.config import get_settings
 from app.platform.worker.celery.completeness import (
     ensure_beat_catalog_completeness,
     ensure_worker_catalog_completeness,

@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 from returns.result import Success
 
-from app.features.agent_saul.adapters.document_source import DocumentReadiness
+from app.features.agent_saul.application.ports.document_source import DocumentReadiness
 from app.features.agent_saul.application.service import AgentSaulService
 from app.features.agent_saul.domain.errors import (
     AgentSaulDocumentIngestionFailedError,
@@ -16,7 +16,7 @@ from app.features.agent_saul.domain.errors import (
 )
 
 if TYPE_CHECKING:
-    from app.features.agent_saul.adapters.document_source import DocumentReadinessState
+    from app.features.agent_saul.application.ports.document_source import DocumentReadinessState
 
 pytestmark = pytest.mark.unit
 

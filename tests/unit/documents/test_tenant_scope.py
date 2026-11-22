@@ -10,16 +10,16 @@ import pytest
 if TYPE_CHECKING:
     from typing import Any
 
-from app.features.auth.domain.tenancy import personal_tenant_id
-from app.features.documents.adapters.persistence.postgres.document_repository import (
-    build_chunk_rows,
-)
-from app.features.documents.application.tools.authorization import trusted_tool_context
-from app.retrieval.graphiti.client import (
+from app.capabilities.retrieval.graphiti.client import (
     get_obligation_chain,
     search_for_precedent_chains,
     search_for_risk_context,
 )
+from app.features.auth.domain.tenancy import personal_tenant_id
+from app.features.documents.adapters.outbound.postgres.ingestion_repository import _build_chunk_rows
+from app.features.documents.application.tools.authorization import trusted_tool_context
+
+from .chunk_fixtures import store_document_chunks
 
 
 def test_personal_tenants_are_stable_and_distinct() -> None:
@@ -28,11 +28,13 @@ def test_personal_tenants_are_stable_and_distinct() -> None:
 
 
 def test_chunk_rows_carry_server_owned_tenant_scope() -> None:
-    rows = build_chunk_rows(
-        document_id="00000000-0000-0000-0000-000000000001",
-        user_id="alice",
-        tenant_id="tenant-a",
-        chunks=[{"content": "private clause", "chunk_index": 0}],
+    rows = _build_chunk_rows(
+        store_document_chunks(
+            document_id="00000000-0000-0000-0000-000000000001",
+            user_id="alice",
+            tenant_id="tenant-a",
+            chunks=[{"content": "private clause", "chunk_index": 0}],
+        )
     )
 
     assert rows[0]["tenant_id"] == "tenant-a"

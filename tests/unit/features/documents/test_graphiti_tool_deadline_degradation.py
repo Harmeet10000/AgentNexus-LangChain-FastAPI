@@ -17,8 +17,8 @@ from unittest.mock import MagicMock
 import pytest
 from langchain.tools import ToolRuntime
 
-from app.config.settings import get_settings
-from app.resilience.idempotency import IdempotencyGuard
+from app.platform.config.settings import get_settings
+from app.platform.resilience.idempotency import IdempotencyGuard
 
 if TYPE_CHECKING:
     from collections.abc import Callable

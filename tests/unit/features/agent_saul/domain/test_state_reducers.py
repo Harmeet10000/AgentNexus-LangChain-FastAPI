@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.capabilities.retrieval.graphiti.schemas import RelationshipType
 from app.features.agent_saul.domain.state import (
     Citation,
     CitedEntity,
@@ -19,11 +20,12 @@ from app.features.agent_saul.domain.state import (
     ClauseType,
     EntityType,
     LegalRelationship,
+)
+from app.features.agent_saul.graph.state import (
     merge_entities,
     merge_relationships,
     merge_segments,
 )
-from app.retrieval.graphiti.schemas import RelationshipType
 
 _CLAIM = Citation(claim="test claim", source="SRC-01:p1:c1", confidence=0.9)
 

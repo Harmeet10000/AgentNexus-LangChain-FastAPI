@@ -61,7 +61,10 @@ def test_a_risk_finding_with_no_citations_fails_validation() -> None:
 
 
 def test_a_compliance_finding_with_no_citations_fails_validation() -> None:
-    from app.features.agent_saul.domain.state import Citation, ComplianceFinding
+    from app.features.agent_saul.domain.state import (
+        Citation,
+        ComplianceFinding,
+    )
 
     kwargs: dict[str, Any] = {
         "finding_id": "f-1",
@@ -119,7 +122,7 @@ async def test_the_structured_output_strategy_is_explicit_and_pinned() -> None:
     pin moves, so a future model change surfaces as a diff rather than an
     invisible upgrade.
     """
-    from app.ai import llm as lc_models
+    from app.capabilities.ai import llm as lc_models
 
     captured: dict[str, Any] = {}
 
@@ -145,7 +148,7 @@ async def test_the_structured_output_strategy_is_explicit_and_pinned() -> None:
 
 
 def test_handoff_tools_are_registered_and_tagged() -> None:
-    from app.ai.tools import register_default_tools
+    from app.capabilities.ai.tools import register_default_tools
 
     registry = register_default_tools()
     names = {t.name for t in registry.by_tags("handoff")}
@@ -153,7 +156,7 @@ def test_handoff_tools_are_registered_and_tagged() -> None:
 
 
 async def test_a_transfer_tool_returns_a_routing_payload() -> None:
-    from app.ai.tools import get_tool_registry, register_default_tools
+    from app.capabilities.ai.tools import get_tool_registry, register_default_tools
 
     register_default_tools()
     tool = get_tool_registry().get("transfer_to_risk")

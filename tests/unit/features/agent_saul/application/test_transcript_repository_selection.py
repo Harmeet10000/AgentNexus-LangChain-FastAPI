@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING, cast
 from returns.result import Success
 from sqlalchemy.dialects import postgresql
 
-from app.features.agent_saul.adapters.persistence.models import ChatMessage, ChatSession
-from app.features.agent_saul.application.transcript.repository import (
-    ChatTranscriptRepository,
+from app.features.agent_saul.adapters.outbound.postgres.models import ChatMessage, ChatSession
+from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
+    PostgresTranscriptRepository,
     _schedule_stale_session_rows,
 )
 
@@ -90,7 +90,7 @@ async def test_stale_selection_uses_disjoint_query_and_recovery_lanes() -> None:
     recoverable = _session("first-write-recovery", checkpoint_ts)
     session = _CapturingSession(((query_backed,), (recoverable,)))
     factory = cast("async_sessionmaker[AsyncSession]", _SessionFactory(session))
-    repo = ChatTranscriptRepository(factory)
+    repo = PostgresTranscriptRepository(factory)
 
     result = await repo.list_stale_sessions(
         older_than=datetime(2026, 2, 1, tzinfo=UTC),

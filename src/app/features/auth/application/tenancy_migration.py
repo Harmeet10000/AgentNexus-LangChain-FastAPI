@@ -12,13 +12,7 @@ from typing import TYPE_CHECKING
 from pydantic import Field
 
 from app.features.auth.application.ports.tenancy_migration import (
-    MigrationAccount,
-    MigrationAccountStore,
-    MigrationAccountStoreFactory,
     MigrationPersistenceError,
-    MigrationTenantStoreFactory,
-    ReadinessMembership,
-    TenantReadinessStoreFactory,
 )
 from app.features.auth.domain.tenancy import LegalRole, normalize_legal_role, personal_tenant_id
 from app.kernel.models import MutableModel
@@ -29,6 +23,15 @@ if TYPE_CHECKING:
     from typing import Any
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+    from app.features.auth.application.ports.tenancy_migration import (
+        MigrationAccount,
+        MigrationAccountStore,
+        MigrationAccountStoreFactory,
+        MigrationTenantStoreFactory,
+        ReadinessMembership,
+        TenantReadinessStoreFactory,
+    )
 
 
 class TenantMigrationReport(MutableModel):
@@ -234,9 +237,7 @@ class PersonalTenantMigration:
                 if marked:
                     report.pending_mirror_sync += 1
             except MigrationPersistenceError as marker_exc:
-                marker_exc.add_note(
-                    f"user_id={user_id}, operation=mark_migration_mirror_pending"
-                )
+                marker_exc.add_note(f"user_id={user_id}, operation=mark_migration_mirror_pending")
                 logger.bind(user_id=user_id).exception("personal_tenant_migration_marker_failed")
             report.failures.append(
                 {

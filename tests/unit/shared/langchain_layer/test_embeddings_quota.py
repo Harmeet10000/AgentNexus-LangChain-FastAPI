@@ -20,8 +20,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.ai.embeddings as embeddings_module
-from app.ai.embeddings import (
+import app.capabilities.ai.embeddings as embeddings_module
+from app.capabilities.ai.embeddings import (
     EmbeddingQuotaExhaustedError,
     EmbeddingTaskType,
     _provider_status_of,
@@ -29,7 +29,7 @@ from app.ai.embeddings import (
     embed_texts,
     get_embedding_client,
 )
-from app.config import get_settings
+from app.platform.config import get_settings
 
 _TEXT = "The Supplier shall indemnify the Customer against all third-party claims."
 _DIMENSION = get_settings().EMBEDDING_DIMENSION

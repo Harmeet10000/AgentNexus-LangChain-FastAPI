@@ -1,4 +1,4 @@
-"""ChatTranscriptRepository behaviour on a live Postgres (doc §13 DoD).
+"""PostgresTranscriptRepository behaviour on a live Postgres (doc §13 DoD).
 
 Run explicitly: ``uv run pytest tests/integration/features/agent_saul -m integration``
 Requires migrations through 0022 applied (chat tables at the projected shape).
@@ -18,7 +18,9 @@ from returns.result import Failure, Success
 from sqlalchemy import text as sa_text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.connections.postgres import get_database_url
+from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
+    PostgresTranscriptRepository,
+)
 from app.features.agent_saul.application.transcript.errors import (
     TranscriptInfrastructureError,
     TranscriptNotFoundError,
@@ -32,8 +34,8 @@ from app.features.agent_saul.application.transcript.projection import (
     project,
     snapshot_to_view,
 )
-from app.features.agent_saul.application.transcript.repository import ChatTranscriptRepository
-from app.features.agent_saul.domain.state import STATE_SCHEMA_VERSION
+from app.features.agent_saul.graph.state import STATE_SCHEMA_VERSION
+from app.platform.db.postgres import get_database_url
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -48,7 +50,7 @@ class _Db(NamedTuple):
     """One engine's sessionmaker and its repository, for a single test."""
 
     factory: async_sessionmaker[Any]
-    repo: ChatTranscriptRepository
+    repo: PostgresTranscriptRepository
     engine: Any
 
 
@@ -66,13 +68,13 @@ async def db() -> AsyncIterator[_Db]:
     engine = create_async_engine(get_database_url(flavour="async"), pool_pre_ping=True)
     factory = async_sessionmaker(engine, expire_on_commit=False)
     try:
-        yield _Db(factory=factory, repo=ChatTranscriptRepository(factory), engine=engine)
+        yield _Db(factory=factory, repo=PostgresTranscriptRepository(factory), engine=engine)
     finally:
         await engine.dispose()
 
 
 async def _apply(
-    repo: ChatTranscriptRepository,
+    repo: PostgresTranscriptRepository,
     projection: Projection,
     *,
     session_id: str,
@@ -411,7 +413,7 @@ async def test_plan_decision_fact_survives_repo_restart_and_hole_fill_is_idempot
     await db.engine.dispose()
     restarted_engine = create_async_engine(get_database_url(flavour="async"), pool_pre_ping=True)
     restarted_factory = async_sessionmaker(restarted_engine, expire_on_commit=False)
-    restarted = ChatTranscriptRepository(restarted_factory)
+    restarted = PostgresTranscriptRepository(restarted_factory)
     decision = _projection(
         query_id=query_key,
         rows=(_row(2, decision_key, "plan_decision"),),
@@ -568,7 +570,7 @@ async def test_checkpointer_gc_cannot_touch_the_transcript(db: _Db) -> None:
     assert isinstance(persisted, Success)
     # Wipe the checkpointer's namespace for this thread id (same as graph GC),
     # through the production-owned pool factory.
-    from app.connections.checkpointer import setup_langgraph_checkpointer
+    from app.platform.db.checkpointer import setup_langgraph_checkpointer
 
     checkpointer = await setup_langgraph_checkpointer()
     try:

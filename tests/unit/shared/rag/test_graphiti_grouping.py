@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.retrieval.graphiti.grouping import (
+from app.capabilities.retrieval.graphiti.grouping import (
     build_graphiti_group_id,
     parse_graphiti_group_id,
 )

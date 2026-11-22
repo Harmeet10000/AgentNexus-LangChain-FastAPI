@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import pytest
 from loguru import logger as loguru_logger
 
-from app.ai.validation.pipeline import BudgetLedger
+from app.capabilities.ai.validation.pipeline import BudgetLedger
 from app.features.documents.application.retrieval.graph import (
     RetrievalGraphContext,
     build_retrieval_graph,
@@ -311,7 +311,7 @@ async def test_ledger_adapter_matches_the_validation_budget_port() -> None:
 
 
 def test_default_budgets_are_generous_and_enabled_by_default() -> None:
-    from app.config.settings import Settings
+    from app.platform.config.settings import Settings
 
     assert Settings().DOCUMENTS_STAGE_BUDGETS_ENABLED is True
     tracker = build_stage_budget_tracker()
@@ -398,7 +398,7 @@ class _TransientHandler:
 
 def _fast_retry_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     """Collapse the retry boundary's backoff so budget tests stay fast."""
-    import app.ai.graph.retry as retry_module
+    import app.capabilities.ai.graph.retry as retry_module
 
     monkeypatch.setattr(retry_module, "_INITIAL_WAIT_SECONDS", 0.0)
     monkeypatch.setattr(retry_module, "_JITTER_SECONDS", 0.0)

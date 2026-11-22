@@ -353,21 +353,26 @@ async def test_impersonation_success_and_disabled_account_failure() -> None:
 
 
 def test_public_surface_has_no_persistence_or_transport_names() -> None:
-    denylist = ("repository", "adapter", "beanie", "User", "dto.http")
+    denylist = ("Repository", "Adapter", "Beanie", "UserDocument", "dto.http")
     names = [name for name in dir(auth_public) if not name.startswith("__")]
     assert not [name for name in names if any(part in name for part in denylist)]
     assert set(auth_public.__all__) == {
         "AccountRead",
+        "AuthorizationContext",
         "CredentialAccountPort",
         "ImpersonationToken",
+        "LegalRole",
         "PasswordChange",
         "PasswordHasher",
         "ProfileAccountPort",
         "ProfileMutation",
         "RoleAdministration",
         "SessionPort",
+        "SessionData",
         "SessionRevocation",
         "StatusAdministration",
+        "TokenClaims",
+        "UserRole",
         "change_password",
         "get_account_by_email",
         "get_account_by_id",

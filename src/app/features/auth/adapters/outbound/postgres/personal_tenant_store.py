@@ -8,7 +8,7 @@ store only issues statements against the session it is bound to.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -22,11 +22,12 @@ from app.features.auth.application.ports.personal_tenant import (
     MembershipProjection,
     PersonalTenantStore,
 )
-from app.features.auth.domain.tenancy import LegalRole
 
 if TYPE_CHECKING:
     from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.features.auth.domain.tenancy import LegalRole
 
 
 class PostgresPersonalTenantStore(PersonalTenantStore):
@@ -35,6 +36,7 @@ class PostgresPersonalTenantStore(PersonalTenantStore):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    @override
     async def upsert_tenant(self, tenant_id: str, *, display_name: str) -> None:
         """Insert the tenant if absent; a concurrent winner's row is preserved."""
         await self._session.execute(
@@ -43,6 +45,7 @@ class PostgresPersonalTenantStore(PersonalTenantStore):
             .on_conflict_do_nothing(index_elements=[Tenant.id])
         )
 
+    @override
     async def upsert_membership(
         self,
         tenant_id: str,
@@ -74,6 +77,7 @@ class PostgresPersonalTenantStore(PersonalTenantStore):
             )
         )
 
+    @override
     async def get_membership(self, tenant_id: str, user_id: str) -> MembershipProjection | None:
         membership = await self._session.get(TenantMembership, (tenant_id, user_id))
         if membership is None:
@@ -83,6 +87,7 @@ class PostgresPersonalTenantStore(PersonalTenantStore):
             role_revision=membership.role_revision,
         )
 
+    @override
     async def count_memberships_for_user(self, user_id: str) -> int:
         statement: Select[tuple[int]] = (
             select(func.count())
@@ -91,6 +96,7 @@ class PostgresPersonalTenantStore(PersonalTenantStore):
         )
         return int((await self._session.execute(statement)).scalar_one())
 
+    @override
     async def clear_mirror_sync_pending(
         self, tenant_id: str, user_id: str, *, role_revision: int
     ) -> bool:
@@ -99,6 +105,7 @@ class PostgresPersonalTenantStore(PersonalTenantStore):
             tenant_id, user_id, role_revision=role_revision
         )
 
+    @override
     async def mark_mirror_sync_pending(self, tenant_id: str, user_id: str, *, error: str) -> bool:
         """Refresh the pending marker's diagnostic after a failed mirror write."""
         return await TenantMembershipRepository(self._session).mark_mirror_sync_pending(

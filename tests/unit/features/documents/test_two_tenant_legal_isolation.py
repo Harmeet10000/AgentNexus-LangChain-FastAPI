@@ -21,6 +21,7 @@ from langchain.tools import ToolRuntime
 from sqlalchemy import TextClause
 from sqlalchemy.dialects import postgresql
 
+from app.capabilities.retrieval.graphiti.schemas import GraphitiSearchOutcome
 from app.features.documents.application.evidence.dto import (
     EvidenceReadResponse,
     EvidenceSearchResponse,
@@ -39,8 +40,7 @@ from app.features.documents.application.tools.retrieve_statute_section import (
 from app.features.documents.application.tools.search_legal_precedents import (
     make_search_legal_precedents_tool,
 )
-from app.resilience.idempotency import IdempotencyGuard
-from app.retrieval.graphiti.schemas import GraphitiSearchOutcome
+from app.platform.resilience.idempotency import IdempotencyGuard
 
 if TYPE_CHECKING:
     from langchain_core.tools.base import BaseTool
@@ -222,16 +222,21 @@ def _all_legal_tools() -> dict[str, tuple[BaseTool, Any]]:
     """Every registered legal tool wired to capture doubles."""
     graphiti = _CaptureGraphiti()
     engine = _CaptureEngine()
+    from app.features.documents.adapters.outbound.postgres.legal_corpus import (
+        PostgresLegalCorpusReader,
+    )
+
+    legal_corpus = PostgresLegalCorpusReader(engine)
     evidence_service = _CaptureEvidenceService()
     idempotency = _null_idempotency()
     evidence_tools = make_evidence_tools(evidence_service)
     return {
         "search_legal_precedents": (
-            make_search_legal_precedents_tool(graphiti, engine, idempotency),
+            make_search_legal_precedents_tool(graphiti, legal_corpus, idempotency),
             (graphiti, engine),
         ),
         "retrieve_statute_section": (
-            make_retrieve_statute_section_tool(engine, idempotency),
+            make_retrieve_statute_section_tool(legal_corpus, idempotency),
             (engine,),
         ),
         "query_knowledge_graph": (

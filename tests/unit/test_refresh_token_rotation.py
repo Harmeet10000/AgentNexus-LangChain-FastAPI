@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING
 import pytest
 from returns.result import Success
 
-from app.features.auth.adapters.persistence.mongodb.account_repository import (
-    RefreshTokenRepository,
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
+    RedisRefreshTokenRepository,
 )
-from app.features.auth.adapters.security.tokens import derive_refresh_token_material
+from app.features.auth.adapters.outbound.security.tokens import HmacRefreshTokenMaterialDeriver
 from app.features.auth.application.dto.authentication import (
     SessionData,
 )
@@ -36,14 +36,14 @@ def _session(*, family_id: str, user_id: str = "507f1f77bcf86cd799439011") -> Se
 
 
 async def _seed_family(
-    repo: RefreshTokenRepository,
+    repo: RedisRefreshTokenRepository,
     redis: FakeRedis,
     *,
     family_id: str,
 ) -> tuple[SessionData, str, str, str, str]:
     """Store a session plus its generation-0 refresh family; return rotation material."""
-    token_id, token_secret = derive_refresh_token_material(family_id, 0)
-    child_id, child_secret = derive_refresh_token_material(family_id, 1)
+    token_id, token_secret = HmacRefreshTokenMaterialDeriver().derive(family_id, 0)
+    child_id, child_secret = HmacRefreshTokenMaterialDeriver().derive(family_id, 1)
     session = _session(family_id=family_id)
     assert isinstance(await repo.store_session(session), Success)
     assert isinstance(
@@ -73,7 +73,7 @@ async def _family_status(redis: FakeRedis, family_id: str) -> str:
 
 @pytest.mark.asyncio
 async def test_rotation_stores_only_digests_and_is_atomic(redis: FakeRedis) -> None:
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     family_id = "family-1"
     session, token_id, token_secret, child_id, child_secret = await _seed_family(
         repo, redis, family_id=family_id
@@ -106,7 +106,7 @@ async def test_rotation_stores_only_digests_and_is_atomic(redis: FakeRedis) -> N
 @pytest.mark.asyncio
 async def test_concurrent_refresh_reuse_revokes_family_and_session(redis: FakeRedis) -> None:
     """A superseded presentation racing the winner is reuse, never a grace retry."""
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     family_id = "family-concurrent"
     session, token_id, token_secret, child_id, child_secret = await _seed_family(
         repo, redis, family_id=family_id
@@ -137,7 +137,7 @@ async def test_concurrent_refresh_reuse_revokes_family_and_session(redis: FakeRe
 @pytest.mark.asyncio
 async def test_immediate_replay_of_superseded_token_revokes_family(redis: FakeRedis) -> None:
     """Re-presenting the just-rotated token — even within the same second — is reuse."""
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     family_id = "family-immediate-replay"
     session, token_id, token_secret, child_id, child_secret = await _seed_family(
         repo, redis, family_id=family_id
@@ -173,12 +173,12 @@ async def test_immediate_replay_of_superseded_token_revokes_family(redis: FakeRe
 
 @pytest.mark.asyncio
 async def test_older_generation_replay_revokes_after_family_advances(redis: FakeRedis) -> None:
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     family_id = "family-older-replay"
     session, token_id, token_secret, child_id, child_secret = await _seed_family(
         repo, redis, family_id=family_id
     )
-    grandchild_id, grandchild_secret = derive_refresh_token_material(family_id, 2)
+    grandchild_id, grandchild_secret = HmacRefreshTokenMaterialDeriver().derive(family_id, 2)
     await repo.rotate_refresh_token(
         family_id=family_id,
         token_id=token_id,

@@ -8,7 +8,7 @@ counters and report shape.
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -26,12 +26,13 @@ from app.features.auth.application.ports.tenancy_migration import (
     ReadinessSnapshot,
     TenantReadinessStore,
 )
-from app.features.auth.domain.tenancy import LegalRole
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.features.auth.domain.tenancy import LegalRole
 
 
 @asynccontextmanager
@@ -42,9 +43,7 @@ async def _translated() -> AsyncIterator[None]:
     except MigrationPersistenceError:
         raise
     except (SQLAlchemyError, TypeError, ValueError) as exc:
-        raise MigrationPersistenceError(
-            str(exc), source_error_type=type(exc).__name__
-        ) from exc
+        raise MigrationPersistenceError(str(exc), source_error_type=type(exc).__name__) from exc
 
 
 class PostgresTenantMigrationStore(MigrationTenantStore, TenantReadinessStore):
@@ -53,17 +52,20 @@ class PostgresTenantMigrationStore(MigrationTenantStore, TenantReadinessStore):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    @override
     async def has_tenant(self, tenant_id: str) -> bool:
         async with _translated():
             tenant = await TenantMembershipRepository(self._session).get_tenant(tenant_id)
             return tenant is not None
 
+    @override
     async def ensure_tenant(self, tenant_id: str, *, display_name: str) -> None:
         async with _translated():
             await TenantMembershipRepository(self._session).ensure_tenant(
                 tenant_id, display_name=display_name
             )
 
+    @override
     async def get_membership(self, tenant_id: str, user_id: str) -> MigrationMembership | None:
         async with _translated():
             membership = await TenantMembershipRepository(self._session).get_membership(
@@ -76,6 +78,7 @@ class PostgresTenantMigrationStore(MigrationTenantStore, TenantReadinessStore):
                 role_revision=membership.role_revision,
             )
 
+    @override
     async def ensure_membership(
         self,
         tenant_id: str,
@@ -92,6 +95,7 @@ class PostgresTenantMigrationStore(MigrationTenantStore, TenantReadinessStore):
                 role_revision=role_revision,
             )
 
+    @override
     async def clear_mirror_sync_pending(
         self, tenant_id: str, user_id: str, *, role_revision: int
     ) -> bool:
@@ -100,19 +104,17 @@ class PostgresTenantMigrationStore(MigrationTenantStore, TenantReadinessStore):
                 tenant_id, user_id, role_revision=role_revision
             )
 
-    async def mark_mirror_sync_pending(
-        self, tenant_id: str, user_id: str, *, error: str
-    ) -> bool:
+    @override
+    async def mark_mirror_sync_pending(self, tenant_id: str, user_id: str, *, error: str) -> bool:
         async with _translated():
             return await TenantMembershipRepository(self._session).mark_mirror_sync_pending(
                 tenant_id, user_id, error=error
             )
 
+    @override
     async def load_snapshot(self) -> ReadinessSnapshot:
         async with _translated():
-            memberships = tuple(
-                (await self._session.scalars(select(TenantMembership))).all()
-            )
+            memberships = tuple((await self._session.scalars(select(TenantMembership))).all())
             tenants = (await self._session.scalars(select(Tenant))).all()
             return ReadinessSnapshot(
                 memberships=tuple(

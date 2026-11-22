@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.resilience.idempotency import IdempotencyGuard
+from app.platform.resilience.idempotency import IdempotencyGuard
 
 if TYPE_CHECKING:
     from typing import Any
@@ -61,21 +61,22 @@ async def _noop(*_a: Any, **_k: Any) -> None:
 
 
 @pytest.mark.asyncio
-async def test_statute_tool_answers_unavailable_when_corpus_raises(monkeypatch: Any) -> None:
+async def test_statute_tool_answers_unavailable_when_corpus_raises() -> None:
+    from app.features.documents.application.ports.legal_corpus import (
+        LegalCorpusUnavailableError,
+    )
     from app.features.documents.application.tools.retrieve_statute_section import (
         make_retrieve_statute_section_tool,
     )
 
-    async def _raise(**_kw: Any) -> dict[str, Any]:
-        message = "connection refused"
-        raise SQLAlchemyError(message)
+    class _UnavailableCorpus:
+        async def get_statute_section(self, **_kw: Any) -> None:
+            raise LegalCorpusUnavailableError(
+                operation="get_statute_section", backend_error_type="SQLAlchemyError"
+            )
 
-    monkeypatch.setattr(
-        "app.features.documents.application.tools.retrieve_statute_section._fetch_statute_section",
-        _raise,
-    )
     tool = make_retrieve_statute_section_tool(
-        db_engine=object(),
+        legal_corpus=_UnavailableCorpus(),
         idempotency=_idempotency(),
     )
     result = await tool.ainvoke(
@@ -94,7 +95,10 @@ async def test_statute_tool_answers_unavailable_when_corpus_raises(monkeypatch: 
 
 
 @pytest.mark.asyncio
-async def test_precedent_search_answers_unavailable_when_corpus_raises(monkeypatch: Any) -> None:
+async def test_precedent_search_answers_unavailable_when_corpus_raises() -> None:
+    from app.features.documents.application.ports.legal_corpus import (
+        LegalCorpusUnavailableError,
+    )
     from app.features.documents.application.tools.search_legal_precedents import (
         make_search_legal_precedents_tool,
     )
@@ -103,18 +107,16 @@ async def test_precedent_search_answers_unavailable_when_corpus_raises(monkeypat
         async def search_for_precedent_chains(self, **_kw: Any) -> list[Any]:
             return []
 
-    async def _raise(**_kw: Any) -> list[dict[str, Any]]:
-        message = "schema missing"
-        raise SQLAlchemyError(message)
+    class _UnavailableCorpus:
+        async def search_statutes(self, **_kw: Any) -> list[Any]:
+            raise LegalCorpusUnavailableError(
+                operation="search_statutes", backend_error_type="SQLAlchemyError"
+            )
 
     tool = make_search_legal_precedents_tool(
         _Graphiti(),
-        object(),
+        _UnavailableCorpus(),
         _idempotency(),
-    )
-    monkeypatch.setattr(
-        "app.features.documents.application.tools.search_legal_precedents._search_statutes_postgres",
-        _raise,
     )
     result = await tool.ainvoke(
         {
@@ -130,11 +132,12 @@ async def test_precedent_search_answers_unavailable_when_corpus_raises(monkeypat
     assert result["unavailable"] is True
 
 
-async def test_a_partial_source_set_sets_basis_unknown_and_keeps_the_survivor(
-    monkeypatch: Any,
-) -> None:
+async def test_a_partial_source_set_sets_basis_unknown_and_keeps_the_survivor() -> None:
     """One leg unreachable + one leg answered → ok envelope, basis_unknown=True,
     insufficient_basis withheld (None), survivor results retained."""
+    from app.features.documents.application.ports.legal_corpus import (
+        LegalCorpusUnavailableError,
+    )
     from app.features.documents.application.tools.search_legal_precedents import (
         make_search_legal_precedents_tool,
     )
@@ -143,15 +146,13 @@ async def test_a_partial_source_set_sets_basis_unknown_and_keeps_the_survivor(
         async def search_for_precedent_chains(self, **_kw: Any) -> list[Any]:
             return [SimpleNamespace(name="p", content="c", relevance_score=0.9, uuid="u1")]
 
-    async def _raise(**_kw: Any) -> list[dict[str, Any]]:
-        message = "schema missing"
-        raise SQLAlchemyError(message)
+    class _UnavailableCorpus:
+        async def search_statutes(self, **_kw: Any) -> list[Any]:
+            raise LegalCorpusUnavailableError(
+                operation="search_statutes", backend_error_type="SQLAlchemyError"
+            )
 
-    tool = make_search_legal_precedents_tool(_Graphiti(), object(), _idempotency())
-    monkeypatch.setattr(
-        "app.features.documents.application.tools.search_legal_precedents._search_statutes_postgres",
-        _raise,
-    )
+    tool = make_search_legal_precedents_tool(_Graphiti(), _UnavailableCorpus(), _idempotency())
     result = await tool.ainvoke(
         {
             "query": "penalty clauses",
@@ -170,13 +171,14 @@ async def test_a_partial_source_set_sets_basis_unknown_and_keeps_the_survivor(
     assert len(result["data"]["precedents"]) == 1
 
 
-async def test_graphiti_outage_is_not_rendered_as_empty_precedent_success(
-    monkeypatch: Any,
-) -> None:
+async def test_graphiti_outage_is_not_rendered_as_empty_precedent_success() -> None:
+    from app.capabilities.retrieval.graphiti.schemas import (
+        GraphitiAvailability,
+        GraphitiSearchOutcome,
+    )
     from app.features.documents.application.tools.search_legal_precedents import (
         make_search_legal_precedents_tool,
     )
-    from app.retrieval.graphiti.schemas import GraphitiAvailability, GraphitiSearchOutcome
 
     class _Graphiti:
         async def search_for_precedent_chains(self, **_kw: Any) -> GraphitiSearchOutcome:
@@ -185,15 +187,11 @@ async def test_graphiti_outage_is_not_rendered_as_empty_precedent_success(
                 coverage={"requested": 5, "returned": 0},
             )
 
-    async def _statutes(**_kw: Any) -> list[dict[str, Any]]:
-        return []
+    class _EmptyCorpus:
+        async def search_statutes(self, **_kw: Any) -> list[Any]:
+            return []
 
-    monkeypatch.setattr(
-        "app.features.documents.application.tools.search_legal_precedents._search_statutes_postgres",
-        _statutes,
-    )
-
-    tool = make_search_legal_precedents_tool(_Graphiti(), object(), _idempotency())
+    tool = make_search_legal_precedents_tool(_Graphiti(), _EmptyCorpus(), _idempotency())
     result = await tool.ainvoke(
         {
             "query": "penalty clauses",

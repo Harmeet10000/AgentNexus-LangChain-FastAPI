@@ -115,7 +115,7 @@ class PendingRevocationReconciler:
         self._monotonic = monotonic
         self._random = random
 
-    async def run(  # noqa: PLR0912, PLR0914 — bounded orchestration has explicit states
+    async def run(  # noqa: PLR0912 — bounded orchestration has explicit states
         self,
         *,
         user_id: str | None = None,
@@ -257,9 +257,7 @@ class PendingRevocationReconciler:
                 lease = cast(
                     "PendingRevocationLease | None",
                     await self._await_budget(
-                        self._lease_store.acquire(
-                            user_id, ttl_seconds=self._config.lease_seconds
-                        ),
+                        self._lease_store.acquire(user_id, ttl_seconds=self._config.lease_seconds),
                         deadline,
                     ),
                 )
@@ -294,8 +292,7 @@ class PendingRevocationReconciler:
         # A legacy marker has no timestamp. Treat it as oldest rather than
         # silently allowing it to disappear from the operational alert.
         pending = [
-            getattr(user, "session_revocation_pending_at", None)
-            or datetime.fromtimestamp(0, UTC)
+            getattr(user, "session_revocation_pending_at", None) or datetime.fromtimestamp(0, UTC)
             for user in users
             if user.session_revocation_pending
         ]
@@ -375,9 +372,7 @@ class PendingRevocationReconciler:
                         "auth_pending_revocation_stale_revision"
                     )
                     return {"stale_revision": 1}
-                await self._await_budget(
-                    self._retry_state_store.delete_if_owner(lease), deadline
-                )
+                await self._await_budget(self._retry_state_store.delete_if_owner(lease), deadline)
                 logger.bind(user_id=user_id, revision=revision).info(
                     "auth_pending_revocation_succeeded"
                 )
@@ -398,9 +393,7 @@ class PendingRevocationReconciler:
             return {"attempted": 1, "retryable_failure": 1}
 
     async def _read_retry_state(self, user_id: str, revision: int, deadline: float) -> RetryState:
-        state = await self._await_budget(
-            self._retry_state_store.read(user_id, revision), deadline
-        )
+        state = await self._await_budget(self._retry_state_store.read(user_id, revision), deadline)
         return cast("RetryState", state)
 
     async def _get_user_with_deadline(

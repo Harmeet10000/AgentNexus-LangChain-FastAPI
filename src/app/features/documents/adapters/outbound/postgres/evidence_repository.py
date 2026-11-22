@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, override
 
 from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
@@ -11,6 +11,7 @@ from app.features.documents.application.ports.evidence import EvidenceRepository
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from typing import Any
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -28,6 +29,7 @@ class SessionFactoryEvidenceRepository(EvidenceRepository):
             repository = DocumentRepository(session)
             return await getattr(repository, method)(*args, **kwargs)
 
+    @override
     async def bm25_search(
         self,
         *,
@@ -50,6 +52,7 @@ class SessionFactoryEvidenceRepository(EvidenceRepository):
             exact_phrase=exact_phrase,
         )
 
+    @override
     async def vector_search(
         self,
         *,
@@ -68,6 +71,7 @@ class SessionFactoryEvidenceRepository(EvidenceRepository):
             filter_params=filter_params,
         )
 
+    @override
     async def trigram_search(
         self,
         *,
@@ -86,6 +90,7 @@ class SessionFactoryEvidenceRepository(EvidenceRepository):
             filter_params=filter_params,
         )
 
+    @override
     async def fetch_chunks_by_ids(
         self,
         chunk_ids: Sequence[str],
@@ -102,6 +107,7 @@ class SessionFactoryEvidenceRepository(EvidenceRepository):
             allowed_doc_ids=allowed_doc_ids,
         )
 
+    @override
     async def fetch_status(
         self,
         *,

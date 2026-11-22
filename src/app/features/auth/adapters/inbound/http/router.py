@@ -4,8 +4,6 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import RedirectResponse, Response
 from returns.result import Failure
 
-from app.platform.config import get_settings
-from app.platform.db.redis import get_redis
 from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RedisRefreshTokenRepository,
 )
@@ -18,13 +16,13 @@ from app.features.auth.adapters.outbound.security.passwords import (
     UrlSafeOneTimeTokenIssuer,
 )
 from app.features.auth.adapters.outbound.security.tokens import (
+    OAUTH_STATE_COOKIE,
     HmacRefreshTokenMaterialDeriver,
     ItsDangerousOAuthStateSigner,
     ItsDangerousOAuthStateVerifier,
     JwtAccessTokenIssuer,
     JwtRefreshTokenDecoder,
     JwtRefreshTokenIssuer,
-    OAUTH_STATE_COOKIE,
 )
 from app.features.auth.application.dto.authentication import (
     LoginRequest,
@@ -39,6 +37,8 @@ from app.features.auth.application.personal_tenant_provisioning import (
 )
 from app.features.auth.application.service import AuthService
 from app.features.auth.domain.errors import AuthAuthenticationError, AuthValidationError
+from app.platform.config import get_settings
+from app.platform.db.redis import get_redis
 from app.platform.http.result.render import APIResponse, http_response, render_result
 from app.platform.resilience.rate_limit import get_rate_limiter
 

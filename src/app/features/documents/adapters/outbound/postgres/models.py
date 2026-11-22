@@ -20,11 +20,15 @@ from sqlalchemy import (
 from sqlalchemy import text as sa_text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import (  # noqa: TC002 — SQLAlchemy resolves mapped annotations at runtime
+    Mapped,
+    mapped_column,
+    relationship,
+)
 
+from app.capabilities.retrieval.embeddings import CHUNK_EMBEDDING_DIM
 from app.kernel.clock import utc_now
 from app.kernel.ids import new_uuid
-from app.capabilities.retrieval.embeddings import CHUNK_EMBEDDING_DIM
 from database.base import Base
 
 
@@ -63,7 +67,7 @@ class UnifiedDocument(Base):
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
 
-    chunks: Mapped[list["UnifiedChunk"]] = relationship(
+    chunks: Mapped[list[UnifiedChunk]] = relationship(
         "UnifiedChunk",
         back_populates="document",
         cascade="all, delete-orphan",
@@ -140,7 +144,10 @@ class UnifiedChunk(Base):
     document_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     contract_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
     pipeline_version: Mapped[str] = mapped_column(
-        String(length=128), nullable=False, default="documents-v1"
+        String(length=128),
+        nullable=False,
+        default="documents-v1",
+        server_default="documents-v1",
     )
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
     chunk_kind: Mapped[str] = mapped_column(String(length=64), nullable=False, default="generic")
@@ -157,7 +164,9 @@ class UnifiedChunk(Base):
     quality_warnings: Mapped[list[object]] = mapped_column(JSONB, default=list, nullable=False)
     graphiti_episode_id: Mapped[str | None] = mapped_column(String(length=255), nullable=True)
     graphiti_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    graph_indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    graph_indexed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     search_text: Mapped[str] = mapped_column(
         Text,
         Computed(
@@ -178,6 +187,4 @@ class UnifiedChunk(Base):
     section_ref: Mapped[str | None] = mapped_column(String(length=255), nullable=True)
     instrument_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-    document: Mapped["UnifiedDocument"] = relationship(
-        "UnifiedDocument", back_populates="chunks"
-    )
+    document: Mapped[UnifiedDocument] = relationship("UnifiedDocument", back_populates="chunks")

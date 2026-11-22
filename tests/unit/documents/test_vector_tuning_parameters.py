@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from returns.result import Success
 
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
 from app.features.documents.domain import constants

@@ -14,7 +14,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.ai.evaluation.process_metrics import (
+from app.capabilities.ai.evaluation.process_metrics import (
     NodeTransition,
     ProcessMetricsError,
     ProcessMetricsTracker,

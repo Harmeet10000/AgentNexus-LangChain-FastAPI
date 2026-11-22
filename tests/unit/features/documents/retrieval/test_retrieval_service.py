@@ -15,7 +15,6 @@ import pytest
 from graphiti_core.errors import GraphitiError
 from returns.result import Failure, Success
 
-from app.config.settings import get_settings
 from app.features.documents.application.queries import documents as queries_documents
 from app.features.documents.application.queries.documents import RankedChunk
 from app.features.documents.application.retrieval import service as retrieval_service
@@ -25,6 +24,7 @@ from app.features.documents.application.retrieval.service import (
     retrieve,
 )
 from app.features.documents.domain.errors import DocumentDatabaseError
+from app.platform.config.settings import get_settings
 
 if TYPE_CHECKING:
     from typing import Any
@@ -524,10 +524,8 @@ async def test_graphiti_leg_deadline_is_a_branch_attributed_failure(
     """`retrieve_fused(graphiti_timeout_seconds=...)` bounds the graph leg on
     its own: a hang past the leg deadline is the same typed, branch-attributed
     Failure a transport failure produces — not a fused-search timeout."""
-    from app.features.documents.adapters.persistence.postgres.document_repository import (
-        build_search_filter_params,
-    )
     from app.features.documents.application.queries.documents import retrieve_fused
+    from app.features.documents.application.retrieval.filters import build_search_filter_params
 
     fused_result = await retrieve_fused(
         repo=_Repo(),

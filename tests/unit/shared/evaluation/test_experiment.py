@@ -6,7 +6,7 @@ import pytest
 from anyio import Path as AsyncPath
 from pydantic import ValidationError
 
-from app.ai.evaluation.experiment import (
+from app.capabilities.ai.evaluation.experiment import (
     AdapterOutput,
     ClaimObservation,
     Coverage,
@@ -20,7 +20,7 @@ from app.ai.evaluation.experiment import (
     run_experiment,
     stratify_queries,
 )
-from app.ai.evaluation.schema import (
+from app.capabilities.ai.evaluation.schema import (
     GoldenItemProvenance,
     GoldenQuery,
     GoldenSet,
@@ -274,7 +274,7 @@ def test_threshold_verdict_supports_fail_and_kill() -> None:
         "tokens": 1.0,
         "cost_usd": 0.0,
     }
-    from app.ai.evaluation.experiment import AggregateMetrics, VariantEvaluation
+    from app.capabilities.ai.evaluation.experiment import AggregateMetrics, VariantEvaluation
 
     evaluation = VariantEvaluation(
         variant=variant,
@@ -327,7 +327,7 @@ def test_threshold_can_target_a_query_stratum() -> None:
         "tokens": 1.0,
         "cost_usd": 0.0,
     }
-    from app.ai.evaluation.experiment import AggregateMetrics, VariantEvaluation
+    from app.capabilities.ai.evaluation.experiment import AggregateMetrics, VariantEvaluation
 
     evaluation = VariantEvaluation(
         variant=variant,

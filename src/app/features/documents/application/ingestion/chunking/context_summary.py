@@ -30,9 +30,9 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.capabilities.ai.langchain import render_prompt_sections, serialize_to_toon
 from app.platform.config import get_settings
 from app.platform.observability.logging import logger
-from app.capabilities.ai.langchain import render_prompt_sections, serialize_to_toon
 
 from ..enrichment.legal_metadata import (
     UNTRUSTED_CONTENT_DIRECTIVE,

@@ -43,18 +43,18 @@ from typing import TYPE_CHECKING, Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 from returns.result import Failure, Success
 
+from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
 from app.features.documents.application.access_audit import (
     DocumentAccessAuditEvent,
     DocumentAccessAuditRecorder,
 )
 from app.features.documents.domain.errors import DeletionPolicyNotApprovedError
-from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from app.platform.config.settings import Settings
     from app.features.documents.domain.errors import DocumentResult
+    from app.platform.config.settings import Settings
 
 DELETION_SOFT_EVENT = "soft_delete"
 DELETION_HARD_EVENT = "hard_purge"

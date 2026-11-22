@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from app.features.documents.domain.entities.chunk import ChunkEntity
 from app.features.documents.domain.entities.document import DocumentEntity
 
-from .models import UnifiedChunk, UnifiedDocument
+if TYPE_CHECKING:
+    from .models import UnifiedChunk, UnifiedDocument
 
 
 def to_document_entity(model: UnifiedDocument) -> DocumentEntity:

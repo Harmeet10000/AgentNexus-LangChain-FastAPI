@@ -17,11 +17,11 @@ from app.platform.broker.celery_producer import (
     celery_app,
 )
 from app.platform.db.postgres import get_database_url
-from app.platform.outbox.model import DeadLetterEvent
-from app.platform.outbox.outbox_adapter import PostgresOutboxAdapter
-from app.platform.observability.logging import logger
 from app.platform.messaging import DirectPublicationAdapter as DirectPublicationPort
 from app.platform.messaging import EnqueueOptions, JobBus, prepare_job, require_direct_receipt
+from app.platform.observability.logging import logger
+from app.platform.outbox.model import DeadLetterEvent
+from app.platform.outbox.outbox_adapter import PostgresOutboxAdapter
 from app.utils import ServiceUnavailableException
 
 if TYPE_CHECKING:

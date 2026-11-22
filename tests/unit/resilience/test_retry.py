@@ -11,7 +11,7 @@ from returns.result import Failure, Success
 from tenacity import wait_fixed
 
 from app.kernel.errors import ErrorKind, FeatureError
-from app.resilience.retry import (
+from app.platform.resilience.retry import (
     default_wait,
     is_transient,
     retry_result,

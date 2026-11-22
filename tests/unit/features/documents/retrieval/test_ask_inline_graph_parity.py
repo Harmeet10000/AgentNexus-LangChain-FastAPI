@@ -14,13 +14,15 @@ Each assertion names the behaviour it pins, so the deliberate-drift drill
 from __future__ import annotations
 
 import json
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
 import pytest
 from returns.result import Failure, Success
 
 import app.features.documents.application.queries.documents as documents_module
-from app.ai.generation import GeneratedStructured
+from app.capabilities.ai.generation import GeneratedStructured
+from app.capabilities.retrieval.graphiti import client as graphiti_client_module
 from app.features.documents.application.dto import (
     LegalCitationResponse,
     UnifiedAskRequest,
@@ -47,7 +49,6 @@ from app.features.documents.application.retrieval.graph.state import (
     RetrievalGraphContext,
     SourceCriteria,
 )
-from app.retrieval.graphiti import client as graphiti_client_module
 
 if TYPE_CHECKING:
     from typing import Any
@@ -254,7 +255,7 @@ async def _fake_embed(*_args: object, **_kwargs: object) -> list[float]:
 
 
 def _tenant_group(tenant_id: str, doc_id: str) -> str:
-    from app.retrieval.graphiti.grouping import build_graphiti_group_id
+    from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
 
     return build_graphiti_group_id(
         tenant_id=tenant_id, document_id=doc_id, document_version=1, contract_index=0
@@ -312,14 +313,21 @@ def _install_episode_source(monkeypatch: pytest.MonkeyPatch, episodes: list[Any]
 
 def _engine(
     llm: Any,
+    repo: Any,
     *,
     graphiti: Any = None,
     redis: Any = None,
     grader: Any = None,
 ) -> RetrievalEngine:
     """The compile-once engine the cutover wires into the service (task 4.1)."""
+
+    class _RepositoryProvider:
+        @asynccontextmanager
+        async def open(self) -> Any:
+            yield repo
+
     return RetrievalEngine(
-        session_factory=None,  # ty: ignore[invalid-argument-type] — the service path never opens a session
+        repository_provider=_RepositoryProvider(),
         redis=redis,
         graphiti=graphiti,
         llm_factory=lambda: llm,
@@ -341,7 +349,7 @@ def _service(
         redis,
         graphiti,
         grader=grader,
-        retrieval_engine=_engine(llm, graphiti=graphiti, redis=redis, grader=grader),
+        retrieval_engine=_engine(llm, repo, graphiti=graphiti, redis=redis, grader=grader),
     )
 
 
@@ -1200,7 +1208,7 @@ async def test_seam_present_grade_matches_the_inline_seam_contract() -> None:
 
 @pytest.mark.usefixtures("_wired")
 async def test_seam_failure_degrades_to_sufficient_identically() -> None:
-    from app.ai.generation import TextGenerationUnavailableError
+    from app.capabilities.ai.generation import TextGenerationUnavailableError
 
     inline_grader = _SeamGrader([Failure(TextGenerationUnavailableError())])
     graph_grader = _SeamGrader([Failure(TextGenerationUnavailableError())])

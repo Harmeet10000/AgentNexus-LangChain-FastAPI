@@ -13,7 +13,7 @@ from typing import Any
 
 from returns.result import Failure
 
-from app.ai.generation import (
+from app.capabilities.ai.generation import (
     TextGenerationRequest,
     TextGenerationStructuredResult,
     TextGenerationUnavailableError,

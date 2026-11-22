@@ -14,7 +14,11 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from app.capabilities.ai.evaluation.process_metrics import ProcessMetricSnapshot
-    from app.capabilities.ai.evaluation.spot_check import AsyncIndexClient, RetrievedChunk, SpotCheckResult
+    from app.capabilities.ai.evaluation.spot_check import (
+        AsyncIndexClient,
+        RetrievedChunk,
+        SpotCheckResult,
+    )
 
 
 class DeepResearchInstrumentation:

@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from app.ai.validation import SemanticReport, ValidationDecision, ValidationReason
+from app.capabilities.ai.validation import SemanticReport, ValidationDecision, ValidationReason
 from app.features.agent_saul.domain.state import (
     Citation,
     ComplianceFinding,

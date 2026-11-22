@@ -17,19 +17,22 @@ from typing import TYPE_CHECKING
 from langgraph.types import StateSnapshot
 from returns.result import Success
 
-from app.features.agent_saul.adapters.document_source import (
+from app.features.agent_saul.adapters.inbound.http.dto import WSResumeMessage
+from app.features.agent_saul.application.ports.document_source import (
     DOCUMENT_SOURCE_CONFIG_KEY,
     DocumentReadiness,
 )
-from app.features.agent_saul.api.dto import WSResumeMessage
+from app.features.agent_saul.application.ports.live_authorization import LiveAuthorization
 from app.features.agent_saul.application.runtime import SaulThreadContext
 from app.features.agent_saul.application.service import AgentSaulService
-from app.features.agent_saul.domain.state import STATE_SCHEMA_VERSION
+from app.features.agent_saul.graph.state import STATE_SCHEMA_VERSION
 from app.features.auth.domain.tenancy import LegalRole
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from typing import Any
+
+    from app.features.agent_saul.application.dto import SessionEvent
 
 
 def _context(*, role_revision: int = 3) -> SaulThreadContext:
@@ -44,7 +47,7 @@ def _context(*, role_revision: int = 3) -> SaulThreadContext:
     )
 
 
-class _MembershipService:
+class _LiveAuthorizationReader:
     """Live authority: what the caller's membership looks like RIGHT NOW.
 
     ``self_review_allowed`` is part of the LIVE membership fact: the tenant's
@@ -64,8 +67,12 @@ class _MembershipService:
         self._revision = revision
         self._self_review_allowed = self_review_allowed
 
-    async def get_live_authorization(self, *, tenant_id: str, user_id: str) -> Any:
-        return Success((self._roles, self._self_review_allowed, self._revision))
+    async def read(self, *, tenant_id: str, user_id: str) -> LiveAuthorization:
+        return LiveAuthorization(
+            legal_roles=tuple(role.value for role in self._roles),
+            self_review_allowed=self._self_review_allowed,
+            role_revision=self._revision,
+        )
 
 
 class _DocumentSource:
@@ -99,12 +106,12 @@ class _Recorder:
         return Success(None)
 
 
-class _CaptureSecurity:
+class _CaptureTransport:
     def __init__(self) -> None:
         self.sent: list[dict[str, Any]] = []
 
-    async def send_json(self, _ws: Any, payload: object, _context: Any) -> None:
-        self.sent.append(payload)
+    async def send_event(self, event: SessionEvent) -> None:
+        self.sent.append(event.model_dump())
 
 
 def _snapshot(
@@ -141,14 +148,12 @@ class _StaticGraph:
 def _service(
     *,
     context: SaulThreadContext | None = None,
-    membership: Any = None,
+    live_authorization_reader: Any = None,
 ) -> AgentSaulService:
     service = AgentSaulService.__new__(AgentSaulService)
     service._context = context if context is not None else _context()
-    service._tenant_membership_service = membership
-    security = _CaptureSecurity()
-    service._ws_security = security
-    service._ws_context = SimpleNamespace()
+    service._live_authorization_reader = live_authorization_reader
+    service._transport = _CaptureTransport()
     service._correlation_id = "correlation-test"
     service._log = logger.bind(correlation_id="correlation-test")
     return service
@@ -173,7 +178,6 @@ def _resume(**overrides: Any) -> WSResumeMessage:
 async def _apply(service: AgentSaulService, **kwargs: Any) -> Any:
     return await service._apply_resume(
         _resume(**kwargs),
-        ws=SimpleNamespace(),
         thread_id="thread-1",
         recorder=_Recorder(),
         config=_config(),
@@ -184,14 +188,14 @@ async def test_reviewer_revoked_during_pause_fails_closed() -> None:
     """The reviewer membership was removed while the thread was paused: the
     resume is rejected and the client's reviewer_role claim cannot restore it."""
     service = _service(
-        membership=_MembershipService((LegalRole.ANALYST,), revision=3),
+        live_authorization_reader=_LiveAuthorizationReader((LegalRole.ANALYST,), revision=3),
     )
     service._graph = _StaticGraph(_snapshot())
 
     command = await _apply(service)
 
     assert command is None
-    sent = service._ws_security.sent
+    sent = service._transport.sent
     assert sent, "a refusal frame must reach the wire"
     assert sent[-1]["code"] == "REVIEWER_ROLE_REQUIRED"
     assert sent[-1]["retryable"] is False
@@ -204,14 +208,14 @@ async def test_role_revision_change_during_pause_forces_reauth() -> None:
         # Even though the live roles still include reviewer, the revision
         # moved while the thread was paused.
         context=_context(role_revision=3),
-        membership=_MembershipService((LegalRole.REVIEWER,), revision=4),
+        live_authorization_reader=_LiveAuthorizationReader((LegalRole.REVIEWER,), revision=4),
     )
     service._graph = _StaticGraph(_snapshot())
 
     command = await _apply(service)
 
     assert command is None
-    sent = service._ws_security.sent
+    sent = service._transport.sent
     assert sent, "a refusal frame must reach the wire"
     assert sent[-1]["code"] == "AUTHORIZATION_CHANGED"
 
@@ -222,13 +226,12 @@ async def test_reviewer_identity_is_server_derived_never_client_supplied() -> No
     recorder = _Recorder()
     service = _service(
         context=_context(role_revision=3),
-        membership=_MembershipService((LegalRole.REVIEWER,), revision=3),
+        live_authorization_reader=_LiveAuthorizationReader((LegalRole.REVIEWER,), revision=3),
     )
     service._graph = _StaticGraph(_snapshot())
 
     command = await service._apply_resume(
         _resume(),  # client claims reviewer_role="admin"
-        ws=SimpleNamespace(),
         thread_id="thread-1",
         recorder=recorder,
         config=_config(),
@@ -250,14 +253,14 @@ async def test_nonreviewer_cannot_borrow_approval_from_the_client_field() -> Non
     """An analyst (never a reviewer) resuming with reviewer_role='reviewer'
     in the payload is still refused — the field is dead weight."""
     service = _service(
-        membership=_MembershipService((LegalRole.ANALYST,), revision=3),
+        live_authorization_reader=_LiveAuthorizationReader((LegalRole.ANALYST,), revision=3),
     )
     service._graph = _StaticGraph(_snapshot())
 
     command = await _apply(service, reviewer_role="reviewer")
 
     assert command is None
-    sent = service._ws_security.sent
+    sent = service._transport.sent
     assert sent, "a refusal frame must reach the wire"
     assert sent[-1]["code"] == "REVIEWER_ROLE_REQUIRED"
 
@@ -266,14 +269,14 @@ async def test_corpus_admin_cannot_approve_solely_by_being_admin() -> None:
     """A live tenant corpus admin (never a reviewer) resuming an approval is
     refused: admin authority manages documents, not report approval (3.6)."""
     service = _service(
-        membership=_MembershipService((LegalRole.CORPUS_ADMIN,), revision=3),
+        live_authorization_reader=_LiveAuthorizationReader((LegalRole.CORPUS_ADMIN,), revision=3),
     )
     service._graph = _StaticGraph(_snapshot())
 
     command = await _apply(service)
 
     assert command is None
-    sent = service._ws_security.sent
+    sent = service._transport.sent
     assert sent, "a refusal frame must reach the wire"
     assert sent[-1]["code"] == "REVIEWER_ROLE_REQUIRED"
 
@@ -283,14 +286,14 @@ async def test_tenant_without_self_review_refuses_owner_self_approval() -> None:
     requires an independent reviewer — even though the owner IS a reviewer."""
     # The LIVE tenant policy re-derived at resume is the authority: self-review
     # is disabled for this tenant RIGHT NOW, regardless of the session snapshot.
-    membership = _MembershipService((LegalRole.REVIEWER,), revision=3, self_review_allowed=False)
-    service = _service(membership=membership)
+    reader = _LiveAuthorizationReader((LegalRole.REVIEWER,), revision=3, self_review_allowed=False)
+    service = _service(live_authorization_reader=reader)
     service._graph = _StaticGraph(_snapshot())
 
     command = await _apply(service)
 
     assert command is None
-    sent = service._ws_security.sent
+    sent = service._transport.sent
     assert sent, "a refusal frame must reach the wire"
     assert sent[-1]["code"] == "SELF_REVIEW_DISABLED"
 
@@ -302,15 +305,15 @@ async def test_resume_past_24h_pause_window_is_expired_not_resumable() -> None:
 
     from app.features.agent_saul.application.transcript.projection import PAUSE_WINDOW
 
-    membership = _MembershipService((LegalRole.REVIEWER,), revision=3)
-    service = _service(membership=membership)
+    reader = _LiveAuthorizationReader((LegalRole.REVIEWER,), revision=3)
+    service = _service(live_authorization_reader=reader)
     stale_created = datetime.now(tz=UTC) - PAUSE_WINDOW - timedelta(minutes=5)
     service._graph = _StaticGraph(_snapshot(created_at=stale_created))
 
     command = await _apply(service)
 
     assert command is None
-    sent = service._ws_security.sent
+    sent = service._transport.sent
     assert sent, "an expiry refusal frame must reach the wire"
     assert sent[-1]["code"] == "SESSION_PAUSE_EXPIRED"
     assert sent[-1]["retryable"] is False

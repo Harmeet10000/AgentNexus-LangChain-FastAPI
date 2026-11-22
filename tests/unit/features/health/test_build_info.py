@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import pytest
 
-from app.config import get_settings
 from app.features.health.adapters.inbound.http import build_info
 from app.features.health.adapters.inbound.http.build_info import resolve_git_sha
 from app.features.health.application.dto.result import DependencyHealth
+from app.platform.config import get_settings
 
 pytestmark = pytest.mark.unit
 

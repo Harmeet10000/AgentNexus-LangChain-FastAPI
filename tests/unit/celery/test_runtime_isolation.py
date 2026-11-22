@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from app.worker.celery.registration import TASK_MODULES
-from app.worker.execution import runtime
-from app.worker.execution.reliability import run_redis_call
+from app.platform.worker.celery.registration import TASK_MODULES
+from app.platform.worker.execution import runtime
+from app.platform.worker.execution.reliability import run_redis_call
 
 
 def test_producer_validation_imports_no_consumers_or_network_resources() -> None:
@@ -22,9 +22,9 @@ import sys
 def no_connection(*args, **kwargs):
     raise AssertionError("Producer import attempted network I/O")
 socket.socket.connect = no_connection
-from app.connections.celery_producer import celery_app
-from app.shared.jobs.names import DOCUMENTS_INGEST
-from app.shared.jobs.registry import CeleryTaskRegistry, TaskPayloadValidationError
+from app.platform.broker.celery_producer import celery_app
+from app.platform.messaging.names import DOCUMENTS_INGEST
+from app.platform.messaging.registry import CeleryTaskRegistry, TaskPayloadValidationError
 # The terminal ingestion notification is validated through the same
 # producer-side catalog, without importing its worker implementation.
 assert len(CeleryTaskRegistry.registered_names()) == 19  # + documents.stuck_document_sweep (C7)
@@ -36,7 +36,7 @@ else:
     raise AssertionError("Invalid payload was accepted")
 assert not celery_app.conf.include
 assert not celery_app.conf.imports
-assert not any(n == "app.worker" or n.startswith("app.worker.") for n in sys.modules)
+assert not any(n == "app.platform.worker" or n.startswith("app.platform.worker.") for n in sys.modules)
 assert not any(n.startswith("app.features.") and n.endswith(".tasks") for n in sys.modules)
 """
     result = subprocess.run(  # noqa: S603 — literal script with trusted interpreter
@@ -48,7 +48,7 @@ assert not any(n.startswith("app.features.") and n.endswith(".tasks") for n in s
 @pytest.mark.parametrize("role", ["default", "ingestion", "crawler"])
 def test_fresh_role_process_loads_only_its_wire_names_without_provisioning(role: str) -> None:
     """Each supported role loads only its catalog subset in a fresh process."""
-    from app.worker.celery.profiles import profile_for_role
+    from app.platform.worker.celery.profiles import profile_for_role
 
     script = f"""
 import socket
@@ -56,9 +56,9 @@ import sys
 def no_connection(*args, **kwargs):
     raise AssertionError("Worker import attempted network I/O")
 socket.socket.connect = no_connection
-from app.worker.celery.app import create_worker_celery_app
-from app.worker.celery.profiles import profile_for_role
-from app.worker.execution import runtime
+from app.platform.worker.celery.app import create_worker_celery_app
+from app.platform.worker.celery.profiles import profile_for_role
+from app.platform.worker.execution import runtime
 
 app = create_worker_celery_app({role!r})
 profile = profile_for_role({role!r})
@@ -86,8 +86,8 @@ print("TASK_NAMES=" + ",".join(sorted(profile.task_names)))
 
 
 def test_role_profiles_union_matches_catalog() -> None:
-    from app.shared.jobs.catalog import JOB_CATALOG
-    from app.worker.celery.profiles import profile_for_role
+    from app.platform.messaging.catalog import JOB_CATALOG
+    from app.platform.worker.celery.profiles import profile_for_role
 
     registered = set().union(
         *(profile_for_role(role).task_names for role in ("default", "ingestion", "crawler"))
@@ -98,16 +98,16 @@ def test_role_profiles_union_matches_catalog() -> None:
 def test_fresh_beat_validates_catalog_without_importing_consumers() -> None:
     script = """
 import sys
-from app.worker.celery.app import CatalogValidatingBeat, create_worker_celery_app
-from app.worker.celery.completeness import ensure_beat_catalog_completeness
+from app.platform.worker.celery.app import CatalogValidatingBeat, create_worker_celery_app
+from app.platform.worker.celery.completeness import ensure_beat_catalog_completeness
 
 app = create_worker_celery_app(beat=True)
 assert tuple(app.conf.include) == ()
 beat = CatalogValidatingBeat(app=app)
 beat.init_loader()
 ensure_beat_catalog_completeness(app)
-assert not any(name.startswith("app.worker.jobs.") for name in sys.modules)
-assert not any(name.startswith("app.worker.capabilities.") for name in sys.modules)
+assert not any(name.startswith("app.platform.worker.jobs.") for name in sys.modules)
+assert not any(name.startswith("app.platform.worker.capabilities.") for name in sys.modules)
 assert "app.features.auth.adapters.inbound.worker.tasks" not in sys.modules
 print("BEAT_OK")
 """
@@ -120,17 +120,12 @@ print("BEAT_OK")
 
 def test_every_feature_task_module_is_explicitly_registered() -> None:
     src = Path(__file__).resolve().parents[3] / "src"
-    worker_modules = {
-        ".".join(path.relative_to(src).with_suffix("").parts)
-        for path in (src / "app/worker/jobs").glob("*.py")
-        if path.name != "__init__.py"
-    }
     feature_modules = {
         ".".join(path.relative_to(src).with_suffix("").parts)
-        for path in (src / "app/features").glob("*/adapters/inbound/worker/*tasks.py")
+        for path in (src / "app/features").glob("*/adapters/inbound/worker/*.py")
+        if "@celery_app.task" in path.read_text(encoding="utf-8")
     }
-    discovered = worker_modules | feature_modules
-    assert discovered == set(TASK_MODULES)
+    assert feature_modules == set(TASK_MODULES)
     assert len(TASK_MODULES) == len(set(TASK_MODULES))
 
 
@@ -177,9 +172,9 @@ def test_child_reset_discards_parent_runner(clean_runtime) -> None:
 def test_worker_reliability_pool_is_shared_and_closed_on_its_loop(
     clean_runtime, monkeypatch
 ) -> None:
-    import app.worker.celery.task as task_module
-    from app.worker.celery import signals
-    from app.worker.celery.task import ResilientTask
+    import app.platform.worker.celery.task as task_module
+    from app.platform.worker.celery import signals
+    from app.platform.worker.celery.task import ResilientTask
 
     # The real-celery fixture reloads worker modules between test modules; bind
     # the signal implementation to this test's canonical task class so the
@@ -226,7 +221,7 @@ async def test_async_idempotency_context_uses_the_callers_loop() -> None:
 
     from fakeredis.aioredis import FakeRedis
 
-    from app.worker.execution.reliability import build_idempotency_key, idempotency_manager
+    from app.platform.worker.execution.reliability import build_idempotency_key, idempotency_manager
 
     client = FakeRedis(decode_responses=True)
     try:

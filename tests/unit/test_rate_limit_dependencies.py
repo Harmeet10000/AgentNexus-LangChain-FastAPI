@@ -12,15 +12,16 @@ from types import SimpleNamespace
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-import app.shared.rate_limit.adapters.redis.dependencies as rate_limit_deps
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.api.http.router import (
+import app.platform.resilience.rate_limit.adapters.redis.dependencies as rate_limit_deps
+from app.features.auth.adapters.inbound.http.router import (
     limit_forgot_password,
     limit_login,
     limit_register,
     limit_resend_verification,
 )
-from app.shared.rate_limit import get_rate_limiter
+from app.features.auth.adapters.outbound.security.tokens import resolve_rate_limit_identity
+from app.features.auth.application.dto.token_claims import TokenClaims
+from app.platform.resilience.rate_limit import get_rate_limiter
 from app.utils.exceptions import TooManyRequestsException, UnauthorizedException
 
 
@@ -36,7 +37,12 @@ class _StubRequest:
         self.headers = headers or {}
         self.cookies = cookies or {}
         self.client = SimpleNamespace(host=client_host) if client_host is not None else None
-        self.app = SimpleNamespace(state=SimpleNamespace(redis=redis or object()))
+        self.app = SimpleNamespace(
+            state=SimpleNamespace(
+                redis=redis or object(),
+                rate_limit_identity_resolver=resolve_rate_limit_identity,
+            )
+        )
         # Deliberately spoofable: proves the limiter never consults it.
         self.state = state if state is not None else SimpleNamespace()
 
@@ -74,7 +80,7 @@ def _access_claims(sub="user-123") -> TokenClaims:
 
 async def test_authenticated_request_is_keyed_by_user(capture_identifiers, monkeypatch) -> None:
     monkeypatch.setattr(
-        "app.features.auth.adapters.security.tokens.decode_token",
+        "app.features.auth.adapters.outbound.security.tokens.decode_token",
         lambda _token: _access_claims(),
     )
     limiter = get_rate_limiter()
@@ -87,7 +93,7 @@ async def test_scoped_quota_namespaces_the_authenticated_user(
     capture_identifiers, monkeypatch
 ) -> None:
     monkeypatch.setattr(
-        "app.features.auth.adapters.security.tokens.decode_token",
+        "app.features.auth.adapters.outbound.security.tokens.decode_token",
         lambda _token: _access_claims(),
     )
     limiter = get_rate_limiter(scope="document-qa")
@@ -98,7 +104,7 @@ async def test_scoped_quota_namespaces_the_authenticated_user(
 
 async def test_cookie_token_is_keyed_by_user(capture_identifiers, monkeypatch) -> None:
     monkeypatch.setattr(
-        "app.features.auth.adapters.security.tokens.decode_token",
+        "app.features.auth.adapters.outbound.security.tokens.decode_token",
         lambda _token: _access_claims(sub="cookie-user"),
     )
     limiter = get_rate_limiter()
@@ -132,7 +138,7 @@ async def test_invalid_token_falls_back_to_ip_without_raising(
         msg = "Invalid token"
         raise UnauthorizedException(msg)
 
-    monkeypatch.setattr("app.features.auth.adapters.security.tokens.decode_token", _boom)
+    monkeypatch.setattr("app.features.auth.adapters.outbound.security.tokens.decode_token", _boom)
     limiter = get_rate_limiter()
     await limiter(_StubRequest(headers={"authorization": "Bearer garbage"}))
 
@@ -142,7 +148,7 @@ async def test_invalid_token_falls_back_to_ip_without_raising(
 async def test_wrong_token_type_falls_back_to_ip(capture_identifiers, monkeypatch) -> None:
     refresh = _access_claims().model_copy(update={"token_type": "refresh"})
     monkeypatch.setattr(
-        "app.features.auth.adapters.security.tokens.decode_token",
+        "app.features.auth.adapters.outbound.security.tokens.decode_token",
         lambda _token: refresh,
     )
     limiter = get_rate_limiter()
@@ -154,7 +160,7 @@ async def test_wrong_token_type_falls_back_to_ip(capture_identifiers, monkeypatc
 async def test_request_state_identity_is_never_consulted(capture_identifiers, monkeypatch) -> None:
     """Even a populated per-request identity attribute must not affect the key."""
     monkeypatch.setattr(
-        "app.features.auth.adapters.security.tokens.decode_token",
+        "app.features.auth.adapters.outbound.security.tokens.decode_token",
         lambda _token: _access_claims(),
     )
     limiter = get_rate_limiter()

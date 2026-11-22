@@ -43,6 +43,7 @@ async def test_outbox_drains_before_listener_cancellation(monkeypatch: pytest.Mo
     app.state.outbox_relay_task = listener
     app.state.websocket_security = SimpleNamespace(close=lambda: None)
     monkeypatch.setattr(lifespan_module, "shutdown_otel", lambda: None)
+    monkeypatch.setattr(lifespan_module, "close_httpx_client", no_op_async)
     monkeypatch.setattr(lifespan_module, "teardown_langgraph_checkpointer", no_op_async)
 
     await lifespan_module._shutdown_resources(cast("Any", app))

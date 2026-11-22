@@ -13,8 +13,8 @@ from typing import TYPE_CHECKING
 import pytest
 from loguru import logger as loguru_logger
 
-from app.config.settings import get_settings
-from app.observability import degradation
+from app.platform.config.settings import get_settings
+from app.platform.observability import degradation
 
 if TYPE_CHECKING:
     from typing import Any

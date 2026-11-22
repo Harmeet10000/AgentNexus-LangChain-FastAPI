@@ -37,7 +37,7 @@ from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from app.resilience.idempotency import ToolResult
+from app.platform.resilience.idempotency import ToolResult
 
 
 class TransientBackendError(Exception):

@@ -11,6 +11,7 @@ error details.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 from uuid import uuid4
@@ -19,10 +20,10 @@ import pytest
 from returns.result import Failure, Success
 from sqlalchemy.dialects import postgresql
 
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
-from app.features.documents.domain.document import UnifiedDocument
+from app.features.documents.adapters.outbound.postgres.models import UnifiedDocument
 from app.features.documents.domain.errors import DocumentNotFoundError
 
 if TYPE_CHECKING:
@@ -75,7 +76,20 @@ class _DocumentResultSession:
                         id=uuid4(),
                         tenant_id=self.existing_tenant,
                         user_id="uploader-1",
+                        title="Fixture",
+                        source_uri=None,
+                        object_uri="s3://bucket/fixture.pdf",
                         content_hash=_HASH,
+                        document_kind="generic",
+                        status="completed",
+                        jurisdiction=None,
+                        contract_type=None,
+                        parties=[],
+                        metadata_={},
+                        structural_tree={},
+                        extraction_incomplete=False,
+                        created_at=datetime.now(tz=UTC),
+                        updated_at=datetime.now(tz=UTC),
                     ),
                 )
             row = self._row
@@ -126,7 +140,7 @@ async def test_teammates_sharing_a_tenant_resolve_one_document() -> None:
 
     assert isinstance(first, Success)
     assert isinstance(second, Success)
-    assert first.unwrap() is second.unwrap(), "one tenant, one document identity"
+    assert first.unwrap() == second.unwrap(), "one tenant, one document identity"
     binds_a = _compiled_binds(session.statements[0])
     binds_b = _compiled_binds(session.statements[1])
     assert binds_a["tenant_id_1"] == binds_b["tenant_id_1"] == _TENANT

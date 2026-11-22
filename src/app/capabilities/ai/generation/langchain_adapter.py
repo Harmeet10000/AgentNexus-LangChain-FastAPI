@@ -33,7 +33,7 @@ from app.platform.resilience.circuit_breaker import (
     CircuitBreakerOpenError,
 )
 
-from .exceptions import (
+from .errors import (
     TextGenerationProtocolError,
     TextGenerationRejectedError,
     TextGenerationUnavailableError,
@@ -49,7 +49,7 @@ if TYPE_CHECKING:
 
     from app.platform.resilience.circuit_breaker import CircuitBreakerService
 
-    from .exceptions import TextGenerationError
+    from .errors import TextGenerationError
     from .models import TextGenerationRequest
     from .protocol import TextGenerationResult, TextGenerationStructuredResult
 

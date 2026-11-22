@@ -28,13 +28,13 @@ from typing import TYPE_CHECKING, cast
 from returns.result import Failure
 
 from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_text
-from app.platform.config import get_settings
+from app.capabilities.retrieval.token_counter import count_tokens as default_count_tokens
 from app.features.documents.application.evidence.dto import EvidenceCoverage
-from app.features.documents.application.ports.retrieval import DocumentRetrievalRepository
 from app.features.documents.application.retrieval import row_hydration
 from app.features.documents.application.retrieval.filters import build_search_filter_params
 from app.features.documents.application.retrieval.graph.state import StageWarning
 from app.features.documents.domain.constants import RRF_WEIGHT_GRAPHITI
+from app.platform.config import get_settings
 from app.platform.observability.degradation import (
     GRAPHITI_UNAVAILABLE,
     NO_EVIDENCE,
@@ -42,17 +42,17 @@ from app.platform.observability.degradation import (
     record_degradation,
 )
 from app.platform.observability.logging import logger
-from app.capabilities.retrieval.token_counter import count_tokens as default_count_tokens
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Any
 
+    from app.capabilities.retrieval.token_counter import CountTokens
     from app.features.documents.application.evidence.dto import EvidenceStatus
+    from app.features.documents.application.ports.retrieval import DocumentRetrievalRepository
     from app.features.documents.application.retrieval.graph.budgets import StageBudgetTracker
     from app.features.documents.application.retrieval.graph.state import RetrievedChunk
     from app.features.documents.application.retrieval.reranking.reranker import Reranker
-    from app.capabilities.retrieval.token_counter import CountTokens
 
 # Returned chunk text is token-budgeted (harden 5.1 "token budgeting"): a
 # caller that asks for `k` chunks still receives at most this many tokens of

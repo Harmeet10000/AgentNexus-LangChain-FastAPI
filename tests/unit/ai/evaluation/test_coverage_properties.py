@@ -9,8 +9,11 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.ai.evaluation.ingestion import audit_ingestion_coverage, generate_candidate_queries
-from app.ai.evaluation.schema import CoverageGap, GoldenIngestionState, GoldenQuery
+from app.capabilities.ai.evaluation.ingestion import (
+    audit_ingestion_coverage,
+    generate_candidate_queries,
+)
+from app.capabilities.ai.evaluation.schema import CoverageGap, GoldenIngestionState, GoldenQuery
 
 pytestmark = pytest.mark.property
 
@@ -34,7 +37,7 @@ _INGESTION_FAILURE_TYPES = {"no_evidence_vs_ingestion_failure", "index_not_ready
 
 def _minimal_row(case_type: str) -> GoldenQuery:
     """Build the minimal GoldenQuery model_construct for a given case_type."""
-    from app.ai.evaluation.schema import ExpectedIngestionState
+    from app.capabilities.ai.evaluation.schema import ExpectedIngestionState
 
     ingestion_states = (
         [ExpectedIngestionState(document_id="doc-1", state=GoldenIngestionState.READY)]

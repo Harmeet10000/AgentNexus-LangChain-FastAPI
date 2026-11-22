@@ -24,16 +24,16 @@ if _PKG not in sys.modules:
     sys.modules[_PKG] = _pkg_mod
 
 # Stub heavy connection modules to break circular import chain
-# app.connections.__init__ imports celery, crawl4ai, mongodb, etc → all trigger app.utils circular
+# Platform adapters are stubbed here to keep this focused unit isolated from runtime clients.
 for _mod in (
-    "app.connections.celery_producer",
-    "app.connections.crawl4ai",
-    "app.connections.http",
-    "app.connections.mongodb",
-    "app.connections.neo4j",
-    "app.connections.postgres",
-    "app.connections.redis",
-    "app.connections.tavily",
+    "app.platform.broker.celery_producer",
+    "app.features.crawler.adapters.outbound.crawl4ai.connection",
+    "app.platform.http.client",
+    "app.platform.db.mongodb",
+    "app.platform.db.neo4j",
+    "app.platform.db.postgres",
+    "app.platform.db.redis",
+    "app.platform.search.tavily",
     "app.utils.cache",
     "app.utils.cache.redis_func",
 ):

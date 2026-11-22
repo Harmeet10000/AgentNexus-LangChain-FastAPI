@@ -7,8 +7,8 @@ from typing import Any  # noqa: TC003 — used in runtime stub signatures
 import pytest
 from langchain_core.tools import tool
 
-from app.ai.tools import register_default_tools
-from app.ai.tools.registry import deep_research_role_projection, get_tool_registry
+from app.capabilities.ai.tools import register_default_tools
+from app.capabilities.ai.tools.registry import deep_research_role_projection, get_tool_registry
 from app.features.agent_saul.graph import factory as saul_factory
 from app.features.documents.application.evidence.service import EvidenceService
 from app.features.documents.application.tools.bundle import AgentToolBundle

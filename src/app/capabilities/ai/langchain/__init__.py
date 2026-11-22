@@ -47,7 +47,11 @@ from langchain.agents.middleware import (
 )
 from langchain.agents.middleware import ModelRetryMiddleware as LangChainModelRetryMiddleware
 
-from app.capabilities.ai.callbacks import LatencyCallbackHandler, TokenUsageCallbackHandler, configure_langsmith
+from app.capabilities.ai.callbacks import (
+    LatencyCallbackHandler,
+    TokenUsageCallbackHandler,
+    configure_langsmith,
+)
 from app.capabilities.ai.guardrails import (
     ContextEditingMiddleware,
     DynamicSystemPromptMiddleware,

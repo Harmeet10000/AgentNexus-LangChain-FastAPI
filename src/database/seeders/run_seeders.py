@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app.platform.config import get_settings
 from app.features.billing.plans.models import Plan
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
@@ -65,7 +65,9 @@ async def run_all_seeders(session: AsyncSession | None = None) -> dict[str, int]
     Returns:
         Mapping seeder_name → rows inserted.
     """
-    from app.platform.db.postgres import init_db  # noqa: PLC0415 — avoid circular import at module load
+    from app.platform.db.postgres import (  # noqa: PLC0415 — avoid database bootstrap on seeder import
+        init_db,
+    )
 
     if session is not None:
         return await _run_in_transaction(session)

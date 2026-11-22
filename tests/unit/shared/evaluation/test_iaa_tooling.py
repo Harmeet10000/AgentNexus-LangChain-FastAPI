@@ -2,7 +2,7 @@
 
 All fixtures are authored locally with the real schema models; the parallel
 annotator sidecars are never read.  Offline: the only subprocess is the
-project's own ``app.ai.evaluation.validate`` module.
+project's own ``app.capabilities.ai.evaluation.validate`` module.
 """
 
 import asyncio
@@ -22,8 +22,8 @@ from scripts.compute_iaa import kappa_from_margins as script_kappa_from_margins
 from scripts.compute_iaa import run as run_iaa
 from scripts.merge_annotations import run as run_merge
 
-from app.ai.evaluation.metrics import cohen_kappa_unweighted, kappa_from_margins
-from app.ai.evaluation.schema import (
+from app.capabilities.ai.evaluation.metrics import cohen_kappa_unweighted, kappa_from_margins
+from app.capabilities.ai.evaluation.schema import (
     AdjudicationRecord,
     AnnotationRecord,
     AnnotatorRoles,

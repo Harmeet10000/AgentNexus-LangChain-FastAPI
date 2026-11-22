@@ -21,15 +21,15 @@ from typing import NamedTuple, get_type_hints
 
 import pytest
 
-from app.features.agent_saul.domain.state import LegalAgentState
-from app.features.agent_saul.graph.deep_research import DeepResearchState
-from app.features.documents.application.ingestion.workflow import DocumentIngestionState
-from app.features.documents.application.retrieval.graph.state import RetrievalState
-from app.shared.langgraph_layer.open_deep_search.state import (
+from app.capabilities.ai.langgraph.open_deep_search.state import (
     AgentState,
     ResearcherState,
     SupervisorState,
 )
+from app.features.agent_saul.graph.deep_research import DeepResearchState
+from app.features.agent_saul.graph.state import LegalAgentState
+from app.features.documents.application.ingestion.workflow import DocumentIngestionState
+from app.features.documents.application.retrieval.graph.state import RetrievalState
 
 pytestmark = pytest.mark.unit
 
@@ -142,19 +142,19 @@ GRAPH_STATE_CONTRACTS: tuple[GraphStateContract, ...] = (
     ),
     GraphStateContract(
         name="open_deep_search.agent",
-        module_path="src/app/shared/langgraph_layer/open_deep_search/graph.py",
+        module_path="src/app/capabilities/ai/langgraph/open_deep_search/graph.py",
         state=AgentState,
         initial_state_keys=frozenset({"messages"}),
     ),
     GraphStateContract(
         name="open_deep_search.supervisor",
-        module_path="src/app/shared/langgraph_layer/open_deep_search/graph.py",
+        module_path="src/app/capabilities/ai/langgraph/open_deep_search/graph.py",
         state=SupervisorState,
         initial_state_keys=frozenset({"supervisor_messages", "research_brief"}),
     ),
     GraphStateContract(
         name="open_deep_search.researcher",
-        module_path="src/app/shared/langgraph_layer/open_deep_search/graph.py",
+        module_path="src/app/capabilities/ai/langgraph/open_deep_search/graph.py",
         state=ResearcherState,
         initial_state_keys=frozenset({"researcher_messages", "research_topic"}),
     ),

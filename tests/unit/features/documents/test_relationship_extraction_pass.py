@@ -16,7 +16,7 @@ import langextract as lx
 import pytest
 from loguru import logger as loguru_logger
 
-from app.extraction.langextract.relationships import (
+from app.capabilities.extraction.langextract.relationships import (
     RELATIONSHIP_BUDGET_EXHAUSTED_REASON,
     RELATIONSHIP_CONFIG_DISABLED_REASON,
     ClauseIdentity,
@@ -30,25 +30,25 @@ from app.extraction.langextract.relationships import (
     run_relationship_pass,
     wrap_boundary_text,
 )
-from app.extraction.langextract.service import (
+from app.capabilities.extraction.langextract.service import (
     AsyncExtractionService,
     ExtractionBudget,
     ExtractionFailed,
     ExtractionFailureCode,
 )
-from app.features.agent_saul.domain.state import RelationshipType
-from app.features.documents.application.ingestion.enrichment.legal_metadata import (
+from app.capabilities.extraction.untrusted_content import (
     _NEUTRALIZED_MARKER_FORM,
     UNTRUSTED_CONTENT_DIRECTIVE,
     UNTRUSTED_DOCUMENT_BEGIN,
     UNTRUSTED_DOCUMENT_END,
 )
+from app.features.agent_saul.domain.state import RelationshipType
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from typing import Any
 
-    from app.extraction.langextract.service import ExtractionRequest
+    from app.capabilities.extraction.langextract.service import ExtractionRequest
 
 _PHRASE_PAY = "The Employer shall pay the monthly charge within fourteen days of invoice."
 _PHRASE_MAINTAIN = "The Contractor shall maintain the common areas."
@@ -914,7 +914,7 @@ def test_merge_relationship_charge_guards_missing_failure_budget() -> None:
 
 
 def test_prompt_safe_attribution_rejects_prose_that_printability_passed() -> None:
-    from app.extraction.langextract.relationships import prompt_safe_attribution
+    from app.capabilities.extraction.langextract.relationships import prompt_safe_attribution
 
     # Section-number-ish tokens still pass.
     assert prompt_safe_attribution("2.1") == "2.1"
@@ -937,7 +937,11 @@ def test_absolute_edge_spans_add_the_boundary_offset() -> None:
     annotation); persisted edge spans must use the same space or
     citation resolution loses later contracts' edges.
     """
-    from app.features.agent_saul.domain.state import Citation, LegalRelationship, RelationshipType
+    from app.features.agent_saul.domain.state import (
+        Citation,
+        LegalRelationship,
+        RelationshipType,
+    )
     from app.features.documents.application.commands.upload_document import (
         _absolute_edge_spans,
     )

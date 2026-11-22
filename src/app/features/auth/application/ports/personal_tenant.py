@@ -10,7 +10,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol
 
-from app.features.auth.domain.tenancy import LegalRole
+from app.features.auth.domain.tenancy import (
+    LegalRole,  # noqa: TC001 — Pydantic resolves model fields at runtime
+)
 from app.kernel.models import StrictModel
 
 if TYPE_CHECKING:
@@ -67,7 +69,9 @@ class PersonalTenantStore(Protocol):
         self, tenant_id: str, user_id: str, *, role_revision: int
     ) -> bool: ...
 
-    async def mark_mirror_sync_pending(self, tenant_id: str, user_id: str, *, error: str) -> bool: ...
+    async def mark_mirror_sync_pending(
+        self, tenant_id: str, user_id: str, *, error: str
+    ) -> bool: ...
 
 
 class PersonalTenantStoreFactory(Protocol):

@@ -18,7 +18,7 @@ from conftest import (
 )
 from conftest import Clause as SeamSchema
 
-from app.ai.validation import (
+from app.capabilities.ai.validation import (
     RetryFeedback,
     SemanticFinding,
     SemanticReport,
@@ -28,7 +28,7 @@ from app.ai.validation import (
 )
 
 if TYPE_CHECKING:
-    from app.ai.validation import EvaluationContext
+    from app.capabilities.ai.validation import EvaluationContext
 
 RETRYABLE = frozenset({SCHEMA_ERROR_CODE, RETRYABLE_CODE})
 

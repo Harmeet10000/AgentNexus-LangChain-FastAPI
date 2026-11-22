@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from app.ai.tools import (
+from app.capabilities.ai.tools import (
     get_tool_registry,
     register_default_tools,
 )
@@ -40,7 +40,7 @@ class _FakeModel:
 
 
 def _spec(tool: Any) -> Any:
-    from app.shared.langchain_layer.agents.factory import AgentSpec
+    from app.capabilities.ai.langchain.agents.factory import AgentSpec
 
     return AgentSpec(
         name="test-agent",
@@ -58,7 +58,7 @@ def test_a_string_tool_name_resolves_through_the_factory(monkeypatch: Any) -> No
     ``create_agent`` boundary, because constructing LangChain's full agent stack
     needs provider packages this environment does not have (the D13 finding).
     """
-    from app.shared.langchain_layer.agents import factory
+    from app.capabilities.ai.langchain.agents import factory
 
     captured: dict[str, Any] = {}
 
@@ -76,7 +76,7 @@ def test_a_string_tool_name_resolves_through_the_factory(monkeypatch: Any) -> No
     # this environment lacks (the D13 finding) — irrelevant to resolution.
     monkeypatch.setattr(factory, "build_default_middleware_stack", lambda **_kw: [])
     monkeypatch.setattr(factory, "build_chat_model", lambda **_kw: _FakeModel())
-    from app.shared.langchain_layer.agents.factory import create_production_agent
+    from app.capabilities.ai.langchain.agents.factory import create_production_agent
 
     create_production_agent(_spec("web_search"))
     (resolved_tool,) = captured["tools"]

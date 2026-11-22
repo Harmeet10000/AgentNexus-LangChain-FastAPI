@@ -18,8 +18,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from app.config import Settings
 from app.features.crawler.adapters.inbound.worker.tasks import crawl_job as crawler_crawl_job
+from app.platform.config import Settings
 from app.utils import ServiceUnavailableException
 
 if TYPE_CHECKING:

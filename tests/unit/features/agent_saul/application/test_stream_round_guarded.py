@@ -18,6 +18,8 @@ from app.features.agent_saul.application.service import AgentSaulService
 if TYPE_CHECKING:
     from typing import Any
 
+    from app.features.agent_saul.application.dto import SessionEvent
+
 
 class _CompletingGraph:
     """astream_events that ends after one event — a normal round."""
@@ -59,15 +61,15 @@ class _ExplodingGraph:
 def _service(graph: Any, sent: list[Any]) -> AgentSaulService:
     """Minimal instance carrying only the state the race guard touches."""
 
-    async def fake_send(ws: Any, payload: Any) -> None:
-        _ = ws
-        sent.append(payload)
+    class _Transport:
+        async def send_event(self, event: SessionEvent) -> None:
+            sent.append(event.model_dump())
 
     log = _FakeLog()
     service = object.__new__(AgentSaulService)
     service._graph = graph  # type: ignore[attr-defined] — race-guard unit harness
     service._log = log  # type: ignore[attr-defined]
-    service._send_json = fake_send  # type: ignore[method-assign]
+    service._transport = _Transport()  # type: ignore[attr-defined]
     service._map_event_to_frame = staticmethod(  # type: ignore[method-assign]
         lambda **_kwargs: None
     )
@@ -89,9 +91,7 @@ class _FakeLog:
 
 async def _run_guarded(service: AgentSaulService, lock: _FakeLock) -> asyncio.Task[bool]:
     return asyncio.create_task(
-        service._stream_round_guarded(
-            ws=None, lock=lock, config={}, current_input={}, step=0, thread_id="t"
-        )
+        service._stream_round_guarded(lock=lock, config={}, current_input={}, step=0, thread_id="t")
     )
 
 
@@ -123,7 +123,6 @@ async def test_completed_round_under_healthy_lock_returns_false_sends_nothing() 
     service = _service(_CompletingGraph(), sent)
     result = await asyncio.wait_for(
         service._stream_round_guarded(
-            ws=None,
             lock=_FakeLock(),
             config={},
             current_input={},
@@ -157,7 +156,6 @@ async def test_stream_failure_propagates_under_healthy_lease() -> None:
     with pytest.raises(RuntimeError):
         await asyncio.wait_for(
             service._stream_round_guarded(
-                ws=None,
                 lock=_FakeLock(),
                 config={},
                 current_input={},

@@ -15,7 +15,7 @@ to ``engineer_reviewed``, and applies the tier rules:
   will adjudicate later; a model is never recorded as adjudicator.
 
 With ``--apply`` the merged JSONL is written to a temp file, re-validated with
-``python -m app.ai.evaluation.validate`` (the exact CI gate), and only moved
+``python -m app.capabilities.ai.evaluation.validate`` (the exact CI gate), and only moved
 into place when validation passes; otherwise the original gold file is left
 untouched and the script exits 1.  The validator looks up a manifest named
 after the file it loads, so the real gold file's sibling manifest is copied
@@ -433,7 +433,7 @@ def _run_gold_validation(target: Path, repo_root: Path) -> tuple[bool, str]:
     pythonpath = f"{src_path}{os.pathsep}{existing_pythonpath}" if existing_pythonpath else src_path
     env = {**os.environ, "PYTHONPATH": pythonpath}
     completed = subprocess.run(  # noqa: S603 — fixed module invocation; path comes from CLI args
-        [sys.executable, "-m", "app.ai.evaluation.validate", str(target)],
+        [sys.executable, "-m", "app.capabilities.ai.evaluation.validate", str(target)],
         cwd=repo_root,
         env=env,
         check=False,

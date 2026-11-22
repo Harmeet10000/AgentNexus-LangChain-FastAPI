@@ -28,7 +28,6 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from app.kernel.tenancy import personal_tenant_id
 from app.features.documents.adapters.outbound.postgres.mappers import to_document_entity
 from app.features.documents.adapters.outbound.postgres.models import (
     CHUNK_EMBEDDING_DIM,
@@ -42,7 +41,6 @@ from app.features.documents.domain.constants import (
     PHRASE_OVERFETCH_MULTIPLE,
     TRIGRAM_SIMILARITY_THRESHOLD,
 )
-from app.features.documents.domain.entities.document import DocumentEntity
 from app.features.documents.domain.enums import (
     DOCUMENT_STATUS_VALUES,
     EXTRACTION_FAILURE_UNRECORDED,
@@ -58,8 +56,9 @@ from app.features.documents.domain.errors import (
     DocumentStatusNotFoundError,
     DocumentValidationError,
 )
-from app.platform.observability.logging import trace_layer
+from app.kernel.tenancy import personal_tenant_id
 from app.platform.db.postgres.diagnostics import add_database_error_note
+from app.platform.observability.logging import trace_layer
 from app.utils.embedding import stored_width_mismatch, width_mismatch_detail
 from app.utils.sql_binds import uuid_any, uuid_param
 
@@ -74,6 +73,7 @@ if TYPE_CHECKING:
     from sqlalchemy.sql.elements import ColumnElement, TextClause
     from sqlalchemy.sql.selectable import Select
 
+    from app.features.documents.domain.entities.document import DocumentEntity
     from app.features.documents.domain.errors import DocumentResult
 
 _FILTER_SQL = """

@@ -27,10 +27,10 @@ from typing import TYPE_CHECKING, Annotated
 from langchain.tools import ToolRuntime
 from langchain_core.tools import InjectedToolArg, tool
 
+from app.capabilities.retrieval.graphiti.schemas import GraphitiAvailability
 from app.platform.observability.degradation import GRAPHITI_UNAVAILABLE, record_degradation
 from app.platform.observability.logging import logger
 from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
-from app.capabilities.retrieval.graphiti.schemas import GraphitiAvailability
 
 from .authorization import trusted_tool_context
 from .deadlines import GRAPHTI_DEADLINE_MISSED, with_graphiti_deadline

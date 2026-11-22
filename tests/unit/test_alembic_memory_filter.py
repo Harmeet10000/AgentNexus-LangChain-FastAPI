@@ -30,7 +30,7 @@ def _load_env(monkeypatch: pytest.MonkeyPatch) -> Any:
     The previous ``spec_from_file_location(...).exec_module`` approach executed
     the whole file, which imports every ``app.features.*`` model to register
     ``Base.metadata``. After the memory stack gained edges through
-    ``app.connections.cognee`` and
+    ``app.platform.graph.cognee`` and
     ``app.features.health``, that full exec triggers an import cycle that
     surfaces as ``AttributeError`` during fixture setup. Extracting the two
     symbols by AST keeps the fixture independent of the application import

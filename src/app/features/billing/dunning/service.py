@@ -10,7 +10,6 @@ from returns.result import Failure, Success
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.platform.config import get_settings
 from app.features.audit.public import RecordAuditEntryInput
 from app.features.billing.providers import (
     CreatePaymentLinkOperation,
@@ -27,8 +26,9 @@ from app.features.billing.subscriptions.lifecycle import (
 )
 from app.features.billing.subscriptions.models import Subscription, SubscriptionStatus
 from app.features.billing.subscriptions.repository import SqlAlchemyLifecyclePersistence
-from app.platform.observability.logging import logger, trace_layer
+from app.platform.config import get_settings
 from app.platform.db.postgres.diagnostics import add_database_error_note
+from app.platform.observability.logging import logger, trace_layer
 
 from .exceptions import DunningExternalServiceError, DunningInfrastructureError
 

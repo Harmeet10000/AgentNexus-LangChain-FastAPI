@@ -2,14 +2,14 @@
 
 import pytest
 
-from app.ai.evaluation.deterministic import chunks_for_page, fuse_branch_ranks
-from app.ai.evaluation.runner import (
+from app.capabilities.ai.evaluation.deterministic import chunks_for_page, fuse_branch_ranks
+from app.capabilities.ai.evaluation.runner import (
     BranchAwareRetrieval,
     BranchContribution,
     refused_rank,
     run_retrieval_eval,
 )
-from app.ai.evaluation.schema import GoldenQuery
+from app.capabilities.ai.evaluation.schema import GoldenQuery
 
 
 def _query(*, text: str, expected: list[str]) -> GoldenQuery:

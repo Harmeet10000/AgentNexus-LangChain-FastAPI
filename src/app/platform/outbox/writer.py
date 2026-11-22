@@ -15,7 +15,6 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from sqlalchemy import func, insert, text
 
-from app.platform.outbox.model import OutboxEvent
 from app.platform.messaging.bus import (
     AggregateRef,
     TransactionalStagingAdapter,
@@ -27,6 +26,7 @@ from app.platform.messaging.bus import (
 )
 from app.platform.messaging.names import DOCUMENTS_INGEST_TERMINAL
 from app.platform.messaging.payloads import CeleryTaskPayload
+from app.platform.outbox.model import OutboxEvent
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession

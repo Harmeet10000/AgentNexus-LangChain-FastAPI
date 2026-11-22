@@ -7,17 +7,20 @@ durable repair convergence, and refresh rejection for unprovisioned accounts.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import pytest
 from fakeredis.aioredis import FakeRedis
 from returns.result import Failure, Success
 
-from app.features.auth.adapters.persistence.mongodb.account_repository import (
-    RefreshTokenRepository,
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
+    RedisRefreshTokenRepository,
 )
-from app.features.auth.adapters.persistence.mongodb.user_store import InMemoryAuthAccountStore
-from app.features.auth.adapters.security.passwords import hash_password
+from app.features.auth.adapters.outbound.mongodb.user_store import InMemoryAuthAccountStore
+from app.features.auth.adapters.outbound.postgres.personal_tenant_store import (
+    build_personal_tenant_store,
+)
 from app.features.auth.application.dto.authentication import (
     LoginRequest,
     NewAuthAccount,
@@ -27,7 +30,6 @@ from app.features.auth.application.oauth import OAuthUserInfo
 from app.features.auth.application.personal_tenant_provisioning import (
     PersonalTenantProvisioner,
 )
-from app.features.auth.application.service import AuthService
 from app.features.auth.domain.errors import (
     AuthInfrastructureError,
     AuthProvisioningPendingError,
@@ -36,13 +38,20 @@ from app.features.auth.domain.tenancy import ProvisioningState, personal_tenant_
 
 from .provisioning_fakes import FakeTenantSQLStore
 
+if TYPE_CHECKING:
+    from app.features.auth.application.service import AuthService
 
-def build_service() -> tuple[AuthService, FakeTenantSQLStore, InMemoryAuthAccountStore, FakeRedis]:
+
+def build_service(
+    auth_service_factory,
+) -> tuple[AuthService, FakeTenantSQLStore, InMemoryAuthAccountStore, FakeRedis]:
     sql = FakeTenantSQLStore()
     accounts = InMemoryAuthAccountStore()
     redis = FakeRedis(decode_responses=True)
-    provisioner = PersonalTenantProvisioner(sql.factory, accounts)
-    service = AuthService(accounts, RefreshTokenRepository(redis), provisioner=provisioner)
+    provisioner = PersonalTenantProvisioner(sql.factory, build_personal_tenant_store, accounts)
+    service = auth_service_factory(
+        accounts, RedisRefreshTokenRepository(redis), provisioner=provisioner
+    )
     return service, sql, accounts, redis
 
 
@@ -54,8 +63,10 @@ async def verify_account(accounts: InMemoryAuthAccountStore, email: str) -> str:
 
 
 @pytest.mark.asyncio
-async def test_register_verify_login_issues_session_without_any_migration() -> None:
-    service, sql, accounts, _redis = build_service()
+async def test_register_verify_login_issues_session_without_any_migration(
+    auth_service_factory,
+) -> None:
+    service, sql, accounts, _redis = build_service(auth_service_factory)
 
     registered = await service.register(
         RegisterRequest(email="fresh@example.com", password="ValidPass1")
@@ -78,11 +89,13 @@ async def test_register_verify_login_issues_session_without_any_migration() -> N
 
 
 @pytest.mark.asyncio
-async def test_oauth_first_login_creates_account_session_and_sql_membership() -> None:
-    service, sql, accounts, _redis = build_service()
+async def test_oauth_first_login_creates_account_session_and_sql_membership(
+    auth_service_factory,
+) -> None:
+    service, sql, accounts, _redis = build_service(auth_service_factory)
 
     with (
-        patch("app.features.auth.application.service.verify_oauth_state", return_value=True),
+        patch.object(service._oauth_state_verifier, "verify", return_value=True),
         patch("app.features.auth.application.service.get_oauth_config"),
         patch(
             "app.features.auth.application.service.fetch_oauth_userinfo",
@@ -105,8 +118,10 @@ async def test_oauth_first_login_creates_account_session_and_sql_membership() ->
 
 
 @pytest.mark.asyncio
-async def test_sql_provisioning_failure_keeps_account_pending_and_issues_no_session() -> None:
-    service, sql, accounts, redis = build_service()
+async def test_sql_provisioning_failure_keeps_account_pending_and_issues_no_session(
+    auth_service_factory,
+) -> None:
+    service, sql, accounts, redis = build_service(auth_service_factory)
     sql.fail_next_commit = True
 
     registered = await service.register(
@@ -132,8 +147,8 @@ async def test_sql_provisioning_failure_keeps_account_pending_and_issues_no_sess
 
 
 @pytest.mark.asyncio
-async def test_durable_pending_account_repairs_on_next_login() -> None:
-    service, sql, accounts, _redis = build_service()
+async def test_durable_pending_account_repairs_on_next_login(auth_service_factory) -> None:
+    service, sql, accounts, _redis = build_service(auth_service_factory)
     sql.fail_next_commit = True
     registered = await service.register(
         RegisterRequest(email="repair@example.com", password="ValidPass1")
@@ -151,13 +166,15 @@ async def test_durable_pending_account_repairs_on_next_login() -> None:
 
 
 @pytest.mark.asyncio
-async def test_legacy_unprovisioned_account_gets_typed_pending_not_invalid_credentials() -> None:
-    service, sql, accounts, _redis = build_service()
+async def test_legacy_unprovisioned_account_gets_typed_pending_not_invalid_credentials(
+    auth_service_factory,
+) -> None:
+    service, sql, accounts, _redis = build_service(auth_service_factory)
     # Legacy account: created before provisioning existed, never migrated.
     created = await accounts.create(
         NewAuthAccount(
             email="legacy@example.com",
-            password_hash=hash_password("ValidPass1"),
+            password_hash=service._password_hasher.hash("ValidPass1"),
             is_verified=True,
         )
     )
@@ -176,8 +193,10 @@ async def test_legacy_unprovisioned_account_gets_typed_pending_not_invalid_crede
 
 
 @pytest.mark.asyncio
-async def test_refresh_rejects_account_whose_sql_membership_disappeared() -> None:
-    service, sql, accounts, _redis = build_service()
+async def test_refresh_rejects_account_whose_sql_membership_disappeared(
+    auth_service_factory,
+) -> None:
+    service, sql, accounts, _redis = build_service(auth_service_factory)
     registered = await service.register(
         RegisterRequest(email="loss@example.com", password="ValidPass1")
     )
@@ -201,8 +220,10 @@ async def test_refresh_rejects_account_whose_sql_membership_disappeared() -> Non
 
 
 @pytest.mark.asyncio
-async def test_refresh_with_sql_unavailable_returns_retryable_infrastructure_error() -> None:
-    service, sql, accounts, _redis = build_service()
+async def test_refresh_with_sql_unavailable_returns_retryable_infrastructure_error(
+    auth_service_factory,
+) -> None:
+    service, sql, accounts, _redis = build_service(auth_service_factory)
     registered = await service.register(
         RegisterRequest(email="outage@example.com", password="ValidPass1")
     )
@@ -221,9 +242,11 @@ async def test_refresh_with_sql_unavailable_returns_retryable_infrastructure_err
 
 
 @pytest.mark.asyncio
-async def test_register_retry_completes_provisioning_for_pending_account() -> None:
+async def test_register_retry_completes_provisioning_for_pending_account(
+    auth_service_factory,
+) -> None:
     """A pending account's second registration retries provisioning instead of dead-ending."""
-    service, sql, accounts, _redis = build_service()
+    service, sql, accounts, _redis = build_service(auth_service_factory)
     sql.fail_next_commit = True
 
     first = await service.register(
@@ -250,9 +273,11 @@ async def test_register_retry_completes_provisioning_for_pending_account() -> No
 
 
 @pytest.mark.asyncio
-async def test_register_retry_without_password_proof_is_indistinguishable_conflict() -> None:
+async def test_register_retry_without_password_proof_is_indistinguishable_conflict(
+    auth_service_factory,
+) -> None:
     """Knowing only a pending account's email must not leak its profile."""
-    service, sql, accounts, _redis = build_service()
+    service, sql, accounts, _redis = build_service(auth_service_factory)
     sql.fail_next_commit = True
     first = await service.register(
         RegisterRequest(email="victim@example.com", password="ValidPass1")
@@ -285,9 +310,11 @@ async def test_register_retry_without_password_proof_is_indistinguishable_confli
 
 
 @pytest.mark.asyncio
-async def test_register_retry_for_passwordless_pending_account_is_conflict() -> None:
+async def test_register_retry_for_passwordless_pending_account_is_conflict(
+    auth_service_factory,
+) -> None:
     """An OAuth account stuck pending has no credential to prove — never claimable."""
-    service, sql, accounts, _redis = build_service()
+    service, sql, accounts, _redis = build_service(auth_service_factory)
     created = await accounts.create(
         NewAuthAccount(
             email="oauth-pending@example.com",
@@ -312,19 +339,20 @@ async def test_register_retry_for_passwordless_pending_account_is_conflict() -> 
 @pytest.mark.asyncio
 async def test_register_retry_verifies_password_exactly_once_per_request(
     monkeypatch: pytest.MonkeyPatch,
+    auth_service_factory,
 ) -> None:
     """Exactly one constant-time verify per request, against the right target."""
     import app.features.auth.application.service as service_module
 
+    service, sql, _accounts, _redis = build_service(auth_service_factory)
     calls: list[str] = []
-    real_verify = service_module.verify_password
+    real_verify = service._password_hasher.verify
 
     def recording_verify(hash_value: str, password: str) -> bool:
         calls.append(hash_value)
         return real_verify(hash_value, password)
 
-    monkeypatch.setattr(service_module, "verify_password", recording_verify)
-    service, sql, _accounts, _redis = build_service()
+    monkeypatch.setattr(service._password_hasher, "verify", recording_verify)
 
     # Completed account: one verify against the dummy hash only.
     await service.register(RegisterRequest(email="done@example.com", password="ValidPass1"))
@@ -347,7 +375,7 @@ async def test_register_retry_verifies_password_exactly_once_per_request(
     )
     assert isinstance(wrong, Failure)
     assert len(calls) == 1
-    assert calls[0].startswith("$argon2id$")
+    assert calls[0] == service._password_hasher.hash("ValidPass1")
 
     # Proven pending retry: still exactly one verify, then provisioning.
     calls.clear()
@@ -356,4 +384,4 @@ async def test_register_retry_verifies_password_exactly_once_per_request(
     )
     assert isinstance(proven, Success)
     assert len(calls) == 1
-    assert calls[0].startswith("$argon2id$")
+    assert calls[0] == service._password_hasher.hash("ValidPass1")

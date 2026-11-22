@@ -18,12 +18,12 @@ from uuid import UUID, uuid4
 
 from returns.result import Failure
 
-from app.platform.config import get_settings
-from app.platform.config.settings import SEARCH_EMBEDDING_DIM
 from app.features.search.application.ports.embeddings import SearchEmbeddingQuotaExhaustedError
 from app.features.search.domain.chunking import chunk_text
 from app.features.search.domain.errors import SearchInfrastructureError
 from app.features.search.domain.models import SearchChunkUpsert, SearchDocumentStatus
+from app.platform.config import get_settings
+from app.platform.config.settings import SEARCH_EMBEDDING_DIM
 from app.platform.observability.logging import logger
 from app.utils import ServiceUnavailableException
 from app.utils.embedding import stored_width_mismatch, width_mismatch_detail

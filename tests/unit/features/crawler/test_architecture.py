@@ -19,15 +19,20 @@ def _imports(path: Path) -> set[str]:
 def test_inner_crawler_layers_do_not_import_http_transport() -> None:
     sources = [
         *sorted((CRAWLER / "application").rglob("*.py")),
-        *sorted((CRAWLER / "adapters").rglob("*.py")),
+        *sorted((CRAWLER / "domain").rglob("*.py")),
+        *sorted((CRAWLER / "adapters" / "outbound").rglob("*.py")),
     ]
 
     offenders = {
         str(path.relative_to(ROOT)): sorted(
-            module for module in _imports(path) if module.startswith("app.features.crawler.api")
+            module
+            for module in _imports(path)
+            if module.startswith("app.features.crawler.adapters.inbound")
         )
         for path in sources
-        if any(module.startswith("app.features.crawler.api") for module in _imports(path))
+        if any(
+            module.startswith("app.features.crawler.adapters.inbound") for module in _imports(path)
+        )
     }
 
     assert offenders == {}

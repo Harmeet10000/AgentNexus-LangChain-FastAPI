@@ -11,7 +11,6 @@ import pytest
 from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.config import Settings
 from app.features.crawler.adapters.inbound.worker import tasks as crawler_job
 from app.features.crawler.application.egress import (
     CrawlerEgressConfigError,
@@ -19,6 +18,7 @@ from app.features.crawler.application.egress import (
     build_egress_policy,
     relay_redis_url,
 )
+from app.platform.config import Settings
 
 _BASE_SETTINGS: dict[str, object] = {
     "CRAWLER_EGRESS_ENABLED": True,

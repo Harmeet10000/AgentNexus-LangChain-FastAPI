@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Annotated  # noqa: TC003 — FastAPI resolves 
 from fastapi import APIRouter, Depends, Request, Response, status
 from returns.result import Success
 
-from app.platform.config import get_settings
 from app.features.health.application.dto.aggregate import (
     HealthDataDTO,  # noqa: TC001 — FastAPI response annotation
 )
@@ -20,6 +19,7 @@ from app.features.health.application.dto.result import (
 from app.features.health.application.service import (
     HealthService,  # noqa: TC001 — FastAPI dependency annotation
 )
+from app.platform.config import get_settings
 from app.platform.http.result.render import (
     APIResponse,  # noqa: TC001 — FastAPI response annotation
     render_result,

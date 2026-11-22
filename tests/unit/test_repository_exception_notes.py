@@ -8,7 +8,7 @@ from pathlib import Path
 _REPOSITORIES = (
     "audit/adapters/outbound/postgres/repository.py",
     "billing/credits/repository.py",
-    "documents/adapters/persistence/postgres/document_repository.py",
+    "documents/adapters/outbound/postgres/document_repository.py",
     "billing/invoices/repository.py",
     "billing/payments/repository.py",
     "billing/plans/repository.py",

@@ -8,8 +8,8 @@ from returns.result import Failure, Success
 
 from app.features.auth.adapters.inbound.http.dependencies import require_role
 from app.features.auth.public import UserRole
-from app.platform.observability.logging import logger
 from app.platform.http.result.render import APIResponse, render_result
+from app.platform.observability.logging import logger
 
 from .dependencies import WebhookServiceDep
 from .dto import WebhookPayload

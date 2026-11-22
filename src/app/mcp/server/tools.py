@@ -8,8 +8,8 @@ import opentelemetry.trace as otel_trace
 from fastapi import FastAPI
 from opentelemetry import metrics
 
-from app.platform.config import get_settings
 from app.mcp.common.models import MCPToolCatalogEntry, MCPToolResponse
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 from app.utils import NotFoundException
 

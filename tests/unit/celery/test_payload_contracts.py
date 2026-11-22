@@ -3,7 +3,7 @@
 Every registered payload model must survive ``model_dump(mode="json")`` back
 through ``model_validate`` unchanged — the broker carries the dumped form, so
 anything lost there is lost for every consumer. And every production dispatch
-must go through the validating helper in ``app.connections.celery_producer``:
+must go through the validating helper in ``app.platform.broker.celery_producer``:
 a direct ``send_task`` / ``.delay()`` / ``apply_async`` anywhere else is a
 second dispatch path that skips validation and routing.
 """
@@ -11,7 +11,7 @@ second dispatch path that skips validation and routing.
 import re
 from pathlib import Path
 
-from app.shared.jobs.payloads import (
+from app.platform.messaging.payloads import (
     AgentMemoryConsolidationPayload,
     CrawlerJobPayload,
     DocumentIngestPayload,
@@ -21,7 +21,7 @@ from app.shared.jobs.payloads import (
     SearchIngestPayload,
     VerificationEmailPayload,
 )
-from app.shared.jobs.registry import CeleryTaskRegistry
+from app.platform.messaging.registry import CeleryTaskRegistry
 
 _VALID_SAMPLES = {
     NoKwargsPayload: {},
@@ -73,12 +73,10 @@ _VALID_SAMPLES = {
 
 _DIRECT_DISPATCH = re.compile(r"\.send_task\(|\.delay\(|apply_async\(")
 
-# Legacy validated sender (covered by test_typed_dispatch.py) and the single
-# dispatch path itself. Everything else must route through them.
+# The single validating transport. Everything else must route through JobBus.
 _DIRECT_DISPATCH_ALLOWLIST = frozenset(
     {
-        "src/app/connections/celery_producer.py",
-        "src/app/shared/jobs/registry.py",
+        "src/app/platform/broker/celery_producer.py",
     }
 )
 

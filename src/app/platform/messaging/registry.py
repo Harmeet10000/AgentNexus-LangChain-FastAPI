@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING, override
 from celery.exceptions import CeleryError
 from pydantic import ValidationError
 
-from app.platform.observability.logging import logger
 from app.platform.messaging.catalog import JOB_CATALOG, get_job, payload_models, registered_names
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

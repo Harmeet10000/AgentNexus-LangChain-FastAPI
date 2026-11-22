@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 from returns.result import Failure, Success
 
-from app.shared.upload_validation import (
+from app.platform.http.upload_validation import (
     UploadValidationCode,
     read_bounded_upload,
 )

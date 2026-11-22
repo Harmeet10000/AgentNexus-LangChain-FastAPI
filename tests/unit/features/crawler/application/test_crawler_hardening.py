@@ -7,9 +7,9 @@ from crawl4ai import CrawlerRunConfig
 from crawl4ai.async_configs import GeolocationConfig
 from pydantic import ValidationError
 
-from app.features.crawler.adapters.crawl4ai.config import CrawlerConfig
-from app.features.crawler.adapters.crawl4ai.crawler import WebCrawler
-from app.features.crawler.api.http.dto import CrawlRequest
+from app.features.crawler.adapters.inbound.http.dto import CrawlRequest
+from app.features.crawler.adapters.outbound.crawl4ai.config import CrawlerConfig
+from app.features.crawler.adapters.outbound.crawl4ai.crawler import WebCrawler
 from app.features.crawler.application.contracts import CrawlResult
 from app.features.crawler.application.egress import BOUNDARY_DENIED_MESSAGE
 from app.features.crawler.application.processor import GeminiProcessor
@@ -216,7 +216,7 @@ async def test_recursive_crawl_preserves_partial_page_results(
         return True, ""
 
     monkeypatch.setattr(
-        "app.features.crawler.adapters.crawl4ai.crawler.validate_url_for_fetch", allow_url
+        "app.features.crawler.adapters.outbound.crawl4ai.crawler.validate_url_for_fetch", allow_url
     )
     crawler = WebCrawler(config=CrawlerConfig(), browser=_Browser())  # type: ignore[arg-type]
 
@@ -258,7 +258,7 @@ async def test_recursive_crawl_returns_boundary_failures_before_caching(
         return True, ""
 
     monkeypatch.setattr(
-        "app.features.crawler.adapters.crawl4ai.crawler.validate_url_for_fetch", allow_url
+        "app.features.crawler.adapters.outbound.crawl4ai.crawler.validate_url_for_fetch", allow_url
     )
     crawler = WebCrawler(config=CrawlerConfig(), browser=_Browser())  # type: ignore[arg-type]
 

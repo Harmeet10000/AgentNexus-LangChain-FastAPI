@@ -22,8 +22,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from app.platform.observability.logging import logger
 from app.capabilities.retrieval.graphiti.client import _scoped_group_ids
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, override
 
 from transformers import PreTrainedTokenizerBase
 
-from app.extraction.langextract.service import ExtractionFailureCode
+from app.capabilities.extraction.langextract.service import ExtractionFailureCode
 from app.features.documents.application.commands.upload_document import (
     _aggregate_contract_classifications,
     _annotate_contract_chunks,

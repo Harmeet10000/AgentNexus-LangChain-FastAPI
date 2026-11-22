@@ -55,7 +55,7 @@ def test_custom_dimension() -> None:
 
 def test_falls_back_to_settings() -> None:
     mock_settings = type("S", (), {"EMBEDDING_DIMENSION": 1024})()
-    with patch("app.config.get_settings", return_value=mock_settings):
+    with patch("app.utils.embedding.get_settings", return_value=mock_settings):
         vec = [1.0] * 512
         result = normalize_embedding(vec)
         assert len(result) == 1024

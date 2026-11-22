@@ -9,6 +9,7 @@ called with so the scoping claims are assertions, not narrative.
 from __future__ import annotations
 
 import hashlib
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import orjson
@@ -17,32 +18,34 @@ from fakeredis.aioredis import FakeRedis
 from returns.result import Failure, Success
 
 from app.features.search.adapters.outbound.jobs import DurableSearchJobQueue
-from app.features.search.adapters.persistence.models import SearchDocument
+from app.features.search.adapters.outbound.redis.cache import RedisSearchCache
 from app.features.search.application import service as search_service_module
 from app.features.search.application.dto import SearchIngestRequest
-from app.features.search.application.service import SearchService, bump_tenant_cache_version
+from app.features.search.application.service import SearchService
 from app.features.search.domain.errors import (
     SearchConflictError,
     SearchInfrastructureError,
     SearchNotFoundError,
 )
-from app.shared.jobs import JobBus
-from app.shared.jobs.names import SEARCH_INGEST
+from app.features.search.domain.models import SearchDocument
+from app.platform.messaging import JobBus
+from app.platform.messaging.names import SEARCH_INGEST
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Any
 
     from app.features.search.application.dto import HybridSearchRequest
-    from app.shared.jobs import AggregateRef
-    from app.shared.jobs.bus import TypedJob
-    from app.shared.jobs.payloads import CeleryTaskPayload
+    from app.platform.messaging import AggregateRef
+    from app.platform.messaging.bus import TypedJob
+    from app.platform.messaging.payloads import CeleryTaskPayload
 
 TENANT = "tenant-1"
 OTHER_TENANT = "tenant-2"
 DOC_ID = "00000000-0000-0000-0000-0000000000aa"
 # sha256 of the canonical _ingest_payload content ("arbitrary site content").
 PAYLOAD_HASH = hashlib.sha256(b"arbitrary site content").hexdigest()
+_STORED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 class _FakeSession:
@@ -115,7 +118,10 @@ class _StubRepository:
             title=kwargs["title"],
             source_uri=kwargs["source_uri"],
             content_hash=kwargs["content_hash"],
+            status="pending",
             doc_metadata=kwargs["doc_metadata"],
+            ingested_at=_STORED_AT,
+            updated_at=_STORED_AT,
         )
         self.documents[kwargs["tenant_id"], kwargs["content_hash"]] = document
         self._flushed_keys.append((kwargs["tenant_id"], kwargs["content_hash"]))
@@ -215,8 +221,21 @@ def _uuid(seed: str) -> Any:
     return UUID(seed)
 
 
+def _stored_document(*, status: str) -> SearchDocument:
+    return SearchDocument(
+        id=_uuid(DOC_ID),
+        tenant_id=TENANT,
+        title="Site page",
+        content_hash=PAYLOAD_HASH,
+        status=status,
+        doc_metadata={},
+        ingested_at=_STORED_AT,
+        updated_at=_STORED_AT,
+    )
+
+
 def _rows(chunk_ids: list[str]) -> list[Any]:
-    from app.retrieval.fusion import RankedResultRow
+    from app.capabilities.retrieval.fusion import RankedResultRow
 
     return [
         RankedResultRow(chunk_id=chunk_id, score=1.0, rank=rank)
@@ -233,14 +252,14 @@ def _service(
     job_queue = DurableSearchJobQueue(job_bus) if job_bus is not None else None
     return SearchService(
         repo=repo,  # type: ignore[arg-type]
-        redis=redis,
+        cache=RedisSearchCache(redis) if redis is not None else None,
         job_queue=job_queue,
         embeddings=_StubEmbeddings(),
     )
 
 
 def _job_bus(staging: _RecordingStagingAdapter) -> JobBus:
-    from app.shared.jobs import InMemoryDirectAdapter
+    from app.platform.messaging import InMemoryDirectAdapter
 
     return JobBus(InMemoryDirectAdapter(), staging)  # type: ignore[arg-type]
 
@@ -275,7 +294,7 @@ def _celery_id_key(task_id: str) -> str:
 
 @pytest.mark.asyncio
 async def test_completed_document_short_circuits_without_staging() -> None:
-    existing = SearchDocument(id=_uuid(DOC_ID), status="completed", content_hash=PAYLOAD_HASH)
+    existing = _stored_document(status="completed")
     repo = _StubRepository(existing_document=existing)
     staging = _RecordingStagingAdapter()
     service = _service(repo, job_bus=_job_bus(staging))
@@ -341,7 +360,7 @@ async def test_fresh_ingest_stages_typed_job_atomically_with_the_document() -> N
 @pytest.mark.asyncio
 async def test_pending_row_is_re_enqueued_not_reported_done() -> None:
     """A stored row whose pipeline never completed must be re-driven."""
-    existing = SearchDocument(id=_uuid(DOC_ID), status="pending", content_hash=PAYLOAD_HASH)
+    existing = _stored_document(status="pending")
     repo = _StubRepository(existing_document=existing)
     staging = _RecordingStagingAdapter()
     service = _service(repo, job_bus=_job_bus(staging), redis=FakeRedis(decode_responses=True))
@@ -483,7 +502,7 @@ class _FakeAsyncResult:
 
 
 def _seed_owner(monkeypatch: pytest.MonkeyPatch, state: str, result: object) -> None:
-    from app.connections import celery_app
+    from app.platform.broker.celery_producer import celery_app
 
     monkeypatch.setattr(
         celery_app,
@@ -625,7 +644,7 @@ async def test_worker_recorded_celery_id_is_polled_instead_of_the_event_id(
             self.state = "SUCCESS"
             self.result = {"status": "completed", "tenant_id": TENANT, "document_id": DOC_ID}
 
-    from app.connections import celery_app
+    from app.platform.broker.celery_producer import celery_app
 
     monkeypatch.setattr(celery_app, "AsyncResult", _RecordingAsyncResult)
     repo = _StubRepository()
@@ -665,7 +684,7 @@ async def test_durable_document_status_beats_a_pending_broker_state(
     # The tenant-scoped document row resolves and reports completion.
     async def _completed_document(*, tenant_id: str, document_id: str) -> Any:
         repo._record("get_document_by_id", {"tenant_id": tenant_id, "document_id": document_id})
-        return Success(SearchDocument(id=_uuid(DOC_ID), status="completed"))
+        return Success(_stored_document(status="completed"))
 
     repo.get_document_by_id = _completed_document  # type: ignore[method-assign]
     service = _service(repo, redis=redis)
@@ -775,7 +794,7 @@ async def test_ingest_bump_invalidates_cached_searches() -> None:
     assert second.unwrap().cache_hit is True
 
     # What the worker calls after a successful pipeline run.
-    await bump_tenant_cache_version(redis, tenant_id=TENANT)
+    await RedisSearchCache(redis).bump_tenant_cache_generation(TENANT)
 
     third = await service.hybrid_search(tenant_id=TENANT, payload=_hybrid_payload())
     assert isinstance(third, Success)

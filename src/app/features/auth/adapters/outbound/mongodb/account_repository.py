@@ -2,7 +2,7 @@ import secrets
 import traceback
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, cast, override
 
 from beanie import PydanticObjectId
 from beanie.operators import In, Set
@@ -494,6 +494,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
     def _digest(value: str) -> str:
         return sha256(value.encode()).hexdigest()
 
+    @override
     async def create_oauth_link_intent(
         self,
         *,
@@ -541,6 +542,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
                 )
             )
 
+    @override
     async def get_oauth_link_intent(self, state: str) -> AuthResult[OAuthLinkIntent | None]:
         try:
             raw = await self._redis.get(_OAUTH_LINK_STATE_KEY.format(self._digest(state)))
@@ -557,6 +559,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
                 )
             )
 
+    @override
     async def complete_oauth_link_intent(
         self,
         *,
@@ -635,6 +638,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
                 )
             )
 
+    @override
     async def get_oauth_link_candidate(
         self, action_token: str
     ) -> AuthResult[OAuthLinkIntent | None]:
@@ -653,6 +657,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
                 )
             )
 
+    @override
     async def consume_oauth_link_candidate(
         self, action_token: str
     ) -> AuthResult[OAuthLinkIntent | None]:
@@ -673,6 +678,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
                 )
             )
 
+    @override
     async def create_refresh_family(
         self,
         *,
@@ -725,6 +731,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
                 )
             )
 
+    @override
     async def attach_refresh_family(self, *, session_id: str, family_id: str) -> AuthResult[None]:
         """Bind a migrated legacy session to its newly-created family."""
         try:
@@ -757,6 +764,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
                 )
             )
 
+    @override
     async def rotate_refresh_token(
         self,
         *,
@@ -819,6 +827,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
                 )
             )
 
+    @override
     async def revoke_refresh_family(
         self, family_id: str, *, reason: str, user_id: str, session_id: str
     ) -> AuthResult[None]:
@@ -860,6 +869,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
                 )
             )
 
+    @override
     async def revoke_all_refresh_families(
         self, user_id: str, *, reason: str = "revoke_all_families"
     ) -> AuthResult[list[str]]:
@@ -1009,6 +1019,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
         return Success(revoked_ids)
 
     @trace_layer("repository")
+    @override
     async def store_session(self, session: SessionData) -> AuthResult[None]:
         session_key = self._session_key(session.session_id)
         user_key = self._user_sessions_key(session.user_id)
@@ -1025,6 +1036,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
             )
 
     @trace_layer("repository")
+    @override
     async def get_session(self, session_id: str) -> AuthResult[SessionData | None]:
         try:
             raw = await self._redis.get(self._session_key(session_id))
@@ -1042,6 +1054,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
             )
 
     @trace_layer("repository")
+    @override
     async def revoke_session(
         self,
         session_id: str,
@@ -1095,6 +1108,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
         return Success(None)
 
     @trace_layer("repository")
+    @override
     async def get_user_sessions(self, user_id: str) -> AuthResult[list[SessionData]]:
         try:
             return await self._do_get_user_sessions(user_id)
@@ -1109,6 +1123,7 @@ class RedisRefreshTokenRepository(RefreshTokenRepository):
             )
 
     @trace_layer("repository")
+    @override
     async def revoke_all_user_sessions(
         self,
         user_id: str,

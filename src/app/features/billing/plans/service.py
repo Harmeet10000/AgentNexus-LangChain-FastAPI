@@ -10,15 +10,15 @@ from returns.result import Failure, Success
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.platform.config import get_settings
 from app.features.audit.public import AuditAction, RecordAuditEntryInput
 from app.features.billing.providers import CreatePlanOperation, ProviderPlan
 from app.features.billing.subscriptions.models import (
     ProviderOperationRecord,
     ProviderOperationState,
 )
-from app.platform.observability.logging import logger, trace_layer
+from app.platform.config import get_settings
 from app.platform.db.postgres.diagnostics import add_database_error_note
+from app.platform.observability.logging import logger, trace_layer
 
 from .dto import PlanResponse
 from .exceptions import (

@@ -56,7 +56,7 @@ def test_reachability_over_ancestors():
         "CeleryError should be caught (covers TaskDispatchError family)"
     )
     assert "TaskDispatchError" not in raises, "TaskDispatchError base should not be raised directly"
-    from app.shared.jobs.registry import (
+    from app.platform.messaging.registry import (
         TaskDispatchError,
         TaskPayloadValidationError,
         UnregisteredTaskError,
@@ -89,7 +89,7 @@ def test_abstract_base_not_reported_as_unreachable():
         raises |= _collect_raises(p)
         excepts |= _collect_excepts(p)
     assert "TaskDispatchError" not in raises
-    from app.shared.jobs.registry import (
+    from app.platform.messaging.registry import (
         TaskDispatchError,
         TaskPayloadValidationError,
         UnregisteredTaskError,
@@ -108,7 +108,7 @@ def test_abstract_base_not_reported_as_unreachable():
 
 
 def test_catch_order_narrowest_first():
-    text = pathlib.Path("src/app/middleware/global_exception_handler.py").read_text(
+    text = pathlib.Path("src/app/platform/http/middleware/global_exception_handler.py").read_text(
         encoding="utf-8"
     )
     api_idx = text.find("isinstance(exc, APIException)")
@@ -170,11 +170,11 @@ async def test_cognee_setup_base_caught_not_just_subclass():
     subclass relationship (`CogneeDimensionMismatchError` extends
     `CogneeSetupError`) would let a broad-first order swallow the hard fail.
     """
-    from app.connections.cognee import (
+    from app.lifecycle.lifespan import _run_startup_policy
+    from app.platform.graph.cognee import (
         CogneeDimensionMismatchError,
         CogneeSetupError,
     )
-    from app.lifecycle.lifespan import _run_startup_policy
 
     policy = _cognee_policy()
     assert policy.fatal_on == (CogneeDimensionMismatchError,)
@@ -206,7 +206,7 @@ def test_state_schema_version_caught_at_callsite():
 
 def test_breaker_and_idempotency_render_deliberate_status():
     """Request-path dispatcher renders 503/409, never the 500 catch-all."""
-    text = pathlib.Path("src/app/middleware/global_exception_handler.py").read_text(
+    text = pathlib.Path("src/app/platform/http/middleware/global_exception_handler.py").read_text(
         encoding="utf-8"
     )
     breaker_idx = text.find("isinstance(exc, CircuitBreakerOpenError)")
@@ -222,7 +222,7 @@ def test_breaker_and_idempotency_render_deliberate_status():
 
 def test_agent_memory_narrow_before_broad():
     """Prefetch degrades on the named family before the fail-open catch-all."""
-    text = pathlib.Path("src/app/ai/memory/prefetch.py").read_text(encoding="utf-8")
+    text = pathlib.Path("src/app/capabilities/ai/memory/prefetch.py").read_text(encoding="utf-8")
     assert text.find("except AgentMemoryError") < text.find(
         "except Exception as exc:  # noqa: BLE001 — fail-open read path (8.3)"
     )

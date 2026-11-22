@@ -18,8 +18,6 @@ from playwright.async_api import Error as PlaywrightError
 from redis.exceptions import RedisError
 from returns.result import Failure
 
-from app.platform.config import get_settings
-from app.platform.db.redis import create_redis_client
 from app.features.crawler.adapters.inbound.worker.capabilities import (
     aprobe_crawler_browser,
     areset_crawler_worker,
@@ -38,11 +36,13 @@ from app.features.crawler.application.egress import (
 )
 from app.features.crawler.application.processor import get_processor
 from app.features.crawler.application.service import CrawlerService
-from app.platform.observability.logging import logger
+from app.platform.config import get_settings
+from app.platform.db.redis import create_redis_client
 from app.platform.messaging.names import CRAWLER_CRAWL
-from app.utils import InfrastructureException, ServiceUnavailableException
+from app.platform.observability.logging import logger
 from app.platform.worker.celery.app import get_worker_celery_app
 from app.platform.worker.celery.task import ResilientTask
+from app.utils import InfrastructureException, ServiceUnavailableException
 
 celery_app = get_worker_celery_app()
 

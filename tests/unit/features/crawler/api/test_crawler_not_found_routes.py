@@ -7,10 +7,10 @@ from fakeredis.aioredis import FakeRedis
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.features.crawler.adapters.persistence.redis.job_store import CrawlJobStore
-from app.features.crawler.api.http.dependencies import get_crawl_job_store
-from app.features.crawler.api.http.dto import CrawlRequest
-from app.features.crawler.api.http.router import router
+from app.features.crawler.adapters.inbound.http.dependencies import get_crawl_job_store
+from app.features.crawler.adapters.inbound.http.dto import CrawlRequest
+from app.features.crawler.adapters.inbound.http.router import router
+from app.features.crawler.adapters.outbound.redis.job_store import CrawlJobStore
 
 pytestmark = pytest.mark.unit
 

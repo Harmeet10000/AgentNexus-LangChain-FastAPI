@@ -13,7 +13,6 @@ from app.features.auth.adapters.outbound.redis.pending_revocation_keys import (
     RETRY_PREFIX,
 )
 from app.features.auth.application.ports.pending_revocation import (
-    PendingRevocationLease,
     PendingRevocationRetryGcStore,
     PendingRevocationRetryStateStore,
     PendingRevocationStateError,
@@ -23,6 +22,8 @@ from app.features.auth.application.ports.pending_revocation import (
 
 if TYPE_CHECKING:
     from redis.asyncio import Redis
+
+    from app.features.auth.application.ports.pending_revocation import PendingRevocationLease
 
 
 _SET_RETRY_IF_OWNER_SCRIPT = """
@@ -161,9 +162,7 @@ class RedisPendingRevocationRetryGcStore(PendingRevocationRetryGcStore):
                 cursor=cursor, match=RETRY_PREFIX + "*", count=limit
             )
         except RedisError as exc:
-            raise PendingRevocationStateError(
-                str(exc), operation="pending_retry_gc_scan"
-            ) from exc
+            raise PendingRevocationStateError(str(exc), operation="pending_retry_gc_scan") from exc
         user_ids = tuple(_text(raw_key).removeprefix(RETRY_PREFIX) for raw_key in raw_keys)
         return RetryStatePage(cursor=int(next_cursor), user_ids=user_ids)
 

@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING
 import pytest
 from returns.result import Success
 
+from app.capabilities.retrieval.fusion import RankedChunk
 from app.features.documents.application.evidence.service import (
     EvidenceHandle,
     EvidenceService,
     InMemoryEvidenceHandleStore,
 )
 from app.features.documents.public import EvidenceSearchRequest
-from app.retrieval.fusion import RankedChunk
 
 if TYPE_CHECKING:
     from typing import Any
@@ -268,7 +268,7 @@ async def test_graphiti_outage_preserves_canonical_chunks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Legal-path outage (harden 5.2): graph coverage degrades, chunks stand."""
-    from app.config.settings import get_settings
+    from app.platform.config.settings import get_settings
 
     repo = _ThreeLegRepo()
 

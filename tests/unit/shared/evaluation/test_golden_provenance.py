@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from returns.result import Failure, Success
 
-from app.ai.evaluation.schema import (
+from app.capabilities.ai.evaluation.schema import (
     DoubleLabel,
     GoldenItemProvenance,
     GoldenQuery,

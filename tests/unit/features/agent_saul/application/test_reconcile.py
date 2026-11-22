@@ -8,6 +8,11 @@ from typing import TYPE_CHECKING, cast
 import pytest
 from returns.result import Success
 
+from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
+    ApplyOutcome,
+    SessionMeta,
+    TranscriptTurnContext,
+)
 from app.features.agent_saul.application import reconcile as reconcile_module
 from app.features.agent_saul.application.reconcile import (
     _reconcile_hinted_threads,
@@ -20,13 +25,8 @@ from app.features.agent_saul.application.transcript.projection import (
     SessionStatus,
     SnapshotView,
 )
-from app.features.agent_saul.application.transcript.repository import (
-    ApplyOutcome,
-    SessionMeta,
-    TranscriptTurnContext,
-)
 from app.features.agent_saul.application.transcript.sync import PreparedSnapshot
-from app.observability.logging import logger
+from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
     from typing import Any

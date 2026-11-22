@@ -1,6 +1,6 @@
 """Deletion-test for the single-publication-entrypoint consolidation.
 
-Job publication routes through :class:`app.shared.jobs.JobBus` — the direct
+Job publication routes through :class:`app.platform.messaging.JobBus` — the direct
 ``typed_send``/``dispatch`` entrypath was deliberately removed. This module
 sweeps ``src/app`` and fails if any direct-send seam creeps back. It greps raw
 file contents (deterministic, milliseconds) instead of relaunching the suite.
@@ -9,10 +9,10 @@ What each assertion locks out:
 
 * ``typed_send`` — the deleted legacy direct sender, anywhere in ``app``.
 * ``send_task`` — the raw broker call; only the transport adapter
-  (``connections/celery_producer.py``), which backs ``JobBus.enqueue``, may
+  (``platform/broker/celery_producer.py``), which backs ``JobBus.enqueue``, may
   make one.
-* ``celery_producer`` imports inside ``features`` — publication call sites in
-  the domain layer must reach the shared bus, not the transport.
+* ``celery_producer`` imports inside ``features`` — only the search status
+  reader may use its read-only ``AsyncResult`` handle; publishers must use the bus.
 * ``publish_sync``/``publish_sync_result`` — helpers that returned Celery's
   native result for the deleted facade; their reappearance reintroduces a
   second publication algorithm.
@@ -25,7 +25,8 @@ from __future__ import annotations
 from pathlib import Path
 
 _SRC = Path(__file__).resolve().parents[3] / "src" / "app"
-_ALLOWED_SEND_TASK = "src/app/connections/celery_producer.py"
+_ALLOWED_SEND_TASK = "src/app/platform/broker/celery_producer.py"
+_READ_ONLY_TRANSPORT_USERS = frozenset({"src/app/features/search/application/service.py"})
 _HARD_BYPASS_TOKENS = ("typed_send", "publish_sync", "publish_sync_result")
 
 
@@ -66,19 +67,20 @@ def test_broker_send_task_lives_only_in_the_job_bus_transport() -> None:
     assert offenders == [], "\n".join(offenders)
 
 
-def test_feature_layer_never_imports_the_celery_transport() -> None:
+def test_feature_transport_imports_are_read_only_and_explicit() -> None:
     offenders = [
         str(path.relative_to(_SRC.parents[1]))
         for path in (_SRC / "features").rglob("*.py")
         if "celery_producer" in path.read_text(encoding="utf-8", errors="replace")
+        and str(path.relative_to(_SRC.parents[1])) not in _READ_ONLY_TRANSPORT_USERS
     ]
 
     assert offenders == [], "\n".join(offenders)
 
 
 def test_registry_is_validate_only_and_the_bus_is_the_entrypoint() -> None:
-    from app.shared.jobs import JobBus
-    from app.shared.jobs.registry import CeleryTaskRegistry
+    from app.platform.messaging import JobBus
+    from app.platform.messaging.registry import CeleryTaskRegistry
 
     # The registry publishes nothing — no method may bypass the bus.
     leaked_publish_methods = [

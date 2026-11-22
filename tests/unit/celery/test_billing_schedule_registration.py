@@ -1,6 +1,6 @@
 """Billing lifecycle tasks are both declared and periodically scheduled."""
 
-from app.shared.jobs.names import (
+from app.platform.messaging.names import (
     BILLING_DUNNING,
     BILLING_INVOICE_GENERATION,
     BILLING_PAUSE_RESUME,
@@ -9,8 +9,8 @@ from app.shared.jobs.names import (
     BILLING_RECONCILIATION,
     BILLING_RENEWAL,
 )
-from app.worker.celery.registration import TASK_DECLARING_MODULES
-from app.worker.celery.schedules import BEAT_SCHEDULE
+from app.platform.worker.celery.registration import TASK_DECLARING_MODULES
+from app.platform.worker.celery.schedules import BEAT_SCHEDULE
 
 
 def test_lifecycle_sweeps_have_task_declarations_and_beat_entries() -> None:

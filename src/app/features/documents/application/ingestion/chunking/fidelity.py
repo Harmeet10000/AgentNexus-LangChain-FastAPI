@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict
 
 from app.capabilities.extraction.docling.chunker import get_tokenizer
+from app.capabilities.retrieval.chunk_policy import resolve_chunk_policy
 from app.features.documents.application.ingestion.chunking.classification import (
     PreparedChunk,
     QualityWarning,
@@ -37,7 +38,6 @@ from app.features.documents.domain.fidelity import (
     IngestionFidelityMetrics,
     TokenCountBasis,
 )
-from app.capabilities.retrieval.chunk_policy import resolve_chunk_policy
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

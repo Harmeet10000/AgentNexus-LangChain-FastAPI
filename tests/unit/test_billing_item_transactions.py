@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
-from app.connections.postgres import independent_session
+from app.platform.db.postgres import independent_session
 
 
 def _run(coro):

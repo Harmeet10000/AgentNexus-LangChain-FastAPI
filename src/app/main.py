@@ -18,15 +18,16 @@ from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
 from redis_fastapi import FastAPIRedis
 from returns.result import Success
 
+from app.platform.http.result.render import APIResponse, http_error, render_result
 from app.platform.observability import setup_otel
 from app.platform.observability.logging import logger, setup_logging
-from app.platform.http.result.render import APIResponse, http_error, render_result
 
 from .api import v1_router, v2_router
-from .config import get_settings
+from .capabilities.ai.langchain import configure_langsmith
 from .features.health.adapters.inbound.http.build_info import resolve_git_sha
 from .features.health.adapters.inbound.http.router import deep_health_router
 from .lifecycle import lifespan
+from .platform.config import get_settings
 from .platform.http.middleware import (
     ApiDeprecationMiddleware,
     RequestStateLoggingMiddleware,
@@ -35,7 +36,6 @@ from .platform.http.middleware import (
     get_metrics,
     register_exception_handlers,
 )
-from .capabilities.ai.langchain import configure_langsmith
 
 if TYPE_CHECKING:
     from guard.models import SecurityConfig

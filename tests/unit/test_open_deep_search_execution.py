@@ -8,18 +8,18 @@ import pytest
 from langchain_core.messages import AIMessage
 from returns.result import Failure, Success
 
-from app.connections.tavily import SearchResponse, TavilyExternalError
-from app.shared.langgraph_layer.open_deep_search import graph as open_deep_search_graph
-from app.shared.langgraph_layer.open_deep_search import utils as open_deep_search_utils
-from app.shared.langgraph_layer.open_deep_search.execution import (
+from app.capabilities.ai.langgraph.open_deep_search import graph as open_deep_search_graph
+from app.capabilities.ai.langgraph.open_deep_search import utils as open_deep_search_utils
+from app.capabilities.ai.langgraph.open_deep_search.execution import (
     ResearchExecutionGate,
     gather_limited,
 )
-from app.shared.langgraph_layer.open_deep_search.graph import (
+from app.capabilities.ai.langgraph.open_deep_search.graph import (
     execute_tool_safely,
     researcher_tools,
     route_researcher,
 )
+from app.platform.search.tavily import SearchResponse, TavilyExternalError
 from app.utils import ExternalServiceException
 
 

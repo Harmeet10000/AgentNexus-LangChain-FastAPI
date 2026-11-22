@@ -8,8 +8,8 @@ silently break pair integrity.
 
 from langchain_core.messages import HumanMessage, ToolMessage, filter_messages
 
-from app.shared.langchain_layer.messages import make_delegation_pair
-from app.shared.langgraph_layer.open_deep_search.state import override_reducer
+from app.capabilities.ai.langchain.messages import make_delegation_pair
+from app.capabilities.ai.langgraph.open_deep_search.state import override_reducer
 
 
 def test_shared_pair_merges_into_supervisor_channel() -> None:

@@ -1,6 +1,6 @@
 import pytest
 
-from app.config.settings import Settings
+from app.platform.config.settings import Settings
 
 
 class TestSettingsProductionValidation:

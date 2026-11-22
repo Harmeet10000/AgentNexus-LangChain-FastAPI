@@ -17,8 +17,8 @@ from langchain_core.tools import BaseTool, InjectedToolArg, tool
 from pydantic import BaseModel, ConfigDict
 from returns.result import Failure
 
-from app.platform.search.tavily import _TavilyClient, get_tavily_client
 from app.platform.resilience.idempotency import ToolResult
+from app.platform.search.tavily import _TavilyClient, get_tavily_client
 from app.utils import ExternalServiceException
 
 from .base import require_capability

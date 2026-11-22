@@ -10,7 +10,7 @@ import langextract as lx
 import pytest
 from pydantic import SecretStr, ValidationError
 
-from app.extraction.langextract.service import (
+from app.capabilities.extraction.langextract.service import (
     AsyncExtractionService,
     ExtractionBudget,
     ExtractionBudgetDimension,
@@ -22,7 +22,7 @@ from app.extraction.langextract.service import (
 )
 
 if TYPE_CHECKING:
-    from app.extraction.langextract.service import SyncExtractionProvider
+    from app.capabilities.extraction.langextract.service import SyncExtractionProvider
 
 
 def _settings(api_key: str) -> SimpleNamespace:

@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING
 import pytest
 from langchain_core.tools import tool
 
-from app.ai.tools.policy import ROLE_CAPABILITY_GRANTS, grants_for
-from app.ai.tools.registry import (
+from app.capabilities.ai.tools.policy import ROLE_CAPABILITY_GRANTS, grants_for
+from app.capabilities.ai.tools.registry import (
     DEEP_RESEARCH_TOOL_NAME,
     PORTFOLIO_TRAVERSAL_TOOL_NAMES,
     deep_research_role_projection,

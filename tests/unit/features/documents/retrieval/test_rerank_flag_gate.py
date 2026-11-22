@@ -11,13 +11,13 @@ from typing import Any
 
 import pytest
 
-from app.config.settings import get_settings
 from app.features.documents.application.retrieval.graph.budgets import STAGE_RERANK
 from app.features.documents.application.retrieval.graph.nodes import (
     RERANK_LIMIT,
     make_reranker_node,
 )
 from app.features.documents.application.retrieval.graph.state import RetrievedChunk, StageUsage
+from app.platform.config.settings import get_settings
 
 
 def _chunk(index: int) -> RetrievedChunk:

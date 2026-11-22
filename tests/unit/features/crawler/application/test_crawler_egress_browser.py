@@ -50,20 +50,26 @@ def _policy(**overrides: Any) -> CrawlerEgressPolicy:
     ],
 )
 def test_only_supported_destinations_are_allowed(url: str, allowed: bool) -> None:
-    from app.features.crawler.adapters.crawl4ai.request_guard import evaluate_browser_target
+    from app.features.crawler.adapters.outbound.crawl4ai.request_guard import (
+        evaluate_browser_target,
+    )
 
     assert evaluate_browser_target(url, _policy()) is allowed
 
 
 def test_browser_probe_target_is_not_denied() -> None:
-    from app.features.crawler.adapters.crawl4ai.request_guard import evaluate_browser_target
+    from app.features.crawler.adapters.outbound.crawl4ai.request_guard import (
+        evaluate_browser_target,
+    )
 
     assert evaluate_browser_target("about:blank", _policy()) is True
     assert evaluate_browser_target("about:srcdoc", _policy()) is False
 
 
 def test_malformed_url_is_denied() -> None:
-    from app.features.crawler.adapters.crawl4ai.request_guard import evaluate_browser_target
+    from app.features.crawler.adapters.outbound.crawl4ai.request_guard import (
+        evaluate_browser_target,
+    )
 
     assert evaluate_browser_target("http://example.com:not-a-port/", _policy()) is False
 
@@ -108,7 +114,7 @@ class _FakeCrawler:
 
 @pytest.mark.asyncio
 async def test_route_guard_aborts_unsupported_destinations() -> None:
-    from app.features.crawler.adapters.crawl4ai.request_guard import build_route_guard
+    from app.features.crawler.adapters.outbound.crawl4ai.request_guard import build_route_guard
 
     guard = build_route_guard(_policy())
 
@@ -125,7 +131,9 @@ async def test_route_guard_aborts_unsupported_destinations() -> None:
 
 @pytest.mark.asyncio
 async def test_interception_is_installed_on_every_page_context() -> None:
-    from app.features.crawler.adapters.crawl4ai.request_guard import install_egress_request_guard
+    from app.features.crawler.adapters.outbound.crawl4ai.request_guard import (
+        install_egress_request_guard,
+    )
 
     crawler = _FakeCrawler()
     install_egress_request_guard(crawler, _policy())
@@ -139,7 +147,9 @@ async def test_interception_is_installed_on_every_page_context() -> None:
 
 
 def test_missing_interception_support_fails_closed() -> None:
-    from app.features.crawler.adapters.crawl4ai.request_guard import install_egress_request_guard
+    from app.features.crawler.adapters.outbound.crawl4ai.request_guard import (
+        install_egress_request_guard,
+    )
     from app.features.crawler.application.egress import CrawlerEgressConfigError
 
     class _NoHookStrategy:

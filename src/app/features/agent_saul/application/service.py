@@ -37,7 +37,6 @@ from pydantic import ValidationError
 from redis.exceptions import RedisError
 from returns.result import Failure, Success
 
-from app.platform.config import get_settings
 from app.features.agent_saul.application.dto import (
     CreateSessionResult,
     DoneEvent,
@@ -48,7 +47,6 @@ from app.features.agent_saul.application.dto import (
     PingCommand,
     PongEvent,
     ResumeCommand,
-    StartSessionCommand,
     StateUpdateEvent,
     TokenEvent,
 )
@@ -58,14 +56,10 @@ from app.features.agent_saul.application.ports.document_source import (
     DocumentTextFailureCode,
     document_content_source_from_config,
 )
-from app.features.agent_saul.application.ports.live_authorization import LiveAuthorizationReader
 from app.features.agent_saul.application.ports.session_transport import (
-    InvalidInboundFrame,
-    SessionTransportIdleTimeout,
-    SessionTransportSecurityViolation,
-)
-from app.features.agent_saul.application.ports.transcript_repository import (
-    TranscriptRepositoryFactory,
+    InvalidInboundFrameError,
+    SessionTransportIdleTimeoutError,
+    SessionTransportSecurityViolationError,
 )
 from app.features.agent_saul.application.runtime import thread_owner_violates
 from app.features.agent_saul.application.thread_lock import ThreadLock
@@ -94,8 +88,9 @@ from app.features.agent_saul.graph.state import (
     legacy_resume_update,
 )
 from app.features.auth.public import LegalRole
-from app.platform.observability.logging import logger, trace_layer
+from app.platform.config import get_settings
 from app.platform.http.result.logging import log_expected_failure
+from app.platform.observability.logging import logger, trace_layer
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -103,12 +98,16 @@ if TYPE_CHECKING:
 
     from redis.asyncio import Redis
 
-    from app.features.agent_saul.application.dto import SessionEvent
-    from app.features.agent_saul.application.ports.session_transport import SessionTransport
+    from app.features.agent_saul.application.dto import SessionEvent, StartSessionCommand
     from app.features.agent_saul.application.ports.document_source import (
         DocumentContentResult,
         DocumentContentSource,
         DocumentTextFailure,
+    )
+    from app.features.agent_saul.application.ports.live_authorization import LiveAuthorizationReader
+    from app.features.agent_saul.application.ports.session_transport import SessionTransport
+    from app.features.agent_saul.application.ports.transcript_repository import (
+        TranscriptRepositoryFactory,
     )
     from app.features.agent_saul.application.runtime import SaulThreadContext
     from app.features.agent_saul.domain.errors import AgentSaulError, AgentSaulResult
@@ -659,8 +658,7 @@ class AgentSaulService:
                     node=None,
                     code="STATE_SCHEMA_INCOMPATIBLE",
                     message=(
-                        "Saved session state is incompatible with this runtime; "
-                        "start a new session"
+                        "Saved session state is incompatible with this runtime; start a new session"
                     ),
                     retryable=False,
                 )
@@ -1593,9 +1591,9 @@ class AgentSaulService:
         while True:
             try:
                 command = await self._transport.receive_command()
-            except (SessionTransportIdleTimeout, SessionTransportSecurityViolation):
+            except (SessionTransportIdleTimeoutError, SessionTransportSecurityViolationError):
                 raise
-            except InvalidInboundFrame as exc:
+            except InvalidInboundFrameError as exc:
                 await self._send_error(
                     node=None,
                     code="INVALID_FRAME",
@@ -1700,9 +1698,7 @@ class AgentSaulService:
             "evidence_checkpoint_id": None,
             "schema_version": STATE_SCHEMA_VERSION,
             "doc_id": start.primary_doc_id or start.doc_id or start.allowed_doc_ids[0],
-            "primary_doc_id": start.primary_doc_id
-            or start.doc_id
-            or start.allowed_doc_ids[0],
+            "primary_doc_id": start.primary_doc_id or start.doc_id or start.allowed_doc_ids[0],
             "allowed_doc_ids": list(start.allowed_doc_ids),
             "tenant_id": self._context.tenant_id,
             "legal_roles": [role.value for role in self._context.legal_roles],

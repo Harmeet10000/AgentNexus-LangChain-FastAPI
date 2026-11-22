@@ -8,7 +8,7 @@ in-memory implementations.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from bson import ObjectId as BsonObjectId
 from pymongo import ReturnDocument
@@ -20,19 +20,20 @@ if TYPE_CHECKING:
 
     from app.features.auth.application.dto.authentication import NewAuthAccount
     from app.features.auth.domain.errors import AuthError
+    from app.features.auth.domain.tenancy import LegalRole
 
 from app.features.auth.adapters.outbound.mongodb.models import UserDocument as User
 from app.features.auth.application.dto.authentication import AuthAccount, OAuthAccountInput
 from app.features.auth.application.ports.accounts import AuthAccountStore
 from app.features.auth.domain.entities.user import OAuthAccount
-from app.features.auth.domain.enums import ROLE_PERMISSIONS, UserRole
+from app.features.auth.domain.enums import ROLE_PERMISSIONS
 from app.features.auth.domain.errors import (
     AuthConflictError,
     AuthInfrastructureError,
     AuthNotFoundError,
     AuthValidationError,
 )
-from app.features.auth.domain.tenancy import LegalRole, ProvisioningState
+from app.features.auth.domain.tenancy import ProvisioningState
 
 
 class BeanieAuthAccountStore(AuthAccountStore):
@@ -89,6 +90,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
             ),
         )
 
+    @override
     async def find_by_email(self, email: str) -> Result[AuthAccount | None, AuthError]:
         try:
             user = await self._User.find_one(self._User.email == email.lower())
@@ -105,6 +107,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def find_by_id(self, account_id: str) -> Result[AuthAccount | None, AuthError]:
         if not BsonObjectId.is_valid(account_id):
             return Failure(
@@ -129,6 +132,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def find_by_verification_token_hash(
         self, token_hash: str
     ) -> Result[AuthAccount | None, AuthError]:
@@ -147,6 +151,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def find_by_reset_token_hash(
         self, token_hash: str
     ) -> Result[AuthAccount | None, AuthError]:
@@ -165,6 +170,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def create(self, account: NewAuthAccount) -> Result[AuthAccount, AuthError]:
         try:
             user = self._User(
@@ -212,6 +218,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def replace_password_hash(
         self, account_id: str, password_hash: str
     ) -> Result[None, AuthError]:
@@ -247,6 +254,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def mark_email_verified(self, account_id: str) -> Result[None, AuthError]:
         if not BsonObjectId.is_valid(account_id):
             return Failure(
@@ -281,6 +289,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def set_verification_token_hash(
         self, account_id: str, token_hash: str
     ) -> Result[None, AuthError]:
@@ -316,6 +325,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def set_reset_token(
         self,
         account_id: str,
@@ -355,6 +365,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def clear_reset_token(self, account_id: str) -> Result[None, AuthError]:
         if not BsonObjectId.is_valid(account_id):
             return Failure(
@@ -389,6 +400,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def consume_reset_token_and_replace_password(
         self,
         account_id: str,
@@ -445,6 +457,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def email_exists(self, email: str) -> Result[bool, AuthError]:
         try:
             count = await self._User.find(self._User.email == email.lower()).count()
@@ -459,6 +472,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def update_profile(
         self, account_id: str, *, full_name: str
     ) -> Result[AuthAccount, AuthError]:
@@ -481,6 +495,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def set_avatar_url(
         self, account_id: str, avatar_url: str | None
     ) -> Result[None, AuthError]:
@@ -503,6 +518,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def set_tenant_binding(
         self,
         account_id: str,
@@ -594,6 +610,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
             )
         return Success(None)
 
+    @override
     async def link_oauth_account(
         self,
         account_id: str,
@@ -707,6 +724,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
             )
         return Success(None)
 
+    @override
     async def find_by_oauth_identity(
         self, provider: str, provider_user_id: str
     ) -> Result[AuthAccount | None, AuthError]:
@@ -732,6 +750,7 @@ class BeanieAuthAccountStore(AuthAccountStore):
                 )
             )
 
+    @override
     async def unlink_oauth_account(self, account_id: str, provider: str) -> Result[None, AuthError]:
         if not BsonObjectId.is_valid(account_id):
             return Failure(
@@ -866,16 +885,19 @@ class InMemoryAuthAccountStore(AuthAccountStore):
         if account.reset_token_hash:
             self._by_reset_token.pop(account.reset_token_hash, None)
 
+    @override
     async def find_by_email(self, email: str) -> Result[AuthAccount | None, AuthError]:
         account_id = self._by_email.get(email.lower())
         if account_id is None:
             return Success(None)
         return Success(self._accounts[account_id])
 
+    @override
     async def find_by_id(self, account_id: str) -> Result[AuthAccount | None, AuthError]:
         account = self._accounts.get(account_id)
         return Success(account)
 
+    @override
     async def find_by_verification_token_hash(
         self, token_hash: str
     ) -> Result[AuthAccount | None, AuthError]:
@@ -884,6 +906,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
             return Success(None)
         return Success(self._accounts[account_id])
 
+    @override
     async def find_by_reset_token_hash(
         self, token_hash: str
     ) -> Result[AuthAccount | None, AuthError]:
@@ -892,6 +915,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
             return Success(None)
         return Success(self._accounts[account_id])
 
+    @override
     async def create(self, account: NewAuthAccount) -> Result[AuthAccount, AuthError]:
         if account.email.lower() in self._by_email:
             return Failure(
@@ -928,6 +952,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
         self._index_account(new_account)
         return Success(new_account)
 
+    @override
     async def replace_password_hash(
         self, account_id: str, password_hash: str
     ) -> Result[None, AuthError]:
@@ -952,6 +977,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
         self._index_account(updated)
         return Success(None)
 
+    @override
     async def find_by_oauth_identity(
         self, provider: str, provider_user_id: str
     ) -> Result[AuthAccount | None, AuthError]:
@@ -963,6 +989,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
                 return Success(account)
         return Success(None)
 
+    @override
     async def unlink_oauth_account(self, account_id: str, provider: str) -> Result[None, AuthError]:
         account = self._accounts.get(account_id)
         if account is None:
@@ -1001,6 +1028,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
         self._index_account(updated)
         return Success(None)
 
+    @override
     async def mark_email_verified(self, account_id: str) -> Result[None, AuthError]:
         account = self._accounts.get(account_id)
         if account is None:
@@ -1025,6 +1053,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
         self._index_account(updated)
         return Success(None)
 
+    @override
     async def set_verification_token_hash(
         self, account_id: str, token_hash: str
     ) -> Result[None, AuthError]:
@@ -1046,6 +1075,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
         self._index_account(updated)
         return Success(None)
 
+    @override
     async def set_reset_token(
         self,
         account_id: str,
@@ -1076,6 +1106,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
         self._index_account(updated)
         return Success(None)
 
+    @override
     async def clear_reset_token(self, account_id: str) -> Result[None, AuthError]:
         account = self._accounts.get(account_id)
         if account is None:
@@ -1101,6 +1132,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
         self._index_account(updated)
         return Success(None)
 
+    @override
     async def consume_reset_token_and_replace_password(
         self,
         account_id: str,
@@ -1152,9 +1184,11 @@ class InMemoryAuthAccountStore(AuthAccountStore):
         self._index_account(updated)
         return Success(None)
 
+    @override
     async def email_exists(self, email: str) -> Result[bool, AuthError]:
         return Success(email.lower() in self._by_email)
 
+    @override
     async def update_profile(
         self, account_id: str, *, full_name: str
     ) -> Result[AuthAccount, AuthError]:
@@ -1179,6 +1213,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
         self._index_account(updated)
         return Success(updated)
 
+    @override
     async def set_avatar_url(
         self, account_id: str, avatar_url: str | None
     ) -> Result[None, AuthError]:
@@ -1203,6 +1238,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
         self._index_account(updated)
         return Success(None)
 
+    @override
     async def set_tenant_binding(
         self,
         account_id: str,
@@ -1263,6 +1299,7 @@ class InMemoryAuthAccountStore(AuthAccountStore):
         self._index_account(updated)
         return Success(None)
 
+    @override
     async def link_oauth_account(
         self,
         account_id: str,

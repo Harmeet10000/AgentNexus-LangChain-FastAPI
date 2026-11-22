@@ -18,10 +18,8 @@ from returns.result import Success
 from sqlalchemy import TextClause
 from sqlalchemy.dialects import postgresql
 
-from app.features.documents.adapters.persistence.postgres.document_repository import (
-    DocumentRepository,
-    build_search_filter_params,
-)
+from app.features.documents.adapters.outbound.postgres.document_repository import DocumentRepository
+from app.features.documents.application.retrieval.filters import build_search_filter_params
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

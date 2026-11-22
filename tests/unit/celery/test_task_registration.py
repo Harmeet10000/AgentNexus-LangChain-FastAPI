@@ -14,8 +14,8 @@ conftest replaces it, and this file's whole subject is what the real one holds.
 
 import pytest
 
-from app.shared.jobs.names import DOCUMENTS_INGEST
-from app.worker.celery.registration import TASK_DECLARING_MODULES
+from app.platform.messaging.names import DOCUMENTS_INGEST
+from app.platform.worker.celery.registration import TASK_DECLARING_MODULES
 
 
 @pytest.fixture(scope="module")

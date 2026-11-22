@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING
 import orjson
 from pydantic import ValidationError
 
-from app.platform.config import get_settings
 from app.features.search.application.dto import SearchResponse
 from app.features.search.application.ports.cache import SearchTaskOwner
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
@@ -46,9 +46,7 @@ class RedisSearchCache:
             logger.bind(task_id=task_id).warning("search_task_owner_decode_failed")
             return None
 
-    async def set_task_owner(
-        self, task_id: str, *, tenant_id: str, document_id: str
-    ) -> bool:
+    async def set_task_owner(self, task_id: str, *, tenant_id: str, document_id: str) -> bool:
         record = orjson.dumps({"tenant_id": tenant_id, "document_id": document_id})
         try:
             await self._redis.set(
@@ -75,9 +73,7 @@ class RedisSearchCache:
             return None
         return raw.decode("utf-8") if isinstance(raw, bytes | bytearray) else str(raw)
 
-    async def record_celery_task_id(
-        self, *, event_id: str | None, task_id: str | None
-    ) -> None:
+    async def record_celery_task_id(self, *, event_id: str | None, task_id: str | None) -> None:
         if not event_id or not task_id:
             return
         try:
@@ -108,7 +104,7 @@ class RedisSearchCache:
     async def bump_tenant_cache_generation(self, tenant_id: str) -> None:
         key = _CACHE_GENERATION_KEY.format(tenant_id=tenant_id)
         try:
-            await self._redis.incr(key)
+            await self._redis.execute_command("INCR", key)
             await self._redis.expire(key, get_settings().SEARCH_TASK_OWNER_TTL_SECONDS)
         except Exception as exc:  # noqa: BLE001 — invalidation is an accelerator
             exc.add_note(f"operation=search_cache_version_bump, tenant_id={tenant_id}")

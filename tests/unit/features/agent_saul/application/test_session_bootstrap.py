@@ -16,6 +16,8 @@ from app.features.agent_saul.application.transcript.recorder import TurnRecorder
 if TYPE_CHECKING:
     from typing import Any
 
+    from app.features.agent_saul.application.dto import SessionEvent
+
 pytestmark = pytest.mark.unit
 
 
@@ -93,9 +95,10 @@ class _HarnessService(AgentSaulService):
         self.gate_result = gate_result
         self.frames: list[dict[str, Any]] = []
         self._redis = object()  # type: ignore[assignment]
-        self._session_factory = object()  # type: ignore[assignment]
+        self._transcript_repository_factory = object  # type: ignore[assignment]
         self._graph = object()  # type: ignore[assignment]
         self._log = _Log()  # type: ignore[assignment]
+        self._transport = _CaptureTransport(self.frames)  # type: ignore[assignment]
 
     @staticmethod
     def _build_config(_thread_id: str) -> dict[str, Any]:
@@ -113,8 +116,13 @@ class _HarnessService(AgentSaulService):
         self.events.append("astream_entered")
         return True
 
-    async def _send_json(self, _ws: Any, payload: dict[str, Any]) -> None:
-        self.frames.append(payload)
+
+class _CaptureTransport:
+    def __init__(self, frames: list[dict[str, Any]]) -> None:
+        self._frames = frames
+
+    async def send_event(self, event: SessionEvent) -> None:
+        self._frames.append(event.model_dump())
 
 
 def _patch_runtime(
@@ -124,7 +132,6 @@ def _patch_runtime(
     recorder: _Recorder,
 ) -> None:
     monkeypatch.setattr(service_module, "ThreadLock", lambda *_args, **_kwargs: lock)
-    monkeypatch.setattr(service_module, "ChatTranscriptRepository", lambda *_args: object())
     monkeypatch.setattr(service_module, "TurnRecorder", lambda **_kwargs: recorder)
     monkeypatch.setattr(
         service_module,
@@ -142,7 +149,7 @@ async def test_run_bootstraps_before_input_side_effects_and_stream(
     _patch_runtime(monkeypatch, lock=lock, recorder=recorder)
     service = _HarnessService(events)
 
-    await service.run_session(None, object(), "thread-1", "user-1")  # type: ignore[arg-type]
+    await service.run_session(start=None, thread_id="thread-1", user_id="user-1")
 
     assert events == [
         "lock_acquired",
@@ -172,7 +179,7 @@ async def test_bootstrap_failure_prevents_input_stream_and_abort_projection(
     _patch_runtime(monkeypatch, lock=lock, recorder=recorder)
     service = _HarnessService(events)
 
-    await service.run_session(None, object(), "thread-1", "user-1")  # type: ignore[arg-type]
+    await service.run_session(start=None, thread_id="thread-1", user_id="user-1")
 
     assert events == [
         "lock_acquired",
@@ -193,7 +200,7 @@ async def test_owner_gate_refusal_skips_bootstrap_stream_and_abort_projection(
     _patch_runtime(monkeypatch, lock=lock, recorder=recorder)
     service = _HarnessService(events, gate_result=False)
 
-    await service.run_session(None, object(), "thread-1", "user-1")  # type: ignore[arg-type]
+    await service.run_session(start=None, thread_id="thread-1", user_id="user-1")
 
     assert events == [
         "lock_acquired",
@@ -219,7 +226,6 @@ async def test_foreign_checkpoint_owner_is_refused_before_reconcile() -> None:
 
     allowed = await AgentSaulService._gate_and_reconcile(
         service,
-        ws=None,
         recorder=_NeverReconcile(),  # type: ignore[arg-type]
         config={},
         thread_id="thread-1",

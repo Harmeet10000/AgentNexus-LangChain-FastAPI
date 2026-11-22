@@ -19,17 +19,17 @@ import pytest
 from sqlalchemy import Insert
 from sqlalchemy.dialects import postgresql
 
-from app.events.model import OutboxEvent
-from app.events.writer import (
+from app.platform.messaging import AggregateRef, InMemoryDirectAdapter, JobBus, TypedJob
+from app.platform.messaging.catalog import JOB_CATALOG
+from app.platform.messaging.names import CRAWLER_CRAWL, DOCUMENTS_INGEST
+from app.platform.messaging.registry import TaskPayloadValidationError, UnregisteredTaskError
+from app.platform.outbox.model import OutboxEvent
+from app.platform.outbox.writer import (
     OUTBOX_CHANNEL,
     PostgresOutboxAdapter,
     terminal_event_id,
     with_outbox,
 )
-from app.shared.jobs import AggregateRef, InMemoryDirectAdapter, JobBus, TypedJob
-from app.shared.jobs.catalog import JOB_CATALOG
-from app.shared.jobs.names import CRAWLER_CRAWL, DOCUMENTS_INGEST
-from app.shared.jobs.registry import TaskPayloadValidationError, UnregisteredTaskError
 
 _DOCUMENT_PAYLOAD = {
     "document_id": "doc-123",

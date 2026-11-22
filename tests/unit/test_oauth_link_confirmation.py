@@ -10,20 +10,19 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 from returns.result import Failure, Success
 
-from app.features.auth.adapters.persistence.mongodb.account_repository import (
-    RefreshTokenRepository,
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
+    RedisRefreshTokenRepository,
 )
-from app.features.auth.adapters.persistence.mongodb.user_store import (
+from app.features.auth.adapters.outbound.mongodb.user_store import (
     InMemoryAuthAccountStore,
 )
-from app.features.auth.adapters.security.passwords import hash_password
-from app.features.auth.adapters.security.tokens import TokenClaims
+from app.features.auth.adapters.outbound.security.passwords import Argon2PasswordHasher
 from app.features.auth.application.dto.authentication import (
     NewAuthAccount,
     SessionData,
 )
+from app.features.auth.application.dto.token_claims import TokenClaims
 from app.features.auth.application.oauth import OAuthUserInfo
-from app.features.auth.application.service import AuthService
 from app.features.auth.domain.errors import (
     AuthAuthenticationError,
     AuthAuthorizationError,
@@ -46,20 +45,20 @@ def _claims(user_id: str, session_id: str, revision: int = 0) -> TokenClaims:
 
 
 async def _account_and_session() -> tuple[
-    InMemoryAuthAccountStore, RefreshTokenRepository, str, str
+    InMemoryAuthAccountStore, RedisRefreshTokenRepository, str, str
 ]:
     store = InMemoryAuthAccountStore()
     account = (
         await store.create(
             NewAuthAccount(
                 email="local@example.com",
-                password_hash=hash_password("ValidPass1"),
+                password_hash=Argon2PasswordHasher().hash("ValidPass1"),
                 is_verified=True,
             )
         )
     ).unwrap()
     redis = FakeRedis(decode_responses=True)
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     session_id = "session-1"
     now = datetime.now(UTC)
     assert isinstance(
@@ -79,11 +78,11 @@ async def _account_and_session() -> tuple[
     return store, repo, account.id, session_id
 
 
-async def test_public_oauth_callback_never_links_by_email() -> None:
+async def test_public_oauth_callback_never_links_by_email(auth_service_factory) -> None:
     store, repo, account_id, _ = await _account_and_session()
-    service = AuthService(store, repo)
+    service = auth_service_factory(store, repo)
     with (
-        patch("app.features.auth.application.service.verify_oauth_state", return_value=True),
+        patch.object(service._oauth_state_verifier, "verify", return_value=True),
         patch("app.features.auth.application.service.get_oauth_config"),
         patch(
             "app.features.auth.application.service.fetch_oauth_userinfo",
@@ -102,9 +101,11 @@ async def test_public_oauth_callback_never_links_by_email() -> None:
     assert account.oauth_accounts == ()
 
 
-async def test_link_callback_requires_confirmation_and_consumes_action_once() -> None:
+async def test_link_callback_requires_confirmation_and_consumes_action_once(
+    auth_service_factory,
+) -> None:
     store, repo, account_id, session_id = await _account_and_session()
-    service = AuthService(store, repo)
+    service = auth_service_factory(store, repo)
     state = "oauth-state"
     assert isinstance(
         await repo.create_oauth_link_intent(
@@ -117,7 +118,7 @@ async def test_link_callback_requires_confirmation_and_consumes_action_once() ->
         Success,
     )
     with (
-        patch("app.features.auth.application.service.verify_oauth_state", return_value=True),
+        patch.object(service._oauth_state_verifier, "verify", return_value=True),
         patch("app.features.auth.application.service.get_oauth_config"),
         patch(
             "app.features.auth.application.service.fetch_oauth_userinfo",
@@ -163,9 +164,11 @@ async def test_link_callback_requires_confirmation_and_consumes_action_once() ->
     assert isinstance(replay.failure(), AuthAuthenticationError)
 
 
-async def test_link_preview_rejects_wrong_session_and_expired_state() -> None:
+async def test_link_preview_rejects_wrong_session_and_expired_state(
+    auth_service_factory,
+) -> None:
     store, repo, account_id, session_id = await _account_and_session()
-    service = AuthService(store, repo)
+    service = auth_service_factory(store, repo)
     state = "state-for-expiry-test"
     await repo.create_oauth_link_intent(
         user_id=account_id,
@@ -196,9 +199,9 @@ async def test_link_preview_rejects_wrong_session_and_expired_state() -> None:
     assert isinstance(expired.failure(), AuthAuthenticationError)
 
 
-async def test_link_callback_requires_provider_email_verification() -> None:
+async def test_link_callback_requires_provider_email_verification(auth_service_factory) -> None:
     store, repo, account_id, session_id = await _account_and_session()
-    service = AuthService(store, repo)
+    service = auth_service_factory(store, repo)
     await repo.create_oauth_link_intent(
         user_id=account_id,
         session_id=session_id,
@@ -207,7 +210,7 @@ async def test_link_callback_requires_provider_email_verification() -> None:
         state="unverified-provider-state",
     )
     with (
-        patch("app.features.auth.application.service.verify_oauth_state", return_value=True),
+        patch.object(service._oauth_state_verifier, "verify", return_value=True),
         patch("app.features.auth.application.service.get_oauth_config"),
         patch(
             "app.features.auth.application.service.fetch_oauth_userinfo",
@@ -226,9 +229,11 @@ async def test_link_callback_requires_provider_email_verification() -> None:
     assert (await store.find_by_id(account_id)).unwrap().oauth_accounts == ()
 
 
-async def test_link_callback_rejects_provider_mixup_and_old_session() -> None:
+async def test_link_callback_rejects_provider_mixup_and_old_session(
+    auth_service_factory,
+) -> None:
     store, repo, account_id, session_id = await _account_and_session()
-    service = AuthService(store, repo)
+    service = auth_service_factory(store, repo)
     await repo.create_oauth_link_intent(
         user_id=account_id,
         session_id=session_id,
@@ -237,7 +242,7 @@ async def test_link_callback_rejects_provider_mixup_and_old_session() -> None:
         state="provider-bound-state",
     )
     with (
-        patch("app.features.auth.application.service.verify_oauth_state", return_value=True),
+        patch.object(service._oauth_state_verifier, "verify", return_value=True),
         patch("app.features.auth.application.service.get_oauth_config"),
         patch(
             "app.features.auth.application.service.fetch_oauth_userinfo",
@@ -269,9 +274,9 @@ async def test_link_callback_rejects_provider_mixup_and_old_session() -> None:
     assert isinstance(old_start.failure(), AuthAuthenticationError)
 
 
-async def test_concurrent_confirmation_has_one_winner() -> None:
+async def test_concurrent_confirmation_has_one_winner(auth_service_factory) -> None:
     store, repo, account_id, session_id = await _account_and_session()
-    service = AuthService(store, repo)
+    service = auth_service_factory(store, repo)
     await repo.create_oauth_link_intent(
         user_id=account_id,
         session_id=session_id,

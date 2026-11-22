@@ -19,13 +19,15 @@ from fakeredis.aioredis import FakeRedis
 from fastapi import Response
 from returns.result import Failure, Success
 
-from app.features.auth.adapters.persistence.mongodb.account_repository import (
-    RefreshTokenRepository,
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
+    RedisRefreshTokenRepository,
 )
-from app.features.auth.adapters.persistence.mongodb.user_store import (
+from app.features.auth.adapters.outbound.mongodb.user_store import (
     InMemoryAuthAccountStore,
 )
-from app.features.auth.adapters.security.tokens import decode_token
+from app.features.auth.adapters.outbound.postgres.personal_tenant_store import (
+    build_personal_tenant_store,
+)
 from app.features.auth.application.dto.authentication import (
     LoginRequest,
     RegisterRequest,
@@ -34,31 +36,33 @@ from app.features.auth.application.dto.authentication import (
 from app.features.auth.application.personal_tenant_provisioning import (
     PersonalTenantProvisioner,
 )
-from app.features.auth.application.service import AuthService
 from app.features.auth.domain.errors import (
     AuthAuthenticationError,
     AuthCode,
     AuthRefreshReuseError,
 )
-from app.shared.jobs.registry import UnregisteredTaskError
-from app.shared.result.render import render_result
+from app.platform.http.result.render import render_result
+from app.platform.messaging.registry import UnregisteredTaskError
 
 from .provisioning_fakes import FakeTenantSQLStore
 
 if TYPE_CHECKING:
     from app.features.auth.application.dto.authentication import TokenResponse
+    from app.features.auth.application.service import AuthService
 
 pytestmark = pytest.mark.unit
 
 
 def build_service(
-    *, redis: FakeRedis | None = None
+    auth_service_factory, *, redis: FakeRedis | None = None
 ) -> tuple[AuthService, InMemoryAuthAccountStore, FakeRedis]:
     sql = FakeTenantSQLStore()
     accounts = InMemoryAuthAccountStore()
     redis = redis or FakeRedis(decode_responses=True)
-    provisioner = PersonalTenantProvisioner(sql.factory, accounts)
-    service = AuthService(accounts, RefreshTokenRepository(redis), provisioner=provisioner)
+    provisioner = PersonalTenantProvisioner(sql.factory, build_personal_tenant_store, accounts)
+    service = auth_service_factory(
+        accounts, RedisRefreshTokenRepository(redis), provisioner=provisioner
+    )
     return service, accounts, redis
 
 
@@ -78,23 +82,25 @@ async def _login_verified_user(
 
 
 @pytest.mark.asyncio
-async def test_first_refresh_still_rotates_and_succeeds() -> None:
+async def test_first_refresh_still_rotates_and_succeeds(auth_service_factory) -> None:
     """The non-reuse path is unchanged: a fresh token rotates exactly once."""
-    service, accounts, _redis = build_service()
+    service, accounts, _redis = build_service(auth_service_factory)
     tokens = await _login_verified_user(service, accounts)
 
     refreshed = await service.refresh(tokens.refresh_token)
     assert isinstance(refreshed, Success)
-    new_claims = decode_token(refreshed.unwrap().refresh_token)
-    old_claims = decode_token(tokens.refresh_token)
+    new_claims = service._refresh_token_decoder.decode(refreshed.unwrap().refresh_token)
+    old_claims = service._refresh_token_decoder.decode(tokens.refresh_token)
     assert new_claims.refresh_generation == old_claims.refresh_generation + 1
     assert new_claims.family_id == old_claims.family_id
 
 
 @pytest.mark.asyncio
-async def test_reused_refresh_token_returns_typed_reuse_and_revokes_family() -> None:
+async def test_reused_refresh_token_returns_typed_reuse_and_revokes_family(
+    auth_service_factory,
+) -> None:
     """Re-presenting a rotated token: typed 401 reuse and the family is dead."""
-    service, accounts, _redis = build_service()
+    service, accounts, _redis = build_service(auth_service_factory)
     tokens = await _login_verified_user(service, accounts)
     first = await service.refresh(tokens.refresh_token)
     assert isinstance(first, Success)
@@ -112,10 +118,10 @@ async def test_reused_refresh_token_returns_typed_reuse_and_revokes_family() -> 
 
 
 @pytest.mark.asyncio
-async def test_login_lists_live_session_and_logout_removes_it() -> None:
-    service, accounts, _redis = build_service()
+async def test_login_lists_live_session_and_logout_removes_it(auth_service_factory) -> None:
+    service, accounts, _redis = build_service(auth_service_factory)
     tokens = await _login_verified_user(service, accounts)
-    claims = decode_token(tokens.access_token)
+    claims = service._refresh_token_decoder.decode(tokens.access_token)
     assert claims.sid is not None
 
     listed = await service.list_sessions(user_id=claims.sub, current_session_id=claims.sid)
@@ -140,7 +146,7 @@ async def test_login_lists_live_session_and_logout_removes_it() -> None:
 async def test_session_listing_survives_bytes_returning_redis_client() -> None:
     """The production client returns bytes members; listing must read and keep them."""
     redis = FakeRedis(decode_responses=False)
-    repo = RefreshTokenRepository(redis)
+    repo = RedisRefreshTokenRepository(redis)
     now = datetime.now(UTC)
     session = SessionData(
         session_id="session-bytes-1",
@@ -181,15 +187,17 @@ class _ExplodingSessionFactory:
 
 
 @pytest.mark.asyncio
-async def test_reuse_failure_survives_exploding_security_event_emit() -> None:
+async def test_reuse_failure_survives_exploding_security_event_emit(
+    auth_service_factory,
+) -> None:
     """Reuse stays a typed 401 failure even when the audit emit raises (G1)."""
     sql = FakeTenantSQLStore()
     accounts = InMemoryAuthAccountStore()
     redis = FakeRedis(decode_responses=True)
-    provisioner = PersonalTenantProvisioner(sql.factory, accounts)
-    service = AuthService(
+    provisioner = PersonalTenantProvisioner(sql.factory, build_personal_tenant_store, accounts)
+    service = auth_service_factory(
         accounts,
-        RefreshTokenRepository(redis),
+        RedisRefreshTokenRepository(redis),
         session_factory=_ExplodingSessionFactory(),  # type: ignore[arg-type]
         provisioner=provisioner,
     )
@@ -211,7 +219,9 @@ async def test_reuse_failure_survives_exploding_security_event_emit() -> None:
 
 
 @pytest.mark.asyncio
-async def test_reuse_failure_survives_outbox_infrastructure_failure() -> None:
+async def test_reuse_failure_survives_outbox_infrastructure_failure(
+    auth_service_factory,
+) -> None:
     """A DB failure on the audit emit also leaves the typed reuse failure intact."""
     from sqlalchemy.exc import OperationalError
 
@@ -224,10 +234,10 @@ async def test_reuse_failure_survives_outbox_infrastructure_failure() -> None:
     sql = FakeTenantSQLStore()
     accounts = InMemoryAuthAccountStore()
     redis = FakeRedis(decode_responses=True)
-    provisioner = PersonalTenantProvisioner(sql.factory, accounts)
-    service = AuthService(
+    provisioner = PersonalTenantProvisioner(sql.factory, build_personal_tenant_store, accounts)
+    service = auth_service_factory(
         accounts,
-        RefreshTokenRepository(redis),
+        RedisRefreshTokenRepository(redis),
         session_factory=_FailingSessionFactory(),  # type: ignore[arg-type]
         provisioner=provisioner,
     )

@@ -25,7 +25,15 @@ def _alembic_config() -> Any:
 def test_migration_chain_has_exactly_one_head() -> None:
     script = _script_directory().from_config(_alembic_config()("alembic.ini"))
     heads = script.get_heads()
-    assert len(heads) == 1, f"branched migration heads: {heads}"
+    assert heads == ["0035"], f"unexpected migration heads: {heads}"
+
+
+def test_schema_convergence_revision_follows_search_tenant_scoping() -> None:
+    script = _script_directory().from_config(_alembic_config()("alembic.ini"))
+    revision = script.get_revision("0035")
+
+    assert revision is not None
+    assert revision.down_revision == "0034"
 
 
 def test_revision_ids_are_sequential() -> None:

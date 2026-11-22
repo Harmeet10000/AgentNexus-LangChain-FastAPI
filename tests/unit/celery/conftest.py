@@ -44,15 +44,15 @@ from types import SimpleNamespace
 import pytest
 
 _LIFTED_TREES = (
-    "app.connections.celery_producer",
-    "app.worker.celery.app",
-    "app.shared.jobs.registry",
-    "app.worker.celery",
-    "app.worker.celery.task",
-    "app.worker.celery.signals",
-    "app.worker.celery.observability",
-    "app.worker.capabilities",
-    "app.worker.execution",
+    "app.platform.broker.celery_producer",
+    "app.platform.worker.celery.app",
+    "app.platform.messaging.registry",
+    "app.platform.worker.celery",
+    "app.platform.worker.celery.task",
+    "app.platform.worker.celery.signals",
+    "app.platform.worker.celery.observability",
+    "app.platform.worker.capabilities",
+    "app.platform.worker.execution",
     "app.features.auth.adapters.inbound.worker.tasks",
     "app.features.agent_saul.adapters.inbound.worker.tasks",
     "app.features.documents.adapters.inbound.worker.ingestion_tasks",
@@ -60,8 +60,8 @@ _LIFTED_TREES = (
     "app.features.search.adapters.inbound.worker.tasks",
     "app.features.crawler.adapters.inbound.worker.capabilities",
     "app.features.crawler.adapters.inbound.worker.tasks",
-    "app.worker.jobs.billing",
-    "app.worker.jobs.credits",
+    "app.features.billing.adapters.inbound.worker.billing",
+    "app.features.billing.adapters.inbound.worker.credits",
 )
 
 _LIFTED_NAMES = ("app.utils",)
@@ -82,9 +82,9 @@ def real_celery():
 
     try:
         yield SimpleNamespace(
-            app=importlib.import_module("app.worker.celery.app").celery_app,
-            producer=importlib.import_module("app.connections.celery_producer").celery_app,
-            registry=importlib.import_module("app.shared.jobs.registry"),
+            app=importlib.import_module("app.platform.worker.celery.app").celery_app,
+            producer=importlib.import_module("app.platform.broker.celery_producer").celery_app,
+            registry=importlib.import_module("app.platform.messaging.registry"),
         )
     finally:
         for name in [name for name in sys.modules if _is_lifted(name)]:

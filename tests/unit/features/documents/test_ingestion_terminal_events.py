@@ -22,8 +22,7 @@ from returns.result import Success
 
 import app.features.documents.application.commands.upload_document as document_ingest
 import app.features.documents.application.ingestion.workflow as ingestion_graph
-from app.events.writer import terminal_event_id, with_terminal_outbox
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
 from app.features.documents.application.commands.upload_document import (
@@ -37,6 +36,7 @@ from app.features.documents.application.ingestion.chunking.classification import
 )
 from app.features.documents.application.ingestion.dto import IngestionJob
 from app.features.documents.application.ingestion.workflow import _record_ingestion_failure
+from app.platform.outbox.writer import terminal_event_id, with_terminal_outbox
 
 if TYPE_CHECKING:
     from typing import Any
@@ -70,8 +70,8 @@ class _Repo:
         self.status_calls.append(kwargs)
         return Success(None)
 
-    async def upsert_chunks(self, rows: object) -> Success[None]:
-        del rows
+    async def store_chunks(self, command: object) -> Success[None]:
+        del command
         return Success(None)
 
     async def fetch_status(self, **_kwargs: Any) -> Success[dict[str, Any]]:

@@ -6,7 +6,7 @@ import pytest
 from conftest import Clause
 from pydantic import ValidationError
 
-from app.ai.validation import (
+from app.capabilities.ai.validation import (
     GateReport,
     SchemaError,
     SemanticFinding,

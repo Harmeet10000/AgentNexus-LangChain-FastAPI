@@ -16,7 +16,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-from app.ai import guardrails
+from app.capabilities.ai import guardrails
 
 if TYPE_CHECKING:
     from typing import Any
@@ -237,7 +237,7 @@ async def test_guardrail_replaces_unsafe_model_response(monkeypatch: pytest.Monk
     chain = AsyncMock()
     chain.ainvoke.return_value = {"safe": False, "reason": "unsafe"}
     monkeypatch.setattr(
-        "app.shared.langchain_layer.chains.build_guardrail_chain",
+        "app.capabilities.ai.langchain.chains.build_guardrail_chain",
         lambda: chain,
     )
     middleware = guardrails.GuardrailMiddleware(fallback_message="blocked").build()
@@ -254,7 +254,7 @@ async def test_guardrail_replaces_unsafe_model_response(monkeypatch: pytest.Monk
 
 def test_async_postgres_saver_320_contract_without_database() -> None:
     """Pin the saver API consumed by the application's pool-owning adapter."""
-    from app.connections.checkpointer import setup_langgraph_checkpointer
+    from app.platform.db.checkpointer import setup_langgraph_checkpointer
 
     assert tuple(map(int, version("langgraph-checkpoint-postgres").split(".")[:2])) >= (3, 2)
     assert inspect.iscoroutinefunction(AsyncPostgresSaver.setup)

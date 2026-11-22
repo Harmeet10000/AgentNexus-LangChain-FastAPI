@@ -21,16 +21,16 @@ from app.capabilities.ai.memory.agent_memory_service import (
     make_neo4j_procedures_probe,
     memory_partition,
 )
-from app.platform.config import get_settings
-from app.platform.db.checkpointer import setup_langgraph_checkpointer
-from app.platform.db.postgres import init_db
-from app.platform.db.redis import close_redis_client, create_redis_client
 from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
     PostgresTranscriptRepository,
 )
 from app.features.agent_saul.application.reconcile import build_saul_read_graph, sweep_transcripts
-from app.platform.observability.logging import logger
+from app.platform.config import get_settings
+from app.platform.db.checkpointer import setup_langgraph_checkpointer
+from app.platform.db.postgres import init_db
+from app.platform.db.redis import close_redis_client, create_redis_client
 from app.platform.messaging.names import AGENT_MEMORY_CONSOLIDATION, AGENT_SAUL_TRANSCRIPT_SWEEP
+from app.platform.observability.logging import logger
 from app.platform.worker.celery.app import get_worker_celery_app
 from app.platform.worker.celery.task import ResilientTask
 from app.platform.worker.execution.runtime import run
@@ -42,11 +42,11 @@ if TYPE_CHECKING:
 
     from neo4j import AsyncDriver
 
-    from app.platform.config import Settings
     from app.features.agent_saul.application.ports.transcript_repository import (
         TranscriptRepository,
     )
     from app.features.agent_saul.application.reconcile import SweepReport
+    from app.platform.config import Settings
 
 
 class Neo4jCredentials(BaseModel):

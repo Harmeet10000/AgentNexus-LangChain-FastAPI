@@ -5,18 +5,19 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
-from app.platform.db.postgres import independent_session
 from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
-from app.features.documents.application.ports.retrieval import (
-    DocumentGraphRetrievalRepository,
-)
+from app.platform.db.postgres import independent_session
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+    from app.features.documents.application.ports.retrieval import (
+        DocumentGraphRetrievalRepository,
+    )
 
 
 class PostgresDocumentGraphRetrievalRepositoryProvider:

@@ -7,15 +7,15 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.dialects import postgresql
 
-from app.features.documents.application.tools.retrieve_statute_section import (
-    _fetch_statute_section,
+from app.features.documents.adapters.outbound.postgres.legal_corpus import (
+    PostgresLegalCorpusReader,
 )
 
 if TYPE_CHECKING:
     from typing import Any
 
 _TOOL_SOURCE = Path(
-    "src/app/features/documents/application/tools/retrieve_statute_section.py"
+    "src/app/features/documents/adapters/outbound/postgres/legal_corpus.py"
 ).read_text(encoding="utf-8")
 
 
@@ -61,13 +61,13 @@ def test_statute_lookup_orders_null_years_last() -> None:
 async def test_statute_lookup_is_scoped_to_the_authenticated_tenant() -> None:
     engine = _RecordingEngine()
 
-    result = await _fetch_statute_section(
-        db_engine=engine,
+    result = await PostgresLegalCorpusReader(engine).get_statute_section(
         act_name=" Contract Act ",
         section_ref=" 73 ",
         jurisdiction="India",
         tenant_id="tenant-42",
         allowed_doc_ids=("00000000-0000-0000-0000-000000000042",),
+        legacy_user_id=None,
     )
 
     assert result is None

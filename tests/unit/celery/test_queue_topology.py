@@ -33,15 +33,15 @@ from pathlib import Path
 import pytest
 from celery.exceptions import QueueNotFound
 
-from app.config import get_settings
-from app.shared.jobs.names import (
+from app.platform.config import get_settings
+from app.platform.messaging.names import (
     CRAWLER_CRAWL,
     DOCUMENTS_INGEST,
     INGESTION_TASK_NAMES,
     SEND_PASSWORD_RESET_EMAIL,
 )
-from app.worker.celery.profiles import profile_for_role
-from app.worker.celery.registration import TASK_DECLARING_MODULES
+from app.platform.worker.celery.profiles import profile_for_role
+from app.platform.worker.celery.registration import TASK_DECLARING_MODULES
 
 pytestmark = pytest.mark.unit
 

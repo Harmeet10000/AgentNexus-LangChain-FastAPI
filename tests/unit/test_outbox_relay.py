@@ -10,9 +10,9 @@ from typing import TYPE_CHECKING, cast
 import asyncpg_listen
 import pytest
 
-import app.events.relay as relay_module
-from app.events.relay import OutboxRelay
-from app.events.writer import terminal_event_id
+import app.platform.outbox.relay as relay_module
+from app.platform.outbox.relay import OutboxRelay
+from app.platform.outbox.writer import terminal_event_id
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     import asyncpg
 
-    from app.shared.jobs import EnqueueOptions, TypedJob
+    from app.platform.messaging import EnqueueOptions, TypedJob
 
 
 _PAYLOAD = {

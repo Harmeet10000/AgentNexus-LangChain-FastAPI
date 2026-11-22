@@ -2,7 +2,7 @@ from __future__ import annotations
 
 
 def test_instrumentation_failures_are_exposed_with_exception_details(monkeypatch) -> None:
-    from app.observability import instrument
+    from app.platform.observability import instrument
 
     instrument.reset_instrumentation_diagnostics()
 
@@ -26,6 +26,6 @@ def test_instrumentation_failures_are_exposed_with_exception_details(monkeypatch
 
 
 def test_otel_diagnostics_are_available_through_public_boundary() -> None:
-    from app.observability import get_otel_diagnostics
+    from app.platform.observability import get_otel_diagnostics
 
     assert isinstance(get_otel_diagnostics(), tuple)

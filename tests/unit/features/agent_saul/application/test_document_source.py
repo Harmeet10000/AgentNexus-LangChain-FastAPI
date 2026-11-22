@@ -19,24 +19,29 @@ import pytest
 from returns.result import Failure, Success
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.features.agent_saul.adapters.document_source import (
+from app.features.agent_saul.adapters.outbound.documents.document_source import (
+    PostgresDocumentContentSource,
+    build_latest_version_statement,
+    parse_document_id,
+)
+from app.features.agent_saul.application.dto import CreateSessionResult
+from app.features.agent_saul.application.ports.document_source import (
     DOCUMENT_SOURCE_CONFIG_KEY,
     CanonicalDocumentChunk,
     DocumentTextFailure,
     DocumentTextFailureCode,
-    PostgresDocumentContentSource,
-    build_latest_version_statement,
     document_content_source_from_config,
-    parse_document_id,
 )
-from app.features.agent_saul.api.dto import CreateSessionResponse
 from app.features.agent_saul.application.service import AgentSaulService, _document_preflight_error
 from app.features.agent_saul.domain.errors import (
     AgentSaulDocumentNotFoundError,
     AgentSaulInfrastructureError,
     AgentSaulValidationError,
 )
-from app.features.agent_saul.domain.state import IngestionDocumentStatus, WorkflowStatus
+from app.features.agent_saul.domain.state import (
+    IngestionDocumentStatus,
+    WorkflowStatus,
+)
 from app.features.agent_saul.graph.nodes import make_ingestion_node
 from app.features.documents.domain.errors import DocumentDatabaseError, DocumentNotFoundError
 
@@ -440,7 +445,7 @@ async def test_session_creation_validates_doc_and_returns_response_on_check() ->
     )
 
     assert isinstance(result, Success)
-    assert result.unwrap() == CreateSessionResponse(
+    assert result.unwrap() == CreateSessionResult(
         thread_id="thread-1", ws_url="wss://example.test/ws/thread-1"
     )
 

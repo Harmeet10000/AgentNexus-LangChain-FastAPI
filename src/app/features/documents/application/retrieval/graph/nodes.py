@@ -20,12 +20,7 @@ from returns.result import Failure
 from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_text
 from app.capabilities.ai.generation import TextGenerationRequest
 from app.capabilities.ai.graph.retry import TransientExternalError, retry_immediate
-from app.platform.config import get_settings
-from app.features.documents.application.retrieval import row_hydration
-from app.features.documents.application.retrieval.reranking.reranker import get_configured_reranker
-from app.features.documents.application.retrieval.service import _is_graphiti_branch_failure
-from app.platform.observability.degradation import GRADER_FALLBACK, GRAPHITI_UNAVAILABLE, record_degradation
-from app.platform.observability.logging import logger
+from app.capabilities.ai.langchain import render_prompt_sections, serialize_to_toon
 from app.capabilities.retrieval.edge_expansion import EdgeSeedChunk, expand_along_edges
 from app.capabilities.retrieval.graphiti.client import fetch_relationship_edges
 from app.capabilities.retrieval.graphiti.grouping import (
@@ -33,8 +28,17 @@ from app.capabilities.retrieval.graphiti.grouping import (
     fanout_graphiti_group_ids,
 )
 from app.capabilities.retrieval.token_counter import count_tokens as default_count_tokens
-from app.capabilities.ai.langchain import render_prompt_sections, serialize_to_toon
+from app.features.documents.application.retrieval import row_hydration
+from app.features.documents.application.retrieval.reranking.reranker import get_configured_reranker
+from app.features.documents.application.retrieval.service import _is_graphiti_branch_failure
+from app.platform.config import get_settings
 from app.platform.http.result.logging import log_expected_failure
+from app.platform.observability.degradation import (
+    GRADER_FALLBACK,
+    GRAPHITI_UNAVAILABLE,
+    record_degradation,
+)
+from app.platform.observability.logging import logger
 from app.utils import InfrastructureException, to_sorted_key_bytes
 
 from .budgets import (
@@ -68,11 +72,11 @@ if TYPE_CHECKING:
     from typing import Any
 
     from app.capabilities.ai.generation import TextGenerationStructuredResult
+    from app.capabilities.retrieval.edge_expansion import EdgeContextBlock, EdgeExpansion
+    from app.capabilities.retrieval.token_counter import CountTokens
     from app.features.documents.application.ports.retrieval import (
         DocumentGraphRetrievalRepository,
     )
-    from app.capabilities.retrieval.edge_expansion import EdgeContextBlock, EdgeExpansion
-    from app.capabilities.retrieval.token_counter import CountTokens
 
     from .budgets import StageBudgetTracker, StageBudgetViolation
 
@@ -779,12 +783,12 @@ async def _retrieve_fused_state(  # noqa: PLR0914 — scope, fusion, and outage 
     # module load, so top-level imports would close a cycle. The fused
     # retrieval helper lives with the other retrieval-region policy in the
     # service module, and this node reaches the same shared path as `ask`.
-    from app.features.documents.application.retrieval.filters import (  # noqa: PLC0415
-        build_search_filter_params,
-    )
     from app.features.documents.application.queries.documents import (  # noqa: PLC0415
         lookup_to_rows,
         retrieve_fused,
+    )
+    from app.features.documents.application.retrieval.filters import (  # noqa: PLC0415
+        build_search_filter_params,
     )
     from app.features.documents.domain.constants import (  # noqa: PLC0415
         HYBRID_CANDIDATE_LIMIT,
@@ -1003,6 +1007,7 @@ def make_post_process_node() -> Callable[[RetrievalState, Any], Awaitable[dict[s
         context = _invocation_context(runtime)
         # Local imports (noqa: PLC0415): `documents` modules import this
         # package at module load, so top-level imports would close a cycle.
+        from app.capabilities.retrieval.fusion import RankedChunk  # noqa: PLC0415
         from app.features.documents.application.retrieval.context_assembly import (  # noqa: PLC0415
             SearchChunkRecord,
             assemble_rag_context,
@@ -1010,7 +1015,6 @@ def make_post_process_node() -> Callable[[RetrievalState, Any], Awaitable[dict[s
         from app.features.documents.domain.constants import (  # noqa: PLC0415
             DEFAULT_RAG_TOKEN_BUDGET,
         )
-        from app.capabilities.retrieval.fusion import RankedChunk  # noqa: PLC0415
 
         max_tokens = context.post_process_max_tokens or DEFAULT_RAG_TOKEN_BUDGET
         count_tokens = context.count_tokens or default_count_tokens

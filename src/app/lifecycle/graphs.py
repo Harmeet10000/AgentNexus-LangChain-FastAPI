@@ -18,9 +18,6 @@ from sqlalchemy import (
 
 from app.capabilities.ai.llm import build_chat_model
 from app.capabilities.ai.memory import AgentMemoryService
-from app.platform.db.checkpointer import (
-    setup_langgraph_checkpointer,
-)
 from app.features.agent_saul.graph.graph import build_saul_graph
 from app.features.documents.adapters.outbound.postgres.legal_corpus import (
     PostgresLegalCorpusReader,
@@ -32,6 +29,9 @@ from app.features.documents.application.tools.portfolio import (
     relationship_edges_available,
 )
 from app.features.documents.module import build_evidence_service
+from app.platform.db.checkpointer import (
+    setup_langgraph_checkpointer,
+)
 from app.platform.observability.logging import logger
 from app.platform.resilience.idempotency import (
     IdempotencyGuard,
@@ -48,12 +48,12 @@ if TYPE_CHECKING:
     from redis.asyncio import Redis
     from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-    from app.platform.config.settings import Settings
     from app.capabilities.extraction.langextract.service import AsyncExtractionService
+    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
     from app.features.documents.application.evidence.service import EvidenceService
     from app.features.documents.application.retrieval.graph.engine import RetrievalEngine
     from app.features.documents.application.tools.portfolio import RelationshipEdgeProbe
-    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
+    from app.platform.config.settings import Settings
     from app.utils.storage import StorageService
 
     type IngestDocumentFn = Callable[..., Awaitable[Any]]
@@ -90,9 +90,7 @@ def provide_retrieval_engine(
     )
 
     return RetrievalEngine(
-        repository_provider=PostgresDocumentGraphRetrievalRepositoryProvider(
-            session_factory
-        ),
+        repository_provider=PostgresDocumentGraphRetrievalRepositoryProvider(session_factory),
         redis=redis,
         graphiti=graphiti,
         # Same construction contract as the documents HTTP dependency: built

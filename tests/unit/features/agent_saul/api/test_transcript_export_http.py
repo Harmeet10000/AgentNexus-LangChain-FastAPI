@@ -9,8 +9,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from returns.result import Failure, Success
 
-from app.features.agent_saul.api.http.dependencies import get_transcript_exporter
-from app.features.agent_saul.api.http.router import router
+from app.features.agent_saul.adapters.inbound.http.dependencies import get_transcript_exporter
+from app.features.agent_saul.adapters.inbound.http.router import router
 from app.features.agent_saul.application.transcript.errors import (
     TranscriptNotFoundError,
     TranscriptSchemaError,
@@ -20,8 +20,8 @@ from app.features.agent_saul.application.transcript.export import (
     TranscriptExportError,
     TranscriptExportRow,
 )
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.api.http.dependencies import get_token_claims
+from app.features.auth.adapters.inbound.http.dependencies import get_token_claims
+from app.features.auth.application.dto.token_claims import TokenClaims
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator

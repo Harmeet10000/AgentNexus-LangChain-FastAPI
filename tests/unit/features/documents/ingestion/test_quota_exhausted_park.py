@@ -21,12 +21,12 @@ from typing import TYPE_CHECKING
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from returns.result import Failure, Success
 
-from app.ai.embeddings import EmbeddingQuotaExhaustedError
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.capabilities.ai.embeddings import EmbeddingQuotaExhaustedError
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
 from app.features.documents.application.ingestion.workflow import _make_ingest_document_node
-from app.features.documents.domain.document import (
+from app.features.documents.domain.enums import (
     DOCUMENT_STATUS_VALUES,
     TERMINAL_DOCUMENT_STATUSES,
     DocumentStatus,

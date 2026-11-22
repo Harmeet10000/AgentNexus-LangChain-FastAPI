@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.connections.postgres import get_postgres_db
+from app.platform.db.postgres import get_postgres_db
 
 
 @pytest.mark.asyncio

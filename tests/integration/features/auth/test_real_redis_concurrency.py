@@ -28,17 +28,18 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from returns.result import Failure, Success
 
-from app.features.auth.adapters.persistence.mongodb import account_repository as repository_module
-from app.features.auth.adapters.persistence.mongodb.account_repository import (
+from app.features.auth.adapters.inbound.http.dependencies import get_token_claims
+from app.features.auth.adapters.outbound.mongodb import account_repository as repository_module
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RefreshTokenRepository,
 )
-from app.features.auth.adapters.security.tokens import TokenClaims, derive_refresh_token_material
-from app.features.auth.adapters.security.websocket import WebSocketSecurityService
-from app.features.auth.api.http.dependencies import get_token_claims
+from app.features.auth.adapters.outbound.security.tokens import HmacRefreshTokenMaterialDeriver
+from app.features.auth.adapters.outbound.security.websocket import WebSocketSecurityService
 from app.features.auth.application.commands.admin_accounts import AdminAccounts
 from app.features.auth.application.dto.authentication import (
     SessionData,
 )
+from app.features.auth.application.dto.token_claims import TokenClaims
 from app.features.auth.application.revocation.pending import (
     PendingRevocationConfig,
     PendingRevocationReconciler,
@@ -49,12 +50,12 @@ from app.features.auth.application.revocation.websocket import (
     publish_event,
     publish_user_revocation_events,
 )
+from app.features.auth.domain.enums import UserRole
 from app.features.auth.domain.errors import (
     AuthAdminInfrastructureError,
     AuthAuthenticationError,
     AuthInfrastructureError,
 )
-from app.features.auth.domain.user import UserRole
 from app.utils import UnauthorizedException
 
 if TYPE_CHECKING:
@@ -458,7 +459,7 @@ async def test_revocation_timeout_still_closes_a_stuck_socket(
     redis_harness: _RedisHarness,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from app.features.auth.api.websocket import security as websocket_security_module
+    from app.features.auth.adapters.outbound.security import websocket as websocket_security_module
 
     monkeypatch.setattr(websocket_security_module, "_REVOCATION_CLOSE_TIMEOUT_SECONDS", 0.01)
     worker = _revocation_service(redis_harness.client)
@@ -733,14 +734,14 @@ async def test_real_redis_rejects_malformed_expired_owner_and_epoch_records(
     assert await store.store_session(session) == Success(None)
 
     monkeypatch.setattr(
-        "app.features.auth.api.http.dependencies.decode_token",
+        "app.features.auth.adapters.inbound.http.dependencies.decode_token",
         lambda _token: _claims(user_id="other-user", session_id=session.session_id, revision=4),
     )
     with pytest.raises(UnauthorizedException, match="Session expired or revoked"):
         await get_token_claims("raw", store)
 
     monkeypatch.setattr(
-        "app.features.auth.api.http.dependencies.decode_token",
+        "app.features.auth.adapters.inbound.http.dependencies.decode_token",
         lambda _token: _claims(user_id=user_id, session_id=session.session_id, revision=3),
     )
     with pytest.raises(UnauthorizedException, match="Session expired or revoked"):
@@ -749,7 +750,7 @@ async def test_real_redis_rejects_malformed_expired_owner_and_epoch_records(
     expired = session.model_copy(update={"expires_at": datetime.now(UTC) - timedelta(seconds=1)})
     await redis.client.set(store._session_key(session.session_id), expired.model_dump_json())
     monkeypatch.setattr(
-        "app.features.auth.api.http.dependencies.decode_token",
+        "app.features.auth.adapters.inbound.http.dependencies.decode_token",
         lambda _token: _claims(user_id=user_id, session_id=session.session_id, revision=4),
     )
     with pytest.raises(UnauthorizedException, match="Session expired or revoked"):
@@ -857,8 +858,8 @@ async def test_real_redis_refresh_rotation_replay_is_reuse(
     family_id = f"family-{uuid4().hex}"
     session = _session(user_id, revision=4)
     session = session.model_copy(update={"family_id": family_id})
-    token_id, token_secret = derive_refresh_token_material(family_id, 0)
-    child_id, child_secret = derive_refresh_token_material(family_id, 1)
+    token_id, token_secret = HmacRefreshTokenMaterialDeriver().derive(family_id, 0)
+    child_id, child_secret = HmacRefreshTokenMaterialDeriver().derive(family_id, 1)
     assert isinstance(await store.store_session(session), Success)
     assert isinstance(
         await store.create_refresh_family(

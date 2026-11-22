@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from typing import override
 
 from argon2 import PasswordHasher as Argon2Hasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
@@ -26,9 +27,11 @@ _hasher = Argon2Hasher(
 class Argon2PasswordHasher(PasswordHasher):
     """Argon2id password credential adapter."""
 
+    @override
     def hash(self, password: str) -> str:
         return _hasher.hash(password)
 
+    @override
     def verify(self, hashed: str, plain: str) -> bool:
         try:
             return _hasher.verify(hashed, plain)
@@ -37,6 +40,7 @@ class Argon2PasswordHasher(PasswordHasher):
         except (VerificationError, InvalidHashError):
             return False
 
+    @override
     def needs_rehash(self, hashed: str) -> bool:
         """True when the stored hash uses weaker parameters than current config."""
         return _hasher.check_needs_rehash(hashed)
@@ -45,6 +49,7 @@ class Argon2PasswordHasher(PasswordHasher):
 class UrlSafeOneTimeTokenIssuer(OneTimeTokenIssuer):
     """Issue cryptographically secure URL-safe one-time tokens."""
 
+    @override
     def issue(self) -> str:
         return secrets.token_urlsafe(32)
 
@@ -52,6 +57,7 @@ class UrlSafeOneTimeTokenIssuer(OneTimeTokenIssuer):
 class Sha256OneTimeTokenDigester(OneTimeTokenDigester):
     """SHA-256 digest stored in DB; raw tokens travel only via email."""
 
+    @override
     def digest(self, token: str) -> str:
         return hashlib.sha256(token.encode()).hexdigest()
 

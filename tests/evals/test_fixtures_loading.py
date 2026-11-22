@@ -151,7 +151,7 @@ class TestGoldenSetFixtureSchemaValidation:
     def test_rows_validate_against_golden_query(self, fixture: str) -> None:
         from pydantic import TypeAdapter
 
-        from app.ai.evaluation.schema import GoldenQuery
+        from app.capabilities.ai.evaluation.schema import GoldenQuery
 
         rows = load_golden_set_fixture(fixture)
         validated = TypeAdapter(list[GoldenQuery]).validate_python(rows)

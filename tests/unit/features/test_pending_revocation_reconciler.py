@@ -10,6 +10,16 @@ import pytest
 from fakeredis.aioredis import FakeRedis
 from returns.result import Failure, Success
 
+from app.features.auth.adapters.outbound.redis.pending_revocation_cursor import (
+    RedisPendingRevocationCursorStore,
+)
+from app.features.auth.adapters.outbound.redis.pending_revocation_leases import (
+    RedisPendingRevocationLeaseStore,
+)
+from app.features.auth.adapters.outbound.redis.pending_revocation_retry_states import (
+    RedisPendingRevocationRetryGcStore,
+    RedisPendingRevocationRetryStateStore,
+)
 from app.features.auth.application.revocation.pending import (
     PendingRevocationConfig,
     PendingRevocationReconciler,
@@ -39,7 +49,10 @@ def _reconciler(
 ) -> PendingRevocationReconciler:
     clock = now or [1_000.0]
     return PendingRevocationReconciler(
-        redis,
+        cursor_store=RedisPendingRevocationCursorStore(redis),
+        lease_store=RedisPendingRevocationLeaseStore(redis),
+        retry_state_store=RedisPendingRevocationRetryStateStore(redis),
+        retry_gc_store=RedisPendingRevocationRetryGcStore(redis),
         list_pending=lambda _limit, _offset: _async_return([user]),
         get_user=lambda _user_id: _async_return(user),
         revoke_sessions=revoke,
@@ -143,7 +156,10 @@ async def test_newer_revision_never_gets_cleared_by_stale_worker() -> None:
         return current
 
     reconciler = PendingRevocationReconciler(
-        redis,
+        cursor_store=RedisPendingRevocationCursorStore(redis),
+        lease_store=RedisPendingRevocationLeaseStore(redis),
+        retry_state_store=RedisPendingRevocationRetryStateStore(redis),
+        retry_gc_store=RedisPendingRevocationRetryGcStore(redis),
         list_pending=lambda _limit, _offset: _async_return([discovered]),
         get_user=get_user,
         revoke_sessions=revoke,

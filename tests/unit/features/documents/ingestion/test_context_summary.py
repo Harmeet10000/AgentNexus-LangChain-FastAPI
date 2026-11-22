@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from app.config.settings import get_settings
 from app.features.documents.application.ingestion.chunking.classification import (
     ClassifiedDocument,
     ParsedDocument,
@@ -26,6 +25,7 @@ from app.features.documents.application.ingestion.chunking.context_summary impor
     DocumentContextSummaries,
     apply_document_context,
 )
+from app.platform.config.settings import get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -185,7 +185,7 @@ async def test_chunk_without_a_context_line_stays_explicitly_context_free() -> N
 
 def test_flag_defaults_off(tmp_path: Path) -> None:
     """The default is off until a recorded baseline comparison supports default-on."""
-    from app.config.settings import Settings
+    from app.platform.config.settings import Settings
 
     assert (
         Settings(_env_file=tmp_path / "does-not-exist").DOCUMENTS_CONTEXTUAL_PREAMBLE_ENABLED
@@ -220,12 +220,10 @@ async def test_instruction_shaped_document_text_is_wrapped_as_untrusted_data() -
     (spoofed delimiters). The stored preamble still comes from the model output, so
     the wrap governs how the text is READ, not what is ultimately stored.
     """
-    from app.features.documents.application.ingestion.chunking.context_summary import (
+    from app.capabilities.extraction.untrusted_content import (
+        _NEUTRALIZED_MARKER_FORM,
         UNTRUSTED_DOCUMENT_BEGIN,
         UNTRUSTED_DOCUMENT_END,
-    )
-    from app.features.documents.application.ingestion.enrichment.legal_metadata import (
-        _NEUTRALIZED_MARKER_FORM,
     )
 
     captured: dict[str, str] = {}

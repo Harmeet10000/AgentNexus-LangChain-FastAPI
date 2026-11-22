@@ -268,6 +268,7 @@ class _HybridChunk(NamedTuple):
 
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 
+
 def _structure_markdown(markdown: str) -> list[_StructuredItem]:
     """Lift markdown into heading + section items (cheap string ops, inline).
 

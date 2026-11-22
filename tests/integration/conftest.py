@@ -15,8 +15,7 @@ if TYPE_CHECKING:
 # stubs before building it. Kept in one place so Phase 6 can retire them.
 # ponytail: single source is tests/conftest.py; this list must mirror it minus langgraph (retired in 319c698/6525c6f)
 _STUBBED_MODULES = [
-    "app.connections.mcp",
-    "app.connections.celery_producer",
+    "app.platform.broker.celery_producer",
     "app.mcp",
     "app.mcp.client.auth",
     "app.mcp.client.manager",

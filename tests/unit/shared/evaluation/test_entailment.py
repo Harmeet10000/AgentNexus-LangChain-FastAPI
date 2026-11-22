@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from app.ai.evaluation.entailment import (
+from app.capabilities.ai.evaluation.entailment import (
     DETERMINISTIC_JUDGE,
     EntailmentAggregates,
     EntailmentReport,
@@ -109,7 +109,7 @@ def test_number_anchoring_is_whole_token_not_substring() -> None:
 def test_claims_are_judged_only_against_their_own_evidence() -> None:
     """A claim's sibling evidence chunk cannot supply its anchoring words: each
     claim is anchored only in the chunks it declares."""
-    from app.ai.evaluation.schema import GoldenQuery
+    from app.capabilities.ai.evaluation.schema import GoldenQuery
 
     row = GoldenQuery.model_validate(
         _golden_row(
@@ -152,7 +152,7 @@ def test_missing_evidence_replaces_the_grade_before_aggregation() -> None:
     """The aggregates never aggregate a stale grade: a claim whose declared
     evidence is missing is unsupported in ``claim_judgements`` — not the
     anchored grade its sibling chunks would have produced."""
-    from app.ai.evaluation.schema import GoldenQuery
+    from app.capabilities.ai.evaluation.schema import GoldenQuery
 
     row = GoldenQuery.model_validate(
         _golden_row(
@@ -209,7 +209,7 @@ def _golden_row(
 
 
 def test_evaluate_entailment_aggregates_rows_and_abstention_consistency() -> None:
-    from app.ai.evaluation.schema import GoldenQuery
+    from app.capabilities.ai.evaluation.schema import GoldenQuery
 
     good = _golden_row(
         "what is the security period",
@@ -265,7 +265,7 @@ def test_report_roundtrip_records_judge_commit_and_timestamp(tmp_path: Path) -> 
         unauthorized_reads=0,
         claims_judged=0,
     )
-    from app.ai.evaluation.entailment import EntailmentEvaluation
+    from app.capabilities.ai.evaluation.entailment import EntailmentEvaluation
 
     report = EntailmentReport.from_evaluation(
         EntailmentEvaluation(rows=evaluation_rows, aggregates=aggregates),

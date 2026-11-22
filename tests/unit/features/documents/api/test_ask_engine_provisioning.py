@@ -17,10 +17,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.features.documents.api.http import dependencies as documents_dependencies
-from app.features.documents.api.http.router import router
+from app.features.documents.adapters.inbound.http import dependencies as documents_dependencies
+from app.features.documents.adapters.inbound.http.router import router
 from app.features.documents.application.queries.documents import DocumentQueryService
-from app.middleware import register_exception_handlers
+from app.platform.http.middleware import register_exception_handlers
 from app.utils import ServiceUnavailableException
 
 if TYPE_CHECKING:

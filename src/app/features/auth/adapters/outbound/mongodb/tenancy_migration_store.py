@@ -8,7 +8,7 @@ documents into application-owned values and translates backend failures into
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from beanie import PydanticObjectId
 from pymongo.errors import PyMongoError
@@ -33,9 +33,7 @@ async def _translated() -> AsyncIterator[None]:
     except MigrationPersistenceError:
         raise
     except (PyMongoError, TypeError, ValueError) as exc:
-        raise MigrationPersistenceError(
-            str(exc), source_error_type=type(exc).__name__
-        ) from exc
+        raise MigrationPersistenceError(str(exc), source_error_type=type(exc).__name__) from exc
 
 
 def _raw_roles(value: Iterable[LegalRole | str] | None) -> tuple[str, ...]:
@@ -44,19 +42,20 @@ def _raw_roles(value: Iterable[LegalRole | str] | None) -> tuple[str, ...]:
     return tuple(role.value if isinstance(role, LegalRole) else str(role) for role in value)
 
 
-def _int_or_zero(value: object) -> int:
+def _int_or_zero(value: int | str | None) -> int:
     return 0 if value is None else int(value)
 
 
-def _optional_int(value: object) -> int | None:
+def _optional_int(value: int | str | None) -> int | None:
     return None if value is None else int(value)
 
 
 class MongoTenancyMigrationStore(MigrationAccountStore):
     """Mongo document access limited to migration-owned account fields."""
 
+    @override
     async def iter_accounts(self) -> AsyncIterator[MigrationAccount]:
-        async with _translated():
+        try:
             async for document in UserDocument.find_all():
                 yield MigrationAccount(
                     id=str(document.id),
@@ -66,7 +65,12 @@ class MongoTenancyMigrationStore(MigrationAccountStore):
                     tenant_role_revision=_optional_int(document.tenant_role_revision),
                     is_active=bool(document.is_active),
                 )
+        except MigrationPersistenceError:
+            raise
+        except (PyMongoError, TypeError, ValueError) as exc:
+            raise MigrationPersistenceError(str(exc), source_error_type=type(exc).__name__) from exc
 
+    @override
     async def save_binding(
         self,
         account_id: str,

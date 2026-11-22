@@ -27,7 +27,7 @@ from returns.result import Failure, Result, Success
 from app.platform.observability.logging import logger
 from app.utils.exceptions import InfrastructureException, NotFoundException
 
-from .exceptions import MalformedGoldenRowError
+from .errors import MalformedGoldenRowError
 
 type GoldenDocumentKind = Literal["contracts", "statutes", "judgments", "filings"]
 type GoldenCaseType = Literal[

@@ -27,7 +27,6 @@ from pydantic import ValidationError
 from redis.exceptions import RedisError
 from returns.result import Failure, Success
 
-from app.platform.config import get_settings
 from app.features.crawler.adapters.outbound.crawl4ai.config import get_crawler_config
 from app.features.crawler.application.contracts import CrawlResult
 from app.features.crawler.application.egress import boundary_denial_message, is_boundary_outage
@@ -39,6 +38,7 @@ from app.features.crawler.domain.validator import (
     validate_navigation_destination,
     validate_url_for_fetch,
 )
+from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
@@ -46,9 +46,9 @@ if TYPE_CHECKING:
 
     from redis.asyncio import Redis
 
-    from app.platform.config.settings import Settings
     from app.features.crawler.adapters.outbound.crawl4ai.config import CrawlerConfig
     from app.features.crawler.application.errors import CrawlerProcessingResult
+    from app.platform.config.settings import Settings
 
 
 class CrawlerBrowser(Protocol):

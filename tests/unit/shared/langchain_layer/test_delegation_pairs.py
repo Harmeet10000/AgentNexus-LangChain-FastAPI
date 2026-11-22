@@ -2,7 +2,7 @@
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.shared.langchain_layer.messages import (
+from app.capabilities.ai.langchain.messages import (
     delete_tool_messages,
     filter_tool_messages,
     is_delegation_answer,

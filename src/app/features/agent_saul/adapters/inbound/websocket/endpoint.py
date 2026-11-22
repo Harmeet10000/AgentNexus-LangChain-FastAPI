@@ -7,13 +7,17 @@ itself on the shared ``router`` object from the HTTP module so the feature
 keeps one URL prefix and tag set.
 """
 
+from __future__ import annotations
+
 from contextlib import suppress
+from typing import TYPE_CHECKING
+
 from fastapi import WebSocket, WebSocketDisconnect
 
 from app.features.agent_saul.adapters.inbound.http.dependencies import (
-    AgentSaulDepsWsAnnotated,
-    AgentSaulWebSocketSecurityContextAnnotated,
-    DocumentContentSourceWsDep,
+    AgentSaulDepsWsAnnotated,  # noqa: TC001 — FastAPI resolves endpoint annotations at runtime
+    AgentSaulWebSocketSecurityContextAnnotated,  # noqa: TC001 — FastAPI resolves endpoint annotations at runtime
+    DocumentContentSourceWsDep,  # noqa: TC001 — FastAPI resolves endpoint annotations at runtime
     make_transcript_repository_factory,
 )
 from app.features.agent_saul.adapters.inbound.http.dto import (
@@ -25,27 +29,36 @@ from app.features.agent_saul.adapters.inbound.http.dto import (
     ws_inbound_adapter,
 )
 from app.features.agent_saul.adapters.inbound.http.router import router
-from app.features.agent_saul.adapters.inbound.websocket.session_transport import WebSocketSessionTransport
-from app.features.agent_saul.adapters.outbound.auth.live_authorization import AuthLiveAuthorizationReader
-from app.features.agent_saul.application.dto import ResumeCommand, StartSessionCommand
+from app.features.agent_saul.adapters.inbound.websocket.session_transport import (
+    WebSocketSessionTransport,
+)
+from app.features.agent_saul.adapters.outbound.auth.live_authorization import (
+    AuthLiveAuthorizationReader,
+)
+from app.features.agent_saul.application.ports.session_transport import (
+    SessionTransportSecurityViolationError,
+)
 from app.features.agent_saul.application.runtime import SaulThreadContext
 from app.features.agent_saul.application.service import AgentSaulService
+from app.features.auth.adapters.inbound.http.dependencies import (
+    TenantMembershipServiceDep,  # noqa: TC001 — FastAPI resolves endpoint annotations at runtime
+    WebSocketAuthorizationContext,  # noqa: TC001 — FastAPI resolves endpoint annotations at runtime
+)
 from app.features.auth.adapters.outbound.security.websocket import (
-    WebSocketIdleTimeout,
     WebSocketSecurityViolation,
 )
-from app.features.agent_saul.application.ports.session_transport import SessionTransportSecurityViolation
-from app.features.auth.adapters.inbound.http.dependencies import (
-    TenantMembershipServiceDep,
-    WebSocketAuthorizationContext,
+from app.features.documents.adapters.inbound.http.dependencies import (
+    DocumentAuthorizationWsDep,  # noqa: TC001 — FastAPI resolves endpoint annotations at runtime
 )
-from app.features.documents.adapters.inbound.http.dependencies import DocumentAuthorizationWsDep
 from app.platform.observability.logging import logger
 from app.utils import ErrorCode, ValidationException
 
+if TYPE_CHECKING:
+    from app.features.agent_saul.application.dto import ResumeCommand, StartSessionCommand
+
 
 @router.websocket("/ws/{thread_id}")
-async def saul_ws_endpoint(  # noqa: PLR0917
+async def saul_ws_endpoint(  # noqa: PLR0915, PLR0917 — connection lifecycle is intentionally explicit
     websocket: WebSocket,
     thread_id: str,
     deps: AgentSaulDepsWsAnnotated,
@@ -155,9 +168,7 @@ async def saul_ws_endpoint(  # noqa: PLR0917
             redis=deps.redis,
             context=context,
             transport=transport,
-            transcript_repository_factory=make_transcript_repository_factory(
-                deps.session_factory
-            ),
+            transcript_repository_factory=make_transcript_repository_factory(deps.session_factory),
             document_source=document_source,
             live_authorization_reader=AuthLiveAuthorizationReader(tenant_membership_service),
         )
@@ -170,12 +181,13 @@ async def saul_ws_endpoint(  # noqa: PLR0917
 
     try:
         await _handle_ws_session()
-    except (WebSocketSecurityViolation, SessionTransportSecurityViolation) as exc:
+    except (WebSocketSecurityViolation, SessionTransportSecurityViolationError) as exc:
         security_service = websocket.app.state.websocket_security
-        violation = exc.__cause__ if isinstance(exc, SessionTransportSecurityViolation) else exc
+        violation = (
+            exc.__cause__ if isinstance(exc, SessionTransportSecurityViolationError) else exc
+        )
         if isinstance(violation, WebSocketSecurityViolation):
             await security_service.close_with_violation(websocket, violation)
-
 
     except WebSocketDisconnect as exc:
         log.info("saul_ws_disconnected", code=exc.code)

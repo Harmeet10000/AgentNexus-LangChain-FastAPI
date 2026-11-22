@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app.ai.evaluation.spot_check import (
+from app.capabilities.ai.evaluation.spot_check import (
     Claim,
     ReportSection,
     RetrievedChunk,

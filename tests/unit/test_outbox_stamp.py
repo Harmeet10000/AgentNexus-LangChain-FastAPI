@@ -14,9 +14,9 @@ from pathlib import Path
 
 from sqlalchemy.dialects import postgresql
 
-from app.events.writer import stamp_outbox_payload_event_id
+from app.platform.outbox.writer import stamp_outbox_payload_event_id
 
-_WRITER_SOURCE = Path("src/app/events/writer.py").read_text(encoding="utf-8")
+_WRITER_SOURCE = Path("src/app/platform/outbox/writer.py").read_text(encoding="utf-8")
 
 
 def test_stamp_statement_casts_its_binds() -> None:

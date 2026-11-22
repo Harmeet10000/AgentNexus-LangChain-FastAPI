@@ -89,8 +89,8 @@ def build_saul_read_graph(checkpointer: AsyncPostgresSaver) -> CompiledStateGrap
 
     from app.features.agent_saul.domain.state import (  # noqa: PLC0415 — cold path
         LegalAgentOutputState,
-        LegalAgentState,
     )
+    from app.features.agent_saul.graph.state import LegalAgentState  # noqa: PLC0415 — cold path
 
     def _stub_factory() -> Callable[[str], Any]:
         stubs: dict[str, Any] = {}

@@ -8,9 +8,13 @@ from pydantic import ValidationError
 from pymongo.errors import PyMongoError
 from returns.result import Failure
 
-from app.features.auth.adapters.persistence.mongodb.account_repository import UserRepository
-from app.features.auth.adapters.security.tokens import TokenClaims
-from app.features.auth.api.http.dependencies import get_current_user, get_current_user_result
+from app.features.auth.adapters.inbound.http.dependencies import (
+    get_current_user,
+    get_current_user_result,
+)
+from app.features.auth.adapters.outbound.mongodb.account_repository import UserRepository
+from app.features.auth.application.dto.token_claims import TokenClaims
+from app.features.auth.domain.entities.user import User
 from app.features.auth.domain.errors import (
     AuthAuthenticationError,
     AuthAuthorizationError,
@@ -18,13 +22,12 @@ from app.features.auth.domain.errors import (
     AuthNotFoundError,
     AuthResult,
 )
-from app.features.auth.domain.user import User
 from app.features.documents.domain.errors import DocumentDatabaseError, DocumentNotFoundError
 from app.kernel.errors import ErrorKind
-from app.shared.result.render import render_result
+from app.platform.http.result.render import render_result
 from app.utils import UnauthorizedException
 
-_AUTH_REPOSITORY = Path("src/app/features/auth/adapters/persistence/mongodb/account_repository.py")
+_AUTH_REPOSITORY = Path("src/app/features/auth/adapters/outbound/mongodb/account_repository.py")
 
 
 def test_feature_classification_is_constant_and_not_serialized() -> None:
@@ -91,12 +94,12 @@ async def test_mongo_failure_is_retryable_without_rollback(monkeypatch: pytest.M
         raise PyMongoError(message)
 
     monkeypatch.setattr(
-        "app.features.auth.adapters.persistence.mongodb.account_repository.User.email",
+        "app.features.auth.adapters.outbound.mongodb.account_repository.User.email",
         "email",
         raising=False,
     )
     monkeypatch.setattr(
-        "app.features.auth.adapters.persistence.mongodb.account_repository.User.find_one",
+        "app.features.auth.adapters.outbound.mongodb.account_repository.User.find_one",
         fail_find_one,
     )
 

@@ -8,13 +8,13 @@ import pytest
 from celery.exceptions import CeleryError
 from pydantic import ValidationError
 
-import app.worker.operations.replay_outbox as replay_module
+import app.platform.outbox.replay as replay_module
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
     from typing import Any
 
-    from app.shared.jobs import EnqueueOptions, TypedJob
+    from app.platform.messaging import EnqueueOptions, TypedJob
 
 
 _PAYLOAD = {

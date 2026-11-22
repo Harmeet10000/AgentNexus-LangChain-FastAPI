@@ -1,7 +1,7 @@
 """Tests for the concrete Celery direct-publication adapter seam.
 
 The legacy ``typed_send``/``dispatch`` direct-entry facade was removed: every
-publication goes through :class:`app.shared.jobs.bus.JobBus`, whose
+publication goes through :class:`app.platform.messaging.bus.JobBus`, whose
 ``enqueue`` reaches the broker through this adapter. These tests pin the
 transport behavior that survives the consolidation.
 """
@@ -13,10 +13,10 @@ from types import SimpleNamespace
 import pytest
 from kombu.exceptions import OperationalError
 
-from app.connections import celery_producer
-from app.shared.jobs import EnqueueOptions, prepare_job
-from app.shared.jobs.names import DOCUMENTS_INGEST
-from app.shared.jobs.registry import TaskPayloadValidationError
+from app.platform.broker import celery_producer
+from app.platform.messaging import EnqueueOptions, prepare_job
+from app.platform.messaging.names import DOCUMENTS_INGEST
+from app.platform.messaging.registry import TaskPayloadValidationError
 from app.utils import ServiceUnavailableException
 
 _PAYLOAD = {

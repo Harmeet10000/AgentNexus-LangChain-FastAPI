@@ -25,8 +25,8 @@ import pytest
 from returns.result import Failure, Success
 from sqlalchemy.dialects import postgresql
 
-from app.config.settings import Settings
-from app.features.documents.adapters.persistence.postgres.document_repository import (
+from app.capabilities.retrieval.graphiti.grouping import build_graphiti_group_id
+from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentDeletionInventory,
     DocumentRepository,
 )
@@ -45,7 +45,7 @@ from app.features.documents.domain.errors import (
     DocumentGraphWriteError,
     DocumentNotFoundError,
 )
-from app.retrieval.graphiti.grouping import build_graphiti_group_id
+from app.platform.config.settings import Settings
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -725,10 +725,10 @@ async def test_idempotency_purge_removes_results_saved_under_the_tenant_identity
     """
     from fakeredis.aioredis import FakeRedis
 
-    from app.features.documents.application.commands.delete_adapters import (
+    from app.features.documents.adapters.outbound.deletion.idempotency import (
         RedisIdempotencyRecordPurger,
     )
-    from app.resilience.idempotency import IdempotencyGuard, ToolResult
+    from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
 
     rows = [
         {"user_id": ACTOR, "key": "owner-row"},
@@ -785,10 +785,10 @@ async def test_idempotency_purge_redis_clear_hits_guard_reads() -> None:
     """The Redis half alone must already break the hot-path read of a deleted result."""
     from fakeredis.aioredis import FakeRedis
 
-    from app.features.documents.application.commands.delete_adapters import (
+    from app.features.documents.adapters.outbound.deletion.idempotency import (
         RedisIdempotencyRecordPurger,
     )
-    from app.resilience.idempotency import IdempotencyGuard, ToolResult
+    from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
 
     rows: list[dict[str, str]] = []
     engine = _FakeDeleteEngine(rows)

@@ -13,10 +13,9 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from app.features.search.adapters.inbound.worker.tasks import record_celery_task_id
+from app.features.search.adapters.outbound.redis.cache import RedisSearchCache
 from app.features.search.application.ingestion import SearchIngestTerminalError
-from app.features.search.application.service import bump_tenant_cache_version
-from app.shared.jobs.names import SEARCH_INGEST
+from app.platform.messaging.names import SEARCH_INGEST
 from app.utils import InfrastructureException
 
 if TYPE_CHECKING:
@@ -31,7 +30,7 @@ def _fresh_worker_loop():
     it, and a fakeredis connection pooled on a closed loop raises
     "Event loop is closed" in later tests.
     """
-    from app.worker.execution import runtime
+    from app.platform.worker.execution import runtime
 
     runtime.close()
     yield
@@ -73,7 +72,7 @@ async def test_worker_records_celery_task_id_under_the_event_id(real_celery: obj
     from fakeredis.aioredis import FakeRedis
 
     redis = FakeRedis()
-    await record_celery_task_id(redis, event_id="event-1", task_id="celery-abc")
+    await RedisSearchCache(redis).record_celery_task_id(event_id="event-1", task_id="celery-abc")
 
     assert await redis.get("search:task_celery_id:event-1") == b"celery-abc"
 
@@ -85,8 +84,9 @@ async def test_celery_id_record_skips_an_incomplete_identity(real_celery: object
     from fakeredis.aioredis import FakeRedis
 
     redis = FakeRedis()
-    await record_celery_task_id(redis, event_id="", task_id="celery-abc")
-    await record_celery_task_id(redis, event_id="event-2", task_id=None)
+    cache = RedisSearchCache(redis)
+    await cache.record_celery_task_id(event_id="", task_id="celery-abc")
+    await cache.record_celery_task_id(event_id="event-2", task_id=None)
 
     assert await redis.get("search:task_celery_id:event-1") is None
     assert await redis.get("search:task_celery_id:event-2") is None
@@ -115,24 +115,24 @@ def test_successful_run_records_id_and_bumps_cache_version(
     # The resolved task's `request` is read-only; spy on the record seam and
     # hand it the dispatch id a real request would carry.
     recorded: list[tuple[str | None, str | None]] = []
-    real_record = search_tasks.record_celery_task_id
+    real_record = RedisSearchCache.record_celery_task_id
 
     async def _recording_spy(
-        redis_client: Any, *, event_id: str | None, task_id: str | None
+        cache: RedisSearchCache, *, event_id: str | None, task_id: str | None
     ) -> None:
         task_id = task_id or "celery-abc"
         recorded.append((event_id, task_id))
-        await real_record(redis_client, event_id=event_id, task_id=task_id)
+        await real_record(cache, event_id=event_id, task_id=task_id)
 
-    monkeypatch.setattr(search_tasks, "record_celery_task_id", _recording_spy)
+    monkeypatch.setattr(RedisSearchCache, "record_celery_task_id", _recording_spy)
     bumped: list[str] = []
-    real_bump = search_tasks.bump_tenant_cache_version
+    real_bump = RedisSearchCache.bump_tenant_cache_generation
 
-    async def _bump_spy(redis_client: Any, *, tenant_id: str) -> None:
+    async def _bump_spy(cache: RedisSearchCache, tenant_id: str) -> None:
         bumped.append(tenant_id)
-        await real_bump(redis_client, tenant_id=tenant_id)
+        await real_bump(cache, tenant_id)
 
-    monkeypatch.setattr(search_tasks, "bump_tenant_cache_version", _bump_spy)
+    monkeypatch.setattr(RedisSearchCache, "bump_tenant_cache_generation", _bump_spy)
 
     async def _success(**_kwargs: Any) -> dict[str, object]:
         return {"status": "completed", "chunk_count": 3}
@@ -199,7 +199,7 @@ async def test_cache_bump_is_best_effort(real_celery: object) -> None:
             raise RuntimeError(message)
 
     # No exception escapes: the bump failure is logged and swallowed.
-    await bump_tenant_cache_version(_DeadRedis(), tenant_id="tenant-1")
+    await RedisSearchCache(_DeadRedis()).bump_tenant_cache_generation("tenant-1")
 
 
 def test_task_runs_without_the_optional_redis_lock(
