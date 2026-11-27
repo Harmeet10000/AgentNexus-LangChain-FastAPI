@@ -68,7 +68,7 @@ for _mod in _STUBBED_MODULES:
     _install_stub(_mod)
 
 import pytest
-from returns.result import Success
+from returns.result import Failure, Success
 
 from app.features.billing.credits.dto import (
     CreditBalanceResponse,
@@ -456,3 +456,183 @@ class TestCreditHistory:
         assert response.total == 2
         assert response.limit == 10
         assert response.offset == 0
+
+
+class TestFailurePaths:
+    """Failure-branch coverage for the money path (audit Result-economics item).
+
+    Each reachable Failure branch of the Result-returning service methods gets
+    at least one test: validation rejections, repository passthroughs, and the
+    audit-collaborator mapping. Fakes fail by construction, never by patching
+    internals.
+    """
+
+    def _service(self, credit_repo=None, consumptions=None, audit=None):
+        return CreditService(
+            session=AsyncMock(),
+            credit_repo=credit_repo or AsyncMock(),
+            consumptions=consumptions or AsyncMock(),
+            audit=audit or AsyncMock(),
+        )
+
+    @pytest.mark.parametrize("amount", [0, -5])
+    def test_grant_rejects_non_positive_amount(self, amount):
+        """Defense-in-depth: the DTO forbids non-positive amounts (ge=1), so this
+        branch is reachable only via an unvalidated construction."""
+        from app.features.billing.credits.exceptions import CreditAmountError
+
+        svc = self._service()
+        dto = CreditGrantDTO.model_construct(
+            credit_type=CreditType.PLAN_CREDIT.value, credit_amount=amount
+        )
+        result = _run(svc.grant_credit("user-123", dto))
+        assert isinstance(result, Failure)
+        assert isinstance(result.failure(), CreditAmountError)
+
+    def test_grant_rejects_admin_grant_without_admin_metadata(self):
+        from app.features.billing.credits.exceptions import CreditMetadataError
+
+        svc = self._service()
+        result = _run(
+            svc.grant_credit(
+                "user-123",
+                CreditGrantDTO(credit_type=CreditType.ADMIN_GRANT.value, credit_amount=500),
+            )
+        )
+        assert isinstance(result, Failure)
+        assert isinstance(result.failure(), CreditMetadataError)
+
+    def test_grant_passthrough_repo_create_failure(self):
+        repo_failure = Failure(Exception("db down"))
+        svc = self._service()
+        svc.credit_repo.create = AsyncMock(return_value=repo_failure)
+
+        result = _run(
+            svc.grant_credit(
+                "user-123",
+                CreditGrantDTO(credit_type=CreditType.PLAN_CREDIT.value, credit_amount=500),
+            )
+        )
+        assert result is repo_failure
+
+    def test_grant_maps_audit_failure_to_collaborator_error(self):
+        from app.features.billing.credits.exceptions import (
+            CreditCollaboratorError,
+            CreditInfrastructureError,
+        )
+
+        class FailingAudit:
+            async def record(self, entry):
+                return Failure(
+                    CreditInfrastructureError(
+                        message="audit down", details={}, source="credit_service_test"
+                    )
+                )
+
+        credit = _make_credit()
+        repo = AsyncMock()
+        repo.create = AsyncMock(return_value=Success(credit))
+        svc = self._service(credit_repo=repo, audit=FailingAudit())
+
+        result = _run(
+            svc.grant_credit(
+                "user-123",
+                CreditGrantDTO(credit_type=CreditType.PLAN_CREDIT.value, credit_amount=500),
+            )
+        )
+        assert isinstance(result, Failure)
+        assert isinstance(result.failure(), CreditCollaboratorError)
+
+    def test_balance_passthrough_repo_failure(self):
+        repo_failure = Failure(Exception("db down"))
+        svc = self._service()
+        svc.credit_repo.get_active_balance = AsyncMock(return_value=repo_failure)
+
+        assert _run(svc.get_credit_balance("user-123")) is repo_failure
+
+    def test_consume_rejects_fractional_paisa_invoice_total(self):
+        from decimal import Decimal
+
+        from app.features.billing.credits.exceptions import CreditValidationError
+
+        svc = self._service()
+        result = _run(
+            svc.consume_credits(
+                "user-123",
+                invoice_id=uuid4(),
+                invoice_gross_total=Decimal("10.005"),
+                session=AsyncMock(),
+            )
+        )
+        assert isinstance(result, Failure)
+        assert isinstance(result.failure(), CreditValidationError)
+
+    def test_consume_passthrough_availability_failure(self):
+        repo_failure = Failure(Exception("db down"))
+        svc = self._service()
+        svc.credit_repo.find_available_for_consumption = AsyncMock(return_value=repo_failure)
+
+        from decimal import Decimal
+
+        result = _run(
+            svc.consume_credits(
+                "user-123",
+                invoice_id=uuid4(),
+                invoice_gross_total=Decimal("10.00"),
+                session=AsyncMock(),
+            )
+        )
+        assert result is repo_failure
+
+    def test_expire_passthrough_repo_failure(self):
+        repo_failure = Failure(Exception("db down"))
+        svc = self._service()
+        svc.credit_repo.expire_credits_past_date = AsyncMock(return_value=repo_failure)
+
+        assert _run(svc.expire_credits()) is repo_failure
+
+    def test_expire_maps_audit_failure_to_collaborator_error(self):
+        from app.features.billing.credits.exceptions import (
+            CreditCollaboratorError,
+            CreditInfrastructureError,
+        )
+
+        class FailingAudit:
+            async def record(self, entry):
+                return Failure(
+                    CreditInfrastructureError(
+                        message="audit down", details={}, source="credit_service_test"
+                    )
+                )
+
+        repo = AsyncMock()
+        repo.expire_credits_past_date = AsyncMock(return_value=Success([_make_credit()]))
+        svc = self._service(credit_repo=repo, audit=FailingAudit())
+
+        result = _run(svc.expire_credits())
+        assert isinstance(result, Failure)
+        assert isinstance(result.failure(), CreditCollaboratorError)
+
+    @pytest.mark.parametrize(
+        ("kwargs", "missing"),
+        [
+            ({}, "operation key"),
+            ({"operation_key": "op-1"}, "plan currency"),
+        ],
+    )
+    def test_downgrade_requires_metadata_anchors(self, kwargs, missing):
+        from app.features.billing.credits.exceptions import CreditMetadataError
+
+        svc = self._service()
+        result = _run(
+            svc.grant_credit_on_downgrade(
+                "user-123",
+                subscription_id=uuid4(),
+                proration_amount_paisa=100,
+                billing_cycle_end=datetime.now(tz=UTC),
+                **kwargs,
+            )
+        )
+        assert isinstance(result, Failure)
+        assert isinstance(result.failure(), CreditMetadataError)
+        assert missing in result.failure().message
