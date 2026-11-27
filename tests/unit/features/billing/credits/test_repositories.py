@@ -5,21 +5,37 @@ from __future__ import annotations
 import sys
 import types
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 # Shim to avoid circular imports
 _PKG = "app.features"
 if _PKG not in sys.modules:
-    from pathlib import Path
-
     _project_root = Path(__file__).resolve().parents[5]
     _pkg_mod = types.ModuleType(_PKG)
     _pkg_mod.__path__ = [str(_project_root / "src" / "app" / "features")]
     _pkg_mod.__package__ = _PKG
     sys.modules[_PKG] = _pkg_mod
 
-for _mod in (
+_SRC_ROOT = Path(__file__).resolve().parents[5] / "src"
+
+
+def _install_stub(module_name: str) -> None:
+    """Stub without breaking later submodule imports — see test_credit_service.py."""
+    if module_name in sys.modules:
+        return
+    pkg_dir = _SRC_ROOT / module_name.replace(".", "/")
+    if pkg_dir.is_dir():
+        pkg = types.ModuleType(module_name)
+        pkg.__path__ = [str(pkg_dir)]
+        pkg.__package__ = module_name
+        sys.modules[module_name] = pkg
+    else:
+        sys.modules[module_name] = MagicMock()
+
+
+_STUBBED_MODULES = (
     "app.platform.broker.celery_producer",
     "app.features.crawler.adapters.outbound.crawl4ai.connection",
     "app.platform.http.client",
@@ -29,10 +45,11 @@ for _mod in (
     "app.platform.db.redis",
     "app.platform.search.tavily",
     "app.utils.cache",
-    "app.utils.cache.redis_func",
-):
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
+)
+_SAVED_STUB_STATE: dict[str, object] = {}
+for _mod in _STUBBED_MODULES:
+    _SAVED_STUB_STATE[_mod] = sys.modules.get(_mod)
+    _install_stub(_mod)
 
 from returns.result import Success
 
@@ -41,6 +58,13 @@ from app.features.billing.credits.repository import (
     ConsumptionRepository,
     CreditRepository,
 )
+
+for _mod, _original in _SAVED_STUB_STATE.items():
+    if _original is None:
+        sys.modules.pop(_mod, None)
+    else:
+        sys.modules[_mod] = _original
+del _SAVED_STUB_STATE
 
 
 def _mock_session():

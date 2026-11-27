@@ -7,6 +7,7 @@ import sys
 import types
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
@@ -15,17 +16,39 @@ from uuid import uuid4
 # ---------------------------------------------------------------------------
 _PKG = "app.features"
 if _PKG not in sys.modules:
-    from pathlib import Path
-
     _project_root = Path(__file__).resolve().parents[5]
     _pkg_mod = types.ModuleType(_PKG)
     _pkg_mod.__path__ = [str(_project_root / "src" / "app" / "features")]
     _pkg_mod.__package__ = _PKG
     sys.modules[_PKG] = _pkg_mod
 
-# Stub heavy connection modules to break circular import chain
-# Platform adapters are stubbed here to keep this focused unit isolated from runtime clients.
-for _mod in (
+_SRC_ROOT = Path(__file__).resolve().parents[5] / "src"
+
+
+def _install_stub(module_name: str) -> None:
+    """Stub a module without breaking later submodule imports.
+
+    A MagicMock parent has no ``__path__``, so any later
+    ``from parent.child import ...`` dies with "'parent' is not a package" —
+    which poisoned the whole suite the moment collection order changed (the
+    2026-11-27 mirroring made billing collect first instead of ai). Package
+    parents get a path shim: submodules import real code, the package
+    ``__init__`` never executes, and the circular chain stays broken. Leaf
+    modules get a plain MagicMock.
+    """
+    if module_name in sys.modules:
+        return
+    pkg_dir = _SRC_ROOT / module_name.replace(".", "/")
+    if pkg_dir.is_dir():
+        pkg = types.ModuleType(module_name)
+        pkg.__path__ = [str(pkg_dir)]
+        pkg.__package__ = module_name
+        sys.modules[module_name] = pkg
+    else:
+        sys.modules[module_name] = MagicMock()
+
+
+_STUBBED_MODULES = (
     "app.platform.broker.celery_producer",
     "app.features.crawler.adapters.outbound.crawl4ai.connection",
     "app.platform.http.client",
@@ -35,10 +58,13 @@ for _mod in (
     "app.platform.db.redis",
     "app.platform.search.tavily",
     "app.utils.cache",
-    "app.utils.cache.redis_func",
-):
-    if _mod not in sys.modules:
-        sys.modules[_mod] = MagicMock()
+)
+# Pre-stub state, restored right after this module's own imports complete so
+# nothing leaks into test modules collected after this one.
+_SAVED_STUB_STATE: dict[str, object] = {}
+for _mod in _STUBBED_MODULES:
+    _SAVED_STUB_STATE[_mod] = sys.modules.get(_mod)
+    _install_stub(_mod)
 
 import pytest
 from returns.result import Success
@@ -52,6 +78,13 @@ from app.features.billing.credits.dto import (
 )
 from app.features.billing.credits.models import CreditStatus, CreditType, UserCredit
 from app.features.billing.credits.service import CreditService
+
+for _mod, _original in _SAVED_STUB_STATE.items():
+    if _original is None:
+        sys.modules.pop(_mod, None)
+    else:
+        sys.modules[_mod] = _original
+del _SAVED_STUB_STATE
 
 
 def _make_credit(
