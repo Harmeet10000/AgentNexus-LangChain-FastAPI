@@ -23,6 +23,11 @@ if TYPE_CHECKING:
 
 @pytest.fixture(autouse=True)
 def populated_registry() -> Any:
+    """Register the default tools, then prune adoption-test leftovers.
+
+    The registry is a process-wide singleton; only web_search and crawl_url
+    survive so unrelated modules never see this module's registrations.
+    """
     register_default_tools()
     yield
     # The registry is a process-wide singleton; leave it as found.

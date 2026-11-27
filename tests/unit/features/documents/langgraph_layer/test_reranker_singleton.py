@@ -14,6 +14,11 @@ from app.platform.config.settings import Settings, get_settings
 
 @pytest.fixture(autouse=True)
 def _cold_singleton():
+    """Run against cold reranker/settings caches, and clear them again after.
+
+    Both accessors memoize process-wide; the surrounding clears guarantee each
+    test constructs its own singleton and none leaks into later modules.
+    """
     get_shared_reranker.cache_clear()
     get_settings.cache_clear()
     yield

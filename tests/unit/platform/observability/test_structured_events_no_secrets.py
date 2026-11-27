@@ -80,6 +80,8 @@ _CONTENT_FIELD_FRAGMENTS = (
 
 @pytest.fixture(autouse=True)
 def _reset_windows() -> None:
+    """Autouse: reset both degradation-window modules around each test — the
+    secret-scan asserts read emitted events whose window state is global."""
     degradation.reset_degradation_windows()
     reset_degradation_window()
     yield

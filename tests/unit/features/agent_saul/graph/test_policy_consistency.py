@@ -82,6 +82,9 @@ def bound(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[str]]:
 
 @pytest.fixture(autouse=True)
 def _leave_registry_as_found() -> Iterator[None]:
+    """Autouse cleanup: the tool registry is a process-wide singleton — drop the
+    deep-research/portfolio tools this module binds so later modules' policy
+    assertions never see them."""
     yield
     r = get_tool_registry()
     for attr in ("_tools", "_tags", "_authority"):

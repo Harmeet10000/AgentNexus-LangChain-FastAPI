@@ -15,6 +15,7 @@ class TestHealthEndpoint:
 
     @pytest.fixture(autouse=True)
     def _setup(self, client):
+        """Autouse: install the API client on the class so each test reads as one request."""
         self.client = client
 
     def test_healthy_returns_200(self) -> None:

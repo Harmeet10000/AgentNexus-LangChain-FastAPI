@@ -142,6 +142,11 @@ class _WordCountTokenizer:
 
 @pytest.fixture(autouse=True)
 def _word_tokenizer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Autouse: swap the fidelity tokenizer for a whitespace word count.
+
+    The fixture markdown is authored against word counts, so the tokenizer must
+    be deterministic and dependency-free for the measured coverage to hold.
+    """
     import app.features.documents.application.ingestion.chunking.fidelity as fidelity_module
 
     monkeypatch.setattr(fidelity_module, "get_tokenizer", _WordCountTokenizer)

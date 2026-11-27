@@ -102,6 +102,11 @@ def _vector(seed: float = 0.1) -> list[float]:
 
 @pytest.fixture(autouse=True)
 def _cold_client_cache():
+    """Run against an empty embedding-client cache, and empty it again after.
+
+    The client is an lru_cache singleton; without clearing, one test's client
+    (and its recorded quota state) would leak into the next.
+    """
     get_embedding_client.cache_clear()
     yield
     get_embedding_client.cache_clear()

@@ -131,6 +131,8 @@ async def _fake_embed(*_args: object, **_kwargs: object) -> list[float]:
 
 @pytest.fixture(autouse=True)
 def _clean_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Autouse: stub embeddings with a deterministic fake and reset the shared
+    degradation window so alert counts never carry across tests."""
     monkeypatch.setattr(
         "app.features.documents.application.retrieval.graph.nodes.embed_text", _fake_embed
     )

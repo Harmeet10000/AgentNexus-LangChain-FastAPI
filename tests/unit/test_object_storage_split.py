@@ -45,6 +45,8 @@ def _settings(**overrides: object) -> Settings:
 
 @pytest.fixture(autouse=True)
 def _reset_singleton() -> Iterator[None]:
+    """Autouse: drop the process-wide object-storage singleton around each test
+    so client construction is observed per test, not memoized from a prior one."""
     reset_object_storage()
     yield
     reset_object_storage()

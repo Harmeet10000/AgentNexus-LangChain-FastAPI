@@ -160,10 +160,11 @@ class TestBugCondition2JWTExpiryIgnored:
         )
         await token_repo.store_session(session_data)
 
-        # WHEN we wait for session to expire
-        await asyncio.sleep(2)
-
-        # AND check session validity
+        # WHEN we check validity while the expired record is still retrievable —
+        # the pull-based check must detect expiry from the timestamp itself, not
+        # wait out the Redis TTL (a 2-second sleep here only downgraded this to
+        # the weaker missing-record case)
+        ws_security_service._token_repo = token_repo
         ws_security_service._token_repo = token_repo
         claims = TokenClaims(
             sub=user_id,

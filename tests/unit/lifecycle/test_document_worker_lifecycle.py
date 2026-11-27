@@ -31,6 +31,11 @@ pytestmark = pytest.mark.unit
 
 @pytest.fixture(autouse=True)
 def clean_worker_state() -> Iterator[None]:
+    """Autouse: start each test from a freshly initialized document worker.
+
+    The worker is a process-wide singleton whose construct/release counters the
+    tests read — both sides of the yield must be a known shutdown state.
+    """
     document_worker.shutdown_document_worker()
     document_worker.initialize_document_worker()
     yield
@@ -67,13 +72,16 @@ def test_worker_hooks_construct_once_across_two_invocations_and_release_once(
     monkeypatch.setattr(document_worker, "_release_document_worker", release)
 
     document_worker.initialize_document_worker()
-    assert counts["construct"] == 0
+    assert counts["construct"] == 0, "initialize must provision lazily, not eagerly"
     assert document_worker.get_document_worker_resources() is resources
     assert document_worker.run_on_document_worker_loop(invoke) == 1
     assert document_worker.run_on_document_worker_loop(invoke) == 2
     document_worker.shutdown_document_worker()
 
-    assert counts == {"construct": 1, "release": 1, "invoke": 2}
+    assert counts == {"construct": 1, "release": 1, "invoke": 2}, (
+        f"lifecycle ledger drifted: {counts} — exactly one provision/release per "
+        "worker lifetime, every invocation routed through the one runner"
+    )
 
 
 def test_shutdown_without_successful_initialization_releases_nothing(
@@ -195,8 +203,14 @@ def test_worker_compiles_once_and_two_service_invocations_reuse_the_graph(
 
     class Graph:
         async def ainvoke(self, _state: object, config: dict[str, object]) -> dict[str, object]:
-            assert counts["lock"] == counts["invoke"] + 1
-            assert counts["commit"] == counts["invoke"] * 2 + 1
+            assert counts["lock"] == counts["invoke"] + 1, (
+                "each graph invocation must run under exactly one freshly acquired "
+                "advisory lock (invocation {inv}, counts {c})"
+            ).format(inv=counts["invoke"], c=counts)
+            assert counts["commit"] == counts["invoke"] * 2 + 1, (
+                "commit ledger drifted at invocation {inv}: {c} — one commit per "
+                "lock acquisition/release, plus the session transaction"
+            ).format(inv=counts["invoke"], c=counts)
             counts["invoke"] += 1
             configurable = cast("dict[str, object]", config["configurable"])
             assert "document_repository" in configurable
@@ -289,7 +303,11 @@ def test_worker_compiles_once_and_two_service_invocations_reuse_the_graph(
         "invoke": 2,
         "lock": 2,
         "unlock": 2,
-    }
+    }, (
+        f"worker ledger drifted: {counts} — the graph must compile once across "
+        "deliveries, each delivery binding its own session and its own "
+        "advisory lock/unlock pair with two commits"
+    )
 
 
 def test_document_ingestion_advisory_lock_key_is_stable_and_tenant_scoped() -> None:

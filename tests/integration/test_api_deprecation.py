@@ -11,6 +11,7 @@ class TestDeprecationHeaders:
 
     @pytest.fixture(autouse=True)
     def _setup(self, client):
+        """Autouse: give every test the shared API client without per-test boilerplate."""
         self.client = client
 
     def test_v1_route_has_deprecation_header(self) -> None:

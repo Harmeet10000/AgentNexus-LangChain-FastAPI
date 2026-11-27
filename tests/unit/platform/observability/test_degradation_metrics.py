@@ -22,6 +22,8 @@ if TYPE_CHECKING:
 
 @pytest.fixture(autouse=True)
 def _reset_windows() -> None:
+    """Autouse: clear shared degradation windows before each test — the counters
+    are process-wide and would otherwise bleed across cases."""
     degradation.reset_degradation_windows()
 
 
