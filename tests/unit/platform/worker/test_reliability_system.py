@@ -4,13 +4,17 @@ import time
 from unittest.mock import MagicMock
 
 import pytest
+from fakeredis.aioredis import FakeRedis
 
 from app.platform.worker.execution.reliability import (
     CircuitBreakerOpenError,
     IdempotencyLockError,
     RateLimiter,
     ReliabilitySystem,
+    build_circuit_breaker_key,
+    build_idempotency_key,
     idempotency_manager,
+    run_redis_call,
 )
 
 
@@ -29,57 +33,109 @@ def _make_settings(**overrides):
     return settings
 
 
+def _seed_breaker_state(fake: FakeRedis, name: str, state: dict) -> None:
+    run_redis_call(fake.set(build_circuit_breaker_key(name), json.dumps(state)))
+
+
+def _breaker_state(fake: FakeRedis, name: str) -> dict | None:
+    raw = run_redis_call(fake.get(build_circuit_breaker_key(name)))
+    return json.loads(raw) if raw else None
+
+
 class TestReliabilitySystemConfig:
     def test_config_loads_defaults_from_settings(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         system = ReliabilitySystem(
-            mock_redis,
+            fake,
             circuit_breaker_name="test",
             settings=_make_settings(),
         )
-        assert system._failure_threshold == 5
-        assert system._recovery_timeout == 60
-        assert system._default_idempotency_ttl == 86400
+        # Default threshold (5) observed through outcomes: four failures keep
+        # the circuit closed, the fifth opens it.
+        for _ in range(4):
+            system.record_failure()
+        system.check_circuit_breaker()
+        system.record_failure()
+        with pytest.raises(CircuitBreakerOpenError):
+            system.check_circuit_breaker()
+        state = _breaker_state(fake, "test")
+        assert state["state"] == "open"
+        assert state["failures"] == 5
+        # Default recovery timeout (60s) observed through re-check outcomes:
+        # inside the window the circuit rejects, past it half-open allows.
+        _seed_breaker_state(
+            fake,
+            "test",
+            {"state": "open", "failures": 5, "opened_at": time.time() - 59},
+        )
+        with pytest.raises(CircuitBreakerOpenError):
+            system.check_circuit_breaker()
+        _seed_breaker_state(
+            fake,
+            "test",
+            {"state": "open", "failures": 5, "opened_at": time.time() - 61},
+        )
+        system.check_circuit_breaker()
+        assert _breaker_state(fake, "test")["state"] == "half_open"
+        # Default idempotency TTL observed through the public property.
+        assert system.default_idempotency_ttl == 86400
 
     def test_config_override_per_instance(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         system = ReliabilitySystem(
-            mock_redis,
+            fake,
             circuit_breaker_name="test",
             failure_threshold=3,
             recovery_timeout_seconds=30,
             idempotency_ttl_seconds=100,
             settings=_make_settings(),
         )
-        assert system._failure_threshold == 3
-        assert system._recovery_timeout == 30
-        assert system._default_idempotency_ttl == 100
+        # Override threshold (3): two failures keep the circuit closed, the
+        # third opens it.
+        for _ in range(2):
+            system.record_failure()
+        system.check_circuit_breaker()
+        system.record_failure()
+        with pytest.raises(CircuitBreakerOpenError):
+            system.check_circuit_breaker()
+        state = _breaker_state(fake, "test")
+        assert state["state"] == "open"
+        assert state["failures"] == 3
+        # Override recovery timeout (30s): aged-past opened_at half-opens.
+        _seed_breaker_state(
+            fake,
+            "test",
+            {"state": "open", "failures": 3, "opened_at": time.time() - 31},
+        )
+        system.check_circuit_breaker()
+        assert _breaker_state(fake, "test")["state"] == "half_open"
+        assert system.default_idempotency_ttl == 100
 
     def test_config_validation_rejects_failure_threshold_lt_1(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         with pytest.raises(ValueError, match="failure_threshold must be >= 1"):
             ReliabilitySystem(
-                mock_redis,
+                fake,
                 circuit_breaker_name="test",
                 failure_threshold=0,
                 settings=_make_settings(),
             )
 
     def test_config_validation_rejects_recovery_timeout_lt_1(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         with pytest.raises(ValueError, match="recovery_timeout_seconds must be >= 1"):
             ReliabilitySystem(
-                mock_redis,
+                fake,
                 circuit_breaker_name="test",
                 recovery_timeout_seconds=0,
                 settings=_make_settings(),
             )
 
     def test_config_validation_rejects_idempotency_ttl_lt_1(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         with pytest.raises(ValueError, match="idempotency_ttl_seconds must be >= 1"):
             ReliabilitySystem(
-                mock_redis,
+                fake,
                 circuit_breaker_name="test",
                 idempotency_ttl_seconds=0,
                 settings=_make_settings(),
@@ -88,25 +144,23 @@ class TestReliabilitySystemConfig:
 
 class TestReliabilitySystemCircuitBreaker:
     def test_check_circuit_breaker_allows_when_closed(self):
-        mock_redis = MagicMock()
-        mock_redis.get.return_value = None
+        fake = FakeRedis()
         system = ReliabilitySystem(
-            mock_redis,
+            fake,
             circuit_breaker_name="test",
             settings=_make_settings(),
         )
         system.check_circuit_breaker()
 
     def test_check_circuit_breaker_raises_when_open(self):
-        mock_redis = MagicMock()
-        state = {
-            "state": "open",
-            "failures": 5,
-            "opened_at": time.time(),
-        }
-        mock_redis.get.return_value = json.dumps(state).encode()
+        fake = FakeRedis()
+        _seed_breaker_state(
+            fake,
+            "my-service",
+            {"state": "open", "failures": 5, "opened_at": time.time()},
+        )
         system = ReliabilitySystem(
-            mock_redis,
+            fake,
             circuit_breaker_name="my-service",
             settings=_make_settings(),
         )
@@ -114,34 +168,39 @@ class TestReliabilitySystemCircuitBreaker:
             system.check_circuit_breaker()
 
     def test_record_success_deletes_redis_key(self):
-        mock_redis = MagicMock()
-        mock_redis.get.return_value = None
+        fake = FakeRedis()
+        _seed_breaker_state(
+            fake,
+            "test",
+            {"state": "open", "failures": 2, "opened_at": time.time()},
+        )
         system = ReliabilitySystem(
-            mock_redis,
+            fake,
             circuit_breaker_name="test",
             settings=_make_settings(),
         )
         system.record_success()
-        assert mock_redis.delete.called
+        assert run_redis_call(fake.exists(build_circuit_breaker_key("test"))) == 0
 
     def test_record_failure_writes_to_redis(self):
-        mock_redis = MagicMock()
-        mock_redis.get.return_value = None
+        fake = FakeRedis()
         system = ReliabilitySystem(
-            mock_redis,
+            fake,
             circuit_breaker_name="test",
             settings=_make_settings(),
         )
         system.record_failure()
-        assert mock_redis.set.called
+        state = _breaker_state(fake, "test")
+        assert state["state"] == "closed"
+        assert state["failures"] == 1
+        assert state["opened_at"] is None
 
 
 class TestReliabilitySystemIdempotency:
     def test_get_idempotency_status_returns_none_when_no_record(self):
-        mock_redis = MagicMock()
-        mock_redis.get.return_value = None
+        fake = FakeRedis()
         system = ReliabilitySystem(
-            mock_redis,
+            fake,
             circuit_breaker_name="test",
             settings=_make_settings(),
         )
@@ -149,16 +208,16 @@ class TestReliabilitySystemIdempotency:
         assert result is None
 
     def test_get_idempotency_status_returns_status_when_record_exists(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         record = {
             "status": "completed",
             "task_id": "t-1",
             "updated_at": "2026-01-01T00:00:00",
             "metadata": {},
         }
-        mock_redis.get.return_value = json.dumps(record).encode()
+        run_redis_call(fake.set(build_idempotency_key("key-1"), json.dumps(record)))
         system = ReliabilitySystem(
-            mock_redis,
+            fake,
             circuit_breaker_name="test",
             settings=_make_settings(),
         )
@@ -166,9 +225,9 @@ class TestReliabilitySystemIdempotency:
         assert result == "completed"
 
     def test_default_idempotency_ttl_property(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         system = ReliabilitySystem(
-            mock_redis,
+            fake,
             circuit_breaker_name="test",
             idempotency_ttl_seconds=123,
             settings=_make_settings(),
@@ -178,65 +237,68 @@ class TestReliabilitySystemIdempotency:
 
 class TestIdempotencyManager:
     def test_normal_flow_marks_completed(self):
-        mock_redis = MagicMock()
-        mock_redis.set.side_effect = [True, None]
-
-        async def _run():
-            async with idempotency_manager(mock_redis, "op-1"):
+        async def _scenario():
+            fake = FakeRedis()
+            async with idempotency_manager(fake, "op-1"):
                 pass
+            record = json.loads(await fake.get(build_idempotency_key("op-1")))
+            assert record["status"] == "completed"
+            await fake.aclose()
 
-        asyncio.run(_run())
-        assert mock_redis.set.call_count == 2
+        asyncio.run(_scenario())
 
     def test_lock_already_held_raises(self):
-        mock_redis = MagicMock()
-        mock_redis.set.return_value = None
+        async def _scenario():
+            fake = FakeRedis()
+            # Another worker holds the processing lock.
+            acquired = await fake.set(build_idempotency_key("op-1"), "held", nx=True)
+            assert acquired
+            with pytest.raises(IdempotencyLockError, match="op-1"):
+                async with idempotency_manager(fake, "op-1"):
+                    pass
+            await fake.aclose()
 
-        async def _run():
-            async with idempotency_manager(mock_redis, "op-1"):
-                pass
-
-        with pytest.raises(IdempotencyLockError, match="op-1"):
-            asyncio.run(_run())
+        asyncio.run(_scenario())
 
     def test_retryable_exception_releases_lock(self):
-        mock_redis = MagicMock()
-        mock_redis.set.return_value = True
         msg = "transient"
 
-        async def _run():
-            async with idempotency_manager(mock_redis, "op-1", retryable_exceptions=(ValueError,)):
-                raise ValueError(msg)
+        async def _scenario():
+            fake = FakeRedis()
+            with pytest.raises(ValueError, match=msg):
+                async with idempotency_manager(fake, "op-1", retryable_exceptions=(ValueError,)):
+                    raise ValueError(msg)
+            # The processing lock was released so a retry can acquire it.
+            assert await fake.get(build_idempotency_key("op-1")) is None
+            await fake.aclose()
 
-        with pytest.raises(ValueError, match=msg):
-            asyncio.run(_run())
-        assert mock_redis.delete.called
+        asyncio.run(_scenario())
 
     def test_non_retryable_exception_marks_failed(self):
-        mock_redis = MagicMock()
-        mock_redis.set.return_value = True
         msg = "permanent"
 
-        async def _run():
-            async with idempotency_manager(mock_redis, "op-1", retryable_exceptions=(ValueError,)):
-                raise TypeError(msg)
+        async def _scenario():
+            fake = FakeRedis()
+            with pytest.raises(TypeError, match=msg):
+                async with idempotency_manager(fake, "op-1", retryable_exceptions=(ValueError,)):
+                    raise TypeError(msg)
+            record = json.loads(await fake.get(build_idempotency_key("op-1")))
+            assert record["status"] == "failed_permanent"
+            await fake.aclose()
 
-        with pytest.raises(TypeError, match=msg):
-            asyncio.run(_run())
-        assert mock_redis.set.call_count == 2
+        asyncio.run(_scenario())
 
 
 class TestRateLimiterConfig:
     def test_constructor_requires_explicit_settings_dependency(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         with pytest.raises(TypeError, match="missing 1 required keyword-only argument: 'settings'"):
-            RateLimiter(mock_redis, scope="x", rate=1, period_seconds=60)
+            RateLimiter(fake, scope="x", rate=1, period_seconds=60)
 
     def test_build_key_format(self):
-        mock_redis = MagicMock()
-        mock_redis.get.return_value = None
+        fake = FakeRedis()
         limiter = RateLimiter(
-            mock_redis,
+            fake,
             scope="upload",
             rate=10,
             period_seconds=60,
@@ -247,10 +309,9 @@ class TestRateLimiterConfig:
         assert key == "celery:ratelimit:upload:rate=10:period=60:burst=15"
 
     def test_parse_key_round_trip(self):
-        mock_redis = MagicMock()
-        mock_redis.get.return_value = None
+        fake = FakeRedis()
         limiter = RateLimiter(
-            mock_redis,
+            fake,
             scope="upload",
             rate=10,
             period_seconds=60,
@@ -262,20 +323,20 @@ class TestRateLimiterConfig:
         assert parsed == {"scope": "upload", "rate": 10, "period": 60, "burst": 15}
 
     def test_config_validation_rejects_rate_lt_1(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         with pytest.raises(ValueError, match="rate must be >= 1"):
-            RateLimiter(mock_redis, scope="x", rate=0, period_seconds=60, settings=_make_settings())
+            RateLimiter(fake, scope="x", rate=0, period_seconds=60, settings=_make_settings())
 
     def test_config_validation_rejects_period_lt_1(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         with pytest.raises(ValueError, match="period_seconds must be >= 1"):
-            RateLimiter(mock_redis, scope="x", rate=1, period_seconds=0, settings=_make_settings())
+            RateLimiter(fake, scope="x", rate=1, period_seconds=0, settings=_make_settings())
 
     def test_config_validation_rejects_burst_lt_rate(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         with pytest.raises(ValueError, match="burst must be >= rate"):
             RateLimiter(
-                mock_redis,
+                fake,
                 scope="x",
                 rate=10,
                 period_seconds=60,
@@ -286,9 +347,9 @@ class TestRateLimiterConfig:
 
 class TestRateLimiterExtractClientIp:
     def test_no_proxy_returns_direct_ip(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         limiter = RateLimiter(
-            mock_redis,
+            fake,
             scope="x",
             rate=1,
             period_seconds=60,
@@ -297,9 +358,9 @@ class TestRateLimiterExtractClientIp:
         assert limiter.extract_client_ip(None, "1.2.3.4") == "1.2.3.4"
 
     def test_chain_long_enough_uses_depth(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         limiter = RateLimiter(
-            mock_redis,
+            fake,
             scope="x",
             rate=1,
             period_seconds=60,
@@ -313,9 +374,9 @@ class TestRateLimiterExtractClientIp:
         assert result == "172.16.0.1"
 
     def test_chain_short_returns_first_ip(self):
-        mock_redis = MagicMock()
+        fake = FakeRedis()
         limiter = RateLimiter(
-            mock_redis,
+            fake,
             scope="x",
             rate=1,
             period_seconds=60,
@@ -331,9 +392,7 @@ class TestRateLimiterExtractClientIp:
 
 class TestRateLimiterCheckAndIncrement:
     def test_allowed_when_under_limit(self):
-        from fakeredis.aioredis import FakeRedis
-
-        async def _run():
+        async def _scenario():
             fake = FakeRedis()
             limiter = RateLimiter(
                 fake,
@@ -348,12 +407,10 @@ class TestRateLimiterCheckAndIncrement:
             assert result.scope == "test:ip=1.2.3.4"
             await fake.aclose()
 
-        asyncio.run(_run())
+        asyncio.run(_scenario())
 
     def test_rejected_when_at_burst_limit(self):
-        from fakeredis.aioredis import FakeRedis
-
-        async def _run():
+        async def _scenario():
             fake = FakeRedis()
             limiter = RateLimiter(
                 fake,
@@ -370,4 +427,4 @@ class TestRateLimiterCheckAndIncrement:
             assert result.remaining == 0
             await fake.aclose()
 
-        asyncio.run(_run())
+        asyncio.run(_scenario())

@@ -8,6 +8,7 @@ import types
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
@@ -86,6 +87,9 @@ for _mod, _original in _SAVED_STUB_STATE.items():
         sys.modules[_mod] = _original
 del _SAVED_STUB_STATE
 
+if TYPE_CHECKING:
+    from app.features.audit.public import RecordAuditEntryInput
+
 
 def _make_credit(
     *,
@@ -117,6 +121,45 @@ def _run(coro):
         return loop.run_until_complete(coro)
     finally:
         loop.close()
+
+
+class RecordingAudit:
+    """Audit recorder test double that keeps every recorded entry."""
+
+    def __init__(self) -> None:
+        self.entries: list[RecordAuditEntryInput] = []
+
+    async def record(self, entry: RecordAuditEntryInput):
+        self.entries.append(entry)
+        return Success(entry)
+
+
+class RecordingCreditRepo:
+    """Credit repo test double: scripted availability, records balance updates."""
+
+    def __init__(self, available: list[UserCredit]) -> None:
+        self._available = available
+        self.balance_updates: list[UserCredit] = []
+
+    async def find_available_for_consumption(self, user_id: str):
+        return Success(list(self._available))
+
+    async def update_balance(
+        self,
+        credit: UserCredit,
+        *,
+        new_remaining_balance: int,
+        new_status: CreditStatus | None = None,
+        consumed_at: datetime | None = None,
+    ):
+        self.balance_updates.append(credit)
+        updated = _make_credit(
+            remaining_balance=new_remaining_balance,
+            credit_amount=credit.credit_amount,
+        )
+        if new_status is not None:
+            updated.status = new_status.value
+        return Success(updated)
 
 
 class TestGrantCredit:
@@ -169,11 +212,12 @@ class TestGrantCredit:
 
     def test_grant_credit_creates_audit_log(self):
         """grant_credit creates an audit log entry."""
+        audit = RecordingAudit()
         svc = CreditService(
             session=AsyncMock(),
             credit_repo=AsyncMock(),
             consumptions=AsyncMock(),
-            audit=AsyncMock(),
+            audit=audit,
         )
         credit = _make_credit()
         svc.credit_repo.create = AsyncMock(return_value=Success(credit))
@@ -185,12 +229,12 @@ class TestGrantCredit:
 
         _run(svc.grant_credit("user-123", dto))
 
-        svc.audit.record.assert_awaited_once()
-        audit_call = svc.audit.record.call_args[0][0]
-        assert audit_call.entity_type == "user_credit"
-        assert audit_call.action == "credit.granted"
-        assert audit_call.user_id == "user-123"
-        assert audit_call.changes["credit_amount"] == 500
+        assert len(audit.entries) == 1
+        audit_entry = audit.entries[0]
+        assert audit_entry.entity_type == "user_credit"
+        assert audit_entry.action == "credit.granted"
+        assert audit_entry.user_id == "user-123"
+        assert audit_entry.changes["credit_amount"] == 500
 
 
 class TestConsumeCredits:
@@ -285,13 +329,6 @@ class TestConsumeCredits:
 
     def test_consume_respects_order_soonest_expiring(self):
         """Credits consumed in soonest-expiring-first order."""
-        svc = CreditService(
-            session=AsyncMock(),
-            credit_repo=AsyncMock(),
-            consumptions=AsyncMock(),
-            audit=AsyncMock(),
-        )
-
         now = datetime.now(tz=UTC)
         credit_soon = _make_credit(
             remaining_balance=200,
@@ -306,21 +343,13 @@ class TestConsumeCredits:
             valid_until=None,
         )
         # Order as the repo would return them (soonest first, no-expiry last)
-        svc.credit_repo.find_available_for_consumption = AsyncMock(
-            return_value=Success([credit_soon, credit_later, credit_no_expiry])
+        repo = RecordingCreditRepo([credit_soon, credit_later, credit_no_expiry])
+        svc = CreditService(
+            session=AsyncMock(),
+            credit_repo=repo,
+            consumptions=AsyncMock(),
+            audit=RecordingAudit(),
         )
-
-        async def fake_update(credit, *, new_remaining_balance, new_status=None, consumed_at=None):
-            updated = _make_credit(
-                remaining_balance=new_remaining_balance,
-                credit_amount=credit.credit_amount,
-            )
-            if new_status is not None:
-                updated.status = new_status.value
-            return Success(updated)
-
-        svc.credit_repo.update_balance = AsyncMock(side_effect=fake_update)
-        svc.consumptions.create = AsyncMock(return_value=Success(MagicMock()))
 
         result = _run(
             svc.consume_credits(
@@ -336,17 +365,18 @@ class TestConsumeCredits:
         assert consumption.credit_applied == 300
         assert consumption.cash_due == 0
 
-        # Verify update_balance was called on the soonest-expiring credit first
-        first_call_credit = svc.credit_repo.update_balance.call_args_list[0][0][0]
-        assert first_call_credit is credit_soon
+        # The recorded balance updates start with the soonest-expiring credit;
+        # the no-expiry credit was never touched.
+        assert repo.balance_updates == [credit_soon, credit_later]
 
     def test_consume_creates_audit_log(self):
         """consume_credits creates an audit log entry."""
+        audit = RecordingAudit()
         svc = CreditService(
             session=AsyncMock(),
             credit_repo=AsyncMock(),
             consumptions=AsyncMock(),
-            audit=AsyncMock(),
+            audit=audit,
         )
 
         credit = _make_credit(remaining_balance=500, credit_amount=500)
@@ -366,10 +396,10 @@ class TestConsumeCredits:
             )
         )
 
-        svc.audit.record.assert_awaited_once()
-        audit_call = svc.audit.record.call_args[0][0]
-        assert audit_call.action == "credit.consumed"
-        assert audit_call.changes["invoice_id"] == str(invoice_id)
+        assert len(audit.entries) == 1
+        audit_entry = audit.entries[0]
+        assert audit_entry.action == "credit.consumed"
+        assert audit_entry.changes["invoice_id"] == str(invoice_id)
 
 
 class TestCreditBalance:
