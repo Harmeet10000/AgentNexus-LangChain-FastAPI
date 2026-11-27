@@ -21,7 +21,7 @@ from app.capabilities.retrieval.graphiti.grouping import (
 from app.platform.observability.logging import logger
 from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
 
-from .authorization import trusted_tool_context
+from .authorization import ToolRuntimeContext, trusted_tool_context
 
 if TYPE_CHECKING:
     from app.capabilities.retrieval.graphiti.subgraph import Neo4jSubgraphConfig
@@ -41,7 +41,7 @@ def make_detect_graph_conflicts_tool(
     @tool
     async def detect_graph_conflicts(
         *,
-        runtime: Annotated[ToolRuntime | None, InjectedToolArg] = None,
+        runtime: Annotated[ToolRuntime[ToolRuntimeContext] | None, InjectedToolArg] = None,
     ) -> dict[str, Any]:
         """Detect contradicting obligation patterns in the legal knowledge graph.
 

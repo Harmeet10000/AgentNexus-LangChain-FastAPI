@@ -72,7 +72,7 @@ class ToolAuthorizationContext(StrictModel):
 
 
 def trusted_tool_context(  # noqa: PLR0914 — normalize the complete runtime context
-    runtime: Annotated[ToolRuntime | None, InjectedToolArg],
+    runtime: Annotated[ToolRuntime[ToolRuntimeContext] | None, InjectedToolArg],
     *,
     legacy_user_id: str | None = None,
     legacy_doc_id: str | None = None,

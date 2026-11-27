@@ -192,5 +192,8 @@ def test_agent_saul_deep_research_imports_documents_public() -> None:
     assert imported_names == {
         "EvidenceSearchRequest",
         "EvidenceSearchResponse",
+        # The ToolRuntime[ToolRuntimeContext] parameterization needs the
+        # canonical context schema the public seam already re-exports.
+        "ToolRuntimeContext",
         "trusted_tool_context",
     }

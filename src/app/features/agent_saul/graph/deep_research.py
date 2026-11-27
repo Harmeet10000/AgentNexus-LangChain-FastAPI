@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from langgraph.graph.state import CompiledStateGraph
 
     from app.capabilities.ai.evaluation.deep_research_integration import DeepResearchInstrumentation
+    from app.features.documents.public import ToolRuntimeContext
 
 #: Stage-granularity step bound: search, read, and synthesize each consume one
 #: step; ``plan`` is deterministic and free. The default leaves one spare step.
@@ -494,7 +495,7 @@ def make_deep_research_tool(
     async def deep_research(
         objective: str,
         focus: str | None = None,
-        runtime: Annotated[ToolRuntime | None, InjectedToolArg] = None,
+        runtime: Annotated[ToolRuntime[ToolRuntimeContext] | None, InjectedToolArg] = None,
     ) -> dict[str, Any]:
         """Run bounded precedent research over the authorized document scope."""
         try:

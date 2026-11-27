@@ -26,7 +26,7 @@ from app.platform.observability.degradation import GRAPHITI_UNAVAILABLE, record_
 from app.platform.observability.logging import logger
 from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
 
-from .authorization import trusted_tool_context
+from .authorization import ToolRuntimeContext, trusted_tool_context
 from .deadlines import GRAPHTI_DEADLINE_MISSED, with_graphiti_deadline
 
 if TYPE_CHECKING:
@@ -42,7 +42,7 @@ def make_query_knowledge_graph_tool(
     async def query_knowledge_graph(
         query: str,
         *,
-        runtime: Annotated[ToolRuntime | None, InjectedToolArg] = None,
+        runtime: Annotated[ToolRuntime[ToolRuntimeContext] | None, InjectedToolArg] = None,
         user_id: Annotated[str | None, InjectedToolArg] = None,
         doc_id: Annotated[str | None, InjectedToolArg] = None,
         thread_id: Annotated[str | None, InjectedToolArg] = None,

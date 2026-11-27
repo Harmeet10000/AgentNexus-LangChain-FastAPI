@@ -38,7 +38,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.capabilities.retrieval.graphiti.schemas import RelationshipType
 
-from .authorization import trusted_tool_context
+from .authorization import ToolRuntimeContext, trusted_tool_context
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -415,7 +415,7 @@ class PartyObligationMapInput(BaseModel):
 
 async def _traverse(
     graphiti_service: BoundGraphitiService | None,
-    runtime: ToolRuntime | None,
+    runtime: ToolRuntime[ToolRuntimeContext] | None,
     *,
     probe_query: str,
     filter_fn: Callable[[LegalEdgeRecord], bool],
@@ -561,7 +561,7 @@ def make_cross_document_obligations_tool(
     async def cross_document_obligations(
         party: str,
         clause_class: str | None = None,
-        runtime: Annotated[ToolRuntime | None, InjectedToolArg] = None,
+        runtime: Annotated[ToolRuntime[ToolRuntimeContext] | None, InjectedToolArg] = None,
     ) -> dict[str, object]:
         """Find one party's obligations across every agreement in the authorized scope.
 
@@ -598,7 +598,7 @@ def make_find_conflicting_clauses_tool(
     @tool(args_schema=FindConflictingClausesInput)
     async def find_conflicting_clauses(
         conflict_notion: str,
-        runtime: Annotated[ToolRuntime | None, InjectedToolArg] = None,
+        runtime: Annotated[ToolRuntime[ToolRuntimeContext] | None, InjectedToolArg] = None,
     ) -> dict[str, object]:
         """Find clauses related by a conflicting relationship type across the authorized scope.
 
@@ -637,7 +637,7 @@ def make_party_obligation_map_tool(
     @tool(args_schema=PartyObligationMapInput)
     async def party_obligation_map(
         parties: tuple[str, ...],
-        runtime: Annotated[ToolRuntime | None, InjectedToolArg] = None,
+        runtime: Annotated[ToolRuntime[ToolRuntimeContext] | None, InjectedToolArg] = None,
     ) -> dict[str, object]:
         """Map the relationship web connecting named parties across the authorized scope.
 

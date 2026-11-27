@@ -29,7 +29,7 @@ from app.features.documents.application.ports.legal_corpus import (
 from app.platform.observability.logging import logger
 from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
 
-from .authorization import trusted_tool_context
+from .authorization import ToolRuntimeContext, trusted_tool_context
 
 
 def make_retrieve_statute_section_tool(
@@ -43,7 +43,7 @@ def make_retrieve_statute_section_tool(
         section_ref: str,
         jurisdiction: str,
         *,
-        runtime: Annotated[ToolRuntime | None, InjectedToolArg] = None,
+        runtime: Annotated[ToolRuntime[ToolRuntimeContext] | None, InjectedToolArg] = None,
         user_id: Annotated[str | None, InjectedToolArg] = None,
         thread_id: Annotated[str | None, InjectedToolArg] = None,
         step_id: Annotated[str | None, InjectedToolArg] = None,

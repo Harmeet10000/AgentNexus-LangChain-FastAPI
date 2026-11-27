@@ -15,7 +15,7 @@ from langchain_core.tools import InjectedToolArg, tool
 
 from app.features.documents.application.evidence.dto import EvidenceSearchRequest
 
-from .authorization import trusted_tool_context
+from .authorization import ToolRuntimeContext, trusted_tool_context
 
 if TYPE_CHECKING:
     from langchain_core.tools.base import BaseTool
@@ -34,7 +34,7 @@ def make_search_evidence_tool(service: EvidenceService) -> BaseTool:
         clause_type: str | None = None,
         document_kind: str | None = None,
         require_graph_indexed: bool = False,
-        runtime: Annotated[ToolRuntime | None, InjectedToolArg] = None,
+        runtime: Annotated[ToolRuntime[ToolRuntimeContext] | None, InjectedToolArg] = None,
     ) -> dict[str, object]:
         """Find scoped evidence and return bounded snippets plus handles."""
         authz = trusted_tool_context(runtime)
@@ -71,7 +71,7 @@ def make_read_evidence_tool(service: EvidenceService) -> BaseTool:
     async def read_evidence_by_id(
         evidence_id: str,
         *,
-        runtime: Annotated[ToolRuntime | None, InjectedToolArg] = None,
+        runtime: Annotated[ToolRuntime[ToolRuntimeContext] | None, InjectedToolArg] = None,
     ) -> dict[str, object]:
         """Read one exact source chunk after reauthorizing its handle."""
         authz = trusted_tool_context(runtime)
@@ -95,7 +95,7 @@ def make_get_ingestion_state_tool(service: EvidenceService) -> BaseTool:
     @tool
     async def get_ingestion_state(
         *,
-        runtime: Annotated[ToolRuntime | None, InjectedToolArg] = None,
+        runtime: Annotated[ToolRuntime[ToolRuntimeContext] | None, InjectedToolArg] = None,
     ) -> dict[str, object]:
         """Report readiness for every document in the server-owned scope."""
         authz = trusted_tool_context(runtime)
@@ -123,7 +123,9 @@ def make_evidence_tools(service: EvidenceService) -> tuple[BaseTool, BaseTool, B
     )
 
 
-def _runtime_scopes(runtime: ToolRuntime | None, fallback_thread_id: str) -> tuple[str, str | None]:
+def _runtime_scopes(
+    runtime: ToolRuntime[ToolRuntimeContext] | None, fallback_thread_id: str
+) -> tuple[str, str | None]:
     if runtime is None:
         return fallback_thread_id, None
     state = runtime.state if isinstance(runtime.state, Mapping) else {}

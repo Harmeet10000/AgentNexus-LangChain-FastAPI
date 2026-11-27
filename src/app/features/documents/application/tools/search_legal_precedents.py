@@ -34,7 +34,7 @@ from app.platform.observability.degradation import GRAPHITI_UNAVAILABLE, record_
 from app.platform.observability.logging import logger
 from app.platform.resilience.idempotency import IdempotencyGuard, ToolResult
 
-from .authorization import trusted_tool_context
+from .authorization import ToolRuntimeContext, trusted_tool_context
 from .deadlines import GRAPHTI_DEADLINE_MISSED, with_graphiti_deadline
 
 _MIN_SOURCE_THRESHOLD: int = 2
@@ -60,7 +60,7 @@ def make_search_legal_precedents_tool(
         clause_id: str,
         jurisdiction: str,
         *,
-        runtime: Annotated[ToolRuntime | None, InjectedToolArg] = None,
+        runtime: Annotated[ToolRuntime[ToolRuntimeContext] | None, InjectedToolArg] = None,
         user_id: Annotated[str | None, InjectedToolArg] = None,
         thread_id: Annotated[str | None, InjectedToolArg] = None,
         step_id: Annotated[str | None, InjectedToolArg] = None,
