@@ -37,6 +37,13 @@ async def test_setup_graphiti_drives_the_embedder_one_query_per_request(
         neo4j_database="neo4j",
     )
 
-    embedder = created.kwargs["embedder"]
-    assert embedder.batch_size == 1
-    assert embedder.config.embedding_dim == graphiti_connection.settings.EMBEDDING_DIMENSION
+    try:
+        embedder = created.kwargs["embedder"]
+        assert embedder.batch_size == 1
+        assert embedder.config.embedding_dim == graphiti_connection.settings.EMBEDDING_DIMENSION
+    finally:
+        # Graphiti is mocked, but setup_graphiti still builds a REAL graphiti
+        # Neo4jDriver: constructed inside the running event loop it schedules
+        # build_indices_and_constraints as a task and owns a live bolt pool.
+        # close() cancels that scheduled task and releases the pool.
+        await created.kwargs["graph_driver"].close()
