@@ -109,9 +109,9 @@ async def test_healthy_round_is_not_lock_lost() -> None:
     with pytest.raises(asyncio.CancelledError):
         await task
     # Abnormal guard exit stops the in-flight stream (reviewer P1: cancelled
-    # chats keep writing).
-    await asyncio.sleep(0.05)
-    assert graph.cancelled.is_set()
+    # chats keep writing). Wait on the event itself — a clock sleep here was
+    # a 50 ms race against cancellation cleanup.
+    await asyncio.wait_for(graph.cancelled.wait(), timeout=2)
     assert sent == []
 
 
