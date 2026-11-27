@@ -299,3 +299,16 @@ Add the four ❌ rows when touching the crawler — they are the residual operat
 For each test: hold it in mind, ask **"If I deleted this, would I sleep worse tonight?"** No → thank it for its service, delete. Yes → keep, then make it the best version of itself (§3.2: watch it fail once).
 
 **The pile of tests that "might be useful someday" is where test suites go to die.**
+
+**Deletion ledger (2026-11-28 Marie Kondo pass, all with per-test verdicts):**
+
+| Test | Verdict | Reason |
+|---|---|---|
+| `test_get_postgres_db_cannot_see_result` | deleted | source-grep; behavioral sibling tests already prove commit/rollback/close |
+| `test_get_postgres_db_commits_on_clean_exit` (dead scaffolding) | stripped | undriven generator + duplicate mock setup before the real asserts |
+| `test_without_rollback_next_stmt_raises_pending` | deleted | tautology — proves the mock raises what its own side_effect raises |
+| `test_credit_repository_{balance,note}_update_is_compare_and_set` | deleted+replaced | getsource text greps superseded by compiled-SQL CAS assertions + scripted lost-race conflict (`test_repositories.py::TestCreditRepositoryCAS`) |
+| `tests/performance/todo.md` | deleted | stale personal checklist in the tests tree |
+| `tests/unit/examples/test_circuit_breaker_example.py` | relocated | platform-resilience test misfiled under examples |
+
+**KEPT on judgment** — getsource/negative-capability pins guarding real invariants: `test_filter_surface.py` (every repo branch embeds the shared tenant filter — a missing block is a tenant leak), `test_agent_memory_service.py` (`cognify(` must be unreachable — cost/security absence pin), `test_outbox_stamp.py` (compiles the embedded SQL and asserts CAST rendering — behavior, not text), `test_throwaway_graph_resilience.py` (retries live at the seam, not node bodies). Floor: 2,890 → 2,888 (−4 deleted, +3 replacements).
