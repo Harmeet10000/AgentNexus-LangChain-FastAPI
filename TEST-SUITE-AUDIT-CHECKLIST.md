@@ -6,15 +6,15 @@ Operational companion to [`.opencode/instructions/TESTING-RULES.md`](.opencode/i
 
 | Layer | Files | Notes |
 |---|---:|---|
-| `tests/unit/` | 336 | 2,805 tests; collection 35–47s (budget: <10s); full run: 2,805 passed in ~5m with 131 warnings |
+| `tests/unit/` | ~336 | 2,805 unit tests; collection 27–38s (post-stub-removal); full run: ~4–5m |
 | `tests/integration/` | 18 | runs in CI (`pytest -m integration`) |
-| `tests/property/` | 2 | the two exemplars — expand, don't rewrite |
+| `tests/property/` | 3 | 16 tests total (exemplars + `test_rank_fusion_properties.py`) — expand, don't rewrite |
 | `tests/e2e/` | 0 | fine; scarce by design [L5] |
 | `tests/smoke/` | 1 | deploy sanity |
 
-Known debt at audit time (2026-11-27 census): 13 mock-heavy files (≥15 matches, leader `tests/unit/credits/test_credit_service.py` at 66), 17 files using `sys.modules` stubbing, `tests/conftest.py` at 331 lines, `tests/unit/` still carries 14 pre-DDD top-level dirs that don't mirror `src/app/` (all imports live — placement drift, not dead tests), one `porttest/` suite (audit only), 131 warnings, ~5m unit wall time.
+Known debt after the 2026-11-27 audit pass: 13 mock-heavy files scored per §3.1 — verdicts: 12 keep-with-fixes, 1 rewrite-as-integration (`features/billing/credits/test_repositories.py`); top rewrites are `test_repositories.py` → real-DB integration, `test_credit_service.py` → in-memory ledger fake, `test_reliability_system.py` → FakeRedis state asserts. `sys.modules` stubbing reduced to one deliberate block (`token_audit_log`); the 12 `app.mcp` stubs are gone (lazy `__getattr__` exporter verified). Mirroring: the 14 pre-DDD legacy dirs are relocated under `tests/unit/{features,capabilities,platform}/` (2026-11-27). One `porttest/` suite (audit only). Residual warning bugs: Neo4j driver closes + serializer `context` typing (tracked below).
 
-**Suite floor: 2,805.** A count drop without documented per-test deletions is a red flag, not a win.
+**Suite floor: 2,821** (2,805 unit + 16 property, default addopts). A count drop without documented per-test deletions is a red flag, not a win.
 
 ---
 
@@ -211,6 +211,30 @@ The DDD boundaries are enforced by executable gates. They are tests; audit them 
 2. [Rewrite priority]
 3. [Integration/property additions]
 ```
+
+---
+
+## Salvaged checklists (from deleted docs)
+
+### Crawler operational verification (from `docs/code-maintainability/crawl4ai.md`, deleted 2026-11-27)
+
+That audit's Phase 7 test list, checked against the current suite. Landed coverage lives in `tests/unit/features/crawler/` (durable additions, egress, hardening, worker boundary) and `tests/integration/test_crawler_worker_execution.py`.
+
+| Item | Status |
+|---|---|
+| Dependency init / event-loop safety | ✅ covered (durable additions) |
+| Browser reuse/shutdown, worker ownership | ✅ covered (worker boundary) |
+| Recursive partial failure, duplicate URLs, redirects | ✅ covered |
+| Private IP / DNS rebinding / egress SSRF | ✅ covered (egress + preflight) |
+| Cancellation, pagination (`crawl_get_page`/`chunk`/`search`/`cancel`) | ✅ covered (contract tools) |
+| Agent output budgets | ✅ covered (hardening) |
+| **Multilingual / Unicode / emoji chunking** | ❌ gap |
+| **PDF handling end-to-end** | ❌ gap |
+| **Cache corruption / Redis outage paths** | ❌ gap |
+| **Rate-limit races** | ❌ gap |
+| Malformed Markdown | ⚠️ partial (egress browser only) |
+
+Add the four ❌ rows when touching the crawler — they are the residual operator-visible risks.
 
 ---
 
