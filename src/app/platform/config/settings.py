@@ -68,6 +68,16 @@ class Settings(BaseSettings):
 
         dim = values.get("EMBEDDING_DIMENSION")
         model = values.get("GEMINI_EMBEDDING_MODEL", "")
+        # mode="before" sees raw env strings: coerce before ANY comparison. A
+        # perfectly valid EMBEDDING_DIMENSION=768 from the environment otherwise
+        # trips the model warning below (the string "768" != int 768) and would
+        # kill startup at the pinned search-column check.
+        dim_int: int | None = None
+        if dim is not None:
+            try:
+                dim_int = int(str(dim))
+            except ValueError:
+                dim_int = None
         embedding_model_dimensions: dict[str, int] = {
             "gemini-embedding-2-preview": 768,
             "text-embedding-004": 768,
@@ -76,9 +86,9 @@ class Settings(BaseSettings):
         }
         if isinstance(model, str) and model in embedding_model_dimensions:
             expected = embedding_model_dimensions[model]
-            if dim is not None and dim != expected:
+            if dim_int is not None and dim_int != expected:
                 warnings.warn(
-                    f"EMBEDDING_DIMENSION={dim} but {model} expects {expected}",
+                    f"EMBEDDING_DIMENSION={dim_int} but {model} expects {expected}",
                     stacklevel=2,
                 )
 
@@ -87,15 +97,6 @@ class Settings(BaseSettings):
         # derives from this setting. A mismatch cannot be retried or converted
         # at runtime — every search write and vector comparison would be
         # wrong-width — so it is rejected at load, not at first ingest.
-        # mode="before" sees raw env strings: coerce before comparing, or a
-        # perfectly valid EMBEDDING_DIMENSION=768 from the environment kills
-        # startup because "768" != 768.
-        dim_int: int | None = None
-        if dim is not None:
-            try:
-                dim_int = int(str(dim))
-            except ValueError:
-                dim_int = None
         if dim_int is not None and dim_int != SEARCH_EMBEDDING_DIM:
             drifted = (
                 f"EMBEDDING_DIMENSION={dim_int} but search_chunks.embedding stores "
@@ -190,11 +191,11 @@ class Settings(BaseSettings):
 
     # --- PostgreSQL Database ---
     POSTGRES_URL: str = Field(default="postgresql://user:pass@host/db")  # Added this missing field
-    POSTGRES_HOST: str = Field(default="localhost")
-    POSTGRES_PORT: int = Field(default=5432)
-    POSTGRES_USERNAME: str = Field(default="user")
+    POSTGRES_HOST: str = Field(default="localhost", min_length=1)
+    POSTGRES_PORT: int = Field(default=5432, ge=1, le=65535)
+    POSTGRES_USERNAME: str = Field(default="user", min_length=1)
     POSTGRES_PASSWORD: SecretStr = Field(default=SecretStr("pass"))
-    POSTGRES_DB_NAME: str = Field(default="db")
+    POSTGRES_DB_NAME: str = Field(default="db", min_length=1)
     POSTGRES_MAX_OVERFLOW: int = Field(default=10)  # Added this missing field
     POSTGRES_POOL_SIZE: int = Field(default=5)  # Added this missing field
 
@@ -363,13 +364,17 @@ class Settings(BaseSettings):
     # --- Agent Memory (cognee) ---
     # Schema the memory library owns inside the application database; excluded
     # from alembic autogenerate by src/alembic/env.py's include_object filter.
-    COGNEE_DB_SCHEMA: str = Field(default="cognee_memory")
+    COGNEE_DB_SCHEMA: str = Field(
+        default="cognee_memory",
+        min_length=1,
+        pattern=r"^[A-Za-z_][A-Za-z0-9_]*$",
+    )
     # Prefix for conversation-partition names — the only tenant boundary while
     # backend access control is unavailable on this handler/provider pair.
     COGNEE_DATASET_PREFIX: str = Field(default="legal")
     # Vector store the memory library writes embeddings to. Must be explicit:
     # the library default lands them in local files (defect two, item 152).
-    COGNEE_VECTOR_PROVIDER: str = Field(default="pgvector")
+    COGNEE_VECTOR_PROVIDER: Literal["pgvector"] = Field(default="pgvector")
     # Written into the process environment before the first memory configuration
     # call. MUST stay False on this repository's neo4j+ladybug handler pair:
     # enabling multi-user access control there raises EnvironmentError inside
@@ -544,11 +549,11 @@ class Settings(BaseSettings):
     DOCUMENTS_STAGE_BUDGET_ALERT_THRESHOLD: int = Field(default=5, ge=1)
     DOCUMENTS_STAGE_BUDGET_ALERT_WINDOW_SECONDS: int = Field(default=300, ge=1)
     # Section-level context hydration for generation (small-to-big, G5):
-    # DEFAULT OFF — adopted only when the measurement baseline attributes
-    # recall loss to context starvation. Citations stay clause-precise by
-    # construction (they resolve from hydrated chunk rows, never from the
-    # hydrated section text).
-    DOCUMENTS_SECTION_HYDRATION_ENABLED: bool = Field(default=False)
+    # DEFAULT ON after the 2026-11-27 paired live-generation measurement
+    # recovered 4/4 hidden section facts across contracts, filings, judgments,
+    # and statutes while preserving the matched-clause citation in every arm.
+    # Reversible through the same flag if served-path evidence regresses.
+    DOCUMENTS_SECTION_HYDRATION_ENABLED: bool = Field(default=True)
 
     # --- Explicit retrieval dependency timeouts (harden 5.2) ---
     # Every retrieval-surface dependency (Postgres fusion, Redis cache,
@@ -722,10 +727,9 @@ class Settings(BaseSettings):
     # Named constants from `openspec/changes/harden-agent-saul-evidence-pipeline/
     # notes/deletion-policy-draft.md`. Both windows are REQUIRES-LEGAL-CONFIRMATION
     # (L1, task 7.3): amending them is a config change plus a policy edit.
-    # The gate stays fail-closed: until the user approves the policy, every delete
-    # attempt returns a typed `deletion_policy_not_approved` refusal and removes
-    # nothing (specs/document-delete-and-access-audit/spec.md).
+    # Both independent approvals are required before a delete can remove artifacts.
     DELETION_POLICY_APPROVED: bool = Field(default=False)
+    DELETION_LEGAL_SECURITY_APPROVED: bool = Field(default=False)
     DELETION_SOFT_WINDOW_DAYS: int = Field(default=30, ge=1)
     AUDIT_TOMBSTONE_RETENTION_DAYS: int = Field(default=90, ge=1)
 
