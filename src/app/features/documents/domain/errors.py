@@ -22,6 +22,7 @@ class DocumentCode(StrEnum):
     # The D1 policy-gate refusal code (harden 7.1/7.2): the exact typed failure
     # every delete attempt returns while the policy is unapproved.
     DELETION_POLICY_NOT_APPROVED = "deletion_policy_not_approved"
+    RETRIEVAL_FEEDBACK_REVIEW_FORBIDDEN = "RETRIEVAL_FEEDBACK_REVIEW_FORBIDDEN"
 
 
 class DocumentNotFoundError(FeatureError):
@@ -95,6 +96,14 @@ class DeletionPolicyNotApprovedError(FeatureError):
 
     kind: ClassVar[ErrorKind] = ErrorKind.AUTHORIZATION
     code: ClassVar[DocumentCode] = DocumentCode.DELETION_POLICY_NOT_APPROVED
+    retryable: ClassVar[bool] = False
+
+
+class DocumentFeedbackAuthorizationError(FeatureError):
+    """The current tenant role cannot review retrieval feedback."""
+
+    kind: ClassVar[ErrorKind] = ErrorKind.AUTHORIZATION
+    code: ClassVar[DocumentCode] = DocumentCode.RETRIEVAL_FEEDBACK_REVIEW_FORBIDDEN
     retryable: ClassVar[bool] = False
 
 

@@ -1,4 +1,11 @@
-## ADDED Requirements
+# noqa-documentation Specification
+
+## Purpose
+
+Define when lint suppressions may remain and require each retained suppression
+to document the concrete runtime or framework constraint that makes it safe.
+
+## Requirements
 
 ### Requirement: Every remaining noqa SHALL have an explanatory comment
 

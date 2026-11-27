@@ -49,6 +49,7 @@ from .ingestion import (
 )
 from .metrics import ndcg_at_k, precision_at_k, recall_at_k, reciprocal_rank
 from .report import EvaluationReport, write_report
+from .retrieval_feedback import promote_reviewed_feedback
 from .runner import RetrievalEvaluation, run_retrieval_eval
 from .schema import (
     ArtifactProvenance,
@@ -128,6 +129,7 @@ __all__ = [
     "manifest_path_for",
     "ndcg_at_k",
     "precision_at_k",
+    "promote_reviewed_feedback",
     "recall_at_k",
     "reciprocal_rank",
     "run_experiment",

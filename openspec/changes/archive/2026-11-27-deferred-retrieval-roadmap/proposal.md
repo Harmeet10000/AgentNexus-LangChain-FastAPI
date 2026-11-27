@@ -12,7 +12,7 @@ The audit of the three plans (2026-11-01) found the only genuine spec gaps: five
 - **G4 — Graphiti as the fourth fused branch (modified, gated).** The registration point is already reserved at the fusion call site by `mount-retrieval-graph`. This change owns the contract: graph-traversal results fuse into the weighted RRF as a fourth branch with a measured weight. **Gate:** relationship edges exist in the corpus (harden 4.1 landed) **and** the G1 baseline can attribute the branch's contribution.
 - **G5 — small-to-big retrieval (modified, gated).** Index at clause level, hydrate the parent section for generation using the stored structural tree. **Gate:** the G1 baseline shows recall gaps attributable to context starvation — it is adopted on evidence, not on fashion.
 - **G6-remainder — retrieval-loop budgets and degradation alerts (modified, gated).** `mount-retrieval-graph` ships per-stage spans and the grade-decision log; the harden change ships auth/budget events and pilot-kill criteria. What nobody owns is the loop's own budget enforcement (cost/latency caps per ask, attributed per stage) and the standing degradation alert on those budgets. **Gate:** `mount-retrieval-graph` lands (spans exist to attribute against).
-- **G7 — retrieval feedback capture (new capability, gated).** Captured user signals (accept/reject, citation clicks) promoted into the golden set under review — the compounding engine. **Gate:** a UI surface emitting the signals exists (the `ag-ui-copilotkit-console` change) and the G1 harness can ingest promoted queries.
+- **G7 — retrieval feedback capture (new capability, gated).** Captured user signals (accept/reject, citation clicks) are stored as tenant-scoped, append-only candidates and promoted into the golden set only by a reviewer — the compounding engine. The minimal HTTP signal/review surface is now implemented; the full `ag-ui-copilotkit-console` remains a separate optional UI change.
 - **Ledger rows added** for the two surface-mappable deferrals (the empty `preamble` column; the reserved fourth-branch registration point), per the quarantine ledger's standing rule 4 — each with a concrete revisit trigger.
 - **G8 niceties (late chunking, multi-query expansion, semantic cache) are named as permanently out of scope until an eval demands them** — recorded once, here, so no future audit re-discovers them.
 
@@ -20,7 +20,7 @@ The audit of the three plans (2026-11-01) found the only genuine spec gaps: five
 
 In scope: the gated contracts above, their trigger definitions, the two ledger rows, and the requirement that every gate is checkable.
 
-Out of scope (explicit): implementing any G-item (each task here is deferred behind its named trigger); the measurement harness itself (`retrieval-measurement-gate`); the graph edges (harden 4.1, landed); the UI signals (`ag-ui-copilotkit-console`); any behaviour change to the served retrieval path.
+Out of scope (explicit): the full AG-UI console application; the measurement harness itself (`retrieval-measurement-gate`); graph-edge production (harden 4.1, landed); and any unmeasured behaviour change to the served retrieval path. The narrow G7 HTTP capture/review surface is implemented without requiring the full console.
 
 ## Capabilities
 

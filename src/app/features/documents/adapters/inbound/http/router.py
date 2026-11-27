@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import APIRouter, Depends, File, Path, Response, UploadFile, status
 from returns.result import Failure, Success
 
+from app.features.auth.domain.tenancy import LegalRole
 from app.features.documents.application.dto import (
     DocumentStatusResponse,
     DocumentUploadResponse,
@@ -15,7 +16,14 @@ from app.features.documents.application.dto import (
     UnifiedSearchRequest,
     UnifiedSearchResponse,
 )
-from app.features.documents.domain.errors import DocumentValidationError
+from app.features.documents.application.retrieval.feedback import (
+    RetrievalFeedbackReview,
+    RetrievalFeedbackSignal,
+)
+from app.features.documents.domain.errors import (
+    DocumentFeedbackAuthorizationError,
+    DocumentValidationError,
+)
 from app.platform.config import get_settings
 from app.platform.http.result.render import APIResponse, render_result
 from app.platform.http.upload_validation import read_bounded_upload, upload_issue_details
@@ -26,11 +34,14 @@ from .dependencies import (
     DocumentCommandServiceDep,
     DocumentDeletionServiceDep,
     DocumentQueryServiceDep,
+    RetrievalFeedbackServiceDep,
 )
 from .dto import (
     DeletionPolicyState,
     DocumentDeletionResponse,
     DocumentDeletionStatusResponse,
+    RetrievalFeedbackCaptureRequest,
+    RetrievalFeedbackReviewRequest,
 )
 
 if TYPE_CHECKING:
@@ -47,6 +58,7 @@ limit_document_delete = get_rate_limiter(5, 5, 300, scope="document-delete")
 # The status read is content-free but tenant-scoped; a light scoped quota
 # keeps polling honest without starving the delete quota.
 limit_document_delete_status = get_rate_limiter(30, 30, 60, scope="document-delete-status")
+limit_retrieval_feedback = get_rate_limiter(30, 30, 60, scope="retrieval-feedback")
 
 
 def _narrow_document_scope(
@@ -308,3 +320,62 @@ async def ask_legal(
         require_graphiti_verified=True,
     )
     return render_result(result, response, message="Grounded legal answer")
+
+
+@router.post(
+    path="/search/feedback",
+    dependencies=[Depends(limit_retrieval_feedback)],
+)
+async def capture_retrieval_feedback(
+    payload: RetrievalFeedbackCaptureRequest,
+    service: RetrievalFeedbackServiceDep,
+    authorization: DocumentAuthorizationDep,
+    response: Response,
+) -> APIResponse[RetrievalFeedbackSignal]:
+    """Capture a candidate signal without answer or evidence content."""
+    result = await service.capture(
+        tenant_id=authorization.tenant_id,
+        user_id=authorization.user_id,
+        allowed_document_ids=authorization.allowed_doc_ids,
+        query=payload.query,
+        kind=payload.kind,
+        served_chunk_ids=payload.served_chunk_ids,
+        served_document_ids=payload.served_document_ids,
+        evidence_policy=payload.evidence_policy,
+    )
+    return render_result(result, response, message="Retrieval feedback captured")
+
+
+@router.post(
+    path="/search/feedback/review",
+    dependencies=[Depends(limit_retrieval_feedback)],
+)
+async def review_retrieval_feedback(
+    payload: RetrievalFeedbackReviewRequest,
+    service: RetrievalFeedbackServiceDep,
+    authorization: DocumentAuthorizationDep,
+    response: Response,
+) -> APIResponse[RetrievalFeedbackReview]:
+    """Append an immutable reviewer decision; non-reviewers cannot promote."""
+    if not authorization.has_legal_role(LegalRole.REVIEWER):
+        result: DocumentResult[RetrievalFeedbackReview] = Failure(
+            DocumentFeedbackAuthorizationError(
+                message="Reviewer role required",
+                details={"operation": "retrieval_feedback.review"},
+                source="documents_router",
+            )
+        )
+    else:
+        result = await service.review(
+            signal_id=payload.signal_id,
+            tenant_id=authorization.tenant_id,
+            reviewer_id=authorization.user_id,
+            decision=payload.decision,
+            expected_chunk_ids=payload.expected_chunk_ids,
+            expected_document_ids=payload.expected_document_ids,
+            document_kind=payload.document_kind,
+            difficulty=payload.difficulty,
+            notes=payload.notes,
+            jurisdiction=payload.jurisdiction,
+        )
+    return render_result(result, response, message="Retrieval feedback reviewed")

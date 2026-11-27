@@ -45,6 +45,7 @@ from app.features.documents.application.commands.delete_document import (
 )
 from app.features.documents.application.commands.upload_document import DocumentCommandService
 from app.features.documents.application.queries.documents import DocumentQueryService
+from app.features.documents.application.retrieval.feedback import RetrievalFeedbackService
 from app.platform.config import get_settings
 from app.platform.db.postgres import get_postgres_db, independent_session
 from app.platform.db.redis import get_redis
@@ -125,8 +126,8 @@ async def get_document_deletion_service(
     """Compose the D1 deletion machinery behind its policy gate (harden 7.2).
 
     Composition is deliberately inert: the service checks the gate BEFORE any
-    store or remover is touched, so a closed ``DELETION_POLICY_APPROVED``
-    answers the typed ``deletion_policy_not_approved`` refusal even while a
+    store or remover is touched. A missing approval returns the typed
+    ``deletion_policy_not_approved`` refusal even while a
     backend is degraded — the refusal must not depend on infrastructure
     availability. Adapters are wired from the request's provisioned state; a
     backend the lifespan degraded to ``None`` composes the matching typed
@@ -170,6 +171,16 @@ async def get_document_deletion_service(
             redis=redis_client,
         ),
         access_audit=cast("DocumentAccessAuditRecorder | None", recorder),
+    )
+
+
+async def get_retrieval_feedback_service(
+    repo: Annotated[DocumentRepository, Depends(get_document_repository)],
+) -> RetrievalFeedbackService:
+    """Compose append-only feedback capture and review on the request transaction."""
+    return RetrievalFeedbackService(
+        recorder=build_audit_recorder(repo.session),
+        reader=build_audit_reader(repo.session),
     )
 
 
@@ -258,6 +269,10 @@ DocumentCommandServiceDep = Annotated[DocumentCommandService, Depends(get_docume
 DocumentQueryServiceDep = Annotated[DocumentQueryService, Depends(get_document_query_service)]
 DocumentDeletionServiceDep = Annotated[
     DocumentDeletionService, Depends(get_document_deletion_service)
+]
+RetrievalFeedbackServiceDep = Annotated[
+    RetrievalFeedbackService,
+    Depends(get_retrieval_feedback_service),
 ]
 UserIdDep = Annotated[str, Depends(get_current_user_id)]
 DocumentAuthorizationDep = Annotated[AuthorizationContext, Depends(get_document_authorization)]

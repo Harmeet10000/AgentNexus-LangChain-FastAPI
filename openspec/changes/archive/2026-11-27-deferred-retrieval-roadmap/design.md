@@ -11,7 +11,7 @@ Five roadmap items were deferred by explicit non-goal statements across three ac
 - The two surface-level deferrals (empty `preamble` column, reserved fusion registration point) become ledger rows so the quarantine ledger stays the single place disconnection is recorded.
 
 **Non-Goals:**
-- Implementing anything (all tasks are trigger-deferred).
+- Building the full AG-UI console; G7 uses a narrow HTTP capture/review surface.
 - G8 niceties (late chunking, multi-query expansion, semantic cache) — permanently out of scope until an eval demands one; named here so the exclusion is recorded.
 - Reopening decisions that are already correct (pageindex stays deleted; the D-then-E sequencing stays abandoned).
 
@@ -58,3 +58,11 @@ Enforcement is on (`DOCUMENTS_STAGE_BUDGETS_ENABLED`) with call/latency defaults
 
 ### G5 — the attribution is recorded, the effect is not yet
 The offline attribution (46/59 missed chunks below-cut-retrievable) clears the necessary condition for hydration — the text signal reaches the missed chunks — but cannot demonstrate the hydration effect itself, because hydration acts at generation, which the deterministic harness does not run. The implementation landed flag-off with citation precision pinned by test; the recorded-effect half of task 4.3 awaits the same live run G2 needs.
+
+### G7 — append-only candidates, explicit promotion
+Capture and review use the existing tenant-scoped audit store rather than
+editing source-controlled golden JSONL during a request. A capture fact contains
+only the query, served chunk/document identifiers, signal kind, and evidence
+policy. A reviewer appends either a promotion or rejection fact. The evaluation
+projection consumes promotion facts only and returns a new frozen `GoldenSet`;
+unreviewed/rejected signals leave the input set object and every gate unchanged.

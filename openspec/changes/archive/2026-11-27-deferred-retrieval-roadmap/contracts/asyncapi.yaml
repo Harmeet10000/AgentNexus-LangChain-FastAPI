@@ -1,0 +1,56 @@
+asyncapi: 3.0.0
+info:
+  title: Retrieval roadmap budget telemetry
+  version: 1.0.0
+  description: >
+    Structured retrieval logs described by the per-stage budget and standing
+    alert scenarios in the agentic-retrieval-loop delta. Log addresses are
+    message names with no broker, replay, or durable event identity.
+channels:
+  budgetExceeded:
+    address: stage_budget_degradation
+    messages:
+      exceeded:
+        $ref: '#/components/messages/BudgetExceeded'
+  standingAlert:
+    address: retrieval_budget_degradation_alert
+    messages:
+      alerted:
+        $ref: '#/components/messages/StandingAlert'
+operations:
+  emitBudgetExceeded:
+    action: send
+    channel:
+      $ref: '#/channels/budgetExceeded'
+    messages:
+      - $ref: '#/channels/budgetExceeded/messages/exceeded'
+  emitStandingAlert:
+    action: send
+    channel:
+      $ref: '#/channels/standingAlert'
+    messages:
+      - $ref: '#/channels/standingAlert/messages/alerted'
+components:
+  messages:
+    BudgetExceeded:
+      summary: An over-budget stage degrades honestly.
+      payload:
+        type: object
+        required: [stage, budget_kind, observed, limit, document_class]
+        properties:
+          stage: {type: string}
+          budget_kind: {type: string}
+          observed: {type: number}
+          limit: {type: number}
+          document_class: {type: string}
+    StandingAlert:
+      summary: The alert fires before the kill criterion.
+      payload:
+        type: object
+        required: [degradations, window_seconds, stages, document_classes, alert]
+        properties:
+          degradations: {type: integer}
+          window_seconds: {type: number}
+          stages: {type: object, additionalProperties: {type: integer}}
+          document_classes: {type: object, additionalProperties: {type: integer}}
+          alert: {const: standing_degradation}

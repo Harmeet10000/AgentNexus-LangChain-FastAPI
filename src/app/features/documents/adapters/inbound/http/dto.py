@@ -2,8 +2,17 @@
 
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.features.documents.application.retrieval.feedback import (
+    FeedbackDifficulty,
+    FeedbackDocumentKind,
+    FeedbackEvidencePolicy,
+    RetrievalFeedbackDecision,
+    RetrievalFeedbackKind,
+)
 
 _READ_MODEL_CONFIG = ConfigDict(extra="forbid", frozen=True, from_attributes=True)
 
@@ -60,3 +69,30 @@ class DocumentDeletionStatusResponse(BaseModel):
     deleted_at: datetime | None = None
     version_range: list[int] | None = None
     retention_days: int | None = None
+
+
+class RetrievalFeedbackCaptureRequest(BaseModel):
+    """Content-bounded console signal; answer text and evidence text are forbidden."""
+
+    model_config = _READ_MODEL_CONFIG
+
+    query: str = Field(min_length=1, max_length=8192)
+    kind: RetrievalFeedbackKind
+    served_chunk_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=100)
+    served_document_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=50)
+    evidence_policy: FeedbackEvidencePolicy
+
+
+class RetrievalFeedbackReviewRequest(BaseModel):
+    """Reviewer decision and the expectations required for promotion."""
+
+    model_config = _READ_MODEL_CONFIG
+
+    signal_id: UUID
+    decision: RetrievalFeedbackDecision
+    expected_chunk_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=100)
+    expected_document_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=50)
+    document_kind: FeedbackDocumentKind | None = None
+    difficulty: FeedbackDifficulty | None = None
+    notes: str | None = Field(default=None, max_length=4096)
+    jurisdiction: str | None = Field(default=None, max_length=128)
