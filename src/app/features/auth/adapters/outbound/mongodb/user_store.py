@@ -64,7 +64,9 @@ class BeanieAuthAccountStore(AuthAccountStore):
             # a production tenant from an auth read.
             tenant_id=user.tenant_id or "",
             legal_roles=user.legal_roles,
-            permissions=frozenset(p.value for p in user.get_permissions()),
+            permissions=frozenset(
+                permission.value for permission in ROLE_PERMISSIONS.get(user.role, frozenset())
+            ),
             role_revision=user.role_revision,
             # ``None`` means this Mongo document predates the mirror field.
             # Preserve the legacy value until SQL reconciliation supplies the
@@ -1067,8 +1069,13 @@ class InMemoryAuthAccountStore(AuthAccountStore):
                 )
             )
         self._unindex_account(account)
+        data = account.model_dump()
+        # Explicitly-set fields must be popped from the dump first, or the
+        # constructor raises "got multiple values for keyword argument".
+        data.pop("verification_token_hash", None)
+        data.pop("updated_at", None)
         updated = AuthAccount(
-            **account.model_dump(),
+            **data,
             verification_token_hash=token_hash,
             updated_at=datetime.now(UTC),
         )
