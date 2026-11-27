@@ -7,23 +7,14 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fakeredis.aioredis import FakeRedis
 
-# Break circular/broken imports before any app module loads.
-# A MagicMock has no __path__ (dunders are not auto-created), so every
-# `from <stubbed root>.<sub> import ...` in src/ needs its own entry — otherwise
-# the import machinery reports "'<root>' is not a package". Regenerate with:
-#   rg -o 'from (app.mcp|tasks|app\.capabilities\.ai\.langgraph)(\.[\w.]+)? import' src/
-sys.modules["app.mcp"] = MagicMock()
-sys.modules["app.mcp.client.auth"] = MagicMock()
-sys.modules["app.mcp.client.manager"] = MagicMock()
-sys.modules["app.mcp.client.settings"] = MagicMock()
-sys.modules["app.mcp.common.errors"] = MagicMock()
-sys.modules["app.mcp.common.models"] = MagicMock()
-sys.modules["app.mcp.lifespan_mcp"] = MagicMock()
-sys.modules["app.mcp.mcp"] = MagicMock()
-sys.modules["app.mcp.server.factory"] = MagicMock()
-sys.modules["app.mcp.server.http"] = MagicMock()
-sys.modules["app.mcp.server.middleware"] = MagicMock()
-sys.modules["app.mcp.server.tools"] = MagicMock()
+# `app.mcp.*` and `app.capabilities.ai.langgraph` were stubbed here once. All
+# twelve MCP entries are gone: `app/mcp/__init__.py` is a lazy `__getattr__`
+# exporter and every submodule imports cleanly (verified 2026-11-27), so the
+# stubs only removed the package from the suite's reach — and its defects from
+# view. The same applies to the langgraph entries removed earlier (319c698,
+# 6525c6f). A stub that makes a package unimportable does not isolate a test
+# from that package; it deletes the package from the suite. Do not restore
+# either block without first checking which import actually fails and why.
 
 # The twenty-one `app.features.search.*` imports that used to sit below this block were **dead**:
 # nothing in this file referenced a single one of them, and no test imports symbols from a conftest.
