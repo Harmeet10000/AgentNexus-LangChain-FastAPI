@@ -69,21 +69,6 @@ def test_credit_ledger_migration_keeps_projection_and_application_invariants() -
     assert '"credit_id"' in migration
 
 
-def test_credit_repository_balance_update_is_compare_and_set() -> None:
-    source = inspect.getsource(CreditRepository.update_balance)
-    assert "UserCredit.id == credit.id" in source
-    assert "UserCredit.remaining_balance == credit.remaining_balance" in source
-    assert "UserCredit.remaining_balance >= new_remaining_balance" in source
-    assert "Credit balance changed concurrently" in source
-
-
-def test_credit_repository_note_update_is_compare_and_set() -> None:
-    source = inspect.getsource(CreditRepository.update_credit_note_balance)
-    assert "CreditNote.id == note.id" in source
-    assert "CreditNote.remaining_paisa == note.remaining_paisa" in source
-    assert 'CreditNote.status == "available"' in source
-
-
 @pytest.mark.asyncio
 async def test_credit_note_application_conflict_rolls_back_before_returning_failure() -> None:
     class _FailingSession(_Session):

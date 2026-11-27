@@ -52,7 +52,7 @@ for _mod in _STUBBED_MODULES:
     _SAVED_STUB_STATE[_mod] = sys.modules.get(_mod)
     _install_stub(_mod)
 
-from returns.result import Success
+from returns.result import Failure, Success
 
 from app.features.billing.credits.models import CreditStatus
 from app.features.billing.credits.repository import (
@@ -288,3 +288,54 @@ class TestConsumptionRepository:
         assert "FROM credit_consumptions" in sql
         assert "credit_consumptions.invoice_id = :invoice_id_1" in sql
         assert compiled.params == {"invoice_id_1": invoice_id}
+
+
+class TestCreditRepositoryCAS:
+    """The compare-and-set guard must live in the executed SQL, not the prose.
+
+    Replaces two `inspect.getsource` tests: compiled statements prove the CAS
+    predicate reaches the database, and a scripted empty update proves a lost
+    race maps to the typed conflict instead of overwriting a concurrent spend.
+    """
+
+    def test_update_balance_compiles_compare_and_set_guard(self):
+        session = RecordingSession(results=[_ScriptedResult(one_or_none=None)])
+        repo = CreditRepository(session)
+        credit = _make_row(remaining_balance=500)
+
+        _run(repo.update_balance(credit, new_remaining_balance=137))
+
+        compiled = _compile_statement(session.executed[0])
+        sql = str(compiled)
+        # the CAS equality binds the PRE-update balance; the lower bound binds
+        # the intended new one (SET and bound share the value -> shared bind)
+        assert "user_credits.id = :id_1" in sql
+        assert "user_credits.remaining_balance = :remaining_balance_1" in sql
+        assert compiled.params["remaining_balance_1"] == 500
+        assert compiled.params["remaining_balance_2"] == 137
+
+    def test_update_balance_reports_conflict_when_cas_misses(self):
+        session = RecordingSession(results=[_ScriptedResult(one_or_none=None)])
+        repo = CreditRepository(session)
+        credit = _make_row(remaining_balance=500)
+
+        result = _run(repo.update_balance(credit, new_remaining_balance=137))
+
+        assert isinstance(result, Failure)
+        assert "Credit balance changed concurrently" in result.failure().message
+
+    def test_update_credit_note_balance_compiles_compare_and_set_guard(self):
+        session = RecordingSession(results=[_ScriptedResult(one_or_none=None)])
+        repo = CreditRepository(session)
+        note = MagicMock()
+        note.id = uuid4()
+        note.remaining_paisa = 300
+
+        _run(repo.update_credit_note_balance(note, new_remaining_paisa=100))
+
+        compiled = _compile_statement(session.executed[0])
+        sql = str(compiled)
+        assert "credit_notes.id = :id_1" in sql
+        assert compiled.params["status"] == "available"
+        assert "credit_notes.remaining_paisa = :remaining_paisa" in sql
+        assert "credit_notes.remaining_paisa = :remaining_paisa_" in sql
