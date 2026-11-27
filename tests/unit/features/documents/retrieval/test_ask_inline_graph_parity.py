@@ -245,9 +245,12 @@ class _FakeRedis:
         self.get_keys.append(key)
         return self.values.get(key)
 
-    async def setex(self, key: str, _time: int, value: str) -> None:
+    async def set(self, key: str, value: str, ex: int | None = None) -> None:
         self.setex_keys.append(key)
         self.values[key] = value
+
+    async def setex(self, key: str, _time: int, value: str) -> None:
+        await self.set(key, value)
 
 
 async def _fake_embed(*_args: object, **_kwargs: object) -> list[float]:

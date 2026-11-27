@@ -692,10 +692,10 @@ class DocumentQueryService:
         )
         response = UnifiedSearchResponse(items=items, cache_hit=False)
         if not payload.bypass_cache and self.redis is not None:
-            await self.redis.setex(
+            await self.redis.set(
                 name=cache_key,
-                time=DEFAULT_SEARCH_CACHE_TTL_SECONDS,
                 value=response.model_dump_json(),
+                ex=DEFAULT_SEARCH_CACHE_TTL_SECONDS,
             )
             if lock_acquired:
                 await self.redis.delete(lock_key)

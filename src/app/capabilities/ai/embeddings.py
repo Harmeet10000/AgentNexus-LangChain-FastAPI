@@ -420,7 +420,7 @@ async def embed_text(
     if redis is not None:
         try:
             async with asyncio.timeout(settings.DOCUMENTS_RETRIEVAL_REDIS_TIMEOUT_SECONDS):
-                await redis.setex(key, CACHE_TTL_SECONDS, to_float_list_str(vector))
+                await redis.set(key, to_float_list_str(vector), ex=CACHE_TTL_SECONDS)
         except Exception:  # noqa: BLE001 — the write is skipped; the vector still returns
             logger.bind(operation="embedding_cache_write").warning("embedding_cache_write_failed")
     return vector
@@ -511,7 +511,7 @@ async def embed_texts(
             normalized: list[float] = normalize_embedding(vector)
             results[index] = normalized
             if redis is not None:
-                await redis.setex(keys[index], CACHE_TTL_SECONDS, to_float_list_str(normalized))
+                await redis.set(keys[index], to_float_list_str(normalized), ex=CACHE_TTL_SECONDS)
 
     logger.bind(
         requested=len(texts),

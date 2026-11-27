@@ -354,8 +354,11 @@ class _RecordingRedis:
     async def get(self, key: str) -> str | None:
         return self.values.get(key)
 
-    async def setex(self, key: str, _ttl: int, value: str) -> None:
+    async def set(self, key: str, value: str, ex: int | None = None) -> None:
         self.values[key] = value
+
+    async def setex(self, key: str, _ttl: int, value: str) -> None:
+        await self.set(key, value)
 
 
 class _TransientGenerateLLM:

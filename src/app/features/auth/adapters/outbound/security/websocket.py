@@ -327,7 +327,7 @@ class WebSocketSecurityService:
                 pipe.expire(session_key, ttl)
 
             # Store connection metadata
-            pipe.setex(_CONNECTION_METADATA_KEY.format(context.connection_id), ttl, metadata)
+            pipe.set(_CONNECTION_METADATA_KEY.format(context.connection_id), metadata, ex=ttl)
 
             await pipe.execute()
 

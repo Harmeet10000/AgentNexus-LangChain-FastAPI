@@ -31,7 +31,7 @@ class RedisGuardAdapter:
     ) -> bool | None:
         namespaced_key = f"{self.config.redis_prefix}{namespace}:{key}"
         if ttl is not None:
-            return bool(await self._redis.setex(namespaced_key, ttl, value))
+            return bool(await self._redis.set(namespaced_key, value, ex=ttl))
         return bool(await self._redis.set(namespaced_key, value))
 
     async def delete(self, namespace: str, key: str) -> int | None:

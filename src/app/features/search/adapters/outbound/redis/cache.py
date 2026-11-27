@@ -132,10 +132,10 @@ class RedisSearchCache:
 
     async def set_search_response(self, cache_key: str, response: SearchResponse) -> None:
         try:
-            await self._redis.setex(
+            await self._redis.set(
                 cache_key,
-                get_settings().SEARCH_CACHE_TTL_SECONDS,
                 response.model_dump_json(),
+                ex=get_settings().SEARCH_CACHE_TTL_SECONDS,
             )
         except Exception as exc:  # noqa: BLE001 — cache is an optional accelerator
             exc.add_note(f"operation=search_cache_set, key={cache_key}")

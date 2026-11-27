@@ -499,7 +499,7 @@ class _BrokenReadClient(FakeRedis):
 
 
 class _BrokenWriteClient(FakeRedis):
-    async def setex(self, key, seconds, value):  # type: ignore[override]
+    async def set(self, key, value, ex=None):  # type: ignore[override]
         message = "cache unavailable"
         raise ConnectionError(message)
 

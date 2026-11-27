@@ -171,10 +171,10 @@ class WebCrawler:
                 )
                 return
 
-            await self.redis_client.setex(
+            await self.redis_client.set(
                 cache_key,
-                settings.REDIS_CRAWL_CACHE_TTL,
                 encoded,
+                ex=settings.REDIS_CRAWL_CACHE_TTL,
             )
         except (RedisError, TypeError, ValueError) as exc:
             exc.add_note(f"url={url}, operation=cache_write")
