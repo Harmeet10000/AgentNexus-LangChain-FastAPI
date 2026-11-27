@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from typing import Any
 
+    from app.capabilities.extraction.langextract.relationships import RelationshipPassResult
     from app.capabilities.extraction.langextract.service import ExtractionRequest
 
 _PHRASE_PAY = "The Employer shall pay the monthly charge within fourteen days of invoice."
@@ -110,6 +111,63 @@ def _valid_attributes() -> dict[str, str]:
     }
 
 
+_VALID_PAY = _relationship_extraction(start=0, end=len(_PHRASE_PAY), attributes=_valid_attributes())
+_VALID_MAINTAIN = _relationship_extraction(
+    start=len(_PHRASE_PAY) + 1,
+    end=len(_BOUNDARY),
+    attributes={**_valid_attributes(), "clause_id": "2.2"},
+)
+_FLAWED_PAY = _relationship_extraction(
+    start=0,
+    end=len(_PHRASE_PAY),
+    attributes={**_valid_attributes(), "clause_id": "999.999"},
+)
+_FLAWED_MAINTAIN = _relationship_extraction(
+    start=len(_PHRASE_PAY) + 1,
+    end=len(_BOUNDARY),
+    attributes={**_valid_attributes(), "clause_id": "999.999"},
+)
+
+
+async def _run_pass(
+    provider: _DispatchProvider,
+    *,
+    config: RelationshipPassConfig | None = None,
+    budget: ExtractionBudget | None = None,
+    inventory: Sequence[ClauseIdentity] = _INVENTORY,
+) -> RelationshipPassResult:
+    """Run the pass with this suite's standard invocation; overrides stay explicit."""
+    return await run_relationship_pass(
+        extraction=_service(provider),
+        boundary_text=_BOUNDARY,
+        inventory=inventory,
+        entity_corpus=_CORPUS,
+        budget=budget or ExtractionBudget(),
+        config=config or RelationshipPassConfig(),
+        document_id="doc-1",
+        contract_index=0,
+        max_char_buffer=100_000,
+        max_workers=2,
+    )
+
+
+def _two_attempt_provider(
+    first: Sequence[lx.data.Extraction],
+    second: Sequence[lx.data.Extraction] | Exception,
+) -> _DispatchProvider:
+    """Pass 1 emits ``first``; the retry emits ``second`` (or raises it)."""
+    attempts = {"count": 0}
+
+    def _script(_request: ExtractionRequest) -> Sequence[lx.data.AnnotatedDocument]:
+        attempts["count"] += 1
+        outcome = first if attempts["count"] == 1 else second
+        if isinstance(outcome, Exception):
+            raise outcome
+        return (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=list(outcome)),)
+
+    return _DispatchProvider(_script)
+
+
 def _captured_decision_events() -> tuple[list[dict[str, Any]], ExitStack]:
     """Capture ``validation_decision`` events emitted while the block runs."""
     events: list[dict[str, Any]] = []
@@ -135,33 +193,8 @@ async def test_retryable_flaw_is_retried_with_structured_feedback_and_recovers()
     The second attempt carries the server validation feedback in the prompt's
     trusted section, recovers, and the recovered edge stands with zero drops.
     """
-    flawed = _relationship_extraction(
-        start=0,
-        end=len(_PHRASE_PAY),
-        attributes={**_valid_attributes(), "clause_id": "999.999"},
-    )
-    valid = _relationship_extraction(start=0, end=len(_PHRASE_PAY), attributes=_valid_attributes())
-    calls: list[ExtractionRequest] = []
-
-    def _script(request: ExtractionRequest) -> Sequence[lx.data.AnnotatedDocument]:
-        calls.append(request)
-        if len(calls) == 1:
-            return (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[flawed]),)
-        return (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[valid]),)
-
-    provider = _DispatchProvider(_script)
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    provider = _two_attempt_provider([_FLAWED_PAY], [_VALID_PAY])
+    result = await _run_pass(provider)
 
     assert len(provider.calls) == 2
     assert len(result.edges) == 1
@@ -189,18 +222,7 @@ async def test_retry_exhaustion_drops_with_the_existing_reason() -> None:
             ),
         )
     )
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_TWO_CLAUSE_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    result = await _run_pass(provider, inventory=_TWO_CLAUSE_INVENTORY)
 
     assert len(provider.calls) == 2
     assert result.edges == ()
@@ -224,18 +246,7 @@ async def test_non_retryable_flaw_is_not_retried() -> None:
             ),
         )
     )
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    result = await _run_pass(provider)
 
     assert len(provider.calls) == 1
     assert result.edges == ()
@@ -261,17 +272,10 @@ async def test_retry_share_exhaustion_maps_to_existing_drop_with_budget_event() 
     )
     events, manager = _captured_decision_events()
     with manager:
-        result = await run_relationship_pass(
-            extraction=_service(provider),
-            boundary_text=_BOUNDARY,
+        result = await _run_pass(
+            provider,
             inventory=_TWO_CLAUSE_INVENTORY,
-            entity_corpus=_CORPUS,
             budget=ExtractionBudget(relationship_max_model_calls=1),
-            config=RelationshipPassConfig(),
-            document_id="doc-1",
-            contract_index=0,
-            max_char_buffer=100_000,
-            max_workers=2,
         )
 
     # One provider call only: the share was spent by the first attempt.
@@ -303,41 +307,9 @@ async def test_retry_retains_the_first_attempt_validated_edges() -> None:
     re-appears validated at the same span (corrected clause), so its drop is
     removed rather than stacked with the retry's.
     """
-    valid_pay = _relationship_extraction(
-        start=0, end=len(_PHRASE_PAY), attributes=_valid_attributes()
-    )
-    flawed = _relationship_extraction(
-        start=0,
-        end=len(_PHRASE_PAY),
-        attributes={**_valid_attributes(), "clause_id": "999.999"},
-    )
-    valid_maintain = _relationship_extraction(
-        start=len(_PHRASE_PAY) + 1,
-        end=len(_BOUNDARY),
-        attributes={**_valid_attributes(), "clause_id": "2.2"},
-    )
-    calls: list[ExtractionRequest] = []
-
-    def _script(request: ExtractionRequest) -> Sequence[lx.data.AnnotatedDocument]:
-        calls.append(request)
-        if len(calls) == 1:
-            return (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[valid_pay, flawed]),)
-        # The unchanged re-emission of the accepted edge, plus the fix.
-        return (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[valid_pay, valid_maintain]),)
-
-    provider = _DispatchProvider(_script)
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_TWO_CLAUSE_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    # The unchanged re-emission of the accepted edge, plus the fix.
+    provider = _two_attempt_provider([_VALID_PAY, _FLAWED_PAY], [_VALID_PAY, _VALID_MAINTAIN])
+    result = await _run_pass(provider, inventory=_TWO_CLAUSE_INVENTORY)
 
     assert len(provider.calls) == 2
     assert [(edge.clause_id, edge.quote) for edge in result.edges] == [
@@ -360,36 +332,9 @@ async def test_retry_omitting_a_dropped_candidate_keeps_its_drop_visible() -> No
     validated edge.  Nothing matching the flawed claim was validated, so its
     unknown_clause drop must remain in the merged counts.
     """
-    valid_pay = _relationship_extraction(
-        start=0, end=len(_PHRASE_PAY), attributes=_valid_attributes()
-    )
-    flawed = _relationship_extraction(
-        start=len(_PHRASE_PAY) + 1,
-        end=len(_BOUNDARY),
-        attributes={**_valid_attributes(), "clause_id": "999.999"},
-    )
-    calls: list[ExtractionRequest] = []
-
-    def _script(request: ExtractionRequest) -> Sequence[lx.data.AnnotatedDocument]:
-        calls.append(request)
-        if len(calls) == 1:
-            return (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[valid_pay, flawed]),)
-        # The retry omits the flawed candidate entirely.
-        return (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[valid_pay]),)
-
-    provider = _DispatchProvider(_script)
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    # The retry omits the flawed candidate entirely.
+    provider = _two_attempt_provider([_VALID_PAY, _FLAWED_MAINTAIN], [_VALID_PAY])
+    result = await _run_pass(provider)
 
     assert len(provider.calls) == 2
     assert [(edge.clause_id, edge.quote) for edge in result.edges] == [("2.1", _PHRASE_PAY)]
@@ -400,37 +345,11 @@ async def test_retry_omitting_a_dropped_candidate_keeps_its_drop_visible() -> No
 
 async def test_retry_union_respects_max_edges_per_boundary() -> None:
     """The retained union is still capped at the boundary's edge budget."""
-    valid_pay = _relationship_extraction(
-        start=0, end=len(_PHRASE_PAY), attributes=_valid_attributes()
-    )
-    flawed = _relationship_extraction(
-        start=0,
-        end=len(_PHRASE_PAY),
-        attributes={**_valid_attributes(), "clause_id": "999.999"},
-    )
-    valid_maintain = _relationship_extraction(
-        start=len(_PHRASE_PAY) + 1,
-        end=len(_BOUNDARY),
-        attributes={**_valid_attributes(), "clause_id": "2.2"},
-    )
-
-    def _script(request: ExtractionRequest) -> Sequence[lx.data.AnnotatedDocument]:
-        if len(request.prompt_description.split("PREVIOUS ATTEMPT CORRECTION")) > 1:
-            return (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[valid_maintain]),)
-        return (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[valid_pay, flawed]),)
-
-    provider = _DispatchProvider(_script)
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
+    provider = _two_attempt_provider([_VALID_PAY, _FLAWED_PAY], [_VALID_MAINTAIN])
+    result = await _run_pass(
+        provider,
         inventory=_TWO_CLAUSE_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
         config=RelationshipPassConfig(max_edges_per_boundary=1),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
     )
 
     assert len(provider.calls) == 2
@@ -450,36 +369,10 @@ async def test_retry_provider_failure_keeps_the_validated_first_attempt() -> Non
     Any retry failure code (here ``provider_error``) maps to the validated
     attempt's result with the merged budget, not the pre-pipeline error shape.
     """
-    valid_pay = _relationship_extraction(
-        start=0, end=len(_PHRASE_PAY), attributes=_valid_attributes()
+    provider = _two_attempt_provider(
+        [_VALID_PAY, _FLAWED_PAY], RuntimeError("provider down on the retry")
     )
-    flawed = _relationship_extraction(
-        start=0,
-        end=len(_PHRASE_PAY),
-        attributes={**_valid_attributes(), "clause_id": "999.999"},
-    )
-    calls: list[ExtractionRequest] = []
-
-    def _script(request: ExtractionRequest) -> Sequence[lx.data.AnnotatedDocument]:
-        calls.append(request)
-        if len(calls) == 1:
-            return (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[valid_pay, flawed]),)
-        message = "provider down on the retry"
-        raise RuntimeError(message)
-
-    provider = _DispatchProvider(_script)
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    result = await _run_pass(provider)
 
     assert len(provider.calls) == 2
     assert result.ran is True
@@ -493,37 +386,13 @@ async def test_retry_provider_failure_keeps_the_validated_first_attempt() -> Non
 
 async def test_retry_budget_exhausted_with_validated_attempt_keeps_the_edges() -> None:
     """A retry refused for budget maps to the validated attempt's result."""
-    valid_pay = _relationship_extraction(
-        start=0, end=len(_PHRASE_PAY), attributes=_valid_attributes()
-    )
-    flawed = _relationship_extraction(
-        start=0,
-        end=len(_PHRASE_PAY),
-        attributes={**_valid_attributes(), "clause_id": "999.999"},
-    )
-    calls: list[ExtractionRequest] = []
-
-    def _script(request: ExtractionRequest) -> Sequence[lx.data.AnnotatedDocument]:
-        calls.append(request)
-        if len(calls) == 1:
-            return (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[valid_pay, flawed]),)
-        return (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[valid_pay]),)
-
-    provider = _DispatchProvider(_script)
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
+    provider = _two_attempt_provider([_VALID_PAY, _FLAWED_PAY], [_VALID_PAY])
+    result = await _run_pass(
+        provider,
         # Two document-level calls so the SERVICE (not the share ledger)
         # refuses the retry: attempt 1 spends the first, the retry hits the
         # document cap and comes back BUDGET_EXHAUSTED.
         budget=ExtractionBudget(max_model_calls=2, relationship_max_model_calls=2),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
     )
 
     assert len(provider.calls) == 2
@@ -549,18 +418,7 @@ async def test_decision_event_names_the_relationship_seam_on_accept() -> None:
     )
     events, manager = _captured_decision_events()
     with manager:
-        await run_relationship_pass(
-            extraction=_service(provider),
-            boundary_text=_BOUNDARY,
-            inventory=_INVENTORY,
-            entity_corpus=_CORPUS,
-            budget=ExtractionBudget(),
-            config=RelationshipPassConfig(),
-            document_id="doc-1",
-            contract_index=0,
-            max_char_buffer=100_000,
-            max_workers=2,
-        )
+        await _run_pass(provider)
 
     assert [
         event

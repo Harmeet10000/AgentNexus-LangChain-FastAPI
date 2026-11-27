@@ -34,6 +34,7 @@ from app.capabilities.extraction.untrusted_content import UNTRUSTED_DOCUMENT_BEG
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
+    from app.capabilities.extraction.langextract.relationships import RelationshipPassResult
     from app.capabilities.extraction.langextract.service import ExtractionRequest
 
 _PHRASE_PAY = "The Employer shall pay the monthly charge within fourteen days of invoice."
@@ -101,6 +102,27 @@ def _valid_attributes() -> dict[str, str]:
     }
 
 
+async def _run_pass(
+    provider: _DispatchProvider,
+    *,
+    config: RelationshipPassConfig | None = None,
+    budget: ExtractionBudget | None = None,
+) -> RelationshipPassResult:
+    """Run the pass with this suite's standard invocation; overrides stay explicit."""
+    return await run_relationship_pass(
+        extraction=_service(provider),
+        boundary_text=_BOUNDARY,
+        inventory=_INVENTORY,
+        entity_corpus=_CORPUS,
+        budget=budget or ExtractionBudget(),
+        config=config or RelationshipPassConfig(),
+        document_id="doc-1",
+        contract_index=0,
+        max_char_buffer=100_000,
+        max_workers=2,
+    )
+
+
 async def test_valid_edge_is_extracted_with_grounding_and_budget_charge() -> None:
     provider = _DispatchProvider(
         lambda _request: (
@@ -114,18 +136,7 @@ async def test_valid_edge_is_extracted_with_grounding_and_budget_charge() -> Non
             ),
         )
     )
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    result = await _run_pass(provider)
 
     assert result.ran is True
     assert len(result.edges) == 1
@@ -160,18 +171,7 @@ async def test_interval_outside_boundary_text_is_dropped_and_counted() -> None:
             ),
         )
     )
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    result = await _run_pass(provider)
 
     assert result.edges == ()
     assert result.drops.invalid_span == 1
@@ -188,18 +188,7 @@ async def test_missing_char_interval_is_counted_invalid_span() -> None:
     provider = _DispatchProvider(
         lambda _request: (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[ungrounded]),)
     )
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    result = await _run_pass(provider)
 
     assert result.edges == ()
     assert result.drops.invalid_span == 1
@@ -230,18 +219,7 @@ async def test_identity_violations_are_dropped_per_reason(
             ),
         )
     )
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    result = await _run_pass(provider)
 
     assert result.edges == ()
     assert getattr(result.drops, reason_field) == 1
@@ -252,18 +230,7 @@ async def test_duplicate_candidates_are_deduped() -> None:
     provider = _DispatchProvider(
         lambda _request: (lx.data.AnnotatedDocument(text=_BOUNDARY, extractions=[edge, edge]),)
     )
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    result = await _run_pass(provider)
 
     assert len(result.edges) == 1
     assert result.drops.duplicate == 1
@@ -271,18 +238,7 @@ async def test_duplicate_candidates_are_deduped() -> None:
 
 async def test_disabled_config_skips_without_provider_call() -> None:
     provider = _DispatchProvider(lambda _request: ())
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(enabled=False),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    result = await _run_pass(provider, config=RelationshipPassConfig(enabled=False))
 
     assert result.ran is False
     assert result.skip_reason == RELATIONSHIP_CONFIG_DISABLED_REASON
@@ -295,18 +251,7 @@ async def test_provider_error_is_reported_as_typed_failure() -> None:
         raise RuntimeError(message)
 
     provider = _DispatchProvider(_boom)
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    result = await _run_pass(provider)
 
     assert result.ran is True
     assert result.provider_error == "provider_error"
@@ -350,18 +295,7 @@ async def test_non_finite_confidence_defaults_and_edge_survives(raw_confidence: 
             ),
         )
     )
-    result = await run_relationship_pass(
-        extraction=_service(provider),
-        boundary_text=_BOUNDARY,
-        inventory=_INVENTORY,
-        entity_corpus=_CORPUS,
-        budget=ExtractionBudget(),
-        config=RelationshipPassConfig(),
-        document_id="doc-1",
-        contract_index=0,
-        max_char_buffer=100_000,
-        max_workers=2,
-    )
+    result = await _run_pass(provider)
 
     assert len(result.edges) == 1
     assert result.edges[0].confidence == pytest.approx(0.5)
