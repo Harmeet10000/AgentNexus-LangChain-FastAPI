@@ -78,6 +78,7 @@ if TYPE_CHECKING:
 
 _FILTER_SQL = """
   AND c.tenant_id = :tenant_id
+  AND c.deleted_at IS NULL
   AND (CAST(:scope_bound AS boolean) IS FALSE OR c.document_id = ANY(CAST(:document_ids AS uuid[])))
   AND (
     COALESCE(array_length(CAST(:document_ids AS uuid[]), 1), 0) = 0
@@ -252,6 +253,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                 )
                 .where(
                     UnifiedChunk.tenant_id == tenant_id,
+                    UnifiedChunk.deleted_at.is_(None),
                     UnifiedChunk.document_id == uuid_any("document_ids", document_ids),
                 )
                 .group_by(UnifiedChunk.document_id)
@@ -311,6 +313,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                 )
                 .where(
                     UnifiedChunk.tenant_id == tenant_id,
+                    UnifiedChunk.deleted_at.is_(None),
                     UnifiedChunk.document_id == uuid_any("document_ids", document_ids),
                 )
                 .group_by(UnifiedChunk.document_id, UnifiedChunk.document_version)
@@ -363,6 +366,14 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                         source="document_repository",
                     )
                 )
+            if doc.deleted_at is not None:
+                return Failure(
+                    inner_value=DocumentConflictError(
+                        message="A matching document is in its recovery window",
+                        details={"recovery_required": True},
+                        source="document_repository",
+                    )
+                )
             return Success(to_document_entity(doc))
         except SQLAlchemyError as exc:
             add_database_error_note(exc, table="documents")
@@ -387,6 +398,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
         try:
             statement: Select[tuple[UnifiedDocument]] = select(UnifiedDocument).where(
                 UnifiedDocument.tenant_id == tenant_id,
+                UnifiedDocument.deleted_at.is_(None),
                 UnifiedDocument.id == UUID(document_id),
             )
             result: Result[tuple[UnifiedDocument]] = await self.session.execute(statement)
@@ -557,6 +569,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                 update(UnifiedDocument)
                 .where(
                     UnifiedDocument.id == uuid_param("document_id", document_id),
+                    UnifiedDocument.deleted_at.is_(None),
                     or_(
                         identity_version_bind.is_(None),
                         and_(
@@ -677,6 +690,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                     UnifiedDocument.metadata_,
                 )
                 .where(UnifiedDocument.id == uuid_param("document_id", document_id))
+                .where(UnifiedDocument.deleted_at.is_(None))
                 .with_for_update()
             )
             row = result.mappings().one_or_none()
@@ -762,6 +776,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                         select(UnifiedDocument.status, UnifiedDocument.updated_at).where(
                             UnifiedDocument.id == uuid_param("document_id", document_id),
                             UnifiedDocument.tenant_id == tenant_id,
+                            UnifiedDocument.deleted_at.is_(None),
                         )
                     )
                 )
@@ -815,6 +830,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                             UnifiedDocument.updated_at,
                         )
                         .where(
+                            UnifiedDocument.deleted_at.is_(None),
                             UnifiedDocument.status.not_in(TERMINAL_DOCUMENT_STATUSES),
                             UnifiedDocument.updated_at < cutoff,
                         )
@@ -871,6 +887,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                 UnifiedDocument.structural_tree,
             ).where(
                 UnifiedDocument.tenant_id == tenant_id,
+                UnifiedDocument.deleted_at.is_(None),
                 UnifiedDocument.structural_tree != {},
             )
             if document_ids:
@@ -967,6 +984,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                     source="document_repository",
                 )
             )
+
         except SQLAlchemyError as exc:
             add_database_error_note(exc, table="chunks")
             await self.session.rollback()
@@ -974,6 +992,38 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                 inner_value=DocumentDatabaseError(
                     message="Database error while upserting chunks",
                     details={"error": str(object=exc)},
+                    source="document_repository",
+                )
+            )
+
+    async def lock_document_for_graph_write(
+        self, *, tenant_id: str, document_id: str
+    ) -> DocumentResult[bool]:
+        """Serialize Graphiti publication with deletion on the canonical row.
+
+        The caller holds this row lock through the external graph write and
+        commits the transaction after it completes. A delete either waits for
+        an in-flight publish and then invalidates it, or commits first and
+        makes this check refuse the stale publish.
+        """
+        try:
+            result = await self.session.execute(
+                select(UnifiedDocument.id)
+                .where(
+                    UnifiedDocument.tenant_id == tenant_id,
+                    UnifiedDocument.id == uuid_param("document_id", document_id),
+                    UnifiedDocument.deleted_at.is_(None),
+                )
+                .with_for_update()
+            )
+            return Success(result.scalar_one_or_none() is not None)
+        except SQLAlchemyError as exc:
+            add_database_error_note(exc, table="documents")
+            await self.session.rollback()
+            return Failure(
+                DocumentDatabaseError(
+                    message="Unable to fence a document graph write",
+                    details={"document_id": document_id},
                     source="document_repository",
                 )
             )
@@ -1050,11 +1100,15 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                 .join_from(
                     UnifiedDocument,
                     UnifiedChunk,
-                    UnifiedChunk.document_id == UnifiedDocument.id,
+                    and_(
+                        UnifiedChunk.document_id == UnifiedDocument.id,
+                        UnifiedChunk.deleted_at.is_(None),
+                    ),
                     isouter=True,
                 )
                 .where(
                     UnifiedDocument.tenant_id == tenant_id,
+                    UnifiedDocument.deleted_at.is_(None),
                     UnifiedDocument.id == uuid_param("document_id", document_id),
                 )
                 .group_by(
@@ -1319,6 +1373,7 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                 select(cast(UnifiedDocument.id, String).label("document_id"))
                 .where(
                     UnifiedDocument.tenant_id == tenant_id,
+                    UnifiedDocument.deleted_at.is_(None),
                     or_(*scope_conditions),
                 )
                 .order_by(cast(UnifiedDocument.id, String).asc())
@@ -1352,7 +1407,10 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
         try:
             statement = (
                 select(cast(UnifiedDocument.id, String).label("document_id"))
-                .where(UnifiedDocument.tenant_id == tenant_id)
+                .where(
+                    UnifiedDocument.tenant_id == tenant_id,
+                    UnifiedDocument.deleted_at.is_(None),
+                )
                 .order_by(cast(UnifiedDocument.id, String).asc())
             )
             result = await self.session.execute(statement)
@@ -1423,7 +1481,9 @@ class DocumentRepository:  # noqa: PLR0904 — one method per lifecycle operatio
                 )
                 .where(
                     UnifiedChunk.tenant_id == tenant_id,
+                    UnifiedChunk.deleted_at.is_(None),
                     UnifiedChunk.id == uuid_any("chunk_ids", chunk_ids),
+                    UnifiedDocument.deleted_at.is_(None),
                 )
             )
             if allowed_doc_ids is not None:

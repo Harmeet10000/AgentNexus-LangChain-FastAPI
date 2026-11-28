@@ -75,6 +75,7 @@ class DocumentSearchResultItem(BaseModel):
     graph_indexed_at: str | None = None
     score: float
     rank: int
+    feedback_capture_token: str | None = None
 
 
 class UnifiedSearchResponse(BaseModel):

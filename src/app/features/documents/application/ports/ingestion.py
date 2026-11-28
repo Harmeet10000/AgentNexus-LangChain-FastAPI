@@ -98,6 +98,10 @@ class StoreDocumentChunks:
 class DocumentIngestionRepository(DocumentTransactionalRepository, Protocol):
     """Persistence capabilities required by resumable ingestion."""
 
+    async def lock_document_for_graph_write(
+        self, *, tenant_id: str, document_id: str
+    ) -> DocumentResult[bool]: ...
+
     async def update_document_status(
         self,
         *,

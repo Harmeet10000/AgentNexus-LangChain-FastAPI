@@ -706,6 +706,10 @@ class Settings(BaseSettings):
     # corpus's largest real contract (SRC-04) is 37 MB — the live corpus is the
     # measurement the harden-2.4 limit was required to be data-informed by.
     MAX_UPLOAD_SIZE: int = Field(default=10 * 1024 * 1024, gt=0, le=64 * 1024 * 1024)
+    # Phase 3 ingestion is an explicit rollout boundary. When disabled, queued
+    # ingestion deliveries remain queued and Saul refuses warning-bearing
+    # documents; the legacy completed-document path remains available.
+    DOCUMENTS_PHASE3_INGESTION_ENABLED: bool = Field(default=False)
     DOCUMENT_EXTRACTION_TIMEOUT_SECONDS: float = Field(default=120.0, gt=0, le=1800.0)
     DOCUMENT_EXTRACTION_MAX_PAGES: int = Field(default=250, ge=1, le=2_000)
     # Stuck-age safety net (harden 3.11): a document sitting in a non-terminal

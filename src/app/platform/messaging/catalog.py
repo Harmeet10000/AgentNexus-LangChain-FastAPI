@@ -29,6 +29,7 @@ from app.platform.messaging.names import (
     CRAWLER_CRAWL,
     CREDITS_EXPIRE,
     CREDITS_RECONCILE,
+    DOCUMENTS_DELETION_EXPIRY,
     DOCUMENTS_INGEST,
     DOCUMENTS_INGEST_TERMINAL,
     DOCUMENTS_STUCK_SWEEP,
@@ -202,6 +203,13 @@ _CATALOG: dict[str, JobDefinition[CeleryTaskPayload]] = {
     ),
     DOCUMENTS_STUCK_SWEEP: _job(
         DOCUMENTS_STUCK_SWEEP,
+        NoKwargsPayload,
+        queue=JobQueue.DEFAULT,
+        capability=JobCapability.DOCUMENT_INGESTION,
+        declaring_module="app.features.documents.adapters.inbound.worker.maintenance_tasks",
+    ),
+    DOCUMENTS_DELETION_EXPIRY: _job(
+        DOCUMENTS_DELETION_EXPIRY,
         NoKwargsPayload,
         queue=JobQueue.DEFAULT,
         capability=JobCapability.DOCUMENT_INGESTION,

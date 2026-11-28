@@ -102,6 +102,7 @@ from app.features.documents.domain.constants import (
     INGEST_EMBEDDING_BATCH_SIZE,
 )
 from app.features.documents.domain.errors import (
+    DocumentConflictError,
     DocumentGraphWriteError,
     DocumentIngestionCheckpointError,
     DocumentNotFoundError,
@@ -119,7 +120,11 @@ from app.kernel.tenancy import personal_tenant_id
 from app.platform.config import get_settings
 from app.platform.http.result.logging import log_expected_failure
 from app.platform.messaging.names import DOCUMENTS_INGEST
-from app.platform.observability.degradation import STUCK_DOCUMENTS, record_degradation
+from app.platform.observability.degradation import (
+    COMPLETED_WITH_WARNINGS,
+    STUCK_DOCUMENTS,
+    record_degradation,
+)
 from app.platform.observability.logging import logger, trace_layer
 from app.platform.outbox import with_outbox, with_terminal_outbox
 from app.utils.storage import build_s3_key, key_from_s3_uri
@@ -407,6 +412,7 @@ class DocumentCommandService:
         object_uri = storage_result.unwrap()
         create_result = await self.repo.create_document(
             user_id=user_id,
+            tenant_id=tenant_id,
             title=filename,
             source_uri=filename,
             object_uri=object_uri,
@@ -428,8 +434,40 @@ class DocumentCommandService:
             },
         )
         if isinstance(create_result, Failure):
-            log_expected_failure(error=create_result.failure(), operation="document_upload")
-            return Failure(create_result.failure())
+            create_failure = create_result.failure()
+            # The object is written before the canonical row. A concurrent
+            # same-tenant upload can win the unique tenant/hash constraint
+            # after our duplicate probe, so remove this request's unique key
+            # before returning the database conflict.
+            try:
+                cleanup_result = await self.object_store.delete_by_uri(uri=object_uri)
+            except Exception as exc:  # noqa: BLE001 — preserve the insert failure truthfully
+                exc.add_note("operation=cleanup_object_after_document_insert_failure")
+                logger.bind(error=str(exc)).warning("document_upload_object_cleanup_failed")
+                return Failure(
+                    DocumentStorageError(
+                        message="Document insert failed and the uploaded object could not be cleaned up",
+                        details={"cleanup_pending": True},
+                        source="document_upload_service",
+                    )
+                )
+            if isinstance(cleanup_result, Failure):
+                cleanup_failure = cleanup_result.failure()
+                log_expected_failure(
+                    error=cleanup_failure, operation="document_upload_object_cleanup"
+                )
+                return Failure(
+                    DocumentStorageError(
+                        message="Document insert failed and the uploaded object could not be cleaned up",
+                        details={"cleanup_pending": True},
+                        source="document_upload_service",
+                    )
+                )
+            if isinstance(create_failure, DocumentConflictError):
+                log_expected_failure(error=create_failure, operation="document_upload")
+                return Failure(create_failure)
+            log_expected_failure(error=create_failure, operation="document_upload")
+            return Failure(create_failure)
         document = create_result.unwrap()
 
         await with_outbox(
@@ -925,23 +963,42 @@ async def process_document_ingestion(  # noqa: PLR0912, PLR0914, PLR0915 — sta
     if isinstance(checkpoint_result, Failure):
         return Failure(checkpoint_result.failure())
     if classified.graphiti_required:
-        for boundary, preparation in legal_preparations:
-            await _write_contract_events(
-                graphiti=runtime.graphiti,
-                legal_metadata=preparation.metadata,
-                document_id=job.document_id,
-                contract_index=boundary.contract_index,
-                tenant_id=job.tenant_id,
-                document_version=job.document_version,
+        fence_operation = getattr(runtime.repo, "lock_document_for_graph_write", None)
+        if fence_operation is not None:
+            fence_result = await fence_operation(
+                tenant_id=job.tenant_id, document_id=job.document_id
             )
-        verify_result = await _verify_legal_chunks(
-            repo=runtime.repo,
-            graphiti=runtime.graphiti,
-            user_id=job.user_id,
-            tenant_id=job.tenant_id,
-            document_id=job.document_id,
-            chunk_rows=chunk_rows,
-        )
+            if isinstance(fence_result, Failure):
+                return Failure(fence_result.failure())
+            if not fence_result.unwrap():
+                return Failure(
+                    DocumentGraphWriteError(
+                        message="Graph publication was refused because the document is no longer active",
+                        details={"document_id": job.document_id},
+                        source="document_ingestion_lifecycle_fence",
+                    )
+                )
+        try:
+            for boundary, preparation in legal_preparations:
+                await _write_contract_events(
+                    graphiti=runtime.graphiti,
+                    legal_metadata=preparation.metadata,
+                    document_id=job.document_id,
+                    contract_index=boundary.contract_index,
+                    tenant_id=job.tenant_id,
+                    document_version=job.document_version,
+                )
+            verify_result = await _verify_legal_chunks(
+                repo=runtime.repo,
+                graphiti=runtime.graphiti,
+                user_id=job.user_id,
+                tenant_id=job.tenant_id,
+                document_id=job.document_id,
+                chunk_rows=chunk_rows,
+            )
+        finally:
+            if fence_operation is not None:
+                await runtime.repo.session.commit()
         if isinstance(verify_result, Failure):
             return Failure(verify_result.failure())
         verified_count = verify_result.unwrap()
@@ -978,6 +1035,17 @@ async def process_document_ingestion(  # noqa: PLR0912, PLR0914, PLR0915 — sta
             # persist the measured fidelity metrics with their thresholds.
             "graph_relationships": relationship_state.model_dump_for_metadata(),
             "fidelity": fidelity_metrics.model_dump(mode="json"),
+            "quality_warnings": [
+                warning.model_dump(mode="json")
+                for warning in (
+                    boundary_result.warnings
+                    + segmentation_warnings
+                    + classified.warnings
+                    + legal.warnings
+                    + context_warnings
+                    + fidelity_warnings
+                )
+            ],
         },
     )
     if isinstance(status_result, Failure):
@@ -1409,6 +1477,15 @@ async def run_document_ingestion_task(
                     },
                 )
                 await session.commit()
+                if result.get("status") == "completed_with_warnings":
+                    document_kind = result.get("document_kind")
+                    record_degradation(
+                        COMPLETED_WITH_WARNINGS,
+                        surface="ingest_task",
+                        document_class=(
+                            document_kind if isinstance(document_kind, str) else "unknown"
+                        ),
+                    )
                 return result
         except BaseException as exc:
             primary_error = exc
@@ -1826,6 +1903,7 @@ async def _extract_document_knowledge(  # noqa: PLR0912, PLR0914, PLR0915 — on
             ),
             graph_writer=runtime.graph_writer,
             idempotency=runtime.idempotency,
+            repo=runtime.repo,
             document_id=job.document_id,
             tenant_id=job.tenant_id,
             document_version=job.document_version,
@@ -1954,6 +2032,7 @@ async def _run_relationship_phase(
             relationship_pass=relationship_pass,
             graph_writer=runtime.graph_writer,
             idempotency=runtime.idempotency,
+            repo=runtime.repo,
             document_id=job.document_id,
             tenant_id=job.tenant_id,
             document_version=job.document_version,
@@ -2151,6 +2230,7 @@ async def _write_extracted_clause_episodes(
     relationship_pass: RelationshipPassResult,
     graph_writer: object | None,
     idempotency: object | None,
+    repo: DocumentIngestionRepository | None = None,
     document_id: str,
     tenant_id: str = "",
     document_version: int = 1,
@@ -2199,23 +2279,48 @@ async def _write_extracted_clause_episodes(
                 relationships_dropped=relationship_pass.drops.total,
             ),
         )
-    clause_results, relationship_results = await write_clause_episodes_to_graphiti(
-        segments,
-        relationships,
-        GraphIngestionContext(
-            document_id=document_id,
-            tenant_id=tenant_id,
-            document_version=document_version,
-            contract_index=contract_index,
-            user_id=user_id,
-            thread_id=f"ingestion:{document_id}",
-            jurisdiction=jurisdiction or "unspecified",
-            document_type=document_type,
-        ),
-        graphiti_service=cast("ClauseWriterService", graph_writer),
-        idempotency=cast("IdempotencyGuard", idempotency),
-        edge_spans=edge_spans or None,
-    )
+    fence_operation = getattr(repo, "lock_document_for_graph_write", None)
+    if fence_operation is not None:
+        fence_result = await fence_operation(tenant_id=tenant_id, document_id=document_id)
+        if isinstance(fence_result, Failure):
+            return GraphWritePhaseResult(
+                success=False,
+                relationships=GraphRelationshipsState(
+                    status=GraphRelationshipsStatus.FAILED,
+                    reason="graph_write_lifecycle_fence_failed",
+                    relationships_dropped=relationship_pass.drops.total,
+                ),
+            )
+        if not fence_result.unwrap():
+            return GraphWritePhaseResult(
+                success=False,
+                relationships=GraphRelationshipsState(
+                    status=GraphRelationshipsStatus.FAILED,
+                    reason="document_deleted_before_graph_publish",
+                    relationships_dropped=relationship_pass.drops.total,
+                ),
+            )
+    try:
+        clause_results, relationship_results = await write_clause_episodes_to_graphiti(
+            segments,
+            relationships,
+            GraphIngestionContext(
+                document_id=document_id,
+                tenant_id=tenant_id,
+                document_version=document_version,
+                contract_index=contract_index,
+                user_id=user_id,
+                thread_id=f"ingestion:{document_id}",
+                jurisdiction=jurisdiction or "unspecified",
+                document_type=document_type,
+            ),
+            graphiti_service=cast("ClauseWriterService", graph_writer),
+            idempotency=cast("IdempotencyGuard", idempotency),
+            edge_spans=edge_spans or None,
+        )
+    finally:
+        if repo is not None and fence_operation is not None:
+            await repo.session.commit()
     relationships_state = _relationship_state_from_pass(
         relationship_pass=relationship_pass,
         relationship_results=relationship_results,

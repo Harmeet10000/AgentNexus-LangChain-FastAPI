@@ -7,13 +7,28 @@ not leave originals, chunks, graph episodes, caches, or idempotency records behi
 
 ### Requirement: Document deletion removes every derived artifact within policy
 
-Once the retention and recovery policy is approved, an authorized document deletion MUST remove the original, canonical
-chunks, Graphiti episodes, search/answer caches, and idempotency records for that document and its versions. Deletion
-MUST be tenant-scoped, idempotent, and MUST not be exposed as a model-callable operation.
+Once the retention and recovery policy is approved, an authorized deletion MUST immediately make the tenant-owned
+document and all canonical chunk versions invisible to normal reads, while retaining source/chunk/version data for the
+configured 30-day recovery window. It MUST invalidate only the Graphiti episode and citation-edge identities for the
+document's exact version/contract partitions. Caches and idempotency records are disposable and MUST be purged without
+being restored. After the window, a bounded maintenance task MUST hard-purge original, chunk/document versions, graph
+episodes/edges, cache/idempotency remnants, and expire the minimum content-free tombstone after the configured 90-day
+retention. Deletion MUST be tenant-scoped, idempotent, and MUST not be exposed as a model-callable operation.
 
 #### Scenario: Authorized delete removes derived data
 - **WHEN** an authorized document-management operation deletes a document after the retention gate is approved
 - **THEN** the original and every listed derived artifact MUST be removed or marked irrecoverable, with no cross-tenant deletion
+
+#### Scenario: Maintenance resumes from the first incomplete durable stage
+- **WHEN** a retry or maintenance reconciliation observes a persisted lifecycle stage
+- **THEN** it MUST lock and reload the tenant-owned Postgres row, skip every durably completed stage, and resume at the first incomplete stage
+- **AND** it MUST use the persisted actor, recovery deadline, and exact version/contract identities
+- **AND** a stage MUST advance only after its effect succeeds; an idempotently replayed effect after a failed checkpoint MUST be recorded
+- **AND** expiry processing MUST never purge a deletion whose soft-delete lifecycle is incomplete
+
+#### Scenario: Completed deletion returns without external effects
+- **WHEN** a retry observes the closed `deletion_complete` stage
+- **THEN** it MUST return the idempotent completed outcome without invoking graph, cache, idempotency, or object-storage adapters
 
 #### Scenario: Delete is blocked before policy approval
 - **WHEN** the retention/recovery policy or V10 deletion inventory is unresolved
@@ -52,11 +67,10 @@ findings. Retention constants MUST be configuration, not code literals.
 ### Requirement: Soft-delete window allows admin recovery before hard purge
 
 Deletion MUST begin as a soft delete: tombstoned content is excluded from every retrieval
-and evidence path yet physically retained for a named soft-delete window
-(REQUIRES-LEGAL-CONFIRMATION). Administrator recovery within the window MUST restore
-original, chunks, and episodes but never caches or idempotency records. Once the window
+and evidence path yet physically retained for the configured 30-day soft-delete window.
+Corpus-admin recovery within the window MUST restore original, chunks, and episodes but never caches or idempotency records. Once the window
 elapses, hard purge MUST remove all content artifacts and recovery MUST no longer be
-possible.
+possible. The recovery route MUST resolve current tenant membership and legal role at the HTTP boundary; cross-tenant document IDs MUST remain indistinguishable from not-found.
 
 #### Scenario: Admin recovers within the window
 - **WHEN** an administrator recovers a soft-deleted document before the soft-delete window elapses
@@ -73,11 +87,13 @@ possible.
 ### Requirement: Deleting a document invalidates graph edges version-scoped
 
 Deleting a document MUST invalidate — not silently orphan — graph edges and entailment
-relationships whose citations reference it. Invalidation MUST be version-scoped, recording
-document id, version(s), reason, actor, and timestamp, consistent with the chunk versioning
-contract. Recovered documents MUST restore their invalidated edges; hard purged documents
-MUST leave cross-document invalidation records as non-content metadata for the retention
-window.
+relationships whose citations reference it. Invalidation MUST be scoped to exact tenant,
+document, version, and contract partitions, with durable non-content identity sufficient for
+reversal. Recovered documents MUST restore only their invalidated edges; hard purged documents
+MUST remove their graph identity ledger with the graph content. The ledger stores only stable
+Graphiti relationship UUIDs and group IDs, is tenant/document scoped, and remains separate from
+the audit payload. Only the minimum content-free tombstone and access audit survive hard purge
+for the configured audit-retention period.
 
 #### Scenario: Edges citing a deleted document are invalidated
 - **WHEN** a document is soft deleted
@@ -87,10 +103,16 @@ window.
 - **WHEN** a soft-deleted document is recovered within the window
 - **THEN** its invalidated edges MUST return to active status with original citations intact
 
+#### Scenario: Hard purge removes reversible graph identities
+- **WHEN** the recovery window expires and hard purge completes
+- **THEN** the document's graph identity ledger MUST be removed with its graph content and only the minimum content-free audit/tombstone MUST remain for its configured retention
+
 ### Requirement: Delete remains disabled until the policy gate is approved
 
-The delete operation MUST remain disabled until the user approves this change's retention
-and recovery policy and the legal/security provider gate (L1) is recorded. Until then any
+The delete operation MUST remain disabled until `DELETION_POLICY_APPROVED` and
+`DELETION_LEGAL_SECURITY_APPROVED` are both true. Synthetic acceptance MAY be enabled only
+for the current development/test process and MUST NOT count as deployment or legal rollout
+approval. Until then any
 delete attempt MUST return a typed policy-gate failure, MUST perform no removal, and MUST
 be model-callable by no tool.
 

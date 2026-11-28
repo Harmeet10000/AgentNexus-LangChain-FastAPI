@@ -23,6 +23,7 @@ class DocumentCode(StrEnum):
     # every delete attempt returns while the policy is unapproved.
     DELETION_POLICY_NOT_APPROVED = "deletion_policy_not_approved"
     RETRIEVAL_FEEDBACK_REVIEW_FORBIDDEN = "RETRIEVAL_FEEDBACK_REVIEW_FORBIDDEN"
+    DELETION_RECOVERY_UNAVAILABLE = "deletion_recovery_unavailable"
 
 
 class DocumentNotFoundError(FeatureError):
@@ -107,6 +108,14 @@ class DocumentFeedbackAuthorizationError(FeatureError):
     retryable: ClassVar[bool] = False
 
 
+class DocumentRecoveryUnavailableError(FeatureError):
+    """The requested deletion is outside its recoverable lifecycle state."""
+
+    kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
+    code: ClassVar[DocumentCode] = DocumentCode.DELETION_RECOVERY_UNAVAILABLE
+    retryable: ClassVar[bool] = False
+
+
 type DocumentError = (
     DocumentNotFoundError
     | DocumentStatusNotFoundError
@@ -119,5 +128,7 @@ type DocumentError = (
     | DocumentGraphWriteError
     | DocumentIngestionCheckpointError
     | DeletionPolicyNotApprovedError
+    | DocumentFeedbackAuthorizationError
+    | DocumentRecoveryUnavailableError
 )
 type DocumentResult[T] = Result[T, DocumentError]

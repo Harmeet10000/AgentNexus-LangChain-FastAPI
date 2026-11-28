@@ -70,6 +70,14 @@ class PostgresDocumentIngestionRepository(DocumentIngestionRepository):
         return await self._repository.upsert_chunks(_build_chunk_rows(command))
 
     @override
+    async def lock_document_for_graph_write(
+        self, *, tenant_id: str, document_id: str
+    ) -> DocumentResult[bool]:
+        return await self._repository.lock_document_for_graph_write(
+            tenant_id=tenant_id, document_id=document_id
+        )
+
+    @override
     async def analyze_chunks(self) -> DocumentResult[None]:
         return await self._repository.analyze_chunks()
 

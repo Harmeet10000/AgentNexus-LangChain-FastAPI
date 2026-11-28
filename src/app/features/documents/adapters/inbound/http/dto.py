@@ -71,6 +71,15 @@ class DocumentDeletionStatusResponse(BaseModel):
     retention_days: int | None = None
 
 
+class DocumentRecoveryResponse(BaseModel):
+    model_config = _READ_MODEL_CONFIG
+
+    doc_id: str
+    tenant_id: str
+    outcome: Literal["recovered", "already_recovered"]
+    actor_id: str
+
+
 class RetrievalFeedbackCaptureRequest(BaseModel):
     """Content-bounded console signal; answer text and evidence text are forbidden."""
 

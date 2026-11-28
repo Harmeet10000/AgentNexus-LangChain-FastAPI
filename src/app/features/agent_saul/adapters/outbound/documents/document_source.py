@@ -127,7 +127,11 @@ def build_latest_version_statement(
     )
     latest_version = (
         select(func.max(UnifiedChunk.document_version))
-        .where(owner_scope, UnifiedChunk.document_id == doc_uuid)
+        .where(
+            owner_scope,
+            UnifiedChunk.document_id == doc_uuid,
+            UnifiedChunk.deleted_at.is_(None),
+        )
         .scalar_subquery()
     )
     owner_scope = (
@@ -141,6 +145,7 @@ def build_latest_version_statement(
             owner_scope,
             UnifiedChunk.document_id == doc_uuid,
             UnifiedChunk.document_version == latest_version,
+            UnifiedChunk.deleted_at.is_(None),
         )
         .order_by(UnifiedChunk.chunk_index.asc())
     )
@@ -170,7 +175,10 @@ def build_latest_version_chunks_statement(
     query.  That keeps the statement easy to audit and, importantly, makes the
     ordering contract explicit: document identity first, then chunk index.
     """
-    scope = [UnifiedChunk.document_id.in_(list(doc_ids))]
+    scope = [
+        UnifiedChunk.document_id.in_(list(doc_ids)),
+        UnifiedChunk.deleted_at.is_(None),
+    ]
     if tenant_id is None:
         scope.append(UnifiedChunk.user_id == user_id)
     else:
@@ -199,6 +207,19 @@ def _latest_chunks(rows: Sequence[UnifiedChunk]) -> tuple[UnifiedChunk, ...]:
             key=lambda row: (str(row.document_id), row.chunk_index, str(row.id)),
         )
     )
+
+
+def _flatten_persisted_warnings(value: object) -> list[dict[str, object]]:
+    """Flatten the per-chunk JSON arrays returned by the status aggregate."""
+    flattened: list[dict[str, object]] = []
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, dict):
+            flattened.append(cast("dict[str, object]", item))
+        elif isinstance(item, list):
+            pending.extend(reversed(item))
+    return flattened
 
 
 class PostgresDocumentContentSource:
@@ -296,10 +317,7 @@ class PostgresDocumentContentSource:
                 _document_not_found(user_id=user_id, doc_id=doc_id, reason="Document not found")
             )
         raw_status = str(record.get("status") or "received").lower()
-        warnings_raw = record.get("warnings")
-        warnings: list[dict[str, object]] = []
-        if isinstance(warnings_raw, list):
-            warnings = [item for item in warnings_raw if isinstance(item, dict)]
+        warnings = _flatten_persisted_warnings(record.get("warnings"))
         extraction_incomplete = bool(record.get("extraction_incomplete"))
         if raw_status in {"completed", "completed_with_warnings"}:
             state: DocumentReadinessState = (

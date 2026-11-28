@@ -60,6 +60,7 @@ class PostgresLegalCorpusReader(LegalCorpusReader):
         query = select(*columns).where(
             UnifiedChunk.instrument_name == act_name.strip(),
             UnifiedChunk.section_ref == section_ref.strip(),
+            UnifiedChunk.deleted_at.is_(None),
         )
         if legacy_scope:
             query = query.where(UnifiedChunk.user_id == legacy_user_id)
@@ -139,6 +140,7 @@ class PostgresLegalCorpusReader(LegalCorpusReader):
             WHERE
                 c.instrument_name IS NOT NULL
                 AND c.tenant_id = :tenant_id
+                AND c.deleted_at IS NULL
                 AND c.document_id = ANY(CAST(:allowed_doc_ids AS uuid[]))
                 AND (c.search_text <@> to_bm25query(:query, 'chunks_bm25_idx')) < 0
             ORDER BY c.search_text <@> to_bm25query(:query, 'chunks_bm25_idx')
@@ -154,6 +156,7 @@ class PostgresLegalCorpusReader(LegalCorpusReader):
             WHERE
                 c.instrument_name IS NOT NULL
                 AND c.tenant_id = :tenant_id
+                AND c.deleted_at IS NULL
                 AND c.document_id = ANY(CAST(:allowed_doc_ids AS uuid[]))
                 AND c.search_text % :query
                 AND similarity(c.search_text, :query) >= :similarity_threshold
@@ -174,6 +177,7 @@ class PostgresLegalCorpusReader(LegalCorpusReader):
             ).where(
                 UnifiedChunk.id == uuid_any("chunk_ids", chunk_ids),
                 UnifiedChunk.tenant_id == tenant_id,
+                UnifiedChunk.deleted_at.is_(None),
                 UnifiedChunk.document_id == uuid_any("allowed_doc_ids", allowed_doc_ids),
             )
 

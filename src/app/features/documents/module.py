@@ -86,17 +86,21 @@ def build_ingestion_consumers() -> Sequence[Any]:
 def build_maintenance_consumers() -> Sequence[Any]:
     """Bind the default-queue document observer only inside a worker."""
     from .adapters.inbound.worker.maintenance_tasks import (  # noqa: PLC0415
+        sweep_expired_document_deletions,
         sweep_stuck_documents,
     )
 
-    return (sweep_stuck_documents,)
+    return (sweep_stuck_documents, sweep_expired_document_deletions)
 
 
 def build_schedules() -> Mapping[str, Any]:
-    """Build the observation-only stuck-document sweep schedule."""
+    """Build document maintenance schedules."""
     from celery.schedules import crontab  # noqa: PLC0415
 
-    from app.platform.messaging.names import DOCUMENTS_STUCK_SWEEP  # noqa: PLC0415
+    from app.platform.messaging.names import (  # noqa: PLC0415
+        DOCUMENTS_DELETION_EXPIRY,
+        DOCUMENTS_STUCK_SWEEP,
+    )
 
     return {
         "documents-stuck-sweep-periodic": {
@@ -105,7 +109,12 @@ def build_schedules() -> Mapping[str, Any]:
             # with the idempotent resume driver, never with the scheduler.
             "schedule": crontab(minute="*/15"),
             "options": {"expires": 60},
-        }
+        },
+        "documents-deletion-expiry-daily": {
+            "task": DOCUMENTS_DELETION_EXPIRY,
+            "schedule": crontab(hour=3, minute=20),
+            "options": {"expires": 60},
+        },
     }
 
 

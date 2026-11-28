@@ -133,10 +133,26 @@ are not model-callable tools.
 
 ### 10. Deletion, access audit, and provider-data gates
 
-Document deletion is a policy-gated lifecycle operation. Once the retention policy is approved, it removes the original,
-canonical chunks, Graphiti episodes, caches, and idempotency records in an auditable sequence, while retaining a minimal
-non-content audit record of who read which document and when. V10 determines what the current system actually removes;
-the delete operation must not be enabled for pilot data until engineering and legal agree on retention and recovery.
+Document deletion is a policy-gated lifecycle operation. The first database transaction marks the document and every
+canonical chunk version deleted, making them invisible to normal tenant reads immediately while preserving original
+storage and chunk/version rows for the configured 30-day recovery window. Graphiti episode/edge identities are
+invalidated by exact tenant/document/version/contract partitions. Stable relationship UUIDs and group IDs are stored in
+a separate content-free SQL ledger before graph mutation, allowing recovery to reactivate only the edges invalidated by
+that delete. Admin recovery requires live tenant/role authorization; it reactivates only those graph identities and
+canonical rows, never caches or idempotency records. A bounded maintenance task hard-purges originals, chunks, graph
+episodes/edges, the reversal ledger, and regenerable state after the window, then expires the content-free tombstone
+according to the configured 90-day policy. Both
+`DELETION_POLICY_APPROVED` and `DELETION_LEGAL_SECURITY_APPROVED` remain required; a separate process-local
+synthetic-acceptance setting is allowed only in development/test. Code completion does not close L1 or authorize real
+client data.
+
+Postgres records `deletion_state`, `deletion_stage`, and the initiating actor on the document row in the same commit as
+the visibility markers. External graph, cache, idempotency, and tombstone stages advance that row only after each
+idempotent stage succeeds. A bounded scheduled worker retries `deleting` rows; expiry selects only `deleted` rows, so
+an incomplete transition cannot age into purge. Recovery commits canonical visibility first, then holds the document
+row lock while reactivating the exact graph identities. Ingestion holds the same row lock across Graphiti publication
+and refuses a publish if the canonical document is deleted; whichever operation wins the row lock is serialized before
+the other can proceed.
 
 Real client data is blocked until legal and security validate Gemini's terms, retention, training settings, and provider
 data handling for extraction, embeddings, and generation. Synthetic or approved fixtures are the only allowed data while
@@ -204,11 +220,18 @@ that gate is unresolved.
   terminal notification and does not change any spec or migration boundary.
 - SME staffing and adjudication workflow can be chosen before enabling the judged metrics; no approval gate is removed
   if SME availability is delayed.
-- The real maximum contract size must be selected from V8 corpus measurements and approved as configuration before S4;
-  implementation must not silently retain the old 10 MiB assumption.
-- The legal retention period, delete recovery policy, and minimum non-content read-audit fields for D1 require legal
-  input after V10. Until decided, deletion is not enabled for pilot data.
+- Resolved by owner decision on 2026-11-28: personal-MVP development uses a configured 50 MiB upload limit;
+  `.env.example` and general/repository/production settings keep the approved 10 MiB default. The current settings
+  model ceiling is 64 MiB, and per-document extraction budgets remain separate from the upload-size decision.
+- The approved 30-day soft-delete and 90-day tombstone constants are configuration. Legal/security deployment
+  approval remains open; implementation and synthetic acceptance do not enable deletion for real client data.
 - The Docling OCR confidence/coverage fields available in this deployment determine the exact I2 warning thresholds;
   V9 must resolve the signal names before those thresholds are implemented.
 - Gemini provider terms, retention, and training settings require legal/security sign-off (L1) before real contracts;
   this gate cannot be resolved by engineering alone.
+
+## Owner correction: Phase 3 activation and size scopes (2026-11-28)
+
+The personal-MVP development environment intentionally keeps `MAX_UPLOAD_SIZE=52428800` (50 MiB). The general/repository/production default remains 10 MiB in `Settings` and `.env.example`; the current settings validator allows at most 64 MiB. The earlier “25 MiB hard ceiling” wording is stale relative to the current model validator. Per-document extraction budgets remain independent from the upload cap.
+
+`DOCUMENTS_PHASE3_INGESTION_ENABLED` is the explicit Phase 3 activation setting and defaults to false. With the setting off, the registered task returns the document to queued status before worker resource setup, and Saul does not admit warning-bearing ingestion. A flag-on deployment scope requires a synthetic queued-worker run in an isolated schema/namespace that persists warning reasons, makes them visible before analysis, emits the terminal event, and passes the approved size/budget/fidelity gates. A bounded 50 MiB upload read proves only the upload boundary; it does not certify full parser or extraction behavior at that size.

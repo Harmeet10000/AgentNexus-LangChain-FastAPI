@@ -142,6 +142,18 @@ def ingest_document(
     content_type: str,
     object_uri: str,
 ) -> dict[str, object]:
+    settings = get_settings()
+    if not settings.DOCUMENTS_PHASE3_INGESTION_ENABLED:
+        logger.bind(
+            document_id=document_id,
+            task_id=self.request.id,
+            phase3_ingestion_enabled=False,
+        ).warning("documents_ingest_held_queued")
+        return {
+            "status": "queued",
+            "document_id": document_id,
+            "reason": "phase3_ingestion_disabled",
+        }
     resolved_tenant_id = tenant_id or f"personal:{user_id}"
     # Version is part of the work identity.  A re-ingest of the same document
     # must not be suppressed by the Redis lock/completion marker for v1.

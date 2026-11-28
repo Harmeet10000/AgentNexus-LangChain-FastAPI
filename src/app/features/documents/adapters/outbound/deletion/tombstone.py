@@ -72,9 +72,8 @@ class AuditLogDeletionTombstoneStore:
         return Success(None)
 
     async def exists(self, *, tenant_id: str, document_id: str) -> bool:
-        return bool(
-            await self._tenant_tombstone_entries(tenant_id=tenant_id, document_id=document_id)
-        )
+        latest = await self.latest(tenant_id=tenant_id, document_id=document_id)
+        return latest is not None and latest.event_type in {"soft_delete", "hard_purge"}
 
     async def latest(self, *, tenant_id: str, document_id: str) -> DeletionTombstone | None:
         entries = await self._tenant_tombstone_entries(tenant_id=tenant_id, document_id=document_id)

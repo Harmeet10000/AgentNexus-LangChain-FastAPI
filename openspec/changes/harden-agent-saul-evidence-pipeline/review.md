@@ -27,8 +27,9 @@
   requirements remain valid and the new contracts tighten them.
 - [x] Breaking public inputs (client permissions/reviewer role and single `doc_id`) are called out in the proposal,
   design migration, and compatibility plan.
-- [x] S4 no longer assumes 10 MiB: the approved maximum is data-informed, enforced before buffering, and paired with
-  per-document cost/latency/model/task budgets.
+- [x] S4 uses an owner-approved scope-specific size: 50 MiB for personal-MVP development and 10 MiB general/
+  repository/production default; the upload cap is enforced before buffering and paired with independent per-document
+  cost/latency/model/task budgets.
 - [x] A1 changes deduplication in the same tenant migration from `(user_id, sha256)` to `(tenant_id, sha256)` and has
   teammate/different-tenant scenarios.
 - [x] D1 deletion is policy-gated and L1 provider review blocks real client data; neither unresolved decision is hidden

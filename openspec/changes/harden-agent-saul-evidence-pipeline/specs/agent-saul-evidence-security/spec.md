@@ -63,10 +63,11 @@ MUST revalidate the binding and current authorization.
 
 ### Requirement: Upload and extraction budgets are data-informed and fail closed
 
-The upload surface MUST enforce a documented, data-informed maximum contract size and extension allowlist before fully
-buffering or parsing. The system MUST NOT rely on an arbitrary hard-coded 10 MiB ceiling without a recorded corpus
-decision. Each accepted document MUST also have bounded extraction cost, latency, model-call/token, and Celery task
-budgets. The supplied MIME type MUST NOT be the sole type check.
+The upload surface MUST enforce a documented, scope-specific configured maximum contract size and extension allowlist
+before fully buffering or parsing. The approved personal-MVP development limit is 50 MiB; the general/repository/
+production default is 10 MiB. Neither value is an arbitrary hard-coded parser ceiling: changes to either scope require a
+recorded owner decision. Each accepted document MUST also have bounded extraction cost, latency, model-call/token, and
+Celery task budgets independent from the upload cap. The supplied MIME type MUST NOT be the sole type check.
 
 #### Scenario: Oversized upload is bounded
 - **WHEN** a client sends a file whose declared or observed size exceeds the approved configured maximum

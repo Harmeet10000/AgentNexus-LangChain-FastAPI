@@ -5,7 +5,9 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import APIRouter, Depends, File, Path, Response, UploadFile, status
 from returns.result import Failure, Success
 
+from app.features.auth.adapters.inbound.http.dependencies import require_legal_role
 from app.features.auth.domain.tenancy import LegalRole
+from app.features.auth.public import AuthorizationContext
 from app.features.documents.application.dto import (
     DocumentStatusResponse,
     DocumentUploadResponse,
@@ -40,6 +42,7 @@ from .dto import (
     DeletionPolicyState,
     DocumentDeletionResponse,
     DocumentDeletionStatusResponse,
+    DocumentRecoveryResponse,
     RetrievalFeedbackCaptureRequest,
     RetrievalFeedbackReviewRequest,
 )
@@ -161,9 +164,11 @@ async def delete_document(
     typed not-found, so existence never leaks across tenants. While
     ``DELETION_POLICY_APPROVED`` is closed, the gate returns the typed
     ``deletion_policy_not_approved`` refusal and removes nothing; once open,
-    the removal sequence runs (Graphiti episodes, original object, Postgres
-    rows, caches, idempotency records) and the tombstone makes retries answer
-    ``already_deleted`` with zero further removals.
+    the lifecycle marks the document and chunk versions invisible in Postgres,
+    invalidates exact Graphiti versions, and purges regenerable cache and
+    idempotency state. Original and chunk versions remain recoverable for the
+    configured window; the scheduled worker hard-purges them after it expires.
+    A tenant-scoped tombstone makes retries answer ``already_deleted``.
     """
     result: DocumentResult[DocumentDeletionResponse] = (
         await service.delete_document(
@@ -210,7 +215,8 @@ async def get_document_deletion_status(
         Success(
             DocumentDeletionStatusResponse(
                 doc_id=deletion_status.document_id,
-                deleted=tombstone is not None,
+                deleted=tombstone is not None
+                and tombstone.event_type in {"soft_delete", "hard_purge"},
                 policy_gate=DeletionPolicyState(
                     approved=deletion_status.policy_approved,
                     soft_window_days=deletion_status.soft_window_days,
@@ -226,6 +232,31 @@ async def get_document_deletion_status(
         response,
         message="Document deletion status",
     )
+
+
+@router.post("/documents/{doc_id}/recover")
+async def recover_document(
+    doc_id: Annotated[str, Path(min_length=1)],
+    service: DocumentDeletionServiceDep,
+    authorization: Annotated[
+        AuthorizationContext, Depends(require_legal_role(LegalRole.CORPUS_ADMIN))
+    ],
+    response: Response,
+) -> APIResponse[DocumentRecoveryResponse]:
+    """Recover a soft-deleted document after live corpus-admin authorization."""
+    result = await service.recover_document(
+        authorization=authorization,
+        document_id=doc_id,
+    )
+    mapped = result.map(
+        lambda outcome: DocumentRecoveryResponse(
+            doc_id=outcome.document_id,
+            tenant_id=outcome.tenant_id,
+            outcome=outcome.outcome,
+            actor_id=outcome.actor_id,
+        )
+    )
+    return render_result(mapped, response, message="Document recovery processed")
 
 
 @router.post(

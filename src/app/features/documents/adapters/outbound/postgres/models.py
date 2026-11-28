@@ -8,6 +8,7 @@ from uuid import UUID  # noqa: TC003 — SQLAlchemy resolves annotations at runt
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Computed,
     DateTime,
     ForeignKey,
@@ -37,6 +38,36 @@ class UnifiedDocument(Base):
 
     __tablename__ = "documents"
     __table_args__ = (
+        CheckConstraint(
+            "deletion_state IS NULL OR deletion_state IN "
+            "('deleting', 'deleted', 'recovering', 'recovered')",
+            name="ck_documents_deletion_state_closed",
+        ),
+        CheckConstraint(
+            "deletion_stage IS NULL OR deletion_stage IN "
+            "('started', 'canonical_visibility_committed', 'graph_inactive', 'cache_purged', "
+            "'idempotency_purged', 'tombstone_recorded', 'deletion_complete', "
+            "'expiry_graph_purged', 'original_purged', 'expiry_cache_purged', "
+            "'expiry_idempotency_purged', 'hard_tombstone_recorded', 'purge_complete', "
+            "'canonical_restored', 'graph_active')",
+            name="ck_documents_deletion_stage_closed",
+        ),
+        CheckConstraint(
+            "deletion_last_recovered_stage IS NULL OR deletion_last_recovered_stage IN "
+            "('graph_inactive', 'cache_purged', 'idempotency_purged', 'tombstone_recorded', "
+            "'expiry_graph_purged', 'original_purged')",
+            name="ck_documents_deletion_recovered_stage_closed",
+        ),
+        CheckConstraint(
+            "(deletion_min_version IS NULL AND deletion_max_version IS NULL) OR "
+            "(deletion_min_version IS NOT NULL AND deletion_max_version IS NOT NULL "
+            "AND deletion_min_version <= deletion_max_version)",
+            name="ck_documents_deletion_version_range",
+        ),
+        CheckConstraint(
+            "deletion_idempotent_recovery_count >= 0",
+            name="ck_documents_deletion_recovery_count_nonnegative",
+        ),
         UniqueConstraint("tenant_id", "content_hash", name="uq_documents_tenant_content_hash"),
         Index("ix_documents_user_id", "user_id"),
         Index("ix_documents_tenant_id", "tenant_id"),
@@ -60,6 +91,22 @@ class UnifiedDocument(Base):
     metadata_: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict, nullable=False)
     structural_tree: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict, nullable=False)
     extraction_incomplete: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    purge_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deletion_state: Mapped[str | None] = mapped_column(String(length=32), nullable=True)
+    deletion_stage: Mapped[str | None] = mapped_column(String(length=32), nullable=True)
+    deletion_actor_id: Mapped[str | None] = mapped_column(String(length=255), nullable=True)
+    deletion_min_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    deletion_max_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    deletion_graph_partitions: Mapped[list[list[int | None]] | None] = mapped_column(
+        JSONB, nullable=True
+    )
+    deletion_idempotent_recovery_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    deletion_last_recovered_stage: Mapped[str | None] = mapped_column(
+        String(length=32), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
     )
@@ -167,6 +214,7 @@ class UnifiedChunk(Base):
     graph_indexed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     search_text: Mapped[str] = mapped_column(
         Text,
         Computed(
@@ -188,3 +236,22 @@ class UnifiedChunk(Base):
     instrument_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     document: Mapped[UnifiedDocument] = relationship("UnifiedDocument", back_populates="chunks")
+
+
+class DocumentDeletionGraphIdentity(Base):
+    """Content-free identity for graph edges invalidated by document deletion."""
+
+    __tablename__ = "document_deletion_graph_identities"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "document_id", "graph_edge_uuid", name="uq_deletion_graph_edge"
+        ),
+        Index("ix_deletion_graph_identity_expiry", "expires_at", "tenant_id", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=new_uuid)
+    tenant_id: Mapped[str] = mapped_column(String(length=255), nullable=False)
+    document_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    graph_edge_uuid: Mapped[str] = mapped_column(String(length=64), nullable=False)
+    graph_group_id: Mapped[str] = mapped_column(String(length=512), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
