@@ -46,10 +46,13 @@ from app.features.documents.application.commands.delete_document import (
 from app.features.documents.application.commands.upload_document import DocumentCommandService
 from app.features.documents.application.queries.documents import DocumentQueryService
 from app.features.documents.application.retrieval.feedback import RetrievalFeedbackService
+from app.features.documents.application.retrieval.queue import RetrievalFeedbackQueueQuery
 from app.platform.config import get_settings
 from app.platform.db.postgres import get_postgres_db, independent_session
 from app.platform.db.redis import get_redis
-from app.utils import InfrastructureException
+from app.platform.http.same_origin import has_same_origin
+from app.platform.resilience.rate_limit.adapters.redis.throttle import RateLimitService
+from app.utils import ForbiddenException, InfrastructureException, NotFoundException
 from app.utils.storage import StorageService
 
 if TYPE_CHECKING:
@@ -181,6 +184,19 @@ async def get_retrieval_feedback_service(
     return RetrievalFeedbackService(
         recorder=build_audit_recorder(repo.session),
         reader=build_audit_reader(repo.session),
+        session=repo.session,
+    )
+
+
+def get_retrieval_feedback_queue_query(
+    repo: Annotated[DocumentRepository, Depends(get_document_repository)],
+) -> RetrievalFeedbackQueueQuery:
+    """Compose the gated read model with the deployment cursor-signing key."""
+    settings = get_settings()
+    return RetrievalFeedbackQueueQuery(
+        session=repo.session,
+        cursor_secret=settings.OAUTH_STATE_SECRET.get_secret_value().encode("utf-8"),
+        console_enabled=settings.RETRIEVAL_FEEDBACK_CONSOLE_ENABLED,
     )
 
 
@@ -274,6 +290,36 @@ RetrievalFeedbackServiceDep = Annotated[
     RetrievalFeedbackService,
     Depends(get_retrieval_feedback_service),
 ]
+RetrievalFeedbackQueueQueryDep = Annotated[
+    RetrievalFeedbackQueueQuery,
+    Depends(get_retrieval_feedback_queue_query),
+]
 UserIdDep = Annotated[str, Depends(get_current_user_id)]
 DocumentAuthorizationDep = Annotated[AuthorizationContext, Depends(get_document_authorization)]
 DocumentAuthorizationWsDep = Annotated[AuthorizationContext, Depends(get_document_authorization_ws)]
+
+
+async def limit_retrieval_feedback_queue(
+    request: Request,
+    authorization: DocumentAuthorizationDep,
+) -> None:
+    """Hide the opt-in read surface and charge one shared quota per tenant."""
+    if not get_settings().RETRIEVAL_FEEDBACK_CONSOLE_ENABLED:
+        resource = "Retrieval feedback console"
+        raise NotFoundException(resource)
+
+    limiter = RateLimitService(request.app.state.redis)
+    await limiter.check_limit(
+        identifier=f"retrieval-feedback-queue:tenant:{authorization.tenant_id}",
+        burst=30,
+        rate=30,
+        period_seconds=60,
+    )
+
+
+async def require_retrieval_feedback_console_origin(request: Request) -> None:
+    """Apply the console CSRF marker while preserving flag-off API compatibility."""
+    if not get_settings().RETRIEVAL_FEEDBACK_CONSOLE_ENABLED:
+        return
+    if not has_same_origin(request) or not request.headers.get("x-agent-console", "").strip():
+        raise ForbiddenException(detail="A same-origin console request is required")

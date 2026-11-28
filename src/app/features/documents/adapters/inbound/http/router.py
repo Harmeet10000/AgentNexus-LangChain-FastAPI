@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import APIRouter, Depends, File, Path, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Path, Query, Response, UploadFile, status
 from returns.result import Failure, Success
 
 from app.features.auth.adapters.inbound.http.dependencies import require_legal_role
@@ -29,6 +29,7 @@ from app.features.documents.domain.errors import (
 from app.platform.config import get_settings
 from app.platform.http.result.render import APIResponse, render_result
 from app.platform.http.upload_validation import read_bounded_upload, upload_issue_details
+from app.platform.observability.logging import logger
 from app.platform.resilience.rate_limit import get_rate_limiter
 
 from .dependencies import (
@@ -36,7 +37,10 @@ from .dependencies import (
     DocumentCommandServiceDep,
     DocumentDeletionServiceDep,
     DocumentQueryServiceDep,
+    RetrievalFeedbackQueueQueryDep,
     RetrievalFeedbackServiceDep,
+    limit_retrieval_feedback_queue,
+    require_retrieval_feedback_console_origin,
 )
 from .dto import (
     DeletionPolicyState,
@@ -44,10 +48,18 @@ from .dto import (
     DocumentDeletionStatusResponse,
     DocumentRecoveryResponse,
     RetrievalFeedbackCaptureRequest,
+    RetrievalFeedbackQueueItemResponse,
+    RetrievalFeedbackQueueRequest,
+    RetrievalFeedbackQueueResponse,
     RetrievalFeedbackReviewRequest,
+)
+from .feedback_capture_context import (
+    issue_feedback_capture_token,
+    resolve_feedback_capture_token,
 )
 
 if TYPE_CHECKING:
+    from app.features.documents.application.retrieval.queue import RetrievalFeedbackQueuePage
     from app.features.documents.domain.errors import DocumentResult
 
 router = APIRouter(tags=["documents"])
@@ -279,6 +291,30 @@ async def unified_search(
         ),
         payload=payload,
     )
+    settings = get_settings()
+    if isinstance(result, Success) and settings.RETRIEVAL_FEEDBACK_CONSOLE_ENABLED:
+        search_response = result.unwrap()
+        secret = settings.OAUTH_STATE_SECRET.get_secret_value().encode("utf-8")
+        search_response = search_response.model_copy(
+            update={
+                "items": [
+                    item.model_copy(
+                        update={
+                            "feedback_capture_token": issue_feedback_capture_token(
+                                secret=secret,
+                                tenant_id=authorization.tenant_id,
+                                user_id=authorization.user_id,
+                                query=payload.query,
+                                chunk_id=item.chunk_id,
+                                document_id=item.document_id,
+                            )
+                        }
+                    )
+                    for item in search_response.items
+                ]
+            }
+        )
+        result = Success(search_response)
     return render_result(result, response, message="Unified search results")
 
 
@@ -355,7 +391,10 @@ async def ask_legal(
 
 @router.post(
     path="/search/feedback",
-    dependencies=[Depends(limit_retrieval_feedback)],
+    dependencies=[
+        Depends(limit_retrieval_feedback),
+        Depends(require_retrieval_feedback_console_origin),
+    ],
 )
 async def capture_retrieval_feedback(
     payload: RetrievalFeedbackCaptureRequest,
@@ -363,23 +402,43 @@ async def capture_retrieval_feedback(
     authorization: DocumentAuthorizationDep,
     response: Response,
 ) -> APIResponse[RetrievalFeedbackSignal]:
-    """Capture a candidate signal without answer or evidence content."""
+    """Capture a candidate only from a recently served, live-authorized result."""
+    settings = get_settings()
+    context = resolve_feedback_capture_token(
+        payload.capture_token,
+        secret=settings.OAUTH_STATE_SECRET.get_secret_value().encode("utf-8"),
+        tenant_id=authorization.tenant_id,
+        user_id=authorization.user_id,
+    )
+    if context is None:
+        result: DocumentResult[RetrievalFeedbackSignal] = Failure(
+            DocumentValidationError(
+                message="Feedback capture context is invalid or expired",
+                details={"field": "capture_token"},
+                source="documents_router",
+            )
+        )
+        return render_result(result, response, message="Retrieval feedback captured")
     result = await service.capture(
         tenant_id=authorization.tenant_id,
         user_id=authorization.user_id,
         allowed_document_ids=authorization.allowed_doc_ids,
-        query=payload.query,
+        query=context["query"],
         kind=payload.kind,
-        served_chunk_ids=payload.served_chunk_ids,
-        served_document_ids=payload.served_document_ids,
-        evidence_policy=payload.evidence_policy,
+        served_chunk_ids=tuple(context["served_chunk_ids"]),
+        served_document_ids=tuple(context["served_document_ids"]),
+        evidence_policy=context["evidence_policy"],
+        idempotency_key=payload.idempotency_key,
     )
     return render_result(result, response, message="Retrieval feedback captured")
 
 
 @router.post(
     path="/search/feedback/review",
-    dependencies=[Depends(limit_retrieval_feedback)],
+    dependencies=[
+        Depends(limit_retrieval_feedback),
+        Depends(require_retrieval_feedback_console_origin),
+    ],
 )
 async def review_retrieval_feedback(
     payload: RetrievalFeedbackReviewRequest,
@@ -408,5 +467,62 @@ async def review_retrieval_feedback(
             difficulty=payload.difficulty,
             notes=payload.notes,
             jurisdiction=payload.jurisdiction,
+            reason=payload.reason,
         )
+    logger.bind(
+        operation="retrieval_feedback.review",
+        outcome="success" if isinstance(result, Success) else "failure",
+        signal_id=str(payload.signal_id),
+    ).info("Retrieval feedback review completed")
     return render_result(result, response, message="Retrieval feedback reviewed")
+
+
+@router.get(
+    path="/search/feedback/queue",
+    dependencies=[Depends(limit_retrieval_feedback_queue)],
+)
+async def list_retrieval_feedback_queue(
+    filters: Annotated[RetrievalFeedbackQueueRequest, Query()],
+    query: RetrievalFeedbackQueueQueryDep,
+    authorization: DocumentAuthorizationDep,
+    response: Response,
+) -> APIResponse[RetrievalFeedbackQueueResponse]:
+    """Read a reviewer-only, content-bounded page for the live tenant."""
+    if not authorization.has_legal_role(LegalRole.REVIEWER):
+        result: DocumentResult[RetrievalFeedbackQueueResponse] = Failure(
+            DocumentFeedbackAuthorizationError(
+                message="Reviewer role required",
+                details={"operation": "retrieval_feedback.queue_read"},
+                source="documents_router",
+            )
+        )
+    else:
+        queue_result = await query.list_page(
+            tenant_id=authorization.tenant_id,
+            page_size=filters.limit,
+            status=filters.status,
+            kind=filters.kind,
+            date_from=filters.captured_from,
+            date_to=filters.captured_to,
+            cursor=filters.cursor,
+        )
+        if isinstance(queue_result, Failure):
+            result = Failure(queue_result.failure())
+        else:
+            page: RetrievalFeedbackQueuePage = queue_result.unwrap()
+            result = Success(
+                RetrievalFeedbackQueueResponse(
+                    items=tuple(
+                        RetrievalFeedbackQueueItemResponse.from_queue_item(item)
+                        for item in page.items
+                    ),
+                    next_cursor=page.next_cursor,
+                    has_more=page.next_cursor is not None,
+                )
+            )
+    logger.bind(
+        operation="retrieval_feedback.queue_read",
+        outcome="success" if isinstance(result, Success) else "failure",
+        item_count=len(result.unwrap().items) if isinstance(result, Success) else 0,
+    ).info("Retrieval feedback queue read completed")
+    return render_result(result, response, message="Retrieval feedback queue")

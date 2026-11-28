@@ -183,6 +183,12 @@ def _install_stdlib_bridge() -> None:
         stdlib_logger.propagate = False
         stdlib_logger.setLevel(logging.NOTSET)
 
+    # SQLAlchemy INFO records include statement parameters. Those parameters
+    # can contain captured queries and other request content, so keep engine
+    # and pool diagnostics at warning level while preserving actionable faults.
+    for name in ("sqlalchemy.engine", "sqlalchemy.pool"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
 
 setup_logging(level="INFO")
 logger = loguru_logger.patch(patcher=redact_sensitive_data)

@@ -13,6 +13,11 @@ from app.features.documents.application.retrieval.feedback import (
     RetrievalFeedbackDecision,
     RetrievalFeedbackKind,
 )
+from app.features.documents.application.retrieval.queue import (
+    QueueKind,
+    QueueStatus,
+    RetrievalFeedbackQueueItem,
+)
 
 _READ_MODEL_CONFIG = ConfigDict(extra="forbid", frozen=True, from_attributes=True)
 
@@ -81,15 +86,13 @@ class DocumentRecoveryResponse(BaseModel):
 
 
 class RetrievalFeedbackCaptureRequest(BaseModel):
-    """Content-bounded console signal; answer text and evidence text are forbidden."""
+    """Capture only against a server-issued, result-specific context."""
 
     model_config = _READ_MODEL_CONFIG
 
-    query: str = Field(min_length=1, max_length=8192)
+    capture_token: str = Field(min_length=1, max_length=65536)
     kind: RetrievalFeedbackKind
-    served_chunk_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=100)
-    served_document_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=50)
-    evidence_policy: FeedbackEvidencePolicy
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class RetrievalFeedbackReviewRequest(BaseModel):
@@ -105,3 +108,50 @@ class RetrievalFeedbackReviewRequest(BaseModel):
     difficulty: FeedbackDifficulty | None = None
     notes: str | None = Field(default=None, max_length=4096)
     jurisdiction: str | None = Field(default=None, max_length=128)
+    reason: str | None = Field(default=None, min_length=1, max_length=4096)
+
+
+class RetrievalFeedbackQueueRequest(BaseModel):
+    """Strict, bounded filters for a tenant-authorized feedback queue read."""
+
+    model_config = _READ_MODEL_CONFIG
+
+    kind: QueueKind | None = None
+    status: QueueStatus | None = None
+    captured_from: datetime | None = None
+    captured_to: datetime | None = None
+    cursor: str | None = Field(default=None, min_length=1, max_length=4096)
+    # HTTP query values arrive as strings; Pydantic performs the transport
+    # conversion while the bounds and extra-field policy stay strict.
+    limit: int = Field(default=50, ge=1, le=100)
+
+
+class RetrievalFeedbackQueueItemResponse(BaseModel):
+    """HTTP allowlist for captured queue data; answer/evidence are absent."""
+
+    model_config = _READ_MODEL_CONFIG
+
+    signal_id: UUID
+    kind: QueueKind
+    query: str
+    served_chunk_ids: tuple[str, ...]
+    served_document_ids: tuple[str, ...]
+    evidence_policy: FeedbackEvidencePolicy
+    captured_at: datetime
+    status: QueueStatus
+
+    @classmethod
+    def from_queue_item(
+        cls, item: RetrievalFeedbackQueueItem
+    ) -> "RetrievalFeedbackQueueItemResponse":
+        return cls.model_validate(item.model_dump())
+
+
+class RetrievalFeedbackQueueResponse(BaseModel):
+    """One API queue page and its cursor state."""
+
+    model_config = _READ_MODEL_CONFIG
+
+    items: tuple[RetrievalFeedbackQueueItemResponse, ...]
+    next_cursor: str | None = Field(serialization_alias="nextCursor")
+    has_more: bool = Field(serialization_alias="hasMore")
