@@ -86,6 +86,60 @@ branch if you want proof the contract still bites).
 | `crawler` | hexagonal + dedicated worker capability | `api/http`, `application/{ports,tools}`, `domain`, `adapters/{crawl4ai,proxy,persistence/redis}`; browser and egress resources are worker-process-owned |
 | `billing` | subdomain-layered **by design** | not converted — see below |
 
+## Agent Saul AG-UI run surface
+
+Agent Saul exposes a transport-neutral run projection through the existing
+application service and sink port. The AG-UI adapter accepts one run phase at
+`POST /api/v2/agent-saul/agui/runs` and sends ordered Server-Sent Events. The
+endpoint and same-origin `/console` experience remain default-off behind
+`AGENT_CONSOLE_ENABLED`. FastAPI serves `web/dist` only when the flag is on and
+the built `index.html` exists; otherwise startup succeeds and `/console` stays
+unavailable. Static responses apply a restrictive same-origin CSP, revalidate
+the SPA document, and cache content-hashed assets immutably. A production
+bundle still needs its own build-under-CSP acceptance.
+
+The console's `RunProvider` owns one `@ag-ui/client` `HttpAgent` and sends run
+and resume requests directly to that endpoint with same-origin credentials and
+the `X-Agent-Console` marker. It translates typed interrupt responses, owns
+abort/cancel and clears transient state when the authenticated identity epoch
+changes. There is no Copilot Runtime proxy or second run-state owner; server
+authorization remains in the existing FastAPI path.
+
+The owner-authorized session read surfaces are `GET /api/v2/agent-saul/sessions`
+and `GET /api/v2/agent-saul/sessions/{session_id}/transcript`. Session results
+contain narrow summaries; transcript rows are separately paginated and redact
+erased content. A run that reaches human input ends with a terminal interrupt
+outcome. The answer is submitted as a new run request for the same `threadId`,
+addressing each open interrupt id; the server re-resolves live authority before
+the graph continues from its checkpoint.
+
+The SSE response disables proxy buffering, sends comment heartbeats during
+silent graph work, and owns cancellation of the bounded producer queue. A
+disconnected consumer stops the phase at the next safe boundary, records the
+cancelled status, and releases its thread lease. Reverse proxies must preserve
+streaming, disable response buffering, and use a read timeout longer than the
+longest permitted run. The repository's GCP Cloud Run service sets a 35-minute
+request timeout above the 30-minute Agent Saul run budget. Cloud Run does not
+expose a response-buffering switch; the SSE response already sends
+`X-Accel-Buffering: no` for compatible proxies. Any separately managed proxy
+must disable buffering and keep its read timeout above the configured run
+budget. Forwarded-header trust does not change. The existing
+WebSocket protocol remains compatible and is deprecated for new clients; it
+continues to use the same projection and authorization rules.
+
+Same-origin console mutations compare the browser `Origin` with the ASGI
+request URL after Uvicorn's proxy middleware reconstructs the public scheme.
+The shared comparison normalizes host casing, IDNA, IPv6, and default ports;
+it rejects duplicate or malformed Origin values. It does not parse forwarded
+headers. `UVICORN_FORWARDED_ALLOW_IPS` defaults to `127.0.0.1,::1`, so direct
+development and loopback Caddy work without trusting arbitrary peers. A
+containerized Caddy deployment must configure the backend-visible Caddy peer
+address or narrowly scoped CIDR and preserve the public Host while setting
+`X-Forwarded-Proto`. Cloud Run's Terraform service uses `*` only within that
+deployment: Cloud Run managed ingress is the only route to the container, and
+the app port is not independently exposed. Any proxy trust change still needs
+live HTTPS and WebSocket proof through the deployed edge.
+
 ## Crawler execution and security boundary
 
 The crawler is one feature with two separately specified capabilities:

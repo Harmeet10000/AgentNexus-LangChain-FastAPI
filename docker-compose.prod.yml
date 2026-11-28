@@ -14,6 +14,8 @@ services:
       - "5000:5000"
     environment:
       ENVIRONMENT: production
+      # Caddy has a fixed address on this Compose network.
+      UVICORN_FORWARDED_ALLOW_IPS: 172.29.254.2
     env_file:
       - .env.production
     networks:
@@ -221,7 +223,8 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     networks:
-      - langchain-network
+      langchain-network:
+        ipv4_address: 172.29.254.2
     restart: unless-stopped
     depends_on:
       - ai-service-1
@@ -229,6 +232,9 @@ services:
 networks:
   langchain-network:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.29.254.0/24
   crawler-control:
     driver: bridge
     internal: true

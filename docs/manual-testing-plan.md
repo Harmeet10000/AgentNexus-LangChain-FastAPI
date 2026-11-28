@@ -24,36 +24,38 @@ tenant, billing, webhook, impersonation, or rate-limit tests against production.
    can traverse the documented Alembic lineage.
 2. Start the API:
 
-   ```bash
-   uv run uvicorn app.main:app --host 0.0.0.0 --port 5000
-   ```
+    ```bash
+    uv run uvicorn app.main:app --host 0.0.0.0 --port 5000
+    ```
 
-   Startup took about 60–80 seconds in the last recorded server smoke. Wait for
-   the startup result and readiness checks; an HTTP process listening on the port
-   is not enough.
+    Startup took about 60–80 seconds in the last recorded server smoke. Wait for
+    the startup result and readiness checks; an HTTP process listening on the port
+    is not enough.
+
 3. Start only the workers needed for the scenarios in this run:
 
-   ```bash
-   make celery-ingestion
-   make celery-crawler
-   ```
+    ```bash
+    make celery-ingestion
+    make celery-crawler
+    ```
 
-   Start `make celery` for default-queue work and `make celery-beat` only when
-   testing scheduled jobs. Keep each worker in its own terminal and record which
-   roles are running.
+    Start `make celery` for default-queue work and `make celery-beat` only when
+    testing scheduled jobs. Keep each worker in its own terminal and record which
+    roles are running.
+
 4. Configure the providers and services required by the chosen scenarios:
    PostgreSQL is required for core data flows; Redis, MongoDB, object storage,
    email, model access, Neo4j/Graphiti, and RabbitMQ are required only for
    scenarios that exercise them. Do not mark an endpoint failed solely because
    its declared external prerequisite is absent.
 5. Prepare:
-   - A disposable, verified user with an active tenant, plus an administrator
-     identity for admin-only scenarios.
-   - A small non-sensitive `.txt` or PDF contract fixture accepted by the current
-     upload allowlist. Keep a second identical copy for deduplication and one
-     unsupported file for validation. Do not use real customer or legal data.
-   - A private Postman environment with the variables in §2. Keep tokens and
-     provider secrets out of the collection, screenshots, and reports.
+    - A disposable, verified user with an active tenant, plus an administrator
+      identity for admin-only scenarios.
+    - A small non-sensitive `.txt` or PDF contract fixture accepted by the current
+      upload allowlist. Keep a second identical copy for deduplication and one
+      unsupported file for validation. Do not use real customer or legal data.
+    - A private Postman environment with the variables in §2. Keep tokens and
+      provider secrets out of the collection, screenshots, and reports.
 
 ### Known setup blockers to re-check
 
@@ -71,13 +73,13 @@ migration to force it through.
 
 1. Import `postman/agentnexus-local.postman_collection.json`.
 2. Create/select a private environment and set:
-   - `baseUrl`: `http://localhost:5000` (origin only, no trailing slash).
-   - `email`: a unique disposable address accepted by the app's email validator.
-     The last smoke found reserved test-TLD addresses rejected.
-   - `password`: a disposable value meeting the configured password policy.
-   - `access_token`, `refresh_token`, `admin_access_token`: leave unset until
-     login; never use a real account credential.
-   - `allowClientError=false` and `allowDestructive=false` for the normal pass.
+    - `baseUrl`: `http://localhost:5000` (origin only, no trailing slash).
+    - `email`: a unique disposable address accepted by the app's email validator.
+      The last smoke found reserved test-TLD addresses rejected.
+    - `password`: a disposable value meeting the configured password policy.
+    - `access_token`, `refresh_token`, `admin_access_token`: leave unset until
+      login; never use a real account credential.
+    - `allowClientError=false` and `allowDestructive=false` for the normal pass.
 3. Successful login/refresh requests populate token variables. The collection
    also captures common IDs when the response shape exposes them. For the other
    placeholders, set the value from a successful response before sending the
@@ -98,7 +100,7 @@ migration to force it through.
 6. To test a negative case, set `allowClientError=true` only for that request,
    send it, inspect the exact status and error code, and immediately restore it
    to `false`. The Postman script treats any 4xx as an intentional client error;
-   that alone does not prove the *correct* failure occurred.
+   that alone does not prove the _correct_ failure occurred.
 7. Leave `allowDestructive=false` until deliberately testing a disposable
    mutation. Turn it on only for the specific isolated operation, then turn it
    off again. The collection skips guarded operations by default.
@@ -108,18 +110,35 @@ migration to force it through.
 Use v2 for the main pass. Record each step before moving on; do not skip a
 prerequisite and then interpret a dependent failure as an API defect.
 
-| Order | Request(s) | Prepared request / action | Pass evidence |
-|---|---|---|---|
-| 0. Service gate | `GET /`, `GET /health`, `GET /api/v2/health/live`, `GET /api/v2/health/ready`, `GET /api/v2/health/self`, `GET /metrics`, then `GET /swagger.json` if enabled | No body. Start with root and health before any write. | HTTP 200 where documented; PostgreSQL healthy; optional dependency degradation is explicit. Metrics is Prometheus text. OpenAPI may be disabled in a given environment. |
-| 1. Account | `POST /api/v2/auth/register` → `POST /api/v2/auth/verify-email` → `POST /api/v2/auth/login` → `GET /api/v2/auth/me` | Use the bodies in §4. If email delivery is unavailable, stop and use a pre-verified test account. | Registration returns 201; verification succeeds; login returns tokens; `/me` identifies the same user. Account and tenant prerequisites are real, not inferred from a 2xx. |
-| 2. Authorization/profile | `GET/PATCH /api/v2/profile/`; `POST /api/v2/profile/change-password`; admin-only `GET /api/v2/users/`, `GET /api/v2/users/{user_id}`, tenant role/settings routes | Use user token for self-service and admin token for admin/tenant operations. Use a disposable user for mutations. | Caller can read its own profile; unauthorized role/tenant changes are denied; authorized changes persist on a fresh read. |
-| 3. Upload | `POST /api/v2/documents/upload` | Multipart `file` fixture. Save `doc_id` and `task_id` from the response. | 201 with a document ID and queued/initial status. A byte-identical repeat returns duplicate semantics and the original identity. |
-| 4. Ingestion completion | Poll `GET /api/v2/documents/{doc_id}/status` every 5 seconds, for up to 2 minutes for the small smoke fixture. | Use the ID from step 3. Do not upload repeatedly to “see if it works”; uploads are rate limited. | Terminal status is `completed` or `completed_with_warnings`; inspect warning details and verify title, document kind, chunk count, verified chunk count, and persisted state. If dependencies are healthy but no terminal state appears by the cap, mark failed and capture worker evidence. |
-| 5. Retrieval and answer | `POST /api/v2/search` → `POST /api/v2/search/rag` → `POST /api/v2/search/ask` → `POST /api/v2/legal/ask` | Use the fixture-specific query bodies in §4 and restrict to `doc_id`. | Search results are scoped to the fixture. Answers include evidence/citations and disclose empty or unverified evidence; do not accept unsupported claims as a pass. Empty strict graph-verified results are valid when no verified evidence exists. |
-| 6. Agent Saul | `POST /api/v2/agent-saul/sessions` → connect to returned `ws_url` → send the `start` frame → handle each `hitl_interrupt` with a `resume` frame → `GET /api/v2/agent-saul/sessions/{thread_id}/export` | Use §4. The transcript export path parameter is the Agent Saul `thread_id` (the session identifier for this workflow). | WebSocket produces typed progress frames and reaches a terminal `done` or a typed, actionable `error`; approval/rejection/modify decisions resume the same thread; export is ordered and ownership-checked. |
-| 7. Crawler | `GET /api/v2/crawler/rate-limit` → `GET /api/v2/crawler/search` → `POST /api/v2/crawler/crawl` → status/pages/chunks/chunk-search routes | Check remaining quota first. Use a stable, permitted public URL and the body in §4. | Crawl reaches a terminal state; pages/chunks match the returned `crawl_id`; cancellation is tested only while a disposable crawl is active. Honor `Retry-After`. |
-| 8. Billing (optional) | Plans → subscriptions → payments/invoices → credits/dunning → webhooks | Sandbox credentials and disposable customer/data only. Use the existing collection examples; no live payment provider. | State transitions are valid; ledger balances reconcile; webhook signature/idempotency behavior is correct. If sandbox setup is absent, mark the whole scenario blocked. |
-| 9. v1 compatibility | Run paired v1 requests needed by existing clients after the v2 pass; do not repeat registration with the same email. | Use existing test identities and a fresh fixture if needed. | Expected response behavior plus `Deprecation: true`, `Sunset`, and successor `Link` headers. The current documented sunset is 2027-06-15. |
+| Order                                   | Request(s)                                                                                                                                                                                                   | Prepared request / action                                                                                                                                                                                                                                                   | Pass evidence                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Service gate                         | `GET /`, `GET /health`, `GET /api/v2/health/live`, `GET /api/v2/health/ready`, `GET /api/v2/health/self`, `GET /metrics`, then `GET /swagger.json` if enabled                                                | No body. Start with root and health before any write.                                                                                                                                                                                                                       | HTTP 200 where documented; PostgreSQL healthy; optional dependency degradation is explicit. Metrics is Prometheus text. OpenAPI may be disabled in a given environment.                                                                                                                                                                                                                                        |
+| 1. Account                              | `POST /api/v2/auth/register` → `POST /api/v2/auth/verify-email` → `POST /api/v2/auth/login` → `GET /api/v2/auth/me`                                                                                          | Use the bodies in §4. If email delivery is unavailable, stop and use a pre-verified test account.                                                                                                                                                                           | Registration returns 201; verification succeeds; login returns tokens; `/me` identifies the same user. Account and tenant prerequisites are real, not inferred from a 2xx.                                                                                                                                                                                                                                     |
+| 2. Authorization/profile                | `GET/PATCH /api/v2/profile/`; `POST /api/v2/profile/change-password`; admin-only `GET /api/v2/users/`, `GET /api/v2/users/{user_id}`, tenant role/settings routes                                            | Use user token for self-service and admin token for admin/tenant operations. Use a disposable user for mutations.                                                                                                                                                           | Caller can read its own profile; unauthorized role/tenant changes are denied; authorized changes persist on a fresh read.                                                                                                                                                                                                                                                                                      |
+| 3. Upload                               | `POST /api/v2/documents/upload`                                                                                                                                                                              | Multipart `file` fixture. Save `doc_id` and `task_id` from the response.                                                                                                                                                                                                    | 201 with a document ID and queued/initial status. A byte-identical repeat returns duplicate semantics and the original identity.                                                                                                                                                                                                                                                                               |
+| 4. Ingestion completion                 | Poll `GET /api/v2/documents/{doc_id}/status` every 5 seconds, for up to 2 minutes for the small smoke fixture.                                                                                               | Use the ID from step 3. Do not upload repeatedly to “see if it works”; uploads are rate limited.                                                                                                                                                                            | Terminal status is `completed` or `completed_with_warnings`; inspect warning details and verify title, document kind, chunk count, verified chunk count, and persisted state. If dependencies are healthy but no terminal state appears by the cap, mark failed and capture worker evidence.                                                                                                                   |
+| 5. Retrieval and answer                 | `POST /api/v2/search` → `POST /api/v2/search/rag` → `POST /api/v2/search/ask` → `POST /api/v2/legal/ask`                                                                                                     | Use the fixture-specific query bodies in §4 and restrict to `doc_id`.                                                                                                                                                                                                       | Search results are scoped to the fixture. Answers include evidence/citations and disclose empty or unverified evidence; do not accept unsupported claims as a pass. Empty strict graph-verified results are valid when no verified evidence exists.                                                                                                                                                            |
+| 6. Agent Saul                           | `POST /api/v2/agent-saul/sessions` → connect to returned `ws_url` → send the `start` frame → handle each `hitl_interrupt` with a `resume` frame → `GET /api/v2/agent-saul/sessions/{thread_id}/export`       | Use §4. The transcript export path parameter is the Agent Saul `thread_id` (the session identifier for this workflow).                                                                                                                                                      | WebSocket produces typed progress frames and reaches a terminal `done` or a typed, actionable `error`; approval/rejection/modify decisions resume the same thread; export is ordered and ownership-checked.                                                                                                                                                                                                    |
+| 6a. AG-UI run and history (default off) | With `AGENT_CONSOLE_ENABLED=true` in a dedicated test environment, `POST /api/v2/agent-saul/agui/runs`, then `GET /api/v2/agent-saul/sessions` and `GET /api/v2/agent-saul/sessions/{session_id}/transcript` | Send a same-origin request with the `X-Agent-Console` header, authenticated cookie/header, tenant selector, `threadId`, a user message and authorized document scope. Resume by posting a new run for the same `threadId` with `resume[]` entries for every open interrupt. | `RUN_STARTED` precedes content; state snapshot precedes deltas; comment heartbeats do not become AG-UI events; one terminal success/interrupt/error closes each phase. Abort a disposable run and confirm cancelled status, lock release and authorized resume from the persisted checkpoint. The same-origin `/console` UI and static serving remain separate rollout gates and must not be assumed complete. |
+| 7. Crawler                              | `GET /api/v2/crawler/rate-limit` → `GET /api/v2/crawler/search` → `POST /api/v2/crawler/crawl` → status/pages/chunks/chunk-search routes                                                                     | Check remaining quota first. Use a stable, permitted public URL and the body in §4.                                                                                                                                                                                         | Crawl reaches a terminal state; pages/chunks match the returned `crawl_id`; cancellation is tested only while a disposable crawl is active. Honor `Retry-After`.                                                                                                                                                                                                                                               |
+| 8. Billing (optional)                   | Plans → subscriptions → payments/invoices → credits/dunning → webhooks                                                                                                                                       | Sandbox credentials and disposable customer/data only. Use the existing collection examples; no live payment provider.                                                                                                                                                      | State transitions are valid; ledger balances reconcile; webhook signature/idempotency behavior is correct. If sandbox setup is absent, mark the whole scenario blocked.                                                                                                                                                                                                                                        |
+| 9. v1 compatibility                     | Run paired v1 requests needed by existing clients after the v2 pass; do not repeat registration with the same email.                                                                                         | Use existing test identities and a fresh fixture if needed.                                                                                                                                                                                                                 | Expected response behavior plus `Deprecation: true`, `Sunset`, and successor `Link` headers. The current documented sunset is 2027-06-15.                                                                                                                                                                                                                                                                      |
+
+### Static console manual acceptance record
+
+The AG-UI and retrieval-feedback consoles use human-run browser walkthroughs;
+this repository does not add browser or component test code for these flows.
+Agent Saul's static console uses `RunProvider` with the AG-UI `HttpAgent`
+directly; there is no separate Copilot Runtime service.
+For a dedicated non-production environment, record the commit, date, browser,
+feature flags, fixture identifiers (redacted), each pass/block result, and any
+issue reference. Exercise same-origin sign-in, authorized document selection,
+streaming text and silent-node progress, interrupt/resume, history pagination,
+feedback capture/retry/review/conflict, tenant switch/logout, keyboard-only
+decision controls, and accessibility status announcements. Inspect browser
+storage for transcript leakage and verify the built `/console` bundle under
+the configured CSP. Keep response bodies, prompts, and transcript contents out
+of the acceptance record.
 
 ### Endpoint order within the dependent workflows
 
@@ -147,6 +166,22 @@ prerequisite and then interpret a dependent failure as an API defect.
   This is distinct from document upload and requires its own valid request data.
 - **Crawler:** rate-limit → web search → create crawl → status → pages → chunks
   → chunk search; cancel only an in-progress disposable crawl.
+- **AG-UI proxy:** the repository's GCP Cloud Run service timeout is 2,100
+  seconds while `SAUL_MAX_WALL_CLOCK_SECONDS` is 1,800; the response sends
+  `X-Accel-Buffering: no` and comment heartbeats. Cloud Run's managed ingress
+  has no repository buffering setting. If another proxy is deployed, configure
+  buffering off and a read timeout above its configured run budget, without
+  using `UVICORN_FORWARDED_ALLOW_IPS` for that proxy's exact peer IP/CIDR;
+  loopback is the safe direct-development default. Cloud Run Terraform sets
+  `*` only for its managed-ingress deployment, where the container is not
+  directly addressable. Check the setting against the actual backend peer
+  address before rollout. This static configuration is not a substitute for
+  acceptance: exercise HTTPS and WebSocket origin behavior through the deployed
+  proxy, then stream for longer than the old
+  300-second Cloud Run timeout through deployed ingress, then disconnect a
+  disposable client and verify bounded cancellation. Existing WebSocket
+  clients remain compatible but the protocol is deprecated for new
+  integrations.
 - **Billing:** list/create/get/update plan → create/list/get subscription →
   change-preview/change-plan → pause/resume/trial-extension as valid transitions
   → inspect subscription payments and invoices → apply/grant/inspect credits →
@@ -164,8 +199,8 @@ the query to the fixture.
 
 ```json
 {
-  "email": "{{email}}",
-  "password": "{{password}}"
+    "email": "{{email}}",
+    "password": "{{password}}"
 }
 ```
 
@@ -173,7 +208,7 @@ Use that body for registration and login. Verification:
 
 ```json
 {
-  "token": "<token-from-the-development-verification-link>"
+    "token": "<token-from-the-development-verification-link>"
 }
 ```
 
@@ -181,7 +216,7 @@ Refresh:
 
 ```json
 {
-  "refresh_token": "{{refresh_token}}"
+    "refresh_token": "{{refresh_token}}"
 }
 ```
 
@@ -191,13 +226,13 @@ Refresh:
 
 ```json
 {
-  "query": "What does this agreement say about termination notice?",
-  "limit": 5,
-  "candidate_limit": 25,
-  "metadata_filter": {
-    "document_ids": ["{{doc_id}}"]
-  },
-  "bypass_cache": true
+    "query": "What does this agreement say about termination notice?",
+    "limit": 5,
+    "candidate_limit": 25,
+    "metadata_filter": {
+        "document_ids": ["{{doc_id}}"]
+    },
+    "bypass_cache": true
 }
 ```
 
@@ -211,10 +246,10 @@ fixture; do not remove authorization and mistake an error for an empty result.
 
 ```json
 {
-  "doc_id": "{{doc_id}}",
-  "allowed_doc_ids": ["{{doc_id}}"],
-  "primary_doc_id": "{{doc_id}}",
-  "user_query": "Review the agreement's termination and notice provisions. Cite the exact supporting text."
+    "doc_id": "{{doc_id}}",
+    "allowed_doc_ids": ["{{doc_id}}"],
+    "primary_doc_id": "{{doc_id}}",
+    "user_query": "Review the agreement's termination and notice provisions. Cite the exact supporting text."
 }
 ```
 
@@ -222,11 +257,11 @@ Connect to the returned `ws_url` and send:
 
 ```json
 {
-  "type": "start",
-  "thread_id": "{{thread_id}}",
-  "allowed_doc_ids": ["{{doc_id}}"],
-  "primary_doc_id": "{{doc_id}}",
-  "user_query": "Review the agreement's termination and notice provisions. Cite the exact supporting text."
+    "type": "start",
+    "thread_id": "{{thread_id}}",
+    "allowed_doc_ids": ["{{doc_id}}"],
+    "primary_doc_id": "{{doc_id}}",
+    "user_query": "Review the agreement's termination and notice provisions. Cite the exact supporting text."
 }
 ```
 
@@ -234,10 +269,10 @@ At a human-review interrupt, use the actual thread ID from the frame:
 
 ```json
 {
-  "type": "resume",
-  "thread_id": "{{thread_id}}",
-  "action": "approve",
-  "feedback": "Approved for this disposable test run."
+    "type": "resume",
+    "thread_id": "{{thread_id}}",
+    "action": "approve",
+    "feedback": "Approved for this disposable test run."
 }
 ```
 
@@ -248,12 +283,12 @@ payload. The client-provided `reviewer_role` is not authorization.
 
 ```json
 {
-  "url": "https://example.com/",
-  "mode": "markdown",
-  "max_depth": 1,
-  "max_pages": 1,
-  "bypass_cache": true,
-  "timeout": 30
+    "url": "https://example.com/",
+    "mode": "markdown",
+    "max_depth": 1,
+    "max_pages": 1,
+    "bypass_cache": true,
+    "timeout": 30
 }
 ```
 
@@ -272,16 +307,16 @@ on a stale hard-coded limit.
 
 Run these after the corresponding happy path, one at a time:
 
-| Probe | Expected result | Evidence to record |
-|---|---|---|
-| Protected request without token / invalid token | 401 | Stable error envelope and code; no data returned. |
-| Normal user tries an admin-only operation | 403 (or the documented concealment response) | No state change; verify using an authorized fresh read. |
-| Cross-user/tenant resource ID | Denied (commonly 403 or deliberate 404) | No foreign data in body, logs, export, or later reads. |
-| Duplicate email / conflicting state transition | Conflict response documented by the route | Error code is stable; original state remains intact. |
-| Missing field, wrong type, invalid enum/range, empty query | 422 | Field-level validation is useful; no background job or mutation was created. |
-| Unknown resource ID | 404 or documented authorization-safe response | No cross-tenant existence leak. |
-| Invalid/duplicate webhook signature/event | 4xx for bad signature; duplicate event is idempotent | No payment/ledger mutation; event trace is auditable. |
-| Rate limit | 429 with `Retry-After` | Wait the advertised duration; do not probe repeatedly or from a shared IP. |
+| Probe                                                      | Expected result                                      | Evidence to record                                                           |
+| ---------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Protected request without token / invalid token            | 401                                                  | Stable error envelope and code; no data returned.                            |
+| Normal user tries an admin-only operation                  | 403 (or the documented concealment response)         | No state change; verify using an authorized fresh read.                      |
+| Cross-user/tenant resource ID                              | Denied (commonly 403 or deliberate 404)              | No foreign data in body, logs, export, or later reads.                       |
+| Duplicate email / conflicting state transition             | Conflict response documented by the route            | Error code is stable; original state remains intact.                         |
+| Missing field, wrong type, invalid enum/range, empty query | 422                                                  | Field-level validation is useful; no background job or mutation was created. |
+| Unknown resource ID                                        | 404 or documented authorization-safe response        | No cross-tenant existence leak.                                              |
+| Invalid/duplicate webhook signature/event                  | 4xx for bad signature; duplicate event is idempotent | No payment/ledger mutation; event trace is auditable.                        |
+| Rate limit                                                 | 429 with `Retry-After`                               | Wait the advertised duration; do not probe repeatedly or from a shared IP.   |
 
 Assert the route's actual documented status and `error.code`; the Postman
 negative-test switch only proves “some 4xx” and is not sufficient by itself.
@@ -327,8 +362,8 @@ Report:
   with a previous run rather than inventing a threshold.
 
 | Run date / commit | Stage / request | Role | Expected status | Actual status | Duration | Error code / correlation ID | Persisted or async result | PASS / FAIL / BLOCKED / NOT RUN |
-|---|---|---|---:|---:|---:|---|---|---|
-| | | | | | | | | |
+| ----------------- | --------------- | ---- | --------------: | ------------: | -------: | --------------------------- | ------------------------- | ------------------------------- |
+|                   |                 |      |                 |               |          |                             |                           |                                 |
 
 Capture sanitized response excerpts and relevant API/worker logs. Never include
 tokens, passwords, OAuth action tokens, webhook signatures, contract text, or

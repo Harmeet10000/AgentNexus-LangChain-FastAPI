@@ -5,7 +5,9 @@ resource "google_cloud_run_v2_service" "fastapi_app" {
 
   template {
     max_retries = 1
-    timeout     = "300s"
+    # Agent Saul runs have a 30-minute wall-clock budget. Keep managed ingress
+    # alive beyond that limit so SSE can emit its terminal event.
+    timeout     = "2100s"
 
     scaling {
       min_instance_count = var.cloud_run_min_instances
@@ -22,6 +24,20 @@ resource "google_cloud_run_v2_service" "fastapi_app" {
       env {
         name  = "ENVIRONMENT"
         value = var.environment
+      }
+
+      # Cloud Run does not expose the container port directly; every request
+      # reaches it through managed ingress. The platform's immediate proxy
+      # address is not a stable per-deployment IP, so this explicit trust-all
+      # setting is valid only for this Cloud Run service deployment.
+      env {
+        name  = "UVICORN_FORWARDED_ALLOW_IPS"
+        value = "*"
+      }
+
+      env {
+        name  = "SAUL_MAX_WALL_CLOCK_SECONDS"
+        value = "1800"
       }
 
       env {

@@ -28,6 +28,10 @@ http://damn-ai-service {
             lb_policy least_conn
             health_uri /api/v1/health/ready
             health_interval 30s
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
         }
     }
 
@@ -60,6 +64,10 @@ http://damn-ai-service {
             health_interval 30s
             fail_duration 30s
             max_fails 3
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
         }
     }
 }

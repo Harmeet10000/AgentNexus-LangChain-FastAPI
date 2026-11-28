@@ -11,7 +11,7 @@
           "Monitoring"
         ],
         "summary": "Get Deep Health",
-        "description": "Deep health check that probes all critical dependencies in parallel.",
+        "description": "Deep health check that probes critical dependencies in parallel.",
         "operationId": "get_deep_health_health_get",
         "responses": {
           "200": {
@@ -1072,7 +1072,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_CrawlJob_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse_CrawlJob_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/APIResponse_Any_"
+                    }
+                  ],
+                  "title": "Response Crawl Url Api V1 Crawler Crawl Post"
                 }
               }
             }
@@ -1181,7 +1189,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_CrawlJobPageList_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse_CrawlJobPageList_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/APIResponse_Any_"
+                    }
+                  ],
+                  "title": "Response Crawl Pages Api V1 Crawler Crawl  Crawl Id  Pages Get"
                 }
               }
             }
@@ -1247,7 +1263,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_CrawlJobChunkList_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse_CrawlJobChunkList_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/APIResponse_Any_"
+                    }
+                  ],
+                  "title": "Response Crawl Chunks Api V1 Crawler Crawl  Crawl Id  Chunks Get"
                 }
               }
             }
@@ -1313,7 +1337,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_CrawlJobSearchResponse_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse_CrawlJobSearchResponse_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/APIResponse_Any_"
+                    }
+                  ],
+                  "title": "Response Crawl Search Chunks Api V1 Crawler Crawl  Crawl Id  Chunks Search Get"
                 }
               }
             }
@@ -1356,7 +1388,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_CrawlJob_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse_CrawlJob_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/APIResponse_Any_"
+                    }
+                  ],
+                  "title": "Response Cancel Crawl Api V1 Crawler Crawl  Crawl Id  Cancel Post"
                 }
               }
             }
@@ -1424,7 +1464,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__kernel__result__APIResponse_SearchResponse___1"
+                  "$ref": "#/components/schemas/app__platform__http__result__render__APIResponse_SearchResponse___1"
                 }
               }
             }
@@ -1471,6 +1511,17 @@
         ],
         "summary": "Get Self",
         "operationId": "health_live",
+        "deprecated": true,
+        "parameters": [
+          {
+            "name": "request",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "title": "Request"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1481,9 +1532,18 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "deprecated": true
+        }
       }
     },
     "/api/v1/health/self": {
@@ -1493,6 +1553,17 @@
         ],
         "summary": "Get Self",
         "operationId": "health_self",
+        "deprecated": true,
+        "parameters": [
+          {
+            "name": "request",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "title": "Request"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1503,9 +1574,18 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "deprecated": true
+        }
       }
     },
     "/api/v1/health/ready": {
@@ -1515,6 +1595,17 @@
         ],
         "summary": "Get Health",
         "operationId": "health_ready",
+        "deprecated": true,
+        "parameters": [
+          {
+            "name": "request",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "title": "Request"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1525,9 +1616,18 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "deprecated": true
+        }
       }
     },
     "/api/v1/health/": {
@@ -1537,6 +1637,17 @@
         ],
         "summary": "Get Health",
         "operationId": "health_readiness",
+        "deprecated": true,
+        "parameters": [
+          {
+            "name": "request",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "title": "Request"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1544,67 +1655,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse_HealthDataDTO_"
-                }
-              }
-            }
-          }
-        },
-        "deprecated": true
-      }
-    },
-    "/api/v1/ingestion/documents/upload": {
-      "post": {
-        "tags": [
-          "ingestion"
-        ],
-        "summary": "Deprecated: upload a legal document",
-        "description": "Deprecated compatibility endpoint. Use POST /documents/upload instead. The response includes Deprecation, Sunset, and successor-version Link headers.",
-        "operationId": "upload_document_api_v1_ingestion_documents_upload_post",
-        "deprecated": true,
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "document_type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "unknown",
-              "title": "Document Type"
-            }
-          },
-          {
-            "name": "jurisdiction",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "India",
-              "title": "Jurisdiction"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_upload_document_api_v1_ingestion_documents_upload_post"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/app__kernel__result__APIResponse_DocumentUploadResponse___1"
                 }
               }
             }
@@ -2042,18 +2092,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_UserResponse_"
+                  "$ref": "#/components/schemas/APIResponse_ProfileResponse_"
                 }
               }
             }
           }
         },
-        "deprecated": true,
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        "deprecated": true
       },
       "patch": {
         "tags": [
@@ -2077,7 +2122,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_UserResponse_"
+                  "$ref": "#/components/schemas/APIResponse_ProfileResponse_"
                 }
               }
             }
@@ -2093,12 +2138,7 @@
             }
           }
         },
-        "deprecated": true,
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        "deprecated": true
       }
     },
     "/api/v1/profile/change-password": {
@@ -2140,12 +2180,7 @@
             }
           }
         },
-        "deprecated": true,
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        "deprecated": true
       }
     },
     "/api/v1/profile/avatar": {
@@ -2187,12 +2222,7 @@
             }
           }
         },
-        "deprecated": true,
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        "deprecated": true
       }
     },
     "/api/v1/documents/upload": {
@@ -2218,7 +2248,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__kernel__result__APIResponse_DocumentUploadResponse___2"
+                  "$ref": "#/components/schemas/APIResponse_DocumentUploadResponse_"
                 }
               }
             }
@@ -2274,6 +2304,106 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse_DocumentStatusResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{doc_id}": {
+      "delete": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Delete Document",
+        "description": "Initiate a policy-gated, tenant-scoped, idempotent deletion (harden 7.2).\n\nAuthorization rides the tenant boundary (`tenancy.py`: a tenant is the\nownership boundary; ``user_id`` remains an audit identity): the machinery's\ntenant-scoped load answers an unknown or cross-tenant id with the same\ntyped not-found, so existence never leaks across tenants. While\n``DELETION_POLICY_APPROVED`` is closed, the gate returns the typed\n``deletion_policy_not_approved`` refusal and removes nothing; once open,\nthe removal sequence runs (Graphiti episodes, original object, Postgres\nrows, caches, idempotency records) and the tombstone makes retries answer\n``already_deleted`` with zero further removals.",
+        "operationId": "delete_document_api_v1_documents__doc_id__delete",
+        "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_DocumentDeletionResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{doc_id}/deletion-status": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get Document Deletion Status",
+        "description": "Read the content-free deletion status the machinery tracks (harden 7.2).\n\nA status read is NOT a delete attempt: the policy gate's typed refusal\nblocks removals, never this question \u2014 a closed gate still reports its\nnamed constants so a client can see why deletion is disabled. The\ntombstone lookup is tenant-scoped by the store, so a foreign tenant sees\nonly an honest ``deleted: false``.",
+        "operationId": "get_document_deletion_status_api_v1_documents__doc_id__deletion_status_get",
+        "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_DocumentDeletionStatusResponse_"
                 }
               }
             }
@@ -3557,7 +3687,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_CrawlJob_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse_CrawlJob_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/APIResponse_Any_"
+                    }
+                  ],
+                  "title": "Response Crawl Url Api V2 Crawler Crawl Post"
                 }
               }
             }
@@ -3664,7 +3802,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_CrawlJobPageList_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse_CrawlJobPageList_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/APIResponse_Any_"
+                    }
+                  ],
+                  "title": "Response Crawl Pages Api V2 Crawler Crawl  Crawl Id  Pages Get"
                 }
               }
             }
@@ -3729,7 +3875,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_CrawlJobChunkList_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse_CrawlJobChunkList_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/APIResponse_Any_"
+                    }
+                  ],
+                  "title": "Response Crawl Chunks Api V2 Crawler Crawl  Crawl Id  Chunks Get"
                 }
               }
             }
@@ -3794,7 +3948,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_CrawlJobSearchResponse_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse_CrawlJobSearchResponse_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/APIResponse_Any_"
+                    }
+                  ],
+                  "title": "Response Crawl Search Chunks Api V2 Crawler Crawl  Crawl Id  Chunks Search Get"
                 }
               }
             }
@@ -3836,7 +3998,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_CrawlJob_"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/APIResponse_CrawlJob_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/APIResponse_Any_"
+                    }
+                  ],
+                  "title": "Response Cancel Crawl Api V2 Crawler Crawl  Crawl Id  Cancel Post"
                 }
               }
             }
@@ -3903,7 +4073,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__kernel__result__APIResponse_SearchResponse___1"
+                  "$ref": "#/components/schemas/app__platform__http__result__render__APIResponse_SearchResponse___1"
                 }
               }
             }
@@ -3949,6 +4119,16 @@
         ],
         "summary": "Get Self",
         "operationId": "health_live",
+        "parameters": [
+          {
+            "name": "request",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "title": "Request"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3956,6 +4136,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse_SelfInfoDTO_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -3970,6 +4160,16 @@
         ],
         "summary": "Get Self",
         "operationId": "health_self",
+        "parameters": [
+          {
+            "name": "request",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "title": "Request"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3977,6 +4177,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse_SelfInfoDTO_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -3991,6 +4201,16 @@
         ],
         "summary": "Get Health",
         "operationId": "health_ready",
+        "parameters": [
+          {
+            "name": "request",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "title": "Request"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3998,6 +4218,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse_HealthDataDTO_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4012,6 +4242,16 @@
         ],
         "summary": "Get Health",
         "operationId": "health_readiness",
+        "parameters": [
+          {
+            "name": "request",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "title": "Request"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -4019,66 +4259,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse_HealthDataDTO_"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v2/ingestion/documents/upload": {
-      "post": {
-        "tags": [
-          "ingestion"
-        ],
-        "summary": "Deprecated: upload a legal document",
-        "description": "Deprecated compatibility endpoint. Use POST /documents/upload instead. The response includes Deprecation, Sunset, and successor-version Link headers.",
-        "operationId": "upload_document_api_v2_ingestion_documents_upload_post",
-        "deprecated": true,
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "document_type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "unknown",
-              "title": "Document Type"
-            }
-          },
-          {
-            "name": "jurisdiction",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "India",
-              "title": "Jurisdiction"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_upload_document_api_v2_ingestion_documents_upload_post"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/app__kernel__result__APIResponse_DocumentUploadResponse___1"
                 }
               }
             }
@@ -4509,17 +4689,12 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_UserResponse_"
+                  "$ref": "#/components/schemas/APIResponse_ProfileResponse_"
                 }
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       },
       "patch": {
         "tags": [
@@ -4543,7 +4718,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_UserResponse_"
+                  "$ref": "#/components/schemas/APIResponse_ProfileResponse_"
                 }
               }
             }
@@ -4558,12 +4733,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v2/profile/change-password": {
@@ -4604,12 +4774,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v2/profile/avatar": {
@@ -4650,12 +4815,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v2/documents/upload": {
@@ -4681,7 +4841,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__kernel__result__APIResponse_DocumentUploadResponse___2"
+                  "$ref": "#/components/schemas/APIResponse_DocumentUploadResponse_"
                 }
               }
             }
@@ -4735,6 +4895,104 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse_DocumentStatusResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/documents/{doc_id}": {
+      "delete": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Delete Document",
+        "description": "Initiate a policy-gated, tenant-scoped, idempotent deletion (harden 7.2).\n\nAuthorization rides the tenant boundary (`tenancy.py`: a tenant is the\nownership boundary; ``user_id`` remains an audit identity): the machinery's\ntenant-scoped load answers an unknown or cross-tenant id with the same\ntyped not-found, so existence never leaks across tenants. While\n``DELETION_POLICY_APPROVED`` is closed, the gate returns the typed\n``deletion_policy_not_approved`` refusal and removes nothing; once open,\nthe removal sequence runs (Graphiti episodes, original object, Postgres\nrows, caches, idempotency records) and the tombstone makes retries answer\n``already_deleted`` with zero further removals.",
+        "operationId": "delete_document_api_v2_documents__doc_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_DocumentDeletionResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/documents/{doc_id}/deletion-status": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Get Document Deletion Status",
+        "description": "Read the content-free deletion status the machinery tracks (harden 7.2).\n\nA status read is NOT a delete attempt: the policy gate's typed refusal\nblocks removals, never this question \u2014 a closed gate still reports its\nnamed constants so a client can see why deletion is disabled. The\ntombstone lookup is tenant-scoped by the store, so a foreign tenant sees\nonly an honest ``deleted: false``.",
+        "operationId": "get_document_deletion_status_api_v2_documents__doc_id__deletion_status_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_DocumentDeletionStatusResponse_"
                 }
               }
             }
@@ -5147,7 +5405,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__kernel__result__APIResponse_SearchResponse___2"
+                  "$ref": "#/components/schemas/app__platform__http__result__render__APIResponse_SearchResponse___2"
                 }
               }
             }
@@ -6912,6 +7170,47 @@
   },
   "components": {
     "schemas": {
+      "APIResponse_Any_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "statusCode": {
+            "type": "integer",
+            "title": "Statuscode",
+            "default": 200
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestMeta"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "Success"
+          },
+          "data": {
+            "title": "Data"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "APIResponse[Any]"
+      },
       "APIResponse_AvatarResponse_": {
         "properties": {
           "success": {
@@ -7392,6 +7691,102 @@
         ],
         "title": "APIResponse[CreditHistoryResponse]"
       },
+      "APIResponse_DocumentDeletionResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "statusCode": {
+            "type": "integer",
+            "title": "Statuscode",
+            "default": 200
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestMeta"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "Success"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentDeletionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "APIResponse[DocumentDeletionResponse]"
+      },
+      "APIResponse_DocumentDeletionStatusResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "statusCode": {
+            "type": "integer",
+            "title": "Statuscode",
+            "default": 200
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestMeta"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "Success"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentDeletionStatusResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "APIResponse[DocumentDeletionStatusResponse]"
+      },
       "APIResponse_DocumentStatusResponse_": {
         "properties": {
           "success": {
@@ -7439,6 +7834,54 @@
           "request"
         ],
         "title": "APIResponse[DocumentStatusResponse]"
+      },
+      "APIResponse_DocumentUploadResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "statusCode": {
+            "type": "integer",
+            "title": "Statuscode",
+            "default": 200
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestMeta"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "Success"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentUploadResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "APIResponse[DocumentUploadResponse]"
       },
       "APIResponse_DunningConfigResponse_": {
         "properties": {
@@ -8009,6 +8452,54 @@
           "request"
         ],
         "title": "APIResponse[PlanResponse]"
+      },
+      "APIResponse_ProfileResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "statusCode": {
+            "type": "integer",
+            "title": "Statuscode",
+            "default": 200
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestMeta"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "Success"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "APIResponse[ProfileResponse]"
       },
       "APIResponse_ProrationCalculation_": {
         "properties": {
@@ -9152,7 +9643,7 @@
           "state"
         ],
         "title": "AgentMemoryCheck",
-        "description": "Agent-memory (cognee) check with its named procedure precondition.\n\nAbsent graph procedures mean consolidation will refuse to run \u2014 reported\nas a named sub-field, never as a whole-check failure."
+        "description": "Cognee's graph-procedure precondition as named telemetry."
       },
       "AvatarResponse": {
         "properties": {
@@ -9218,20 +9709,6 @@
         ],
         "title": "Body_upload_document_api_v1_documents_upload_post"
       },
-      "Body_upload_document_api_v1_ingestion_documents_upload_post": {
-        "properties": {
-          "file": {
-            "type": "string",
-            "contentMediaType": "application/octet-stream",
-            "title": "File"
-          }
-        },
-        "type": "object",
-        "required": [
-          "file"
-        ],
-        "title": "Body_upload_document_api_v1_ingestion_documents_upload_post"
-      },
       "Body_upload_document_api_v2_documents_upload_post": {
         "properties": {
           "file": {
@@ -9245,20 +9722,6 @@
           "file"
         ],
         "title": "Body_upload_document_api_v2_documents_upload_post"
-      },
-      "Body_upload_document_api_v2_ingestion_documents_upload_post": {
-        "properties": {
-          "file": {
-            "type": "string",
-            "contentMediaType": "application/octet-stream",
-            "title": "File"
-          }
-        },
-        "type": "object",
-        "required": [
-          "file"
-        ],
-        "title": "Body_upload_document_api_v2_ingestion_documents_upload_post"
       },
       "ChangePasswordRequest": {
         "properties": {
@@ -9389,7 +9852,7 @@
           "state"
         ],
         "title": "ComponentCheck",
-        "description": "One dependency check in its explicit state.\n\nReplaces stringly-typed ``dict`` bags: every check answers with a status\nfrom the shared enum, a machine-readable state, and an optional error.\nTelemetry that is not state (latencies, versions, counters) lives in\n``details`` so the status/state contract stays stable."
+        "description": "One dependency check in its explicit state.\n\nThe status/state pair is deliberately stable. Adapter-specific telemetry\nbelongs in ``details`` so adding a driver version or latency cannot change\nthe health contract consumed by callers."
       },
       "ConsumedCredit": {
         "properties": {
@@ -10440,6 +10903,31 @@
         "title": "CreditRecord",
         "description": "Individual credit record."
       },
+      "DeletionPolicyState": {
+        "properties": {
+          "approved": {
+            "type": "boolean",
+            "title": "Approved"
+          },
+          "soft_window_days": {
+            "type": "integer",
+            "title": "Soft Window Days"
+          },
+          "tombstone_retention_days": {
+            "type": "integer",
+            "title": "Tombstone Retention Days"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "approved",
+          "soft_window_days",
+          "tombstone_retention_days"
+        ],
+        "title": "DeletionPolicyState",
+        "description": "The named deletion-policy constants and whether the gate is open.\n\nThe windows are configuration (``DELETION_SOFT_WINDOW_DAYS`` /\n``AUDIT_TOMBSTONE_RETENTION_DAYS``), never code literals, so a client can\nsee the exact policy a delete decision rides on."
+      },
       "DependencyHealth": {
         "properties": {
           "name": {
@@ -10473,7 +10961,131 @@
           "status"
         ],
         "title": "DependencyHealth",
-        "description": "Health status of a single dependency."
+        "description": "Health status returned by one outward dependency probe."
+      },
+      "DocumentDeletionResponse": {
+        "properties": {
+          "doc_id": {
+            "type": "string",
+            "title": "Doc Id"
+          },
+          "tenant_id": {
+            "type": "string",
+            "title": "Tenant Id"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "deleted",
+              "already_deleted"
+            ],
+            "title": "Outcome"
+          },
+          "actor_id": {
+            "type": "string",
+            "title": "Actor Id"
+          },
+          "removed": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Removed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "doc_id",
+          "tenant_id",
+          "outcome",
+          "actor_id"
+        ],
+        "title": "DocumentDeletionResponse",
+        "description": "Content-free receipt for a policy-gated deletion attempt (read model).\n\nMirrors the machinery's ``DocumentDeletionOutcome``: the idempotency\nverdict (``deleted`` vs ``already_deleted``), the authenticated actor, and\nper-kind removal counts. No document content survives into this payload \u2014\nthe tombstone is the only deletion record the policy retains."
+      },
+      "DocumentDeletionStatusResponse": {
+        "properties": {
+          "doc_id": {
+            "type": "string",
+            "title": "Doc Id"
+          },
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted"
+          },
+          "policy_gate": {
+            "$ref": "#/components/schemas/DeletionPolicyState"
+          },
+          "event_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Type"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "version_range": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Range"
+          },
+          "retention_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Days"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "doc_id",
+          "deleted",
+          "policy_gate"
+        ],
+        "title": "DocumentDeletionStatusResponse",
+        "description": "What the deletion machinery tracks for one document (read model).\n\nDeletion executes synchronously \u2014 there is no in-flight state to expose.\n``deleted`` is the tenant-scoped tombstone's existence; every other\ntombstone field is an honest ``None`` until a tombstone exists, so a\nnot-yet-deleted (or unknown) document reads identically and leaks nothing."
       },
       "DocumentSearchResultItem": {
         "properties": {
@@ -10706,6 +11318,86 @@
         ],
         "title": "DocumentStatusResponse"
       },
+      "DocumentUploadResponse": {
+        "properties": {
+          "doc_id": {
+            "type": "string",
+            "title": "Doc Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate",
+            "default": false
+          },
+          "object_uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Uri"
+          },
+          "document_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Kind"
+          },
+          "chunk_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunk Count"
+          },
+          "warning_count": {
+            "type": "integer",
+            "title": "Warning Count",
+            "default": 0
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/QualityWarningDTO"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "doc_id",
+          "status"
+        ],
+        "title": "DocumentUploadResponse"
+      },
       "DunningConfigResponse": {
         "properties": {
           "retryDelayDays": {
@@ -10781,8 +11473,7 @@
           "code",
           "message"
         ],
-        "title": "ErrorDetail",
-        "description": "Normalized error payload for non-success responses."
+        "title": "ErrorDetail"
       },
       "EvidenceCoverage": {
         "properties": {
@@ -10990,7 +11681,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "HealthChecksDTO",
-        "description": "Per-component health checks."
+        "description": "Per-component application health checks."
       },
       "HealthDataDTO": {
         "properties": {
@@ -11061,7 +11752,7 @@
           "status"
         ],
         "title": "HealthResponse",
-        "description": "Response body for GET /health."
+        "description": "Response body for the deep health endpoint."
       },
       "HealthStatus": {
         "type": "string",
@@ -11072,8 +11763,7 @@
           "warning",
           "unknown"
         ],
-        "title": "HealthStatus",
-        "description": "Health status of a dependency."
+        "title": "HealthStatus"
       },
       "HybridSearchRequest": {
         "properties": {
@@ -11110,7 +11800,7 @@
             "title": "Candidate Limit"
           },
           "metadata_filter": {
-            "$ref": "#/components/schemas/app__features__search__api__http__dto__SearchMetadataFilter"
+            "$ref": "#/components/schemas/app__features__search__application__dto__SearchMetadataFilter"
           },
           "bypass_cache": {
             "type": "boolean",
@@ -12315,6 +13005,67 @@
         "title": "PlanUpdateDTO",
         "description": "Update a plan. Applied to new plan versions only (Requirement 24)."
       },
+      "ProfileResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "fullName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fullname"
+          },
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "isVerified": {
+            "type": "boolean",
+            "title": "Isverified"
+          },
+          "isActive": {
+            "type": "boolean",
+            "title": "Isactive"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "role",
+          "isVerified",
+          "isActive",
+          "createdAt"
+        ],
+        "title": "ProfileResponse"
+      },
       "ProrationCalculation": {
         "properties": {
           "subscriptionId": {
@@ -12458,7 +13209,7 @@
             "title": "Candidate Limit"
           },
           "metadata_filter": {
-            "$ref": "#/components/schemas/app__features__search__api__http__dto__SearchMetadataFilter"
+            "$ref": "#/components/schemas/app__features__search__application__dto__SearchMetadataFilter"
           },
           "bypass_cache": {
             "type": "boolean",
@@ -12491,14 +13242,14 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/app__features__search__api__http__dto__SearchResultItem"
+              "$ref": "#/components/schemas/app__features__search__application__dto__SearchResultItem"
             },
             "type": "array",
             "title": "Items"
           },
           "context": {
             "items": {
-              "$ref": "#/components/schemas/app__features__search__api__http__dto__RagContextSectionResponse"
+              "$ref": "#/components/schemas/app__features__search__application__dto__RagContextSectionResponse"
             },
             "type": "array",
             "title": "Context"
@@ -12714,8 +13465,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "RequestMeta",
-        "description": "Request context echoed back in API responses."
+        "title": "RequestMeta"
       },
       "ResendVerificationRequest": {
         "properties": {
@@ -12924,7 +13674,7 @@
           "timestamp"
         ],
         "title": "SelfInfoDTO",
-        "description": "Basic service metadata."
+        "description": "Basic service metadata returned by the self/live endpoints."
       },
       "SessionResponse": {
         "properties": {
@@ -13521,7 +14271,7 @@
             "default": 50
           },
           "metadata_filter": {
-            "$ref": "#/components/schemas/app__features__documents__api__http__dto__SearchMetadataFilter"
+            "$ref": "#/components/schemas/app__features__documents__application__dto__SearchMetadataFilter"
           },
           "bypass_cache": {
             "type": "boolean",
@@ -13554,7 +14304,7 @@
           },
           "context": {
             "items": {
-              "$ref": "#/components/schemas/app__features__documents__api__http__dto__RagContextSectionResponse"
+              "$ref": "#/components/schemas/app__features__documents__application__dto__RagContextSectionResponse"
             },
             "type": "array",
             "title": "Context"
@@ -13595,7 +14345,7 @@
             "default": 50
           },
           "metadata_filter": {
-            "$ref": "#/components/schemas/app__features__documents__api__http__dto__SearchMetadataFilter"
+            "$ref": "#/components/schemas/app__features__documents__application__dto__SearchMetadataFilter"
           },
           "bypass_cache": {
             "type": "boolean",
@@ -14012,87 +14762,7 @@
         "title": "SearchResultItem",
         "description": "Single search result."
       },
-      "app__features__documents__api__http__dto__DocumentUploadResponse": {
-        "properties": {
-          "doc_id": {
-            "type": "string",
-            "title": "Doc Id"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "task_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Task Id"
-          },
-          "duplicate": {
-            "type": "boolean",
-            "title": "Duplicate",
-            "default": false
-          },
-          "object_uri": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Object Uri"
-          },
-          "document_kind": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Document Kind"
-          },
-          "chunk_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chunk Count"
-          },
-          "warning_count": {
-            "type": "integer",
-            "title": "Warning Count",
-            "default": 0
-          },
-          "warnings": {
-            "items": {
-              "$ref": "#/components/schemas/QualityWarningDTO"
-            },
-            "type": "array",
-            "title": "Warnings"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "doc_id",
-          "status"
-        ],
-        "title": "DocumentUploadResponse"
-      },
-      "app__features__documents__api__http__dto__RagContextSectionResponse": {
+      "app__features__documents__application__dto__RagContextSectionResponse": {
         "properties": {
           "document_id": {
             "type": "string",
@@ -14141,7 +14811,7 @@
         ],
         "title": "RagContextSectionResponse"
       },
-      "app__features__documents__api__http__dto__SearchMetadataFilter": {
+      "app__features__documents__application__dto__SearchMetadataFilter": {
         "properties": {
           "metadata_": {
             "additionalProperties": true,
@@ -14228,81 +14898,7 @@
         "type": "object",
         "title": "SearchMetadataFilter"
       },
-      "app__features__documents__ingestion__legacy_dto__DocumentUploadResponse": {
-        "properties": {
-          "doc_id": {
-            "type": "string",
-            "title": "Doc Id"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "entity_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Entity Count"
-          },
-          "clause_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Clause Count"
-          },
-          "relationship_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Relationship Count"
-          },
-          "dropped_entity_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dropped Entity Count"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          }
-        },
-        "type": "object",
-        "required": [
-          "doc_id",
-          "status"
-        ],
-        "title": "DocumentUploadResponse",
-        "description": "Deprecated upload contract (F2).\n\nThe legacy graph path still populates the four extraction counts; the canonical\n`POST /documents/upload` command service \u2014 which this route now delegates to \u2014 queues the\ndocument and answers before any extraction runs, so it cannot know them. The counts are\ntherefore optional with explicit deprecation defaults: `None` means \"not computed on this\npath\", which is truthful for a queued document and keeps the response model satisfiable\n(before the fix FastAPI raised `ResponseValidationError` AFTER the document was persisted,\nso clients saw a 500 while state had mutated and the deprecation headers never shipped)."
-      },
-      "app__features__search__api__http__dto__RagContextSectionResponse": {
+      "app__features__search__application__dto__RagContextSectionResponse": {
         "properties": {
           "document_id": {
             "type": "string",
@@ -14341,7 +14937,7 @@
         "title": "RagContextSectionResponse",
         "description": "Ordered context section for RAG consumers."
       },
-      "app__features__search__api__http__dto__SearchMetadataFilter": {
+      "app__features__search__application__dto__SearchMetadataFilter": {
         "properties": {
           "chunk_metadata": {
             "additionalProperties": true,
@@ -14354,11 +14950,11 @@
         "title": "SearchMetadataFilter",
         "description": "JSONB containment filter for search chunks."
       },
-      "app__features__search__api__http__dto__SearchResponse": {
+      "app__features__search__application__dto__SearchResponse": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/app__features__search__api__http__dto__SearchResultItem"
+              "$ref": "#/components/schemas/app__features__search__application__dto__SearchResultItem"
             },
             "type": "array",
             "title": "Items"
@@ -14377,7 +14973,7 @@
         "title": "SearchResponse",
         "description": "Hybrid search response."
       },
-      "app__features__search__api__http__dto__SearchResultItem": {
+      "app__features__search__application__dto__SearchResultItem": {
         "properties": {
           "chunk_id": {
             "type": "string",
@@ -14428,103 +15024,7 @@
         "title": "SearchResultItem",
         "description": "Ranked hybrid search hit."
       },
-      "app__kernel__result__APIResponse_DocumentUploadResponse___1": {
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "title": "Success",
-            "default": true
-          },
-          "statusCode": {
-            "type": "integer",
-            "title": "Statuscode",
-            "default": 200
-          },
-          "request": {
-            "$ref": "#/components/schemas/RequestMeta"
-          },
-          "message": {
-            "type": "string",
-            "title": "Message",
-            "default": "Success"
-          },
-          "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/app__features__documents__ingestion__legacy_dto__DocumentUploadResponse"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "error": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ErrorDetail"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "request"
-        ],
-        "title": "APIResponse[DocumentUploadResponse]"
-      },
-      "app__kernel__result__APIResponse_DocumentUploadResponse___2": {
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "title": "Success",
-            "default": true
-          },
-          "statusCode": {
-            "type": "integer",
-            "title": "Statuscode",
-            "default": 200
-          },
-          "request": {
-            "$ref": "#/components/schemas/RequestMeta"
-          },
-          "message": {
-            "type": "string",
-            "title": "Message",
-            "default": "Success"
-          },
-          "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/app__features__documents__api__http__dto__DocumentUploadResponse"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "error": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ErrorDetail"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "request"
-        ],
-        "title": "APIResponse[DocumentUploadResponse]"
-      },
-      "app__kernel__result__APIResponse_SearchResponse___1": {
+      "app__platform__http__result__render__APIResponse_SearchResponse___1": {
         "properties": {
           "success": {
             "type": "boolean",
@@ -14572,7 +15072,7 @@
         ],
         "title": "APIResponse[SearchResponse]"
       },
-      "app__kernel__result__APIResponse_SearchResponse___2": {
+      "app__platform__http__result__render__APIResponse_SearchResponse___2": {
         "properties": {
           "success": {
             "type": "boolean",
@@ -14595,7 +15095,7 @@
           "data": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__features__search__api__http__dto__SearchResponse"
+                "$ref": "#/components/schemas/app__features__search__application__dto__SearchResponse"
               },
               {
                 "type": "null"
