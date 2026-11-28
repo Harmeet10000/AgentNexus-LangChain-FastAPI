@@ -54,9 +54,9 @@ A redacted transcript row SHALL be returned with `content` null and `redacted` t
 
 ### Requirement: Transcript authorization and non-disclosure
 
-Transcript and session reads SHALL require an authenticated caller and SHALL authorize on session ownership or an explicitly granted review capability for that tenant.
+Transcript and session reads SHALL require an authenticated caller and SHALL authorize the session owner. Cross-owner access is permitted only where an existing live role contract explicitly grants session read authority; this change MUST NOT introduce a broad reviewer grant.
 
-A session in another tenant MUST be reported as not found. A session in the caller's tenant that exists but is not readable by the caller MUST be refused without revealing its content or metadata.
+A session in another tenant MUST be indistinguishable from a missing session and reported as not found. A session in the caller's tenant that exists but is not readable by the caller MUST be refused with a typed authorization error and without revealing transcript or session metadata.
 
 #### Scenario: Cross-tenant session is not found
 
@@ -67,6 +67,22 @@ A session in another tenant MUST be reported as not found. A session in the call
 
 - **WHEN** a caller in the same tenant lacks ownership and review authority for the session
 - **THEN** the read is refused and no rows are returned
+- **AND** the refusal includes no session metadata
+
+### Requirement: Safe server-side session summary projection
+
+The system SHALL persist only the session-list fields needed to scope and filter before pagination: tenant identity, authorized document scope, status, updated time, attention-required, and an allowlisted safe interrupt reason. The projection MUST NOT contain transcript content, interrupt prompts, or interrupt response payloads. It SHALL be updated in the existing caller-owned transaction at session creation and run, interrupt, cancellation, and terminal transitions. A tenant-and-filter index SHALL support newest-first keyset pagination.
+
+#### Scenario: Filters precede pagination
+
+- **WHEN** a caller filters by status, attention-required, or an authorized document id
+- **THEN** the server applies every filter to the persisted summary before selecting the keyset page
+- **AND** returned summaries contain no transcript content or response payload
+
+#### Scenario: Unauthorized document filter
+
+- **WHEN** a caller supplies a document id outside their authorized document scope
+- **THEN** the filter is refused without returning matching session identifiers or metadata
 
 ### Requirement: Schema gating before streaming rows
 

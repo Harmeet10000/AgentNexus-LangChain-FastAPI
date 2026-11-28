@@ -76,3 +76,25 @@ Must fix before `tasks.md`:
 `openspec validate ag-ui-copilotkit-console --type change --strict` passes after these changes.
 
 **VERDICT:** `APPROVED`
+
+## Addendum — 2026-11-28, production console provider decision
+
+- [x] The CopilotKit v1 runtime compatibility gap was resolved by ADR-006, not
+  left as an impossible requirement: the approved production client is the
+  existing AG-UI `HttpAgent` inside `RunProvider`.
+- [x] The proposal, design D5, frontend spec, dependency manifests, and task
+  6.2 now describe the same-origin single-transport topology.
+- [x] The Python CopilotKit v1 remote endpoint remains only in a non-default
+  spike dependency group; its documented runtime is deprecated and does not
+  wrap the existing authorized Agent Saul service.
+- [x] The production web dependency graph pins patched Zod 4 within the AG-UI
+  packages' declared peer ranges; no override or CopilotKit 2 RC is used.
+- [x] `bun audit --audit-level=high` and strict OpenSpec validation passed.
+  The all-severity audit reports one moderate advisory in the dev-only ESLint
+  `minimatch` tree; it is recorded in `static-acceptance.md` without an ignore
+  rule and remains below the configured high-severity gate.
+
+The approved proposal changes the frontend technology requirement from
+CopilotKit-specific wiring to the already implemented AG-UI client. The UI
+capability and security requirements are unchanged. Manual runtime delivery,
+resume, cancel, and browser acceptance remain open under task 6.17.

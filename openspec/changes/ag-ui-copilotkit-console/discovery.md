@@ -62,7 +62,7 @@
 | # | Question | Who decides | Resolved in |
 |---|---|---|---|
 | 1 | Does `aget_state()` expose a restart-stable interrupt index? | Backend spike owner | Task 1.3; checkpoint-record fallback in design D3 |
-| 2 | Does CopilotKit’s Python runtime support the required interrupt/resume flow? | Spike owner | Task 1.1; design D5 fallback |
+| 2 | Does a stable CopilotKit runtime preserve the production AG-UI authorization and single-transport boundary? | Architecture owner | Rejected for this topology by ADR-006; the Python v1 remote endpoint is deprecated and wraps a separate graph agent; direct AG-UI is approved |
 | 3 | What bounded-buffer size and slow-client timeout fit legal runs? | Runtime owner | Task 3.16 and deployment telemetry |
 | 4 | Are run audit facts sufficient without WebSocket presence leases? | Security/operations | Design open question; must resolve before rollout |
 

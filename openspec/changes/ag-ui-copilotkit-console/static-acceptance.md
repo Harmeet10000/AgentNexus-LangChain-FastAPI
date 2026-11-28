@@ -1,0 +1,1027 @@
+# Static Console Acceptance Record
+
+Date: 2026-11-28
+
+This is a source-path acceptance record for work that can be demonstrated without
+starting the backend, using a database, or adding/running a test suite. It does
+not claim live browser acceptance.
+
+Entries below preserve earlier point-in-time results. The later direct AG-UI
+topology amendment supersedes the earlier CopilotKit provider and Zod 3
+dispositions; use its recorded verification for the current dependency graph.
+
+## Demonstrated source paths
+
+- `web/src/api.ts` sends same-origin JSON requests with `credentials: "include"`
+  and loads session summaries and transcript pages from the committed API paths.
+- `web/src/App.tsx` blocks runs unless every selected document is in a ready
+  ingestion state, performs session preflight before run submission, filters
+  session history, appends cursor pages, and keeps the selected transcript
+  separate from the paginated session list.
+- `web/src/progress.ts` reduces AG-UI run, step, activity, state and terminal
+  events into a progress model; `web/src/App.tsx` renders that model outside the
+  assistant text area.
+- Transcript rows render in response order. Redacted rows remain visible with
+  an “Erased turn” label and no reconstructed content.
+- The current console source does not write to `localStorage` or
+  `sessionStorage`; streamed text and selection remain in component memory.
+- The Vite production build uses `/console/` and emits separately named React
+  and AG-UI vendor chunks.
+- The AG-UI wire DTO accepts only the strict initial `RunScope` on a new run
+  or the bounded `ProjectedRunState` echoed by `HttpAgent` on resume. The
+  adapter discards projected state before `RunCommand`; resume scope is checked
+  against current authorization and the fresh owner-scoped checkpoint. The
+  validated client `runId` is used only by the SSE encoder for correlation.
+- Compose pins Caddy to `172.29.254.2` on its declared `172.29.254.0/24`
+  network and sets that exact peer in `UVICORN_FORWARDED_ALLOW_IPS`. Settings
+  canonicalize CIDR host bits before Uvicorn receives the value. The shared
+  Origin guard compares only against the ASGI-reconstructed scheme/host and
+  rejects malformed or duplicate Origin values. Cloud Run's explicit `*`
+  remains deployment-only under the managed-ingress-only assumption.
+
+## Gates run
+
+- `bun --version` → `1.4.4`
+- `bun check --threads 4` → passed
+- `bun run lint` → passed
+- `bun fmt --check` → passed
+- `bun run build` → passed; largest emitted JavaScript chunk was 223.08 kB
+- `bun dedupe --check` → passed
+- `bun prune --check` → passed
+
+## Not demonstrated
+
+The backend was not started and no browser walkthrough was run. Incremental
+live streaming, interrupt decisions, resume/cancel behavior, tenant switching,
+authentication redirects, keyboard-only journeys, screen-reader behavior,
+responsive drawer behavior, and rendered CSP compatibility remain open until
+their documented live acceptance can be performed. The static code inspection
+does not substitute for those observations.
+
+The proxy configuration was reviewed statically; no Compose deployment was
+started. A live spoofed-forwarded-header check from an untrusted peer and an
+HTTPS browser-Origin check through Caddy or Cloud Run remain outstanding.
+
+The high-severity Bun audit gate is also still blocked by the transitive
+`zod@3.25.76` finding `GHSA-mrhx-c7xc-m3w5`; the current locked AG-UI/CopilotKit
+dependency ranges require Zod 3 and `bun update zod` found no compatible update.
+
+## Frontend implementation pass
+
+Date: 2026-11-28
+
+The source now follows the production `@ag-ui/client` `HttpAgent` path to the
+same-origin AG-UI run endpoint. Resume decisions travel through that client;
+the fetch adapter maps AG-UI's `ResumeEntry.payload` field into this backend's
+typed `{ interruptId, value }` adapter shape. This narrow translation was
+confirmed against the pinned client declarations and the backend DTO. No
+CopilotKit GraphQL runtime URL is configured because this backend exposes the
+AG-UI HTTP endpoint directly.
+
+Source inspection also covered these paths:
+
+- Start and resume calls use `HttpAgent`; only one request can be in flight per
+  console provider. Abort state is explicit, and retry controls are offered for
+  retryable run errors and cancelled phases. Non-retryable errors display the
+  stable server code.
+- Interrupt payloads are checked against the published JSON Schema subset,
+  including required keys, enums, array bounds, nested `$ref` definitions,
+  `anyOf`, `allOf`, and the plan's conditional requirement. Plan steps can be
+  edited, removed, added, and reordered. Human review decisions support
+  per-finding override payloads; the current server descriptor does not include
+  structured finding/evidence data, so the console cannot prepopulate those
+  facts.
+- Clarification and OCR handoff responses use their typed `feedback` field.
+  OCR remains a link handoff and starts no upload.
+- Assistant and transcript content render through one bounded React renderer.
+  It emits no HTML, allows only HTTP(S) links with `noopener noreferrer`, caps
+  link count and displayed characters, and copies the source text rather than
+  hidden UI text. Partial output remains ordinary React text while it streams.
+- The composer keeps its draft in component memory and supports Ctrl+Enter /
+  Meta+Enter. The transcript follows output only when the reader is near the
+  end; otherwise a keyboard-accessible unread update count and jump control are
+  available.
+- `GET /api/v2/agent-saul/agui/bootstrap` is gated before auth resolution when
+  the feature flag is off and returns one `identity_epoch` when enabled. The
+  server derives it from the authenticated principal, resolved tenant, live
+  authorization revision, and session epoch using a namespaced HMAC under the
+  existing JWT secret; the payload does not expose any derivation input.
+- The app withholds the console UI until bootstrap resolves. Epoch changes,
+  logout, tenant-change, 401, and 403 paths clear the run provider, assistant
+  output, session and transcript rows, drafts, selected documents, interrupts,
+  and pagination cursors. Request-generation checks discard outstanding read
+  responses after invalidation. A 401 dispatches one sign-in redirect; 403
+  clears and stops access without a retry or redirect loop. Bootstrap uses
+  same-origin credentials and no-store caching. These are source-path findings;
+  they do not claim a live auth/tenant walkthrough.
+
+The frontend gates run for this pass:
+
+- `bun ci` → passed.
+- `bun install --frozen-lockfile --offline` → passed.
+- `bun check --threads 4` → passed after correcting the provider reset type.
+- `bun run lint` → passed.
+- `bun fmt --check` → passed.
+- `bun run build` → passed; largest JavaScript chunk remains 223.08 kB.
+- `bun dedupe --check` → passed.
+- `bun prune --check` → passed.
+- `bun audit --audit-level=high` → blocked by the same `GHSA-mrhx-c7xc-m3w5`
+  finding on `zod@3.25.76`.
+- `openspec validate ag-ui-copilotkit-console --type change --strict` → passed.
+- Scoped `git diff --check` → passed.
+- `codegraph sync .` → up to date.
+
+No browser, backend, database, or external service was started for this pass.
+Thus incremental token delivery, resume and cancel durability, live auth and
+tenant transitions, screen-reader output, keyboard-only decisions, narrow
+screen drawers, the OCR destination, and CSP behavior remain unobserved. The
+following manual walkthrough is the acceptance script to run in a configured
+environment; it is not evidence that those journeys have already passed:
+
+1. Sign in, open `/console/`, select a ready authorized document, submit a
+   question, and observe successive assistant tokens plus a silent-node
+   progress update.
+2. Cancel during generation, verify output stops, then resume the same
+   `threadId`; confirm the server reports checkpoint state and starts a new
+   assistant message.
+3. Exercise a plan interrupt: edit, add, remove, and reorder steps; submit an
+   invalid empty modified plan and confirm it is blocked; approve and confirm
+   the decision stays pending until the server resumes.
+4. Exercise human review: compare each original finding with an override,
+   approve/reject, and confirm no finalized status appears before terminal
+   success. Record if the server supplies no finding/evidence metadata.
+5. Exercise clarification and OCR interrupts; answer clarification and verify
+   OCR renders the non-navigating handoff instruction while no safe destination
+   is configured. When an application-owned same-origin/allowlisted destination
+   is added, verify that exact destination without starting an upload in the
+   console.
+6. Reload at an interrupt and confirm valid controls can be reconstructed;
+   paginate history while a transcript is open and confirm selection/order.
+7. Expire auth and switch tenant; confirm one sign-in redirect and no prior
+   thread, transcript, scope, or draft remains.
+8. Use keyboard only and a screen reader for each decision. Test 360px and
+   desktop widths, reduced motion, pending/error announcement, autoscroll,
+   unread count, and jump-to-latest.
+9. Render adversarial HTML, partial HTML, `javascript:` URLs, external links,
+   citations, and code; inspect that content stays inert and copied text has no
+   hidden controls.
+10. Load the built console under the deployed CSP and proxy, and record the
+    long-running SSE result and any browser console violations.
+
+## Accessibility and responsive source review
+
+Date: 2026-11-28
+
+Static source inspection for the current implementation pass confirms:
+
+- Interrupt arrival focuses the decision heading; resolving the final gate
+  returns focus to the live-record heading. Decision errors use an alert and
+  pending submission is announced through a polite, atomic status region.
+- Plan and review controls use native buttons, labeled inputs, selects and
+  fieldsets; reorder controls have explicit accessible names. Approval and
+  rejection are identified by their text labels rather than color alone.
+- Visible focus styling is retained. The transcript is keyboard-focusable and
+  excluded from live announcements while streaming, so each token does not
+  flood the screen reader. Run, pending, loading, empty, offline and error
+  messages use bounded status text.
+- Narrow layouts expose separate progress and history drawer triggers. Drawers
+  use a modal dialog role, focus trapping, Escape/backdrop/close-button exits,
+  body scroll locking and focus return. A desktop resize closes the drawer.
+- The desktop sidebar width is adjustable from 260px to 480px. The width,
+  theme (`system`/`light`/`dark`) and reduced-motion toggle are the only values
+  written under `agent-console-presentation-v1`; no user/session/document
+  identifiers, drafts, decisions, or transcript content are included.
+- Assistant rendering is capped at 100,000 characters and 2,000 lines. Copy
+  strips presentation syntax, caps output at 100,000 characters, reports
+  clipboard failure accessibly, and leaves the original answer selectable.
+  Follow-latest honors the reduced-motion preference.
+
+Tasks 6.11 and 6.16 remain unchecked: source inspection cannot establish actual
+keyboard reachability, screen-reader output, responsive layout quality, or
+whether a narrow viewport preserves an in-progress decision. Those need the
+browser walkthrough in 6.17. No browser, assistive technology, backend, live
+service, or test suite was run for this source review.
+
+Static UI gates for this pass:
+
+- `bun ci` → passed; 1,178 installed entries across 795 packages, no changes.
+- `bun install --frozen-lockfile --offline` → passed; no changes.
+- `bun check --threads 4` → passed after correcting the DOM keyboard event
+  listener type.
+- `bun run lint` → passed.
+- `bun fmt --check` → passed after formatting the changed TSX and CSS.
+- `bun run build` → passed; largest emitted JavaScript chunk was 223.08 kB.
+- `bun dedupe --check` → passed; no duplicate package resolutions.
+- `bun prune --check` → passed; no installed packages to prune.
+- `bun audit --audit-level=high` → blocked by the existing high-severity
+  `GHSA-mrhx-c7xc-m3w5` advisory on locked `zod@3.25.76`; no incompatible
+  Zod 4 upgrade was applied.
+- `openspec validate ag-ui-copilotkit-console --type change --strict` → passed.
+- Scoped `git diff --check` for the six files changed in this pass → passed.
+- `codegraph sync .` → already up to date.
+
+No Python source changed, so no Python static gate was applicable. No test,
+browser automation, backend, database, or live service command was run.
+
+## Structured interrupt contract pass
+
+Date: 2026-11-28
+
+The AG-UI descriptor now includes `metadata.decisionContext`, produced by a
+typed checkpoint projection and consumed by the decision gates. The plan path
+publishes a content-derived plan id, version 1, ordered steps, and only
+`action`/`description` as editable fields. Step ids, input keys and dependencies
+are preserved in a modified plan payload. The review path publishes at most 64
+findings, at most 8 evidence ids per finding, allowlisted category/label/support
+status, valid per-finding outcome options, and a required 1–128 character reason
+code. It never copies evidence bodies, citations, quote text, finding
+explanations, plan rationale, hidden reasoning, tenant identity or transcript
+content. Clarification questions and responses are capped at 4096 characters.
+OCR exposes only the fixed `replace_document_source` operation with a null
+destination.
+
+When a typed review override includes `finding_id`, resume validation resolves
+the current checkpoint's allowlisted finding set, rejects unknown ids and
+outcomes outside that finding's advertised list, and rejects duplicate
+overrides for one finding before building the graph resume command. Existing
+AG-UI payloads without a finding id retain the earlier typed-enum behavior;
+the console always sends the id and receives the stricter binding.
+
+Source-path inspection confirms the frontend maps camelCase descriptor fields
+to the backend's snake_case typed resume payload, validates that payload against
+the published schema before submission, and renders evidence ids without
+dereferencing or inventing evidence content. The current console has no
+configured browser upload route; the backend upload API is not a browser flow,
+so OCR renders a non-navigating instruction. The preflight endpoint returns
+only `thread_id` and the legacy WebSocket URL. Authenticated context is now
+provided separately by the AG-UI bootstrap route; it never derives identity
+from that preflight payload.
+
+Static verification for this pass:
+
+- `uv run ruff check` and `uv run ruff format --check` on the four changed
+  Python source files → passed.
+- `uv run ty check` on those four files → passed.
+- `ast-grep scan src/` → passed with no findings.
+- `bun ci`, `bun check --threads 4`, `bun run lint`, `bun fmt --check`,
+  `bun run build`, `bun dedupe --check`, and `bun prune --check` → passed.
+- `bun audit --audit-level=high` → blocked by the unchanged high-severity
+  `GHSA-mrhx-c7xc-m3w5` finding on locked `zod@3.25.76`.
+- `openspec validate ag-ui-copilotkit-console --type change --strict` → passed.
+- AsyncAPI YAML parsed successfully with the repository's Python YAML loader
+  and declared version `3.0.0`. `bunx --yes @asyncapi/cli validate ...` did not
+  complete: Bun remained at “Resolving dependencies” for more than a minute and
+  the command was interrupted. Full AsyncAPI semantic validation therefore
+  remains open under task 8.6.
+- `codegraph sync .` → up to date.
+
+No tests, backend, database, live service, browser automation, or manual
+walkthrough were run. The console gates therefore prove static source paths,
+not runtime delivery, authorization, screen-reader behavior, or resumed graph
+continuation.
+
+## Authenticated bootstrap amendment
+
+Date: 2026-11-28
+
+The flag-gated `GET /api/v2/agent-saul/agui/bootstrap` route returns only a
+64-character HMAC identity epoch. Static inspection confirms its inputs are
+the live authenticated principal and resolved tenant, live tenant authorization
+revision, validated token authorization revision, and session epoch. The
+existing JWT secret is namespaced for this HMAC; no secret was added. The
+endpoint's first dependency returns 404 before auth dependency evaluation when
+the console flag is off. Enabled OpenAPI generation includes the route. The
+fingerprint grants no authority and no raw identity, tenant, role, permission,
+claim, token, or credential value appears in its response.
+
+The frontend withholds the console until bootstrap resolves, refreshes the
+epoch periodically and on a host tenant-change event, clears run/session/
+transcript/draft/interrupt/cursor memory on identity change or 401/403, and
+uses generation fences to discard late reads. A 401 redirects once; a 403
+clears old state and stops access without redirect or retry loops. No browser
+storage is used. Source inspection also confirms the single bounded Markdown
+renderer, same-origin-safe links, plain-text copy, multiline composer,
+keyboard submit shortcut, recoverable in-memory query draft, follow-latest
+scroll boundary, unread count, and jump control.
+
+Amendment gates:
+
+- Focused Ruff check/format and ty check on the three changed AG-UI Python
+  files → passed.
+- `bun check --threads 4`, `bun run lint`, `bun fmt --check`, and
+  `bun run build` → passed; the earlier `bun ci` and frozen offline install
+  also passed.
+- Enabled FastAPI OpenAPI schema introspection → the bootstrap path is present.
+- Strict OpenSpec validation, AsyncAPI YAML parsing, `ast-grep scan src/`,
+  scoped `git diff --check`, and `codegraph sync .` → passed.
+- `bun audit --audit-level=high` → blocked by locked `zod@3.25.76` advisory
+  `GHSA-mrhx-c7xc-m3w5`; no incompatible major-version upgrade was applied.
+
+Task 6.10, 6.13, and 6.14 now have static source-path evidence. Their live
+authentication, adversarial rendering, and streaming-scroll walkthroughs
+remain in task 6.17. No tests, backend, database, live service, or browser
+automation were run in this amendment.
+
+## CopilotKit provider and Zod advisory disposition (historical; superseded by ADR-006)
+
+Date: 2026-11-28
+
+The approved proposal still calls for a CopilotKit React console, and task 6.2
+specifically requires wiring the CopilotKit provider to the AG-UI run endpoint.
+The production `web/src` currently imports AG-UI `HttpAgent` and AG-UI types
+directly; it has no `@copilotkit/*` or direct `zod` imports. That proves the
+current implementation is using AG-UI directly, but it does not supersede the
+approved provider requirement or establish that CopilotKit is obsolete. Task
+6.2 therefore remains open until the required provider capability is
+implemented and accepted. The spike's direct `HttpAgent` page is feasibility
+evidence, not production task acceptance.
+
+The installed `@copilotkit/react-core` package is exactly 1.90.2. Its shipped
+`@copilotkit/core` type declaration for `CopilotKitCoreConfig` describes
+`agents__unsafe_dev_only` as development-only and says production requires
+CopilotRuntime. The official v1 provider reference likewise documents the
+provider with a `runtimeUrl`; it does not make the AG-UI run POST itself a
+Copilot Runtime endpoint. The existing FastAPI route accepts a typed
+`RunAgentInput` and emits AG-UI SSE, while the Copilot Runtime provider path
+requires Runtime discovery and routing. These are different endpoint
+contracts. No provider was wired because the only direct-agent seam available
+in this pinned stable package is expressly unsuitable for production, and no
+supported adapter in the package connects this provider to the custom
+`RunProvider` while retaining one transport and state owner. See [ADR-005](adr.md#adr-005-require-a-supported-production-seam-for-the-copilotkit-provider).
+
+Bun 1.4.4 reports the lockfile paths as `@ag-ui/client > zod`,
+`@ag-ui/core > zod`, and
+`@copilotkit/react-core > @copilotkit/mcp-apps-renderer > zod`, resolving to
+`zod@3.25.76`. The CopilotKit root also brings
+`@copilotkit/core@1.90.2`, `@copilotkit/a2ui-renderer@1.90.2`, and
+`@a2ui/web_core@0.15.0`; those locked packages require Zod 3. No compatible
+patched Zod 3 release is available, and forcing Zod 4 would violate those
+package ranges. Removing CopilotKit would make the audit pass only by dropping
+an explicit, unimplemented product requirement.
+
+The current CI runs `bun audit --audit-level=high` without an advisory
+exception. Neither that gate nor the approved OpenSpec defines an accepted-risk
+exception, so no ignore or time-bounded waiver has been added. The unignored
+audit remains blocked by `GHSA-mrhx-c7xc-m3w5` on `zod@3.25.76` (Bun reports
+one high vulnerability); task 7.7 must remain open. Resolve the implementation
+gap and then migrate to stable package versions that support patched Zod
+before enabling the clean audit gate. The CopilotKit 2.0 release candidate is
+not a conservative production migration.
+
+Disposition verification:
+
+- `bun ci` and `bun install --frozen-lockfile --offline` → passed.
+- `bun check --threads 4`, `bun run lint`, `bun fmt --check`, and
+  `bun run build` → passed.
+- `bun audit --audit-level=high` → failed as expected with one high finding,
+  `GHSA-mrhx-c7xc-m3w5` on `zod@3.25.76`.
+- `bun dedupe --check` and `bun prune --check` → passed.
+- Strict OpenSpec validation, scoped `git diff --check`, and `codegraph sync .`
+  → passed. No tests were run.
+
+## Direct AG-UI production topology amendment
+
+Date: 2026-11-28
+
+Compatibility review closed the stable CopilotKit provider question. The local
+web install identified `@copilotkit/react-core@1.90.2`; the existing provider
+disposition records its shipped `agents__unsafe_dev_only` development-only
+registration and the production `runtimeUrl` requirement. The official
+[CopilotKit v1 provider reference](https://docs.copilotkit.ai/reference/v1/components/CopilotKit)
+demonstrates the stable provider with `runtimeUrl` and labels the v1 SDK
+deprecated for new code. The installed `@copilotkit/react-core@1.90.2` and
+`@copilotkit/core@1.90.2` declarations were checked before removing the
+production package: the former exposes the dev-only registration, and the
+latter's configuration directs production use through CopilotRuntime. The
+[CopilotKit v1 Python Remote Endpoints guide](https://docs.copilotkit.ai/reference/v1/sdk/python/RemoteEndpoints)
+marks that endpoint SDK deprecated and directs AG-UI agents to a separate
+`LangGraphAGUIAgent` route. The official
+[LangGraphAGUIAgent guide](https://docs.copilotkit.ai/reference/v1/sdk/python/LangGraphAGUIAgent)
+shows it wrapping a compiled graph through `add_langgraph_fastapi_endpoint`;
+that is not an adapter for Agent Saul's existing `AgentSaulService` and live
+authorization boundary. The official [Copilot Runtime reference](https://docs.copilotkit.ai/backend/copilot-runtime)
+defines a server endpoint with agent discovery and routing, which the typed
+AG-UI run POST does not implement. A Runtime proxy would add another transport
+and state owner.
+
+The accepted topology is therefore the existing same-origin
+`@ag-ui/client@1.0.5` `HttpAgent` inside `RunProvider` calling
+`POST /api/v2/agent-saul/agui/runs`. Source-path inspection confirms that the
+client maps typed resume entries, uses browser credentials and
+`X-Agent-Console`, and signals 401/403 to the identity-clearing flow. The
+provider keeps its single-flight run state, abort controller, cancellation,
+typed interrupt translation, and identity-epoch invalidation. `App.tsx` passes
+the content deltas to the visible assistant text. Retrieval feedback remains a
+separate entry outside the run provider.
+
+Dependency disposition:
+
+- Removed `@copilotkit/react-core` from the production web manifest/lockfile.
+- Removed `copilotkit` and `ag-ui-langgraph` from production Python dependencies;
+  kept their exact pins in the non-default `agui-copilotkit-spike` group for the
+  historical spike only.
+- Kept `ag-ui-protocol` and `sse-starlette` as production FastAPI dependencies.
+- Pinned `zod@4.6.7` directly. The locked `@ag-ui/client@1.0.5` and
+  `@ag-ui/core@1.0.5` peer ranges accept `^3.25.18 || ^4.0.0`; this selects the
+  patched Zod 4 line without overrides or an incompatible forced version.
+  GitHub's [reviewed advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
+  marks `<4.6.6` affected and `4.6.6` patched; `4.6.7` is above that fix.
+
+This acceptance supersedes the prior “provider requirement remains blocked”
+disposition: task 6.2 is complete under the amended direct AG-UI architecture.
+Source-path evidence does not prove live token delivery or the end-user
+cancel/resume journeys; those remain under 6.17. No CopilotKit 2.0 RC, tests,
+browser automation, backend, or live service was used.
+
+Verification for ADR-006 completed without running or adding tests:
+
+- `bun ci` → passed; 243 installed entries across 290 packages, no changes.
+- `bun install --frozen-lockfile --offline` → passed; no changes.
+- `bun check --threads 4` → passed; no type errors in 11 files.
+- `bun run lint` → passed with zero warnings.
+- `bun fmt --check` → passed; all 18 files are formatted.
+- `bun run build` → passed; largest JavaScript chunk is 223.08 kB. Rollup
+  printed two removable comment-annotation warnings from Zod source files; the
+  build completed successfully.
+- `bun dedupe --check` and `bun prune --check` → passed.
+- `bun audit --audit-level=high` → passed with no high-or-critical findings
+  across 283 packages; Bun reported one finding below the configured threshold.
+- `bun audit --json` identified that below-threshold finding as moderate
+  `GHSA-g3hv-75wg-m249` in `minimatch`, reached through the dev-only ESLint
+  toolchain. `bun audit fix --dry-run` could not move `minimatch@9.0.9` to
+  patched `11.0.1` because `@typescript-eslint/typescript-estree@8.44.1`
+  declares `minimatch@^9.0.4`. No advisory was ignored; resolving this finding
+  requires a compatible toolchain update outside the task 6.2 topology change.
+- `bun pm cache pack /tmp/agui-copilotkit-console-bun-cache.tar` and matching
+  `bun pm cache unpack` → passed; 239 packages / 107.33 MB packed and unpacked.
+- `uv lock --check --offline` → passed; 528 packages resolved.
+- Focused Ruff check and format check on the six Agent Saul AG-UI adapter files
+  → passed; `ty check` on that adapter package → passed.
+- `ast-grep scan src/` → passed with no output findings.
+- Non-mutating FastAPI router import → passed; the router exposes GET
+  `/agent-saul/agui/bootstrap` and POST `/agent-saul/agui/runs` before the
+  application-level `/api/v2` prefix.
+- Web `package.json` parsed; it pins `zod@4.6.7` and has no CopilotKit runtime
+  package in production dependencies. AsyncAPI YAML parsed as version 3.0.0.
+- `openspec validate ag-ui-copilotkit-console --type change --strict` → passed.
+- `codegraph sync .` → up to date. Scoped `git diff --check` and untracked-file
+  whitespace checks → passed.
+
+The all-severity audit finding is in the lint toolchain, not the AG-UI runtime
+graph. The configured CI gate is the high-severity audit and passes. No Zod
+advisory exception was added. No test suite, backend, browser automation,
+database, or live service was run.
+
+## Task 8.6 — AsyncAPI semantic and traceability audit
+
+Date: 2026-11-28
+
+### Validation evidence
+
+- `openspec validate ag-ui-copilotkit-console --strict` → passed with
+  `Change 'ag-ui-copilotkit-console' is valid`.
+- `bunx --yes @asyncapi/cli validate
+  openspec/changes/ag-ui-copilotkit-console/contracts/asyncapi.yaml` → passed
+  with zero errors and zero warnings. Validator: `@asyncapi/cli 6.3.1`,
+  Bun's resolved Node runtime `v22.22.1`. The CLI reports one informational
+  governance recommendation to upgrade the contract from AsyncAPI 3.0.0 to
+  3.1.0; 3.0.0 is the explicitly declared contract version and remains valid.
+- Repository PyYAML parse → passed; parsed AsyncAPI version is `3.0.0`, with
+  `receiveRunCommand` and `sendRunEvents` operations.
+- Scenario-reference audit → all 79 scenario headings across the three delta
+  specs are referenced by an `x-spec-scenarios` contract entry; there are no
+  missing or unknown references and no duplicate scenario headings.
+- Scoped `git diff --check` → passed.
+- `codegraph sync .` → up to date.
+- After the one Python boundary correction, focused `ruff check --fix`,
+  `ruff format --check`, and `ty check` on
+  `src/app/features/agent_saul/adapters/inbound/agui/dto.py` → passed.
+
+No tests, browser, backend, database, or live service were run.
+
+### Discovery, spec, contract, and implementation traceability
+
+The discovery event inventory maps to the normative stream facts below. The
+exact scenario references are embedded on the corresponding AsyncAPI operation
+or HTTP contract extension; the source paths name the implementation that
+produces or consumes each fact.
+
+| Discovery fact or read model | Spec scenarios | Contract operation / message / schema | Implementation source |
+|---|---|---|---|
+| Run started | `agent-ui-streaming/First run for a new thread`; `Successful completion` | `receiveRunCommand` / `RunAgentInput`; `sendRunEvents` / `RunEvent` → `RunStarted` | `adapters/inbound/agui/router.py`; `adapters/inbound/agui/stream.py`; `adapters/inbound/agui/encoder.py` (`start`) |
+| Assistant message streamed | `Streamed assistant answer`; `Interrupt before message end`; `Resume opens a new message` | `sendRunEvents` / `RunEvent` → `TextMessageEvent` (`TEXT_MESSAGE_*`) | `application/projection/project.py`; `adapters/inbound/agui/encoder.py` (`_token`, `_close_message`, `_finish`) |
+| Run state synchronized | `Status transition`; `Resume resynchronizes state` | `sendRunEvents` / `RunEvent` → `StateEvent` (`STATE_SNAPSHOT`, `STATE_DELTA`) | `application/projection/events.py`; `adapters/inbound/agui/encoder.py` (`start`, `_delta`, `encode`) |
+| Activity changed | `Node progress is observable`; `Interrupted step closes` | `sendRunEvents` / `RunEvent` → `ActivityEvent` (`ActivitySnapshot`, `ActivityDelta`) | `adapters/inbound/agui/encoder.py` (`start`, `encode`, `_step_closed`) |
+| Step changed | `Node progress is observable`; `Interrupted step closes` | `sendRunEvents` / `RunEvent` → `StepEvent` (`STEP_STARTED`, `STEP_FINISHED`) | `application/projection/events.py`; `adapters/inbound/agui/encoder.py` (`encode`, `_step_closed`) |
+| Subagent changed | `Specialist delegation` | `sendRunEvents` / `RunEvent` → `SubagentEvent` | `application/projection/project.py`; `adapters/inbound/agui/encoder.py` (`encode`) |
+| Interrupt opened | `Plan approval pause`; `Human review context is bounded`; `Override outcome matches finding`; `Clarification context is bounded`; `OCR handoff destination is safe` | `sendRunEvents` / `RunEvent` → `RunFinished` → `Interrupt`, `PlanDecisionContext`, `HumanReviewDecisionContext`, `ClarificationDecisionContext`, `OcrHandoffDecisionContext` | `application/interrupts.py`; `application/service.py`; `adapters/inbound/agui/encoder.py` (`encode`) |
+| Run finished | `Successful completion` | `sendRunEvents` / `RunEvent` → `RunFinished` success outcome | `adapters/inbound/agui/encoder.py` (`_finish`, `encode`); `adapters/inbound/agui/stream.py` |
+| Run failed | `Terminal error` | `sendRunEvents` / `RunEvent` → `RunError` | `adapters/inbound/agui/stream.py` (`_produce`); `adapters/inbound/agui/encoder.py` (`failure`) |
+| Run cancelled | `Client aborts mid-run`; `Cancelled run is resumable`; `Abort before start` | Explicitly not a wire event: `x-discovery-events-not-published.Run cancelled` ties cancellation to `RunAgentInput` resume and a later `RunEvent` `STATE_SNAPSHOT` | `adapters/inbound/agui/stream.py` (`stop`); `application/service.py` cancellation path; `application/transcript/sync.py` |
+| Session summary read model | `Caller lists own sessions`; `Other tenant is invisible`; `Filter sessions requiring attention`; `Filters precede pagination`; `Unauthorized document filter`; frontend history scenarios | `x-http-session-list` → `SessionPage` | `adapters/inbound/http/router.py` (`list_agent_sessions`); `application/transcript` projection and repository |
+| Transcript read model | `Read first page`; `Export and read agree`; `Erased turn remains visible as erased`; authorization, schema-gating, and append-pagination scenarios | `x-http-transcript-page` → `TranscriptPage` / `TranscriptRow` | `adapters/inbound/http/router.py` (`read_session_transcript`); `application/transcript/export.py` |
+| Authenticated console epoch | `Authenticated context changes`; `Authentication is lost`; `Console is disabled`; `Logout clears local state` | `x-http-bootstrap` → `ConsoleBootstrap` payload under `APIResponse.data` | `adapters/inbound/agui/router.py` (`console_bootstrap`); `web/src/App.tsx`; `web/src/api.ts` |
+
+Requirement-to-contract coverage is grouped by capability so that UI-only
+scenarios still point to the protocol or read model whose data they render:
+
+| Capability / requirement group | Contract references | Implementation source |
+|---|---|---|
+| `agent-ui-streaming`: run input, lifecycle, text, state, activity/steps, subagents, interrupts, resume validation, authorization, cancellation, duplicate submission, message identity, transport equivalence, stream safety | `receiveRunCommand` / `RunAgentInput`; `sendRunEvents` / `RunEvent` and all referenced event schemas | `adapters/inbound/agui/{dto,router,stream,encoder}.py`; `application/{service.py,interrupts.py,projection/}` |
+| `agent-saul-transcript-query`: session listing, filtering, ownership, safe summary, transcript paging, redaction, schema gate, stable cursor | `x-http-session-list` / `SessionPage`; `x-http-transcript-page` / `TranscriptPage` and `TranscriptRow` | `adapters/inbound/http/router.py`; `application/transcript/{export.py,projection.py}`; transcript repository |
+| `agent-console-frontend`: document-scoped start, stream/progress, all decision gates, bootstrap/invalidation, session state/history, authentication/reconnect, rich rendering, composer/scroll, findability, accessibility, responsive preferences | `receiveRunCommand`, `sendRunEvents`, `x-http-bootstrap`, `x-http-session-list`, `x-http-transcript-page` | `web/src/{App.tsx,RunProvider.tsx,DecisionGate.tsx,client.ts,api.ts,progress.ts,SafeMarkdown.tsx}` |
+
+All contract messages and component schemas have a consumer/producer path:
+`RunAgentInput` is consumed by `receiveRunCommand`; `RunEvent` is emitted by
+`sendRunEvents`; the session, transcript, and bootstrap payload schemas are
+referenced by their HTTP contract extensions; every event and nested decision
+context schema is reachable from `RunEvent`. No orphan discovery event,
+scenario reference, message, schema, or task row was found. Cancellation is
+explicitly excluded from the closed SSE channel because an aborted consumer
+cannot receive a terminal event; it is durable server-side state and is
+resynchronized on the next run.
+
+The review found two real contract/source boundary mismatches and corrected
+them: the AsyncAPI contract now models the `APIResponse.data` bootstrap
+envelope, distinct activity snapshot/delta payload shapes, bounded run input,
+and the session/transcript read payloads; `RunScope` now accepts the snake_case
+field names emitted by `RunProvider` as well as the documented camelCase
+aliases. `Interrupt.metadata` is closed to the actual `ui` and typed
+`decisionContext` fields, so undocumented metadata no longer passes the
+published contract.
+
+## Task 3.12 cancellation transaction source correction (2026-11-28)
+
+The previous `PostgresTranscriptRepository.mark_cancelled()` opened and
+committed its own `AsyncSession` transaction, which did not satisfy the
+caller-owned transaction requirement. `AgentSaulService.run_scope()` now opens
+a short `TranscriptCancellationUnitOfWork` after abort projection and performs
+the status update through its active transaction. The Postgres writer only
+sets `status=cancelled` and `updated_at`; it does not begin or commit, and the
+update does not name checkpoint columns. The unit-of-work exits before the
+existing `finally` releases the thread lock. Repeated cancellation remains an
+idempotent status assignment; resume authorization and checkpoint loading are
+unchanged.
+
+The source review above was followed on 2026-11-28 by a disposable-schema
+Postgres writer probe. It created only `chat_sessions` under a generated
+`agui_accept_*` schema, entered the real
+`make_transcript_cancellation_uow_factory`, observed an active caller-owned
+transaction before and after `mark_cancelled`, and read back a committed
+`cancelled` status with the same checkpoint id and timestamp. The schema was
+dropped and absence verified. This proves the writer/transaction-column
+invariant only; it did not run `AgentSaulService`, a checkpointer, HTTP/SSE,
+or a real run lock. Task 3.12 remains unchecked pending service-level
+abort-mid-run durability, checkpoint identity/watermark retention through
+cancellation, lease release, abort-before-start behavior, authorized resume
+from the retained checkpoint, and flag-off rollback/data-retention proof.
+
+## Task 3.16 slow-consumer acceptance (2026-11-28)
+
+No slow-consumer drill was run. The implementation source defines a 24-frame
+AnyIO memory stream and a five-second enqueue timeout, but source inspection
+does not establish event ordering under overflow, the actual overflow
+telemetry, safe cancellation, durable status, lock release, or later resume.
+The complete HTTP/service path requires the real Redis lease; the configured
+Redis target was approved for this continuation, but the service harness did
+not reach graph start. Task 3.16 remains unchecked.
+
+## Task 8.5 flag-off rollback acceptance (2026-11-28)
+
+No rollout or flag transition was performed. We did not exercise console and
+AG-UI route disappearance, a legacy WebSocket run, or before/after session,
+checkpoint, tenant, provenance, and audit facts. Task 8.5 remains unchecked.
+
+## Service-level acceptance continuation (2026-11-28)
+
+A temporary service harness was attempted after the development Postgres target
+was authorized through a unique schema and the configured development Redis
+through an exact generated thread-lock key. The first attempt could not import
+`make_transcript_cancellation_uow_factory`: importing the production dependency
+module reaches `DocumentDeletionGraphIdentity` and raises SQLAlchemy
+`ConstraintColumnNotFoundError` because its declared `graph_edge_element_id`
+constraint column is absent from the current dirty document model. A second
+attempt used the real `AgentSaulService`, real `PostgresTranscriptRepository`
+and cancellation UOW classes, a schema-isolated LangGraph checkpointer, and the
+real Redis client. The command session detached before its final output was
+captured, so graph-node start and cancellation assertions are unobserved; no
+evidence for service cancellation, reauthorization/resume, SSE overflow, or
+rollback is accepted.
+
+After the process exited, cleanup found its generated schema (six tables,
+including four checkpoint tables; schema hash `8b09f2b9dc6b`), dropped that
+exact schema and verified absence. The schema-derived exact Redis lock key was
+absent. The harness used synthetic identities, made no provider calls, and did
+not change any feature flag. No HTTP/SSE disconnect or legacy WebSocket run
+occurred. Tasks 3.12, 3.16 and 8.5 remain open. The repository test tree matches
+its pre-run status baseline.
+
+## Task 3.17 — Pinned AG-UI request envelope boundary (2026-11-28)
+
+The installed `@ag-ui/client@1.0.5` source map was inspected at
+`web/node_modules/@ag-ui/client/dist/index.mjs.map`. `AbstractAgent` builds a
+request with `threadId`, generated `runId`, `tools` and `context` arrays,
+`forwardedProps`, `state`, and `messages`; `protocolVersion` is conditional,
+and `resume` is added when provided. `HttpAgent` serializes that request to
+JSON. The existing `web/src/client.ts` adapter converts SDK resume entries
+from `{interruptId, status, payload}` to the backend's typed
+`{interruptId, value}` shape and leaves the other request fields intact.
+
+`src/app/features/agent_saul/adapters/inbound/agui/dto.py` now has a strict
+wire DTO with bounded protocol identifiers, message/state/resume collections,
+document ids and serialized resume values. Unknown nested fields remain
+forbidden. Empty `tools` and `context` and empty `forwardedProps` are accepted
+to match the SDK defaults; meaningful client tools, context, or forwarded
+properties are refused. The DTO's `to_command()` copies only thread, messages,
+document scope and typed resume answers into `RunCommand`; the router calls it
+before it constructs Agent Saul service state. The generated browser `runId`
+is validated but not used to select or claim server run/phase identity.
+Tenant and document access remain sourced from the live authorization
+dependency. No frontend changes or tests were needed.
+
+Static verification:
+
+- Focused `uv run ruff check --fix` and `uv run ruff format` on `dto.py` and
+  `router.py` → passed.
+- `uv run ty check src/app/features/agent_saul/adapters/inbound/agui` and
+  repo-wide `uv run ty check src/` → passed.
+- `ast-grep scan src/` → passed with no findings.
+- `openspec validate ag-ui-copilotkit-console --type change --strict` → passed.
+- AsyncAPI CLI validation → valid with zero errors and zero warnings; it
+  reports one informational recommendation to upgrade the declared AsyncAPI
+  version from 3.0.0 to 3.1.0. The PyYAML parse also passed and confirmed the
+  two operations `receiveRunCommand` and `sendRunEvents`.
+- `git diff --check` → passed.
+- `codegraph sync .` → already up to date.
+
+These checks do not complete any outstanding live console acceptance task.
+
+## Trusted proxy origin configuration
+
+Static source review on 2026-11-28 confirms that `src/app/server.py` enables
+Uvicorn proxy-header reconstruction with the configured
+`UVICORN_FORWARDED_ALLOW_IPS`; the secure default is `127.0.0.1,::1`. The
+Agent Saul run/bootstrap guards and retrieval-feedback mutation guard all use
+the shared canonical same-origin helper. It rejects duplicate or malformed
+Origin values and compares against the ASGI URL; it does not consume forwarded
+headers. Uvicorn 0.50.1 only reconstructs scheme/client metadata for a trusted
+peer, and preserves the Host provided by the request/proxy.
+
+The Cloud Run Terraform service explicitly sets `UVICORN_FORWARDED_ALLOW_IPS`
+to `*` under Cloud Run managed-ingress-only container reachability. Caddy
+configurations overwrite Host, X-Forwarded-For, and X-Forwarded-Proto; a
+containerized deployment still must set the backend's trust list to the exact
+Caddy peer address or tightly scoped CIDR. No proxy deployment was exercised
+for this record. Live acceptance remains open for HTTPS same-origin mutations,
+spoofed-forwarded-header rejection from an untrusted peer, Cloud Run custom
+host origin reconstruction, and WebSocket Origin behavior through each
+deployed edge. No deployment acceptance task is marked complete by this static
+record.
+
+## Host-native verification attempt (2026-11-28)
+
+The following checks were run in the shared checkout without editing or
+creating test files:
+
+- `uv run ruff format --check src/ tests/` → passed (1,238 files).
+- `uv run ruff check src/ tests/` → failed with 12 findings in dirty test
+  files, including import ordering and duplicate imports. No test file was
+  changed to address them.
+- `uv run ruff check src/` → passed.
+- `uv run ty check src/` → passed.
+- `uv run pytest` → collection stopped with two pre-test errors: the two
+  existing `test_metrics.py` modules collide by import name, and
+  `test_run_projection.py` constructs an `InterruptOpened` missing required
+  fields. The full suite did not run.
+- Bun 1.4.4 frozen install, `bun check --threads 4`, `bun run lint`,
+  `bun fmt --check`, `bun run build`, `bun audit --audit-level=high`,
+  `bun dedupe --check`, and `bun prune --check` → passed. Audit found no
+  vulnerabilities at or above the configured high threshold; one lower
+  severity finding remains.
+- `openspec validate ag-ui-copilotkit-console --type change --strict` →
+  passed. `bunx --yes @asyncapi/cli validate
+  openspec/changes/ag-ui-copilotkit-console/contracts/asyncapi.yaml` → valid,
+  zero errors and warnings, with the existing informational 3.0.0-to-3.1.0
+  recommendation. `uv run ast-grep scan src/` and `git diff --check` → passed.
+
+A temporary host-native FastAPI/Uvicorn process mounted the built `web/dist`
+bundle. HTTP requests observed the strict CSP on the SPA and each asset,
+`no-cache, no-store, must-revalidate` on the HTML, and one-year immutable
+caching on hashed assets. The built HTML contains one external script element
+and no inline script element. This did not execute the bundle in a browser:
+the CUA inventory had no browser, and opening its in-app browser returned
+`Browser is not available: iab`. Therefore rendered CSP compatibility and the
+absence of runtime browser violations remain unverified; tasks 6.11, 6.16,
+6.17 and 7.4 remain open.
+
+A separate temporary Uvicorn probe used the application's `has_same_origin`
+guard with proxy-header trust restricted to `127.0.0.1`. A forwarded HTTPS
+origin from loopback reconstructed as HTTPS and was accepted; the same spoofed
+headers sent over the non-loopback host interface remained HTTP and were
+rejected. This exercises Uvicorn's trusted-peer boundary but is not a reverse
+proxy buffering or timeout test. No Caddy, Nginx, or HAProxy binary was
+available, no deployed staging target was configured, and no run was held
+past a proxy timeout threshold. Task 7.3 remains open.
+
+The application configuration points to a managed Timescale endpoint, while
+no disposable Postgres test DSN or local Postgres service is configured. The
+checkpointer setup code explicitly reserves its schema-changing setup for a
+scratch database, not the managed instance. No database or schema was created
+and no DB-backed cancellation/resume or flag rollback drill was attempted.
+Tasks 3.12, 3.16 and 8.5 remain open. No deployed Cloud Run 2,100-second
+observation was made.
+
+## Service-level acceptance retry after import repair (2026-11-28)
+
+The `DocumentDeletionGraphIdentity` mapping import blocker is repaired. Imports
+of the AG-UI `run_agent` route, cancellation-UOW factory, and graph identity
+model completed successfully. The focused resume-authorization regression
+suite passed **8/8**.
+
+A temporary harness used the development PostgreSQL settings, created a
+cryptographically unique disposable schema, and created the transcript tables
+with SQLAlchemy schema translation. It then attempted to open the real
+LangGraph Postgres checkpointer with that schema as the libpq `search_path`.
+The checkpointer's psycopg pool timed out during pool initialization after 10
+seconds, before `AsyncPostgresSaver.setup()` and before any AgentSaulService
+phase ran. No cancellation, session status, checkpoint, SSE, Redis lease,
+authorization callback, overflow, resume, WebSocket rollback, or data-retention
+assertion is accepted from this attempt.
+
+The harness cleanup dropped its exact generated schema and asserted that the
+schema was absent. It deleted and read back only its exact generated Redis
+thread-lock key; the service never acquired that key. No Redis scan or flush,
+Docker process, provider call, client data, flag transition, or test-file edit
+was used. The Postgres target and Redis endpoint were reachable in separate
+preflight checks, but that does not establish checkpointer or service
+acceptance. The earlier note that Redis was outside the approved scope is
+superseded by this continuation's explicit exact-key scope.
+
+A separate component probe then acquired and released a real `ThreadLock`
+against the same development Redis target using a unique synthetic thread id;
+the exact key was absent after owner-checked release. This proves the Redis
+lease primitive works in isolation, not its release through the cancelled
+service phase.
+
+Static gates on this checkout passed: `ruff check src/`, `ruff format --check
+src/`, `ty check src/`, `ast-grep scan src/`, and strict OpenSpec validation
+for both changes. No browser-only task was attempted. Tasks 3.12, 3.16, and
+8.5 remain unchecked; their clauses and harden 9.7 still lack service-level
+evidence.
+
+## Scoped checkpointer and service cancellation retry (2026-11-28)
+
+The psycopg path was isolated without application behavior first. The configured
+plain DSN parsed as `postgresql` with only the libpq `sslmode=require` transport
+parameter; it contained no asyncpg-style `ssl` option. A direct psycopg async
+connection, scoped `search_path`, and a one-slot `AsyncConnectionPool` all
+completed bounded `SELECT` and pool-health checks. `AsyncPostgresSaver.setup()`
+and checkpoint `aput`/`aget_tuple`/`alist` round-trip succeeded. The production
+`setup_langgraph_checkpointer()` helper then succeeded against another unique
+schema, as did the existing opt-in checkpointer integration tests (**2 passed**).
+Observed timings were about 1.5–2.1 seconds to connect/open a one-slot pool and
+8–10 seconds for saver setup. A sanitized capacity query reported 2 current
+connections for the configured role and a server `max_connections` of 105;
+there was no evidence of connection exhaustion. The previous 10-second timeout
+is consistent with a transient startup delay at a tight timeout edge; the
+observations do not identify TLS or URL normalization as the cause.
+
+The real `AgentSaulService` then ran with a synthetic graph node, the production
+LangGraph saver, transcript repository and cancellation UOW, plus a real Redis
+`ThreadLock`, all scoped to a newly generated schema and exact generated lock
+key. Mid-run cancellation reached the node, persisted session status
+`cancelled`, held the lease while running, and removed the exact lock key
+afterward. Transcript checkpoint columns and LangGraph checkpoint id/timestamp
+were unchanged across the production cancellation UOW. The schema was dropped
+and verified absent; exact-key cleanup verified the lock absent. The psycopg
+adapter already supplies a plain libpq URL with the required `sslmode`, so no
+source change or secret-file edit was justified.
+
+The service retry did not cover abort-before-start, a separately reauthorized
+resume, bounded SSE slow-consumer overflow, a feature-flag transition, legacy
+WebSocket completion, legacy checkpoint/retrieval hydration, queued read-only
+status, or tenant/provenance/audit preservation. Those acceptance clauses remain
+open. Focused unit checks over resume authorization, bootstrap, stream guards,
+transcript caller parity, WebSocket projection, state hydration, and console
+flag behavior returned **49 passed, 10 failed**; failures occurred in the
+already-dirty bootstrap/transcript-parity/WebSocket-golden paths. No test file
+was edited.
+
+## Abort-before-start boundary probe (2026-11-28)
+
+A fresh generated Postgres schema and exact generated Redis thread-lock key were
+used with the production `setup_langgraph_checkpointer`, transcript repository
+and cancellation-UOW factories, `AgentSaulService.prepare_run`, and the real
+`SSERunSink`. The harness consumed the initial `RUN_STARTED` frame and closed
+the sink before advancing its event generator again; at this boundary the sink
+has not created its producer task, so the phase callable could not acquire a
+lease or start the graph. The pre/post assertions observed zero transcript
+sessions, an empty and unchanged checkpoint, and an absent exact lock key. The
+generated schema was dropped and its absence verified; the exact Redis key was
+absent after cleanup. The temporary harness and captured output were outside
+the repository. No provider calls, browser, Docker, or test-file edits were
+involved.
+
+This closes only the abort-before-producer sub-clause. It does not exercise an
+ASGI disconnect through `RunEventSourceResponse`, mid-phase HTTP cancellation,
+the five-second slow-consumer path, a new explicitly reauthorized phase, or its
+message lifecycle. Tasks 3.12 and 3.16 remain unchecked. Flag-on/flag-off
+rollback, legacy WebSocket completion, queued read-only status, legacy
+checkpoint/retrieval behavior, and tenant/provenance/audit preservation were
+not exercised; tasks 8.5 and harden 9.7 remain unchecked.
+
+The current focused baseline run returned **69 passed, 17 failed** across the
+existing Agent Saul authorization, hydration, AG-UI, WebSocket projection,
+console flag/static mount, and retrieval selections. Failures include AG-UI
+tests constructing `RunEncoder` / `SSERunSink` without their current required
+`run_id`, 422 responses from stale request fixtures, and a WebSocket golden
+sequence that differs at the interrupt/abort boundary. No test files were
+changed. `ast-grep scan src/` and strict OpenSpec validation for both changes
+passed. `ruff check src/` reported four existing findings in dirty document
+deletion files; `ty check src/` reported 14 type diagnostics in the same
+feature. `uv run pytest -q` then stopped at collection with 2 errors and 92
+deselected: duplicate `test_metrics` module import/file mismatch, and a
+stale `InterruptOpened` fixture missing `interrupt_id`, `response_schema`, and
+`metadata`. It did not execute the full suite. `ruff format --check src/`
+passed (810 files); `git diff --check` passed. The test-tree status fingerprint
+before and after these checks is identical:
+`76bbecff89faa45970cf08fb188622fc6d51d986f671ee80d267b19abebdc083`.
+
+Historical verification for the preceding scoped retry (superseded below):
+`ruff check src/`, `ruff format --check src/`
+(809 files), `ty check src/`, `ast-grep scan src/`, strict OpenSpec validation
+for both changes, and `git diff --check` for the updated records passed. The
+test-tree status matches the pre-run snapshot after sorting (no test files were
+created, modified, renamed, or deleted during this retry). The focused test
+failures remain recorded and were not masked by the passing static gates.
+
+## Verification outcome for the abort-boundary continuation (2026-11-28)
+
+The focused run for this continuation was **69 passed, 17 failed**; the full
+`uv run pytest -q` collection stopped with **2 errors, 92 deselected**. Current
+`ruff check src/` has **4 findings**, and `ty check src/` has **14 diagnostics**,
+in the already-dirty document deletion feature. `ruff format --check src/`,
+`ast-grep scan src/`, strict OpenSpec validation for both changes, and
+`git diff --check` passed. The test-tree fingerprint stayed
+`76bbecff89faa45970cf08fb188622fc6d51d986f671ee80d267b19abebdc083` before
+and after. No test file changed. The temporary harness/output were removed;
+the harness verified its generated schema and exact Redis key absent, and no
+acceptance process remains. These checks do not close AG-UI 3.12, 3.16, 8.5,
+or harden 9.7.
+
+## Guarded rollout acceptance utility — scoped storage continuation (2026-11-28)
+
+Added `scripts/live_measurement/agui_rollout_acceptance.py` and the invocation
+and cleanup runbook at `docs/runbooks/agui-rollout-acceptance.md`. The utility
+requires both `ENVIRONMENT=development` (or `test`) and the explicit
+`--i-understand-dev-only` acknowledgement. It emits safe JSON, creates one
+cryptographically unique schema, opens the production checkpointer against that
+schema, and uses the real `ThreadLock` with one unique key. Cleanup closes the
+checkpointer, releases the owned lease, drops only that schema, and verifies
+the exact schema and Redis key absent.
+
+The corrected run established checkpointer setup, zero rows in the generated
+transcript tables, successful lease acquisition/release, and clean schema/key
+absence. It exited nonzero because the ASGI disconnect, role reauthorization
+and resume lifecycle, overflow, flag rollback/legacy WebSocket, and hydration,
+retrieval, queue, and preservation clauses have not been implemented in this
+utility or observed. No task checkbox is closed by this probe.
+
+Harness correction disclosure: the first runner iteration issued read-only
+unqualified `COUNT(*)` subqueries for `chat_sessions` and `chat_messages`.
+PostgreSQL resolved them to the shared `public` tables and returned aggregate
+counts (369 sessions and 10,899 messages). It read no row payload and made no
+mutation, but this was outside the exact-schema scope. The code now explicitly
+qualifies both tables with the random schema and the corrected run observed
+zero rows there. Both runs verified the generated schema and exact lock key
+absent afterward. The first run is not acceptance evidence; this boundary
+mistake remains part of the operational record.
+
+The final rerun after the query correction and strict typing changes emitted
+only the safe JSON summary and exited **1**, as designed while clause evidence
+is incomplete. It observed `production_checkpointer_setup=true`,
+`transcript_schema_isolated=true` with 0/0 rows,
+`production_thread_lock=true` with exact-key release, and cleanup
+`checkpointer_closed=true`, `exact_redis_key_absent=true`,
+`schema_absent=true`. The four rollout clause statuses remain
+`not_proven_by_storage_probe`. The test tree was not edited and no tests were
+run by the utility continuation.
+
+Scoped verification after the final source/docs edits: `uv run ruff check
+scripts/live_measurement/agui_rollout_acceptance.py`, `uv run ty check
+scripts/live_measurement/agui_rollout_acceptance.py`, repo `uv run ruff check
+src/`, repo `uv run ty check src/`, `uv run ast-grep scan src/`, strict
+validation of both affected OpenSpec changes, and `git diff --check` all
+passed. No tests were run. The test-tree status fingerprint remains
+`76bbecff89faa45970cf08fb188622fc6d51d986f671ee80d267b19abebdc083`.
+
+## Schema-boundary correction and continuation status (2026-11-28)
+
+The original harness iteration executed unqualified, read-only aggregate counts
+for `chat_sessions` and `chat_messages`. PostgreSQL resolved them to shared
+`public` tables and returned 369 sessions and 10,899 messages. The iteration
+read aggregate counts only, no row content, and made no mutation. Its temporary
+generated schema and exact Redis lock key were cleaned and verified absent.
+This is retained as a scope violation and is not acceptance evidence.
+
+The runner now validates the generated schema identifier and, before
+checkpointer setup, asserts that `current_schema()`,
+`current_setting('search_path')`, and `current_schemas(false)` resolve
+exclusively to that schema. Before transcript table creation and ORM counts, it
+compiles both model table objects through `schema_translate_map` and requires
+their generated-schema qualification. This adds fail-fast isolation
+evidence only; it does not execute the five lifecycle scenarios. Therefore
+3.12, 3.16, 8.5, and harden 9.7 remain open. Browser-only tasks remain out of
+scope. Do not mark any of these clauses complete from the storage probe or
+source-level assertion.
+
+## Complete guarded rollout acceptance (2026-11-28)
+
+The authoritative `final-07` invocation exited **0** after all five required
+non-browser scenarios passed. The overflow assertion was subsequently made
+independent of the observer stopwatch: it now requires both the
+`consumer_overflow` metric and propagated overflow exception, which are emitted
+only after the configured sink deadline expires. Final-07 recorded both signals
+as true. Its 7,820 ms wait observation is supporting diagnostic evidence; the
+timer started after prefix delivery and is not used as the timeout predicate.
+
+It used only one generated schema named `agui_accept_<random-hex>` and the
+invocation's exact Redis lock keys. The JSON artifact was emitted outside the
+repository and contained scenario booleans, elapsed times, and hashes only;
+it did not contain transcript row content, credentials, DSNs, or provider
+output. The model and graph nodes were deterministic synthetic implementations
+behind the production service, checkpointer, transcript, SSE, Redis, and legacy
+WebSocket boundaries.
+
+| Scenario | Result | Evidence |
+|---|---:|---|
+| ASGI disconnect and durable cancellation | PASS | Real `RunEventSourceResponse` streamed and started its producer before disconnect. Status became `cancelled`; the exact lease was held during the phase and released afterward; checkpoint ID and value hash stayed unchanged; producer was cancelled/done and no graph task leaked. Safe hash: `43816d21cf456e2f658f0f7042cbc8120f950d2d53febec278ec7ccfbd78481f`. |
+| Fresh authorization and message lifecycle | PASS | At the actual resume boundary, the live authorization reader returned role revision 2 and the service context observed revision 2. Resume retained its checkpoint and completed with a fresh assistant message ID and one persisted assistant row. Final-07 also captured the boundary read itself; task acceptance is based on the fresh revision and matching context, not an arbitrary read count. Safe hash: `ced8a02dfcdf0b86dc919481163ed82b5668073d28953fca04295985debbef8e`. |
+| SSE overflow and authorized retry | PASS | The real sink used capacity 24 and a five-second send deadline. Queue peak was 24; the emitted prefix was ordered; 21 text chunks were emitted; the propagated overflow exception and `consumer_overflow` telemetry were present; service status became `cancelled`; the exact lease was released; and a fresh authorized phase completed. The checkpoint ID and value hash from the first streamed step stayed unchanged through overflow cancellation. Safe hash: `2503d6eeb6232a282b9495a6bbcd67889e7f4c05ad91c984975fa199c5dda7ac`. |
+| Flag rebuild and legacy WebSocket rollback | PASS | Enabled console returned 200 and enabled HTTP surfaces were reached; all seven console/AG-UI/session/transcript/export paths returned 404 when disabled. The legacy WebSocket transport completed and projected three synthetic messages. Schema-scoped before/after snapshots confirmed only expected synthetic session/message/checkpoint mutations and unchanged prior rows. Safe hash: `02bf307c31100334ac7231680796bb179fd05ccc3be838ddb9e3f10c106355cb`. |
+| Legacy hydration, retrieval adapter, queued read-only status, preservation | PASS | V7 hydrated to the current state schema; the compatibility retrieval adapter returned its synthetic chunk; queued readiness was `not_ready` and run preflight refused read-only. Tenant/session, provenance, audit, chunk provenance, and queued-document hashes were unchanged. Only the synthetic legacy checkpoint and one blob were added. Safe hash: `52371cd865b3fcf538257d71524894f7887c56495bab8b6467a16fe4df7eadd0`. |
+
+For the overflow comparison, the accepted resume updated only `budget_ledger`
+between the original pause checkpoint (hash
+`900ea10db72a77c23d8af0b3c6ec1bd7e61cd5f5a413f3a0a0b940968e093cb9`) and
+the first streamed step. From that pre-overflow boundary through cancellation,
+checkpoint ID and values were unchanged (hash
+`05bab189386cbbeef0facf81b4424818f93bcd9b2b261d040edcfa3a1dd561f3` before
+and after). This separates the expected resume bookkeeping from writes that
+would have occurred after completing the streamed graph node.
+
+Schema-scoped preservation snapshot details for harden 9.7:
+
+| Group | Before count / SHA-256 | After count / SHA-256 | Result |
+|---|---|---|---|
+| Tenant sessions | 4 / `5f035c87bcfee4b6ce12b0ffc82f7793ae9a45fe5ce77e375acc1e4cc8d8630d` | 4 / same | unchanged |
+| Transcript provenance messages | 12 / `ac5190da9ef7200ff991c6cf1af7eea31db7b099aaa1a640752871f0aa13c002` | 12 / same | unchanged |
+| Audit rows | 1 / `b6dbedc9b41d71ad3b88ee69232905534b21f7a38356749f57d815e082af0cc4` | 1 / same | unchanged |
+| Chunk provenance | 1 / `14336ab86ba332f378b24d6d191641907c3ee5663c3d79fc759ea7153ac2f186` | 1 / same | unchanged |
+| Queued document | 1 / `bbb7b5dcc495e74f36d918c61c1d68cf356f418943c6f4a55b5990478be33202` | 1 / same | unchanged |
+| Checkpoints | 24 / `c1d04d97605cc1dacdd58a47b8cfba127950b53db4996add3ca833a9c9fa5d23` | 25 / `d2c2371dafa207018582d9a09a9ee08af4c40779188a5965a2da1eefcc87e303` | one synthetic v7 fixture added |
+| Checkpoint blobs | 107 / `d73461d6761ef2ab372777722e41fb18693e478e389a6d85dd21d8da9f51ba49` | 108 / `2447cb54d8915823411817390cf43bb02ee1851d4a4d011d8ca4c11620e25fd1` | one synthetic blob added |
+| Checkpoint writes | 254 / `2411377b3f7d7c2fb22fe028df0cd2ea0a33ec4433eb77a981a6615be5e76602` | 254 / same | unchanged |
+| Checkpoint migrations | 10 / `b4cee96465376f6d71a217789116600343cd9248dd821c85885a0fb0104fcb68` | 10 / same | unchanged |
+
+Cleanup reported true for every check: all scenario locks were already released
+before cleanup; exact generated Redis keys were absent; the generated schema
+was absent; the SSE sinks, Redis client, ORM engine, and checkpointer were
+closed. No Docker or provider calls were used. No tests were run and no test
+file was changed. The test-tree status fingerprint remains
+`76bbecff89faa45970cf08fb188622fc6d51d986f671ee80d267b19abebdc083`.
+
+The earlier boundary incident remains disclosed above: only unqualified
+read-only counts were observed against shared public transcript tables
+(369 sessions, 10,899 messages), with no row content read and no mutation. It
+is not evidence for this acceptance. The completed guarded run performed no
+public transcript query and verified generated-schema and exact-key absence.
+
+## Final remaining-gate audit (2026-11-29)
+
+Task 2.9 was rerun without permitting formatter writes to the test tree. The
+format check reported all 1,240 files already formatted, and `uv run ty check
+src/` passed. `uv run ruff check src/ tests/` reported 12 diagnostics confined
+to pre-existing dirty test files. The full pytest invocation stopped during
+collection on two existing blockers: the two `test_metrics.py` modules import
+under the same top-level name, and `test_run_projection.py` constructs an
+`InterruptOpened` fixture without the now-required `interrupt_id`,
+`response_schema`, and `metadata`. No test file was changed: the before/after
+test-tree status SHA-256 was
+`76bbecff89faa45970cf08fb188622fc6d51d986f671ee80d267b19abebdc083`.
+Task 2.9 therefore remains open under the explicit no-test-edit instruction.
+
+Computer-use inventory returned `apps: []` and `browsers: []`. A direct attempt
+to open the in-app browser returned `Browser is not available: iab`. Therefore
+the manual cancel/resume/error presentation, keyboard and assistive-technology
+inspection, responsive viewport and unsent-decision preservation, complete
+browser walkthrough, and runtime CSP console inspection cannot be observed.
+Tasks 6.9, 6.11, 6.16, 6.17, and 7.4 remain open rather than substituting
+source inspection for their stated browser evidence.
+
+No Caddy, Nginx, or HAProxy executable is installed and no API, frontend, or
+proxy listener was present on the expected local ports. The repository contains
+the already-reviewed Caddy configuration, but the required live unbuffered
+long-stream and spoofed-forwarded-header proxy observation cannot be performed
+without a proxy surface. Task 7.3 remains open. No Docker was used, and the
+already accepted cancellation, overflow, and rollback utility was not rerun.

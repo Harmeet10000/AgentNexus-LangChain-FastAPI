@@ -10,10 +10,39 @@ The system SHALL expose an AG-UI run endpoint at `POST /api/v2/agent-saul/agui/r
 
 The endpoint MUST reject an input that omits both a user message and a `resume[]` entry, and MUST reject an unknown or malformed `threadId` rather than silently creating an unscoped run.
 
+The endpoint MUST strictly parse the supported AG-UI 1.0.5 run envelope emitted by the pinned `@ag-ui/client@1.0.5`: `threadId`, `runId`, optional `protocolVersion`, `messages`, `state`, `tools`, `context`, `forwardedProps`, and `resume`. Unknown fields MUST be refused. `runId` is syntax-checked and propagated unchanged as opaque AG-UI event correlation metadata; it MUST NOT select or override server-owned phase, checkpoint, lease, tenant, or document authority identities. This Agent Saul endpoint does not execute browser-supplied tools or consume ambient context/forwarded properties: `tools` and `context` MUST be empty arrays and `forwardedProps` MUST be absent or an empty object. The wire envelope MUST be translated to a narrower application command before service construction; only `threadId`, supported message content, initial document scope, and typed resume answers cross that boundary.
+
+The wire `state` field has phase-specific schemas. A new run MUST provide the strict initial document scope (`allowedDocIds`, optional `primaryDocId`). A resume MAY provide the bounded server-projected state (`status`, `plan`, `step`, `document_readiness`, optional `total_steps`) that the server emits, and MUST reject unknown fields or values outside those bounds. Projected state MUST be discarded during translation and MUST NOT supply authorization, phase, or checkpoint truth. A resume's tenant and document authorization and its interrupt/checkpoint facts MUST be freshly resolved from authenticated server context and persisted server state.
+
+#### Scenario: Pinned client envelope is accepted and narrowed
+
+- **WHEN** the pinned AG-UI client sends its standard run fields with empty `tools` and `context` arrays and empty `forwardedProps`
+- **THEN** the endpoint accepts the wire envelope and passes only the narrower Agent Saul command to the service
+
+#### Scenario: Unsupported request semantics are refused
+
+- **WHEN** a client sends a non-empty `tools`, `context`, or `forwardedProps` value, or an unknown request field
+- **THEN** strict request validation refuses the run before Agent Saul service construction
+
 #### Scenario: First run for a new thread
 
 - **WHEN** an authenticated client posts a `RunAgentInput` with a `threadId`, a user message, and an authorized document scope
 - **THEN** the response is `text/event-stream` beginning with `RUN_STARTED` and ending with `RUN_FINISHED` or `RUN_ERROR`
+
+#### Scenario: Resume echoes the server-projected state
+
+- **WHEN** the pinned client resumes with a bounded `STATE_SNAPSHOT` previously emitted by the server in `state`
+- **THEN** the request passes wire validation, the projected state is discarded before application orchestration, and fresh server authorization and checkpoint state determine whether resume proceeds
+
+#### Scenario: State shapes are phase-specific and bounded
+
+- **WHEN** a new run supplies projected workflow state, a resume supplies initial document scope as state, or either request supplies unknown or out-of-bounds state fields
+- **THEN** the endpoint refuses the request before Agent Saul service construction
+
+#### Scenario: Request runId correlates emitted events only
+
+- **WHEN** the client supplies a syntactically valid `runId`
+- **THEN** lifecycle events carry that same opaque value while authorization, phase identity, checkpoint identity, and lease identity remain server-derived
 
 #### Scenario: Empty run input is refused
 
@@ -93,7 +122,11 @@ Delegated work SHALL be attributed with `SUBAGENT_STARTED`, `SUBAGENT_FINISHED` 
 
 ### Requirement: Interrupt lifecycle and durable resume
 
-A run paused for human input SHALL terminate with `RUN_FINISHED` whose outcome is `{ type: "interrupt", interrupts: [...] }`, where each interrupt carries a stable `id`, a `reason` derived from the Agent Saul interrupt type, a human-readable `message`, and a `responseSchema` describing the accepted resume payload.
+A run paused for human input SHALL terminate with `RUN_FINISHED` whose outcome is `{ type: "interrupt", interrupts: [...] }`, where each interrupt carries a stable `id`, a `reason` derived from the Agent Saul interrupt type, a bounded human-readable `message`, a `responseSchema` describing the accepted resume payload, and a typed `metadata.decisionContext` for the matching gate. The decision context SHALL be built from an allowlist with explicit item and string bounds. It MUST NOT contain raw evidence, citation text, finding explanations, plan rationale, hidden reasoning, credentials, or transcript content.
+
+For plan approval, the context SHALL include a stable plan identity, version, ordered steps with `stepId`, `action`, `description`, `inputKeys` and `dependsOn`, and the explicit editable field list (`action`, `description`). For human review it SHALL include stable finding ids, allowlisted category/label/support metadata, evidence handle ids only, per-finding allowed override outcomes, and reason-code bounds. Clarification context SHALL include the bounded question and response limit. OCR context SHALL name a fixed operation and a null destination unless a configured same-origin or allowlisted destination exists; arbitrary URLs are forbidden.
+
+When a human-review resume includes `finding_id`, the server SHALL confirm that id exists in the current checkpoint and that `override_label` is among the outcomes advertised for that finding. An outcome for a different finding category MUST be refused before `Command(resume=...)` is constructed.
 
 The system MUST NOT keep the run open awaiting an answer, MUST represent a paused run as resumable state addressed by `threadId` plus interrupt `id`, and MUST resume through a new run whose `RunAgentInput.resume[]` addresses every open interrupt. A resume that omits any open interrupt MUST be refused.
 
@@ -101,6 +134,29 @@ The system MUST NOT keep the run open awaiting an answer, MUST represent a pause
 
 - **WHEN** the graph reaches a `PLAN_APPROVAL` interrupt
 - **THEN** the run terminates with an interrupt outcome whose interrupt carries a stable id, reason `plan_approval`, and a schema for the approve/reject/modify payload
+- **AND** its metadata contains the stable plan identity/version, ordered bounded steps, and the editable field allowlist
+
+#### Scenario: Human review context is bounded
+
+- **WHEN** the graph reaches a `HUMAN_REVIEW_REQUIRED` interrupt
+- **THEN** its metadata carries stable finding identity and allowlisted review metadata with evidence handle references only, plus allowed outcomes and reason requirements
+- **AND** it contains no evidence bodies, quotations, explanations, or hidden reasoning
+
+#### Scenario: Override outcome matches finding
+
+- **WHEN** a resume supplies a finding id that is absent from the current checkpoint or an outcome not advertised for that finding
+- **THEN** the server refuses the resume before the graph transitions
+
+#### Scenario: Clarification context is bounded
+
+- **WHEN** the graph reaches a `CLARIFICATION_NEEDED` interrupt
+- **THEN** its metadata carries the bounded question and maximum response length accepted by the resume schema
+
+#### Scenario: OCR handoff destination is safe
+
+- **WHEN** the graph reaches an OCR re-upload interrupt
+- **THEN** its descriptor names the fixed replace-source operation and either a same-origin/allowlisted destination or no destination
+- **AND** the descriptor never contains an arbitrary URL
 
 #### Scenario: Resume after disconnect
 
@@ -151,7 +207,7 @@ An interrupt type whose payload has no typed model MUST NOT be published with an
 
 ### Requirement: Run cancellation
 
-Aborting the stream request after the run has started SHALL cancel the run: the graph stops at the next safe boundary, the thread lock is released, the transcript records a cancelled terminal state, and the checkpoint remains resumable.
+Aborting the stream request after the run has started SHALL cancel the current HTTP phase: the graph stops at the next safe boundary, the thread lock is released, and a durable `cancelled` session status records the abandoned phase. The last persisted checkpoint remains unchanged and eligible for a later explicitly authorized resume, which opens a new phase and message. Existing statuses remain readable; rollback is by feature flag and MUST NOT remove cancellation data.
 
 An abort before the first event MUST start no run and MUST NOT take the thread lock.
 
@@ -164,6 +220,7 @@ An abort before the first event MUST start no run and MUST NOT take the thread l
 
 - **WHEN** a client resumes a cancelled thread
 - **THEN** the graph continues from the last checkpoint and the stream reports the state it actually finds
+- **AND** the request reauthorizes the caller and opens a new phase/message
 
 #### Scenario: Abort before start
 
@@ -208,7 +265,7 @@ The event facts published through AG-UI and through the existing WebSocket frame
 
 The SSE response SHALL declare `text/event-stream`, disable intermediary buffering, emit an SSE comment heartbeat (a `: ping` line, not an AG-UI event type) while a node is silent, and close after the terminal event. Authentication SHALL accept the same credential sources as the existing WebSocket endpoint, and the endpoint MUST be usable from the API origin without a CORS preflight.
 
-The transport MUST preserve event order with bounded buffering. A slow or disconnected consumer MUST NOT cause unbounded memory growth; after the configured bound is exceeded the server SHALL cancel the request at a safe boundary, record the abort, release the lock, and preserve a resumable checkpoint.
+The transport MUST preserve event order with bounded buffering. A slow or disconnected consumer MUST NOT cause unbounded memory growth; after the configured bound is exceeded the server SHALL cancel the current HTTP phase at a safe boundary, emit safe overflow telemetry, durably record `cancelled`, release the lock, and preserve the unchanged persisted checkpoint for an explicitly authorized resume.
 
 #### Scenario: Long silent node
 

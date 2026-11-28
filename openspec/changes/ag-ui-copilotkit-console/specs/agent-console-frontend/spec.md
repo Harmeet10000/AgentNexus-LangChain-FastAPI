@@ -1,6 +1,6 @@
 ## Purpose
 
-Defines the behaviour of the CopilotKit-based review console: how a user selects an authorized document scope, starts and observes an Agent Saul run, acts on each human-review gate, and reloads history — without holding authority or durable state that belongs to the backend.
+Defines the behaviour of the AG-UI-based review console: how a user selects an authorized document scope, starts and observes an Agent Saul run, acts on each human-review gate, and reloads history — without holding authority or durable state that belongs to the backend.
 
 ## ADDED Requirements
 
@@ -48,7 +48,7 @@ Cancelling a run MUST stop presenting further output and MUST leave the session 
 
 ### Requirement: Plan approval gate
 
-On a `plan_approval` interrupt the console SHALL render the plan as ordered steps with their action and description, and SHALL support approve, reject with feedback, and modify by editing, removing or adding steps before approval.
+On a `plan_approval` interrupt the console SHALL prefill the ordered steps from the typed decision context, display its stable identity/version, and support approve, reject with feedback, and modify by editing the explicitly allowed fields, removing or adding steps before approval. Stable step ids and graph-owned input/dependency fields SHALL be preserved when a plan is modified.
 
 The submitted resume payload MUST validate against the interrupt's `responseSchema`; the console MUST refuse to submit an invalid payload and MUST disable submission while a resume is in flight.
 
@@ -74,7 +74,7 @@ The submitted resume payload MUST validate against the interrupt's `responseSche
 
 ### Requirement: Human review gate
 
-On a `human_review_required` interrupt the console SHALL render the review findings and their evidence, and SHALL support per-finding or clause-level overrides before approve or reject, showing the original and overridden value together.
+On a `human_review_required` interrupt the console SHALL render findings from the typed decision context with stable identity, allowlisted review metadata, and evidence handle references only. It SHALL support per-finding overrides limited to the outcomes advertised for that finding, require the advertised reason code, and show original and overridden values together. It MUST NOT render evidence content or hidden reasoning.
 
 The console MUST NOT finalize, persist, or display a finalized result before the server confirms the run continued past the gate.
 
@@ -90,17 +90,18 @@ The console MUST NOT finalize, persist, or display a finalized result before the
 
 ### Requirement: Clarification and re-upload gates
 
-On a `clarification_needed` interrupt the console SHALL offer a bounded free-text answer. On an `ocr_reupload` interrupt the console SHALL explain the required remediation and link to the existing document upload flow, and MUST NOT perform an upload itself.
+On a `clarification_needed` interrupt the console SHALL show the bounded question and offer a free-text answer bounded by the advertised response limit. On an `ocr_reupload` interrupt the console SHALL explain the required remediation and navigate only to a configured same-origin or explicitly allowlisted document flow. If no safe destination is configured, it SHALL render a non-navigating handoff instruction. The console MUST NOT perform an upload itself.
 
 #### Scenario: Answer a clarification
 
 - **WHEN** the assistant asks a clarifying question
 - **THEN** the console submits the typed answer as the resume payload for that interrupt
+- **AND** the answer length does not exceed the limit advertised by the interrupt
 
 #### Scenario: OCR remediation is a handoff
 
 - **WHEN** the interrupt requires a re-uploaded document
-- **THEN** the console shows the reason and a link to the document flow without starting an upload
+- **THEN** the console shows the reason and a configured safe link, or a non-navigating handoff instruction when no destination is configured, without starting an upload
 
 ### Requirement: Server-derived session state
 
@@ -115,6 +116,27 @@ The console SHALL derive run state from the event stream and from the transcript
 
 - **WHEN** the user logs out or switches tenant
 - **THEN** cached transcript content and in-memory run state are discarded
+
+### Requirement: Authenticated context bootstrap and invalidation
+
+Before rendering or loading session, transcript, document, or run state, the console SHALL fetch the same-origin, feature-gated bootstrap endpoint with authenticated credentials. The server SHALL return only an opaque identity epoch derived from the authenticated principal, resolved tenant, live authorization revision, and session epoch. It MUST NOT expose raw identity, tenant, role, permission, claim, token, or credential values. The fingerprint is a change detector and SHALL NOT authorize any operation.
+
+The console SHALL compare the epoch on bootstrap refresh. When it changes, or when an authenticated request returns 401 or 403, it SHALL synchronously discard run, session, transcript, draft, interrupt, and pagination state before showing any newly resolved console state. A 401 SHALL cause one sign-in redirect with no automatic request retry. A 403 SHALL clear the old context and stop access without redirect loops. When the feature flag is off, bootstrap SHALL return 404 before evaluating authentication dependencies.
+
+#### Scenario: Authenticated context changes
+
+- **WHEN** a login, logout, tenant switch, or authorization revision changes the server-derived epoch
+- **THEN** the console clears all context-bound memory before showing state for the new epoch
+
+#### Scenario: Authentication is lost
+
+- **WHEN** bootstrap or another authenticated console request returns 401
+- **THEN** the console clears its in-memory context and redirects to sign-in once without retrying the request
+
+#### Scenario: Console is disabled
+
+- **WHEN** the console feature flag is off and bootstrap is requested
+- **THEN** the endpoint returns 404 before authentication or tenant metadata is evaluated
 
 ### Requirement: History and transcript rendering
 

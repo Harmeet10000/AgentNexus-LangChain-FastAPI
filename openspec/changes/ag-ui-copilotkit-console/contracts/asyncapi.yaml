@@ -5,12 +5,92 @@ info:
   description: >
     The ordered AG-UI stream introduced by ag-ui-copilotkit-console. The client
     starts or resumes one run with an HTTP POST and consumes the response as
-    server-sent events. Existing WebSocket subscribers are unchanged.
+    server-sent events. Existing WebSocket subscribers are unchanged. The
+    authenticated console obtains its opaque identity epoch from the HTTP
+    bootstrap contract below before loading session state.
+x-http-bootstrap:
+  method: GET
+  address: /api/v2/agent-saul/agui/bootstrap
+  featureFlag: AGENT_CONSOLE_ENABLED
+  disabledStatus: 404
+  authentication: same-origin credentials resolved by the existing auth and tenant dependencies
+  cacheControl: no-store
+  response:
+    type: object
+    description: Standard APIResponse envelope; identity fields are under data.
+    required: [data]
+    properties:
+      data:
+        type: object
+        additionalProperties: false
+        required: [identity_epoch]
+        properties:
+          identity_epoch:
+            type: string
+            pattern: '^[a-f0-9]{64}$'
+            description: >
+              HMAC-SHA-256 change detector over authenticated principal, resolved
+              tenant, live authorization revision, and session epoch. It is not an
+              authorization capability and exposes none of those values.
+  x-spec-scenarios:
+    - agent-console-frontend/Authenticated context changes
+    - agent-console-frontend/Authentication is lost
+    - agent-console-frontend/Console is disabled
+    - agent-console-frontend/Logout clears local state
+x-http-session-list:
+  method: GET
+  address: /api/v2/agent-saul/sessions
+  featureFlag: AGENT_CONSOLE_ENABLED
+  disabledStatus: 404
+  query:
+    limit: {type: integer, minimum: 1, maximum: 100, default: 50}
+    status: {type: [string, 'null'], maxLength: 32}
+    attention_required: {type: [boolean, 'null']}
+    document_id: {type: [string, 'null'], minLength: 1, maxLength: 100}
+    cursor: {type: [string, 'null'], maxLength: 512}
+  response:
+    envelope: APIResponse
+    data:
+      $ref: '#/components/schemas/SessionPage'
+  x-spec-scenarios:
+    - agent-saul-transcript-query/Caller lists own sessions
+    - agent-saul-transcript-query/Other tenant is invisible
+    - agent-saul-transcript-query/Filter sessions requiring attention
+    - agent-saul-transcript-query/Filters precede pagination
+    - agent-saul-transcript-query/Unauthorized document filter
+    - agent-console-frontend/Older session opened
+    - agent-console-frontend/Reviewer finds pending work
+    - agent-console-frontend/More history is loaded
+x-http-transcript-page:
+  method: GET
+  address: /api/v2/agent-saul/sessions/{session_id}/transcript
+  featureFlag: AGENT_CONSOLE_ENABLED
+  disabledStatus: 404
+  query:
+    limit: {type: integer, minimum: 1, maximum: 200, default: 100}
+    cursor: {type: [string, 'null'], maxLength: 128}
+  response:
+    envelope: APIResponse
+    data:
+      $ref: '#/components/schemas/TranscriptPage'
+  x-spec-scenarios:
+    - agent-saul-transcript-query/Read first page
+    - agent-saul-transcript-query/Export and read agree
+    - agent-saul-transcript-query/Erased turn remains visible as erased
+    - agent-saul-transcript-query/Cross-tenant session is not found
+    - agent-saul-transcript-query/Same-tenant unauthorized read
+    - agent-saul-transcript-query/Unsupported schema version
+    - agent-saul-transcript-query/Rows appended between pages
+    - agent-console-frontend/Reload the page mid-session
+    - agent-console-frontend/Older session opened
+    - agent-console-frontend/Erased turn
 x-discovery-events-not-published:
   Run cancelled: >
     Cancellation happens after the consumer aborts, so it is recorded in the
     transcript, structured logs, and metrics rather than emitted onto the
-    closed SSE channel. A later resume begins with STATE_SNAPSHOT.
+    closed SSE channel. This discovery fact maps to the cancellation scenarios
+    in agent-ui-streaming and the RunAgentInput resume message plus RunEvent
+    STATE_SNAPSHOT schema; it is intentionally not a wire event.
 channels:
   agentSaulRun:
     address: /api/v2/agent-saul/agui/runs
@@ -30,7 +110,36 @@ operations:
       - $ref: '#/channels/agentSaulRun/messages/runAgentInput'
     x-spec-scenarios:
       - agent-ui-streaming/First run for a new thread
+      - agent-ui-streaming/Empty run input is refused
+      - agent-ui-streaming/Pinned client envelope is accepted and narrowed
+      - agent-ui-streaming/Unsupported request semantics are refused
       - agent-ui-streaming/Resume after disconnect
+      - agent-ui-streaming/Incomplete resume is refused
+      - agent-ui-streaming/Stale or foreign interrupt id
+      - agent-ui-streaming/Role revoked before resume
+      - agent-ui-streaming/Client widens document scope
+      - agent-ui-streaming/Client aborts mid-run
+      - agent-ui-streaming/Cancelled run is resumable
+      - agent-ui-streaming/Abort before start
+      - agent-ui-streaming/Concurrent duplicate
+      - agent-ui-streaming/Retry after a drop
+      - agent-ui-streaming/Authenticated from the console origin
+      - agent-ui-streaming/Slow consumer exceeds the stream bound
+      - agent-ui-streaming/Plan payload schema matches validation
+      - agent-ui-streaming/Untyped payload is not exposed
+      - agent-console-frontend/Start with an authorized document
+      - agent-console-frontend/Document not ready
+      - agent-console-frontend/Scope cannot be widened in the client
+      - agent-console-frontend/Approve unmodified plan
+      - agent-console-frontend/Modify then approve
+      - agent-console-frontend/Invalid payload blocked
+      - agent-console-frontend/Double submission prevented
+      - agent-console-frontend/Override a finding
+      - agent-console-frontend/Answer a clarification
+      - agent-console-frontend/OCR remediation is a handoff
+      - agent-console-frontend/Expired session mid-run
+      - agent-console-frontend/Retryable interruption
+      - agent-console-frontend/Recoverable send failure
   sendRunEvents:
     action: send
     channel:
@@ -45,7 +154,27 @@ operations:
       - agent-ui-streaming/Node progress is observable
       - agent-ui-streaming/Specialist delegation
       - agent-ui-streaming/Plan approval pause
+      - agent-ui-streaming/Human review context is bounded
+      - agent-ui-streaming/Override outcome matches finding
+      - agent-ui-streaming/Clarification context is bounded
+      - agent-ui-streaming/OCR handoff destination is safe
       - agent-ui-streaming/Terminal error
+      - agent-ui-streaming/Interrupt before message end
+      - agent-ui-streaming/Resume resynchronizes state
+      - agent-ui-streaming/Interrupted step closes
+      - agent-ui-streaming/Resume opens a new message
+      - agent-ui-streaming/Recorded run replayed through both transports
+      - agent-ui-streaming/Long silent node
+      - agent-console-frontend/Progress is visible during a long node
+      - agent-console-frontend/Cancel mid-run
+      - agent-console-frontend/Resume opens a new assistant message
+      - agent-console-frontend/No premature finalization
+      - agent-console-frontend/Model output contains active content
+      - agent-console-frontend/Reviewer copies an answer
+      - agent-console-frontend/Reviewer reads earlier evidence during streaming
+      - agent-console-frontend/Keyboard-only review
+      - agent-console-frontend/Review continues on a narrow viewport
+      - agent-console-frontend/Preference storage is inspected
 components:
   messages:
     RunAgentInput:
@@ -62,47 +191,178 @@ components:
     RunAgentInput:
       type: object
       additionalProperties: false
-      required: [threadId]
+      required: [threadId, runId]
       properties:
         threadId:
           type: string
-          minLength: 1
+          format: uuid
           description: Stable identity for the resumable graph thread.
+        runId:
+          type: string
+          format: uuid
+          description: Validated opaque correlation value echoed in AG-UI lifecycle events; never an authority or server phase/checkpoint/lease identity.
+        protocolVersion:
+          type: [string, 'null']
+          enum: ['1.0', null]
+          description: Optional protocol version emitted by AG-UI 1.0.5.
         messages:
           type: array
+          maxItems: 128
           items:
             $ref: '#/components/schemas/InputMessage'
         state:
+          oneOf:
+            - $ref: '#/components/schemas/RunScope'
+            - $ref: '#/components/schemas/ProjectedRunState'
+            - type: 'null'
+        tools:
+          type: array
+          maxItems: 0
+          description: Protocol field accepted only in its empty/default form; browser tools are never executed.
+          items:
+            $ref: '#/components/schemas/RunTool'
+        context:
+          type: array
+          maxItems: 0
+          description: Protocol field accepted only in its empty/default form; ambient client context is unsupported.
+          items:
+            $ref: '#/components/schemas/RunContext'
+        forwardedProps:
           type: object
+          maxProperties: 0
+          description: Protocol field accepted only as an empty object; forwarded client properties are unsupported.
           additionalProperties: true
         resume:
           type: array
+          maxItems: 32
           items:
             $ref: '#/components/schemas/ResumeAnswer'
+      allOf:
+        - if:
+            properties:
+              resume:
+                type: array
+                minItems: 1
+            required: [resume]
+          then:
+            properties:
+              state:
+                oneOf:
+                  - $ref: '#/components/schemas/ProjectedRunState'
+                  - type: 'null'
+          else:
+            required: [state]
+            properties:
+              state:
+                $ref: '#/components/schemas/RunScope'
       anyOf:
         - required: [messages]
         - required: [resume]
     InputMessage:
       type: object
-      additionalProperties: true
+      additionalProperties: false
       required: [id, role, content]
       properties:
         id:
           type: string
           minLength: 1
+          maxLength: 128
           description: Stable semantic identity used to reject duplicate submissions.
         role:
           type: string
+          enum: [user, assistant]
         content:
           type: string
+          maxLength: 4096
+    RunTool:
+      type: object
+      additionalProperties: false
+      required: [name, description]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 128}
+        description: {type: string, maxLength: 1024}
+        parameters: {}
+        metadata:
+          type: object
+          maxProperties: 16
+          additionalProperties: true
+    RunContext:
+      type: object
+      additionalProperties: false
+      required: [description, value]
+      properties:
+        description: {type: string, maxLength: 256}
+        value: {type: string, maxLength: 4096}
+    RunScope:
+      type: object
+      additionalProperties: false
+      anyOf:
+        - required: [allowedDocIds]
+        - required: [allowed_doc_ids]
+      properties:
+        allowedDocIds:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items: {type: string, minLength: 1, maxLength: 100}
+        primaryDocId:
+          type: [string, 'null']
+          maxLength: 100
+        allowed_doc_ids:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items: {type: string, minLength: 1, maxLength: 100}
+        primary_doc_id:
+          type: [string, 'null']
+          maxLength: 100
+    ProjectedRunState:
+      type: object
+      additionalProperties: false
+      required: [status, plan, step, document_readiness]
+      description: Bounded server-projected state echoed by HttpAgent; informational only and discarded before application orchestration.
+      properties:
+        status:
+          type: string
+          enum: [initialized, qna_clarification, plan_pending, plan_awaiting_approval, plan_approved, plan_rejected, ingesting, normalizing, segmenting, extracting_entities, mapping_relationships, analyzing_risks, checking_compliance, verifying_grounding, awaiting_human_review, finalizing, persisting_memory, completed, failed]
+        plan:
+          type: array
+          maxItems: 64
+          items:
+            type: object
+            additionalProperties: false
+            required: [step_id, action, description, input_keys, depends_on]
+            properties:
+              step_id: {type: string, minLength: 1, maxLength: 128}
+              action: {type: string, enum: [search_precedents, extract_clauses, risk_analysis, compliance_check, summarize]}
+              description: {type: string, maxLength: 4096}
+              input_keys: {type: array, maxItems: 32, items: {type: string, maxLength: 128}}
+              depends_on: {type: array, maxItems: 32, items: {type: string, maxLength: 128}}
+        step: {type: integer, minimum: 0, maximum: 10000}
+        total_steps: {type: [integer, 'null'], minimum: 0, maximum: 10000}
+        document_readiness:
+          type: array
+          maxItems: 64
+          items:
+            type: object
+            additionalProperties: false
+            required: [document_id, status, warning_count, error_code, retryable]
+            properties:
+              document_id: {type: string, minLength: 1, maxLength: 100}
+              status: {type: string, enum: [ready, warnings, not_ready, failed]}
+              warning_count: {type: integer, minimum: 0, maximum: 10000}
+              error_code: {type: [string, 'null'], maxLength: 128}
+              retryable: {type: boolean}
     ResumeAnswer:
       type: object
       additionalProperties: false
       required: [interruptId, value]
+      description: Resume values are limited to 16384 serialized JSON characters by the inbound DTO.
       properties:
         interruptId:
           type: string
           minLength: 1
+          maxLength: 128
           description: Stable identity of an interrupt currently open on the thread.
         value: {}
     RunEvent:
@@ -161,15 +421,35 @@ components:
                 type: object
                 additionalProperties: true
     ActivityEvent:
+      oneOf:
+        - $ref: '#/components/schemas/ActivitySnapshot'
+        - $ref: '#/components/schemas/ActivityDelta'
+    ActivitySnapshot:
       allOf:
         - $ref: '#/components/schemas/EventIdentity'
         - type: object
+          required: [messageId, activityType, content]
           properties:
-            type:
-              enum: [ACTIVITY_SNAPSHOT, ACTIVITY_DELTA]
-            activity:
+            type: {const: ACTIVITY_SNAPSHOT}
+            messageId: {type: string}
+            activityType: {type: string}
+            content:
               type: object
               additionalProperties: true
+    ActivityDelta:
+      allOf:
+        - $ref: '#/components/schemas/EventIdentity'
+        - type: object
+          required: [messageId, activityType, patch]
+          properties:
+            type: {const: ACTIVITY_DELTA}
+            messageId: {type: string}
+            activityType: {type: string}
+            patch:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
     StepEvent:
       allOf:
         - $ref: '#/components/schemas/EventIdentity'
@@ -227,7 +507,7 @@ components:
     Interrupt:
       type: object
       additionalProperties: false
-      required: [id, reason, message, responseSchema]
+      required: [id, reason, message, responseSchema, metadata]
       properties:
         id:
           type: string
@@ -241,7 +521,126 @@ components:
           additionalProperties: true
         metadata:
           type: object
-          additionalProperties: true
+          additionalProperties: false
+          required: [decisionContext]
+          properties:
+            ui:
+              type: string
+              maxLength: 32
+            decisionContext:
+              oneOf:
+                - $ref: '#/components/schemas/PlanDecisionContext'
+                - $ref: '#/components/schemas/HumanReviewDecisionContext'
+                - $ref: '#/components/schemas/ClarificationDecisionContext'
+                - $ref: '#/components/schemas/OcrHandoffDecisionContext'
+    PlanDecisionContext:
+      type: object
+      additionalProperties: false
+      required: [type, planId, version, editableFields, steps]
+      properties:
+        type:
+          const: plan_approval
+        planId:
+          type: string
+          minLength: 1
+          maxLength: 64
+        version:
+          const: 1
+        editableFields:
+          type: array
+          const: [action, description]
+          items:
+            type: string
+            enum: [action, description]
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items:
+            type: object
+            additionalProperties: false
+            required: [stepId, action, description, inputKeys, dependsOn]
+            properties:
+              stepId:
+                type: string
+                minLength: 1
+                maxLength: 128
+              action:
+                type: string
+                enum: [search_precedents, extract_clauses, risk_analysis, compliance_check, summarize]
+              description:
+                type: string
+                minLength: 1
+                maxLength: 4096
+              inputKeys:
+                type: array
+                maxItems: 32
+                items: {type: string, minLength: 1, maxLength: 128}
+              dependsOn:
+                type: array
+                maxItems: 32
+                items: {type: string, minLength: 1, maxLength: 128}
+    HumanReviewDecisionContext:
+      type: object
+      additionalProperties: false
+      required: [type, findings, allowedActions, commentMaxLength]
+      properties:
+        type:
+          const: human_review_required
+        allowedActions:
+          type: array
+          const: [approve, reject]
+          items: {type: string, enum: [approve, reject]}
+        commentMaxLength:
+          const: 2048
+        findings:
+          type: array
+          maxItems: 64
+          items:
+            type: object
+            additionalProperties: false
+            required: [findingId, category, originalLabel, supportStatus, evidenceHandles, allowedOverrideOutcomes, reasonRequired, reasonMinLength, reasonMaxLength]
+            properties:
+              findingId: {type: string, minLength: 1, maxLength: 128}
+              category: {type: string, enum: [risk, compliance, claim_ledger]}
+              clauseId: {type: [string, 'null'], maxLength: 128}
+              originalLabel: {type: string, minLength: 1, maxLength: 64}
+              supportStatus: {type: string, minLength: 1, maxLength: 32}
+              evidenceHandles:
+                type: array
+                maxItems: 8
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [evidenceId]
+                  properties:
+                    evidenceId: {type: string, minLength: 1, maxLength: 128}
+              allowedOverrideOutcomes:
+                type: array
+                minItems: 1
+                maxItems: 8
+                items:
+                  type: string
+                  enum: [low, medium, high, critical, compliant, non_compliant, not_assessable, supported, partial, contradicted, unsupported]
+              reasonRequired: {const: true}
+              reasonMinLength: {const: 1}
+              reasonMaxLength: {const: 128}
+    ClarificationDecisionContext:
+      type: object
+      additionalProperties: false
+      required: [type, question, responseMaxLength]
+      properties:
+        type: {const: clarification_needed}
+        question: {type: string, maxLength: 4096}
+        responseMaxLength: {const: 4096}
+    OcrHandoffDecisionContext:
+      type: object
+      additionalProperties: false
+      required: [type, operation, destination]
+      properties:
+        type: {const: ocr_reupload}
+        operation: {const: replace_document_source}
+        destination: {type: 'null'}
     RunError:
       allOf:
         - $ref: '#/components/schemas/EventIdentity'
@@ -256,3 +655,50 @@ components:
               type: boolean
             message:
               type: string
+    SessionPage:
+      type: object
+      additionalProperties: false
+      required: [sessions, nextCursor, hasMore]
+      properties:
+        sessions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [sessionId, documentScope, status, updatedAt, attentionRequired, interruptReason]
+            properties:
+              sessionId: {type: string}
+              documentScope: {type: array, items: {type: string}}
+              status: {type: string}
+              updatedAt: {type: [string, 'null'], format: date-time}
+              attentionRequired: {type: boolean}
+              interruptReason: {type: [string, 'null']}
+        nextCursor: {type: [string, 'null']}
+        hasMore: {type: boolean}
+    TranscriptPage:
+      type: object
+      additionalProperties: false
+      required: [rows, nextCursor, hasMore]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/TranscriptRow'
+        nextCursor: {type: [string, 'null']}
+        hasMore: {type: boolean}
+    TranscriptRow:
+      type: object
+      additionalProperties: false
+      required: [row_id, turn_seq, ordinal, kind, role, content, redacted, created_at]
+      properties:
+        row_id: {type: integer, minimum: 0}
+        turn_seq: {type: integer, minimum: 0}
+        ordinal: {type: integer, minimum: 0}
+        kind: {type: string}
+        role: {type: string}
+        content: {type: [string, 'null']}
+        model: {type: [string, 'null']}
+        tokens_used: {type: [integer, 'null']}
+        redacted: {type: boolean}
+        created_at: {type: [string, 'null'], format: date-time}
+        extra_metadata: {type: object, additionalProperties: true}
