@@ -4,9 +4,7 @@
 Define how role handoffs in the Saul agent appear in the shared transcript: every delegation is a
 linked assistant/tool message pair, constructed exactly one way, so delegations are traceable,
 trimmable, and identical across runs.
-
 ## Requirements
-
 ### Requirement: Role handoffs are recorded as linked message pairs
 
 Every delegation from one role to another SHALL appear in the shared transcript as an assistant
@@ -163,3 +161,16 @@ tool-capability-catalog capability.
 - **WHEN** a portfolio tool is added to a role at the cap
 - **THEN** exactly one same-role tool is removed in the same change
 - **AND** the role's toolset identity test passes with the new composition
+
+### Requirement: Existing WebSocket/HITL handoffs preserve authorization context
+
+The existing transcript-visible WebSocket/HITL handoff contract MUST remain intact while every dispatched role receives
+the same server-derived run authorization context. A handoff MUST NOT copy authority from model-visible arguments.
+
+#### Scenario: Role handoff retains transcript shape
+- **WHEN** the orchestrator delegates to risk or compliance
+- **THEN** the existing linked assistant/tool handoff pair MUST be emitted and the target MUST receive scoped context
+
+#### Scenario: HITL pause does not widen scope
+- **WHEN** a run resumes after a human-review pause
+- **THEN** its handoff and evidence reads MUST use revalidated context for the current thread and tenant

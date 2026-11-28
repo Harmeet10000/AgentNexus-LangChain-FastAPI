@@ -1,0 +1,89 @@
+asyncapi: 3.0.0
+info:
+  title: Saul evidence hardening interfaces
+  version: 1.0.0
+  description: >
+    The ingestion terminal command and the existing Saul human-review
+    WebSocket messages affected by this change.
+channels:
+  ingestionTerminal:
+    address: tasks.documents_ingest_terminal
+    description: The outbox records a deterministic event ID separately from the job payload.
+    messages:
+      terminal:
+        $ref: '#/components/messages/IngestionTerminal'
+  saulReview:
+    address: /ws/{thread_id}
+    description: Relative to the mounted Saul router. The review wire shape is unchanged.
+    parameters:
+      thread_id:
+        description: Server-authorized thread identity.
+    messages:
+      paused:
+        $ref: '#/components/messages/SaulPaused'
+      resume:
+        $ref: '#/components/messages/SaulResume'
+operations:
+  sendIngestionTerminal:
+    action: send
+    channel:
+      $ref: '#/channels/ingestionTerminal'
+    messages:
+      - $ref: '#/channels/ingestionTerminal/messages/terminal'
+  sendSaulPause:
+    action: send
+    channel:
+      $ref: '#/channels/saulReview'
+    messages:
+      - $ref: '#/channels/saulReview/messages/paused'
+  receiveSaulResume:
+    action: receive
+    channel:
+      $ref: '#/channels/saulReview'
+    messages:
+      - $ref: '#/channels/saulReview/messages/resume'
+components:
+  messages:
+    IngestionTerminal:
+      summary: 'Ingestion spec: Worker completion notifies the UI and Dead letter is terminal.'
+      payload:
+        type: object
+        required: [document_id, user_id, tenant_id, status]
+        properties:
+          document_id: {type: string}
+          user_id: {type: string}
+          tenant_id: {type: string}
+          status: {type: string}
+          document_version: {type: integer, default: 1}
+          attempt: {type: integer, default: 0}
+          task_id: {type: [string, 'null']}
+          error_code: {type: [string, 'null']}
+          error_message: {type: [string, 'null']}
+          graph_relationships_status: {type: [string, 'null']}
+    SaulPaused:
+      summary: 'Saul delegation spec: HITL pause does not widen scope.'
+      payload:
+        type: object
+        required: [type, thread_id, interrupt_type, payload, message]
+        properties:
+          type: {const: hitl_interrupt}
+          thread_id: {type: string}
+          interrupt_type: {type: string}
+          payload: {type: object}
+          message: {type: string}
+    SaulResume:
+      summary: 'Saul delegation spec: HITL pause does not widen scope.'
+      payload:
+        type: object
+        additionalProperties: false
+        required: [type, thread_id, action]
+        properties:
+          type: {const: resume}
+          thread_id: {type: string}
+          action: {enum: [approve, reject, modify]}
+          feedback: {type: [string, 'null'], maxLength: 8192}
+          modified_plan: {type: [array, 'null'], items: {type: object}}
+          overrides: {type: [array, 'null'], items: {type: object}}
+          reviewer_role:
+            type: [string, 'null']
+            description: Deprecated compatibility input. Live membership determines authority.

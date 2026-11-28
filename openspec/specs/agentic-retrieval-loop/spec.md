@@ -5,9 +5,7 @@ Define how the retrieval loop behaves as an agent rather than as a pipeline: it 
 before searching it, widens that narrowing when the evidence proves insufficient, assembles context
 that is deduplicated and readable in document order, accounts for its budget in the units the model
 actually consumes, reranks without requiring a local model, and always terminates.
-
 ## Requirements
-
 ### Requirement: Retrieval narrows the corpus before searching it
 
 The retrieval planner SHALL attempt to constrain the searchable corpus before search runs, and SHALL
@@ -292,3 +290,16 @@ evidence standard as every other gated feature.
 - **THEN** citations resolve to the matched clauses exactly as without hydration
 - **AND** a baseline comparison records the recall/precision effect per document
   class
+
+### Requirement: Saul retrieval uses one bounded evidence path
+
+All Saul search, RAG, inline ask, and corrective retrieval MUST use the same document-scoped retrieval contract. The
+retrieval graph MUST remain bounded, and any topology change or removal MUST be justified by a recorded experiment.
+
+#### Scenario: Corrective retrieval remains bounded
+- **WHEN** grounding reports insufficient context
+- **THEN** at most one budgeted corrective evidence search may run for the finding, subject to the run cap
+
+#### Scenario: Retrieval graph removal is evidence-based
+- **WHEN** the compiled retrieval graph is considered for deletion
+- **THEN** the decision MUST include A/B quality, latency, and cost evidence stratified by question type
