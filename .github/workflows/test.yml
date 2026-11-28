@@ -16,6 +16,39 @@ env:
   UV_CACHE_DIR: ~/.cache/uv
 
 jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun 1.4.4
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+          cache: true
+          cache-dependency-path: web/bun.lock
+
+      - name: Install locked dependencies
+        run: bun ci
+
+      - name: Check dependency security and lock hygiene
+        run: |
+          bun audit --audit-level=high
+          bun dedupe --check
+          bun prune --check
+
+      - name: Check, lint, format, and build static console
+        run: |
+          bun check --threads 4
+          bun run lint
+          bun fmt --check
+          bun run build
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30

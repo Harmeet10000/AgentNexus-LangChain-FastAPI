@@ -1,0 +1,165 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color: #1e2a2c;
+  background: #f5f4f0;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid #245c4a;
+  outline-offset: 2px;
+}
+
+.safe-markdown a {
+  color: #245c4a;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.safe-markdown code {
+  border-radius: 0.25rem;
+  background: #eceee8;
+  padding: 0.1rem 0.25rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.decision-button {
+  min-height: 2.5rem;
+  border: 1px solid #284f43;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
+}
+
+.decision-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+::selection {
+  color: #fff;
+  background: #245c4a;
+}
+
+.workspace-backdrop {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .review-layout {
+    grid-template-columns: minmax(0, 1fr) var(--workspace-sidebar-width, 320px);
+  }
+}
+
+@media (max-width: 1023px) {
+  .workspace-sidebar[data-drawer="closed"] {
+    display: none;
+  }
+
+  .workspace-sidebar[data-drawer="progress"] .history-pane,
+  .workspace-sidebar[data-drawer="progress"] .workspace-note,
+  .workspace-sidebar[data-drawer="history"] .progress-pane,
+  .workspace-sidebar[data-drawer="history"] .workspace-note {
+    display: none;
+  }
+
+  .workspace-sidebar[data-drawer="history"] .history-pane,
+  .workspace-sidebar[data-drawer="progress"] .progress-pane {
+    margin-top: 0;
+  }
+
+  .workspace-sidebar[data-drawer]:not([data-drawer="closed"]) {
+    position: fixed;
+    z-index: 50;
+    inset: 0 0 0 auto;
+    display: block;
+    width: min(30rem, 94vw);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: max(1rem, env(safe-area-inset-top)) 1rem
+      max(1rem, env(safe-area-inset-bottom));
+    background: #f5f4f0;
+    box-shadow: -16px 0 48px rgb(18 35 29 / 22%);
+  }
+
+  .workspace-backdrop {
+    position: fixed;
+    z-index: 40;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: rgb(15 24 21 / 54%);
+  }
+}
+
+html[data-theme="dark"] body,
+html[data-theme="dark"] main,
+html[data-theme="dark"] header,
+html[data-theme="dark"]
+  .workspace-sidebar[data-drawer]:not([data-drawer="closed"]) {
+  color: #e7ece8;
+  background: #18221f;
+}
+
+html[data-theme="dark"] section:not(.progress-pane),
+html[data-theme="dark"] details > div,
+html[data-theme="dark"] button:not(.progress-pane button),
+html[data-theme="dark"] input,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select {
+  color: #e7ece8;
+  background-color: #202d29;
+  border-color: #52635b;
+}
+
+html[data-theme="dark"] .text-muted {
+  color: #b6c2bb;
+}
+
+html[data-theme="dark"] .safe-markdown code,
+html[data-theme="dark"] .safe-markdown p,
+html[data-theme="dark"] .safe-markdown h3 {
+  color: #e7ece8;
+}
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

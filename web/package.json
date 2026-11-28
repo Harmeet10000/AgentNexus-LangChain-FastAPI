@@ -1,0 +1,35 @@
+{
+  "name": "agent-saul-review-console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "dev": "bun --bun vite --host 0.0.0.0",
+    "build": "bun --bun vite build",
+    "check": "bun check --threads 4",
+    "lint": "eslint . --max-warnings 0",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check"
+  },
+  "dependencies": {
+    "@ag-ui/client": "1.0.5",
+    "@ag-ui/core": "1.0.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.36.0",
+    "@tailwindcss/forms": "0.5.10",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.2.3",
+    "@typescript-eslint/parser": "8.44.1",
+    "@vitejs/plugin-react": "4.7.0",
+    "autoprefixer": "10.4.22",
+    "eslint": "9.36.0",
+    "postcss": "8.5.23",
+    "tailwindcss": "3.4.17",
+    "vite": "6.4.6"
+  }
+}

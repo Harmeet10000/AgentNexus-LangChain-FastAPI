@@ -1,6 +1,7 @@
 # ruff: noqa: E402 — dotenv must load before modules that cache Settings
 
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -18,6 +19,7 @@ from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
 from redis_fastapi import FastAPIRedis
 from returns.result import Success
 
+from app.platform.http.console_static import mount_agent_console
 from app.platform.http.result.render import APIResponse, http_error, render_result
 from app.platform.observability import setup_otel
 from app.platform.observability.logging import logger, setup_logging
@@ -161,6 +163,12 @@ def create_app() -> FastAPI:
     # Include feature routers
     app.include_router(router=v1_router)
     app.include_router(router=v2_router)
+    mount_agent_console(
+        app,
+        enabled=settings.AGENT_CONSOLE_ENABLED,
+        retrieval_feedback_enabled=settings.RETRIEVAL_FEEDBACK_CONSOLE_ENABLED,
+        dist_dir=Path(__file__).resolve().parents[2] / "web" / "dist",
+    )
 
     # 404 handler (Catch-all route)
     @app.api_route(
