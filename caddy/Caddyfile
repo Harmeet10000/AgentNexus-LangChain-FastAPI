@@ -35,6 +35,31 @@ http://damn-ai-service {
         }
     }
 
+    # Agent Saul SSE runs can legally remain open for 30 minutes. Caddy flushes
+    # text/event-stream responses immediately, so leave its response buffering
+    # unset: `flush_interval -1` would keep the upstream request alive after a
+    # client disconnect and break the application's cancellation boundary.
+    handle /api/v2/agent-saul/agui/runs {
+        reverse_proxy ai-service-1:5000 {
+            lb_policy least_conn
+            health_uri /api/v1/health/ready
+            health_interval 30s
+            fail_duration 30s
+            max_fails 3
+            stream_timeout 2100s
+
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+
+            transport http {
+                dial_timeout 5s
+                response_header_timeout 2100s
+            }
+        }
+    }
+
     # General API endpoints
     handle /api/* {
         reverse_proxy ai-service-1:5000 {

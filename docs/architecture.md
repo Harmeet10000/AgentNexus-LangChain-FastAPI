@@ -123,7 +123,10 @@ request timeout above the 30-minute Agent Saul run budget. Cloud Run does not
 expose a response-buffering switch; the SSE response already sends
 `X-Accel-Buffering: no` for compatible proxies. Any separately managed proxy
 must disable buffering and keep its read timeout above the configured run
-budget. Forwarded-header trust does not change. The existing
+budget. The checked Caddy route uses a 2,100-second stream/header budget and
+relies on Caddy's immediate flush for `text/event-stream`; it deliberately does
+not use negative `flush_interval`, which would keep the upstream request alive
+after a client disconnect. Forwarded-header trust does not change. The existing
 WebSocket protocol remains compatible and is deprecated for new clients; it
 continues to use the same projection and authorization rules.
 

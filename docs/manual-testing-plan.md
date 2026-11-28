@@ -170,8 +170,8 @@ of the acceptance record.
   seconds while `SAUL_MAX_WALL_CLOCK_SECONDS` is 1,800; the response sends
   `X-Accel-Buffering: no` and comment heartbeats. Cloud Run's managed ingress
   has no repository buffering setting. If another proxy is deployed, configure
-  buffering off and a read timeout above its configured run budget, without
-  using `UVICORN_FORWARDED_ALLOW_IPS` for that proxy's exact peer IP/CIDR;
+  buffering off and a read timeout above its configured run budget, and set
+  `UVICORN_FORWARDED_ALLOW_IPS` to that proxy's exact peer IP/CIDR;
   loopback is the safe direct-development default. Cloud Run Terraform sets
   `*` only for its managed-ingress deployment, where the container is not
   directly addressable. Check the setting against the actual backend peer

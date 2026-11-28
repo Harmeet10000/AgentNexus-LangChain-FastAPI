@@ -1025,3 +1025,41 @@ the already-reviewed Caddy configuration, but the required live unbuffered
 long-stream and spoofed-forwarded-header proxy observation cannot be performed
 without a proxy surface. Task 7.3 remains open. No Docker was used, and the
 already accepted cancellation, overflow, and rollback utility was not rerun.
+
+## Live Caddy SSE and forwarded-header acceptance (2026-11-29)
+
+Task 7.3 is accepted against a temporary loopback-only Caddy 2.11.9 process
+and a synthetic ASGI SSE backend. The official release checksum file matched
+its published SHA-256, and its SHA-512 entry matched the downloaded Linux AMD64
+archive. Nothing was installed system-wide and Docker was not used.
+
+The checked Caddy configuration now gives the Agent Saul run route its own
+2,100-second `stream_timeout` and `response_header_timeout`, above the
+1,800-second application wall-clock budget. It does not set
+`flush_interval -1`: Caddy flushes `text/event-stream` immediately, while the
+negative mode would deliberately keep the upstream request alive after a
+client disconnect and conflict with response-owned cancellation.
+
+The live HTTPS proxy observation recorded:
+
+- HTTP 200 with `Content-Type: text/event-stream` and
+  `X-Accel-Buffering: no`;
+- first frame after 0.006 seconds;
+- 31 heartbeat comments plus start and terminal data frames;
+- terminal delivery after 312.087 seconds, beyond the former 300-second Cloud
+  Run timeout;
+- a maximum observed inter-frame gap of 12.052 seconds, with no buffered burst
+  or proxy timeout.
+
+For the forwarded-header boundary, a request through trusted loopback Caddy
+reached the backend with reconstructed `https` even when the client supplied a
+conflicting `X-Forwarded-Proto`. A direct request bound to untrusted
+`127.0.0.3` and carrying `X-Forwarded-Proto: https` remained `http` at the
+backend. This demonstrates that forwarded scheme data is accepted only from
+the configured immediate peer. The production Compose topology still uses the
+fixed `172.29.254.2` Caddy peer, while Cloud Run's `*` setting remains confined
+to managed ingress.
+
+Both temporary listeners and the downloaded release bundle were removed after
+the run. No repository test file, environment file, application data, provider,
+or shared service was used.
