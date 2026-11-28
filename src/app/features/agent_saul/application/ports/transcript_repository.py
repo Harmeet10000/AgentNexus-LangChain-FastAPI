@@ -8,10 +8,11 @@ knowing which external system implements it.
 """
 
 from collections.abc import Mapping, Sequence
+from contextlib import AbstractAsyncContextManager
 from datetime import datetime
 from typing import Any, Protocol
 
-from app.features.agent_saul.application.transcript.errors import TranscriptResult
+from app.features.agent_saul.application.transcript.errors import TranscriptError, TranscriptResult
 from app.features.agent_saul.application.transcript.models import (
     ApplyOutcome,
     SessionMeta,
@@ -19,6 +20,21 @@ from app.features.agent_saul.application.transcript.models import (
     TranscriptTurnContext,
 )
 from app.features.agent_saul.application.transcript.projection import Projection
+
+
+class TranscriptCancellationUnitOfWork(Protocol):
+    """Caller-owned transaction surface for one cancellation transition."""
+
+    @property
+    def commit_failure(self) -> TranscriptError | None: ...
+
+    async def mark_cancelled(self, *, session_id: str, user_id: str) -> TranscriptResult[bool]: ...
+
+
+class TranscriptCancellationUnitOfWorkFactory(Protocol):
+    """Open the short transaction used to persist an aborted HTTP phase."""
+
+    def __call__(self) -> AbstractAsyncContextManager[TranscriptCancellationUnitOfWork]: ...
 
 
 class TranscriptRepository(Protocol):
@@ -29,6 +45,8 @@ class TranscriptRepository(Protocol):
         *,
         session_id: str,
         user_id: str,
+        tenant_id: str | None = None,
+        document_scope: Sequence[str] = (),
     ) -> TranscriptResult[bool]: ...
 
     async def record_plan_decision_fact(
@@ -62,6 +80,7 @@ class TranscriptRepository(Protocol):
         usage: Mapping[str, int] | None = None,
         usage_metadata: Mapping[str, Mapping[str, Any]] | None = None,
         prior_checkpoint_id: str | None,
+        interrupt_reason: str | None = None,
     ) -> TranscriptResult[ApplyOutcome]: ...
 
     async def insert_rows_only(
@@ -128,6 +147,24 @@ class TranscriptRepository(Protocol):
         session_id: str,
         user_id: str,
     ) -> TranscriptResult[SessionMeta]: ...
+
+    async def get_session_meta_for_tenant(
+        self, *, session_id: str, user_id: str, tenant_id: str
+    ) -> TranscriptResult[SessionMeta]: ...
+
+    async def list_session_summaries(
+        self,
+        *,
+        user_id: str,
+        tenant_id: str,
+        authorized_document_ids: Sequence[str],
+        limit: int,
+        after_updated_at: datetime | None = None,
+        after_id: int | None = None,
+        status: str | None = None,
+        attention_required: bool | None = None,
+        document_id: str | None = None,
+    ) -> TranscriptResult[Sequence[SessionMeta]]: ...
 
     async def read_transcript(
         self,

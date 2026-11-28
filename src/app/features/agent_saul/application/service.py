@@ -1,30 +1,13 @@
-"""
-AgentSaulService: the session orchestration layer.
-
-Responsibilities:
-  - Build initial LegalAgentState from StartSessionCommand
-  - Drive the astream_events v2 loop → session events
-  - Detect LangGraph interrupt() pauses via aget_state()
-  - Emit HITLInterruptEvent, await ResumeCommand, issue Command(resume=...)
-  - Loop until graph completes (state.next == ()) or error
-
-The HITL loop pattern:
-
-    while True:
-        stream graph events → session events
-        check state snapshot for pending interrupts
-        if interrupt → send HITL event → await resume → Command(resume=...)
-        if no next nodes → send Done event → break
-
-This service is instantiated ONCE per WebSocket session.  It holds no
-class-level mutable state across sessions — thread-safe.
-"""
+"""Drive new and resumed Agent Saul runs through an application event sink."""
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import sys
+import time
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, assert_never, cast
 from uuid import uuid4
@@ -33,22 +16,27 @@ from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, StateSnapshot
-from pydantic import ValidationError
+from psycopg import Error as PostgresError
 from redis.exceptions import RedisError
 from returns.result import Failure, Success
 
 from app.features.agent_saul.application.dto import (
     CreateSessionResult,
-    DoneEvent,
     ErrorEvent,
-    HITLInterruptEvent,
-    NodeEndEvent,
-    NodeStartEvent,
-    PingCommand,
-    PongEvent,
     ResumeCommand,
-    StateUpdateEvent,
-    TokenEvent,
+    StartSessionCommand,
+)
+from app.features.agent_saul.application.interrupts import (
+    decision_context,
+    interrupt_metadata,
+    public_interrupt_id,
+    resolve_resume_answers,
+    response_schema,
+)
+from app.features.agent_saul.application.observability import (
+    record_interrupt_wait,
+    record_resume_refusal,
+    record_run_duration,
 )
 from app.features.agent_saul.application.ports.document_source import (
     DOCUMENT_SOURCE_CONFIG_KEY,
@@ -56,10 +44,16 @@ from app.features.agent_saul.application.ports.document_source import (
     DocumentTextFailureCode,
     document_content_source_from_config,
 )
-from app.features.agent_saul.application.ports.session_transport import (
-    InvalidInboundFrameError,
-    SessionTransportIdleTimeoutError,
-    SessionTransportSecurityViolationError,
+from app.features.agent_saul.application.ports.sink import RunConsumerOverflowError
+from app.features.agent_saul.application.projection.events import (
+    InterruptOpened,
+    RunTerminal,
+    StepFinished,
+)
+from app.features.agent_saul.application.projection.project import (
+    project,
+    project_state,
+    project_step_state,
 )
 from app.features.agent_saul.application.runtime import thread_owner_violates
 from app.features.agent_saul.application.thread_lock import ThreadLock
@@ -71,6 +65,7 @@ from app.features.agent_saul.domain.errors import (
     AgentSaulDocumentNotFoundError,
     AgentSaulDocumentNotReadyError,
     AgentSaulInfrastructureError,
+    AgentSaulRunThreadNotFoundError,
     AgentSaulValidationError,
 )
 from app.features.agent_saul.domain.state import (
@@ -81,7 +76,6 @@ from app.features.agent_saul.domain.state import (
 )
 from app.features.agent_saul.graph.state import (
     _MIGRATABLE_STATE_SCHEMA_VERSIONS,
-    GRAPH_NODE_NAMES,
     STATE_SCHEMA_VERSION,
     StateSchemaVersionError,
     hydrate_state,
@@ -93,46 +87,25 @@ from app.platform.http.result.logging import log_expected_failure
 from app.platform.observability.logging import logger, trace_layer
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import AsyncIterator, Callable
     from typing import Any
 
     from redis.asyncio import Redis
 
-    from app.features.agent_saul.application.dto import SessionEvent, StartSessionCommand
     from app.features.agent_saul.application.ports.document_source import (
         DocumentContentResult,
         DocumentContentSource,
         DocumentTextFailure,
     )
     from app.features.agent_saul.application.ports.live_authorization import LiveAuthorizationReader
-    from app.features.agent_saul.application.ports.session_transport import SessionTransport
+    from app.features.agent_saul.application.ports.sink import RunSink
     from app.features.agent_saul.application.ports.transcript_repository import (
+        TranscriptCancellationUnitOfWorkFactory,
         TranscriptRepositoryFactory,
     )
+    from app.features.agent_saul.application.projection.events import StatePatch
     from app.features.agent_saul.application.runtime import SaulThreadContext
     from app.features.agent_saul.domain.errors import AgentSaulError, AgentSaulResult
-
-# Status emitted when a node starts — keeps WS client progress bar accurate.
-_NODE_STATUS_MAP: dict[str, WorkflowStatus] = {
-    "gateway": WorkflowStatus.INITIALIZED,
-    "qna": WorkflowStatus.QNA_CLARIFICATION,
-    "orchestrator": WorkflowStatus.PLAN_PENDING,
-    "planner_generate": WorkflowStatus.PLAN_PENDING,
-    "planner": WorkflowStatus.PLAN_AWAITING_APPROVAL,
-    "ingestion": WorkflowStatus.INGESTING,
-    "normalization": WorkflowStatus.NORMALIZING,
-    "segmentation": WorkflowStatus.SEGMENTING,
-    "entity_extraction": WorkflowStatus.EXTRACTING_ENTITIES,
-    "relationship_mapping": WorkflowStatus.MAPPING_RELATIONSHIPS,
-    "risk_analysis": WorkflowStatus.ANALYZING_RISKS,
-    "compliance": WorkflowStatus.CHECKING_COMPLIANCE,
-    "grounding_verification": WorkflowStatus.VERIFYING_GROUNDING,
-    "human_review": WorkflowStatus.AWAITING_HUMAN_REVIEW,
-    "finalization": WorkflowStatus.FINALIZING,
-    "persist_memory": WorkflowStatus.PERSISTING_MEMORY,
-}
-
-_TOTAL_PIPELINE_STEPS = len(GRAPH_NODE_NAMES)
 
 
 def _document_preflight_error(
@@ -175,7 +148,7 @@ def _document_readiness_error(
     doc_id: str,
 ) -> AgentSaulError | None:
     """Translate a persisted ingestion state into a session admission error."""
-    if readiness.status in {"completed", "completed_with_warnings"}:
+    if readiness.status == "completed":
         return None
     details: dict[str, object] = {
         "doc_id": doc_id,
@@ -188,6 +161,16 @@ def _document_readiness_error(
         details["error_code"] = readiness.error_code
     if readiness.error_message is not None:
         details["error_message"] = readiness.error_message
+    if readiness.status == "completed_with_warnings":
+        if get_settings().DOCUMENTS_PHASE3_INGESTION_ENABLED:
+            return None
+        return AgentSaulDocumentNotReadyError(
+            message="Warning-bearing ingestion is held while Phase 3 is disabled",
+            details=details,
+            source="document_content_source",
+            doc_id=doc_id,
+            status=readiness.status,
+        )
     if readiness.status == "failed":
         return AgentSaulDocumentIngestionFailedError(
             message=readiness.error_message or "Document ingestion failed",
@@ -227,33 +210,48 @@ async def _source_readiness(
     return await cast("Any", checker)(**kwargs)
 
 
-class AgentSaulService:
-    """Per-session WebSocket orchestration service.
+@dataclass(slots=True)
+class ActiveRun:
+    """Lease and recorder shared by successive phases on one connection."""
 
-    Constructor receives infra clients; run_session() is the entry point.
-    No mutable state accumulates between run_session() calls — instantiate
-    once per WebSocket connection.
-    """
+    lock: ThreadLock
+    config: RunnableConfig
+    recorder: TurnRecorder
+    transcript_ready: bool = False
+    awaiting_resume: bool = False
+    step: int = 0
+
+
+class AgentSaulService:
+    """Drive one turn at a time under the authenticated thread context."""
 
     def __init__(
         self,
         graph: CompiledStateGraph[Any],
         redis: Redis,
         context: SaulThreadContext,
-        transport: SessionTransport,
+        sink: RunSink,
         *,
         transcript_repository_factory: TranscriptRepositoryFactory,
+        transcript_cancellation_uow_factory: TranscriptCancellationUnitOfWorkFactory,
         document_source: DocumentContentSource,
         live_authorization_reader: LiveAuthorizationReader,
+        cancel_on_abort: bool = False,
     ) -> None:
         self._graph = graph
         self._redis = redis
         self._context = context
         self._correlation_id = context.correlation_id
-        self._transport = transport
+        self._sink = sink
         self._transcript_repository_factory = transcript_repository_factory
+        self._transcript_cancellation_uow_factory = transcript_cancellation_uow_factory
         self._document_source = document_source
         self._live_authorization_reader = live_authorization_reader
+        self._cancel_on_abort = cancel_on_abort
+        self._resume_accepted = False
+        self._resume_refused = False
+        self._run_started = False
+        self._terminal_logged = False
         self._log = logger.bind(correlation_id=context.correlation_id)
 
     # ------------------------------------------------------------------
@@ -319,219 +317,287 @@ class AgentSaulService:
                 return Failure(readiness_error)
         return AgentSaulService.create_session(websocket_url=websocket_url, thread_id=thread_id)
 
+    async def prepare_run(self, command: StartSessionCommand) -> AgentSaulResult[StatePatch]:
+        """Read authorized initial state without acquiring a lease or running a graph."""
+        configuration = self._build_config(self._context.thread_id)
+        try:
+            snapshot = await self._graph.aget_state(configuration)
+        except (PostgresError, RedisError, OSError) as exc:
+            exc.add_note(f"thread_id={self._context.thread_id}, operation=prepare_run")
+            self._log.bind(error_type=type(exc).__name__).warning("saul_run_preflight_unavailable")
+            return Failure(AgentSaulInfrastructureError(message="Run state is unavailable"))
+        saved = snapshot.values
+        if saved:
+            saved_scope = saved.get("allowed_doc_ids") or [saved.get("doc_id")]
+            authorized = self._context.allowed_doc_ids
+            owner = saved.get("user_id")
+            if (
+                owner != self._context.user_id
+                or saved.get("tenant_id") != self._context.tenant_id
+                or not all(doc is None or doc in authorized for doc in saved_scope)
+            ):
+                return Failure(AgentSaulRunThreadNotFoundError(message="Run thread was not found"))
+        if not set(command.allowed_doc_ids).issubset(self._context.allowed_doc_ids):
+            return Failure(AgentSaulValidationError(message="Run document scope is unauthorized"))
+        scope_error = await self._document_scope_readiness_error(
+            config=configuration, user_id=self._context.user_id, doc_ids=command.allowed_doc_ids
+        )
+        if scope_error is not None:
+            return Failure(scope_error)
+        return Success(project_state(saved))
+
+    async def prepare_resume(self) -> AgentSaulResult[StatePatch]:
+        """Read the owner-scoped checkpoint snapshot before opening an SSE resume."""
+        configuration = self._build_config(self._context.thread_id)
+        try:
+            snapshot = await self._graph.aget_state(configuration)
+        except (PostgresError, RedisError, OSError) as exc:
+            exc.add_note(f"thread_id={self._context.thread_id}, operation=prepare_resume")
+            self._log.bind(error_type=type(exc).__name__).warning(
+                "saul_resume_preflight_unavailable"
+            )
+            return Failure(AgentSaulInfrastructureError(message="Run state is unavailable"))
+        saved = snapshot.values if isinstance(snapshot.values, dict) else {}
+        saved_scope = saved.get("allowed_doc_ids") or [saved.get("doc_id")]
+        if saved and (
+            saved.get("user_id") != self._context.user_id
+            or saved.get("tenant_id") != self._context.tenant_id
+            or not all(doc is None or doc in self._context.allowed_doc_ids for doc in saved_scope)
+        ):
+            return Failure(AgentSaulRunThreadNotFoundError(message="Run thread was not found"))
+        doc_ids = [doc for doc in saved_scope if isinstance(doc, str)]
+        if not doc_ids:
+            return Failure(AgentSaulRunThreadNotFoundError(message="Run thread was not found"))
+        scope_error = await self._document_scope_readiness_error(
+            config=configuration, user_id=self._context.user_id, doc_ids=doc_ids
+        )
+        if scope_error is not None:
+            return Failure(scope_error)
+        return Success(project_state(saved))
+
     @trace_layer("service")
-    async def run_session(
-        self,
-        *,
-        start: StartSessionCommand | None,
-        thread_id: str,
-        user_id: str,
-        first_resume: ResumeCommand | None = None,
-    ) -> None:
-        """Main session loop.  Runs until graph completes or WS closes.
+    async def start_run(
+        self, command: StartSessionCommand, *, active: ActiveRun | None = None
+    ) -> bool:
+        """Start a turn and report whether it is awaiting a resume command."""
+        started = time.perf_counter()
+        try:
+            result = await self._run_phase(command, active=active)
+        except Exception as exc:
+            record_run_duration(time.perf_counter() - started, phase="start", outcome="failed")
+            self._log_terminal_error(exc)
+            raise
+        record_run_duration(
+            time.perf_counter() - started,
+            phase="start",
+            outcome="paused" if result else "stopped",
+        )
+        return result
 
-        Connection-lifetime discipline (doc §12.5): lock acquisition → persisted
-        owner gate → reconcile → discovery bootstrap → hydrate/input gate → run
-        loop. Every boundary update rides the recorder; ``finally`` runs T3 only
-        after bootstrap and always releases the lock — the TTL fence is only
-        for process death.
+    @trace_layer("service")
+    async def resume_run(self, command: ResumeCommand, *, active: ActiveRun | None = None) -> bool:
+        """Resume a live or persisted pause and report whether it pauses again."""
+        started = time.perf_counter()
+        self._resume_accepted = False
+        self._resume_refused = False
+        try:
+            result = await self._run_phase(command, active=active)
+        except Exception as exc:
+            record_run_duration(time.perf_counter() - started, phase="resume", outcome="failed")
+            self._log_terminal_error(exc)
+            raise
+        if not self._resume_accepted and not self._resume_refused:
+            record_resume_refusal("other")
+        record_run_duration(
+            time.perf_counter() - started,
+            phase="resume",
+            outcome="paused" if result else "stopped",
+        )
+        return result
 
-        ``first_resume`` carries a reconnect-resume (§6): the client's first
-        frame is a resume for a paused thread; the gate re-derives the saved
-        HITL prompt instead of starting a fresh turn (D2 governs start frames
-        only).
+    @contextlib.asynccontextmanager
+    async def run_scope(self) -> AsyncIterator[ActiveRun | None]:
+        """Keep the thread lease through an interactive client's reply wait.
+
+        A single-phase caller can omit the scope to release its lease as soon
+        as the phase stops or pauses. An interactive adapter can share one
+        scope across phases to preserve the legacy connection lifetime.
         """
+        thread_id = self._context.thread_id
         config = self._build_config(thread_id)
-
         lock = ThreadLock(self._redis, thread_id)
         recorder = TurnRecorder(
             repo=self._transcript_repository_factory(),
             graph=self._graph,
             config=config,
             thread_id=thread_id,
-            user_id=user_id,
+            user_id=self._context.user_id,
+            tenant_id=self._context.tenant_id,
+            document_scope=self._context.allowed_doc_ids,
             redis=self._redis,
             lock=lock,
             timeout_ms=get_settings().SAUL_PROJECTION_TIMEOUT_MS,
         )
         config["callbacks"] = [recorder.usage_handler]
 
-        acquired = await lock.acquire()
-        if not acquired:
+        if not await lock.acquire():
             await self._refuse_thread(thread_id)
+            yield None
             return
 
-        transcript_ready = False
+        active = ActiveRun(lock=lock, config=config, recorder=recorder)
         try:
-            gated = await self._gate_and_reconcile(
-                recorder=recorder,
-                config=config,
-                thread_id=thread_id,
-                user_id=user_id,
-                first_resume=first_resume,
-            )
-            if not gated:
-                return
-            bootstrap = await recorder.bootstrap_session()
-            if isinstance(bootstrap, Failure):
-                error = bootstrap.failure()
-                await self._send_error(
-                    node=None,
-                    code="SESSION_BOOT_FAILED",
-                    message="Transcript could not be initialised; run refused",
-                    retryable=True,
-                )
+            yield active
+        finally:
+            try:
+                # A refused foreign checkpoint cannot become a discovery row
+                # through cleanup. Abort projection is enabled after bootstrap.
+                if active.transcript_ready:
+                    await recorder.on_abort()
+                    current_task = asyncio.current_task()
+                    if getattr(self, "_cancel_on_abort", False) and (
+                        (current_task is not None and current_task.cancelling())
+                        or isinstance(sys.exception(), RunConsumerOverflowError)
+                    ):
+                        # Keep the lease until this short status transaction completes so a new
+                        # phase cannot overtake the durable cancellation fact.
+                        async with self._transcript_cancellation_uow_factory() as unit_of_work:
+                            cancelled = await recorder.mark_cancelled(unit_of_work)
+                        if unit_of_work.commit_failure is not None:
+                            cancelled = Failure(unit_of_work.commit_failure)
+                        if isinstance(cancelled, Failure):
+                            self._log.bind(thread_id=thread_id).warning(
+                                "saul_cancelled_status_persist_failed"
+                            )
+                        else:
+                            self._log.bind(
+                                thread_id=thread_id,
+                                tenant_id=self._context.tenant_id,
+                                correlation_id=self._correlation_id,
+                            ).info("saul_agui_run_cancelled")
+            except Exception as exc:  # noqa: BLE001 — cleanup must not mask session error
+                exc.add_note(f"thread_id={thread_id}, operation=t3_abort")
                 self._log.bind(
                     thread_id=thread_id,
-                    error_code=str(error.code),
-                    error_operation=getattr(error, "operation", None),
-                ).warning("saul_t0_refused_run")
-                return
-            transcript_ready = True
-            # Reconnect-resume frames carry their own reply; start frames run
-            # the graph from hydrated state (§6 / D2 split).
-            setup = await self._session_first_input(
-                start=start,
-                first_resume=first_resume,
-                recorder=recorder,
-                config=config,
+                    error=str(exc),
+                    error_notes=list(getattr(exc, "__notes__", ())),
+                ).warning("saul_t3_abort_failed")
+            finally:
+                await lock.release()
+
+    async def _run_phase(
+        self, command: StartSessionCommand | ResumeCommand, *, active: ActiveRun | None
+    ) -> bool:
+        thread_id = self._context.thread_id
+        if (
+            isinstance(command, ResumeCommand) or command.thread_id
+        ) and command.thread_id != thread_id:
+            await self._send_error(
+                node=None,
+                code="THREAD_ID_MISMATCH",
+                message="Command thread_id does not match active session",
+                retryable=False,
+            )
+            return False
+        if active is not None:
+            return await self._drive_phase(command, active)
+        async with self.run_scope() as opened:
+            return opened is not None and await self._drive_phase(command, opened)
+
+    async def _drive_phase(
+        self, command: StartSessionCommand | ResumeCommand, active: ActiveRun
+    ) -> bool:
+        thread_id = self._context.thread_id
+        if not active.transcript_ready:
+            current_input = await self._prepare_first_phase(command, active)
+        elif active.awaiting_resume and isinstance(command, ResumeCommand):
+            active.awaiting_resume = False
+            current_input = await self._apply_resume(
+                command,
                 thread_id=thread_id,
-                user_id=user_id,
+                recorder=active.recorder,
+                config=active.config,
             )
-            if setup is None:
-                return
-            # current_input alternates between:
-            #   - dict (LegalAgentState subset) on first run
-            #   - Command(resume=...) on each HITL resume
-            current_input = setup[0]
+        else:
+            return False
+        if current_input is None:
+            return False
+        if isinstance(command, ResumeCommand) and isinstance(current_input, Command):
+            self._resume_accepted = True
+            self._log.bind(
+                thread_id=thread_id,
+                tenant_id=self._context.tenant_id,
+                correlation_id=self._correlation_id,
+                action=command.action,
+            ).info("saul_agui_run_resumed")
+        if isinstance(command, StartSessionCommand):
+            self._run_started = True
+            self._log.bind(
+                thread_id=thread_id,
+                tenant_id=self._context.tenant_id,
+                correlation_id=self._correlation_id,
+            ).info("saul_agui_run_started")
+        if await self._stream_round_guarded(
+            lock=active.lock,
+            config=active.config,
+            current_input=current_input,
+            step=active.step,
+            thread_id=thread_id,
+        ):
+            return False
 
-            step = 0
-            while True:
-                # Lease-loss guard between rounds (§5.5): a lost lock means
-                # another connection may own this thread — stop before any
-                # further writes. Mid-round loss is handled by the
-                # lease_lost race inside each round below.
-                # --- Stream graph events → WS frames ----------------------------
-                if await self._stream_round_guarded(
-                    lock=lock,
-                    config=config,
-                    current_input=current_input,
-                    step=step,
-                    thread_id=thread_id,
-                ):
-                    break
-                # --- Inspect post-stream graph state ----------------------------
-                outcome, state_snapshot = await self._assess_round(
-                    recorder=recorder, thread_id=thread_id, config=config
-                )
-                metadata = state_snapshot.metadata if state_snapshot else None
-                if isinstance(metadata, dict):
-                    step = int(metadata.get("step", step))
-                if outcome != "paused" or state_snapshot is None:
-                    break
+        snapshot = await self._assess_round(
+            recorder=active.recorder, thread_id=thread_id, config=active.config
+        )
+        if snapshot is None:
+            return False
+        if isinstance(snapshot.metadata, dict):
+            active.step = int(snapshot.metadata.get("step", active.step))
+        active.awaiting_resume = await self._emit_hitl_prompt(
+            thread_id,
+            self._interrupts_of(snapshot)[0].value,
+            active.recorder,
+            snapshot,
+            config=active.config,
+        )
+        return active.awaiting_resume
 
-                # --- HITL: emit interrupt frame, await resume -------------------
-                current_input = await self._handle_hitl(
-                    thread_id=thread_id,
-                    interrupt_value=self._interrupts_of(state_snapshot)[0].value,
-                    recorder=recorder,
-                    state_snapshot=state_snapshot,
-                    config=config,
-                )
-                if current_input is None:
-                    # Client sent an invalid resume or disconnected
-                    break
-        finally:
-            # T3 may only project after the owner-bound discovery anchor is
-            # established. A refused foreign orphan must not be claimed by
-            # cleanup (§5.2 / §9).
-            if transcript_ready:
-                try:
-                    await recorder.on_abort()
-                except Exception as exc:  # noqa: BLE001 — cleanup must not mask session error
-                    exc.add_note(f"thread_id={thread_id}, operation=t3_abort")
-                    self._log.bind(
-                        thread_id=thread_id,
-                        error=str(exc),
-                        error_notes=list(getattr(exc, "__notes__", ())),
-                    ).warning("saul_t3_abort_failed")
-            await lock.release()
-
-    # ------------------------------------------------------------------
-    # Event mapping: astream_events v2 → session events
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def _map_event_to_frame(  # noqa: PLR0914
-        event: object,
-        current_step: int,
-    ) -> SessionEvent | None:
-        if not isinstance(event, dict):  # ponytail: LangGraph events are untyped objects
+    async def _prepare_first_phase(
+        self, command: StartSessionCommand | ResumeCommand, active: ActiveRun
+    ) -> dict[str, Any] | Command[Any] | None:
+        thread_id = self._context.thread_id
+        user_id = self._context.user_id
+        if not await self._gate_and_reconcile(
+            recorder=active.recorder,
+            config=active.config,
+            thread_id=thread_id,
+            user_id=user_id,
+            first_resume=command if isinstance(command, ResumeCommand) else None,
+        ):
             return None
-
-        event_data = cast("dict[str, Any]", event)
-        event_type_obj = event_data.get("event")
-        event_type = event_type_obj if isinstance(event_type_obj, str) else ""
-        metadata_obj = event_data.get("metadata")
-        metadata = metadata_obj if isinstance(metadata_obj, dict) else {}
-        event_name_obj = event_data.get("name")
-        event_name = event_name_obj if isinstance(event_name_obj, str) else ""
-        data_obj = event_data.get("data")
-        data = data_obj if isinstance(data_obj, dict) else {}
-
-        # langgraph_node is always the top-level graph node, even when the
-        # event originates from a sub-graph (create_react_agent) running inside.
-        langgraph_node = metadata.get("langgraph_node")
-        node_name = langgraph_node if isinstance(langgraph_node, str) else event_name
-        langgraph_step_obj = metadata.get("langgraph_step")
-        langgraph_step = langgraph_step_obj if isinstance(langgraph_step_obj, int) else current_step
-
-        # ---- Per-token LLM streaming ----------------------------------------
-        if event_type == "on_chat_model_stream":
-            chunk = data.get("chunk")
-            if chunk is None:
-                return None
-            content = chunk.content if isinstance(chunk.content, str) else ""
-            if not content:
-                return None
-            return TokenEvent(node=node_name, token=content)
-
-        # ---- Top-level node lifecycle events --------------------------------
-        if event_type == "on_chain_start" and event_name in GRAPH_NODE_NAMES:
-            status = _NODE_STATUS_MAP.get(event_name, WorkflowStatus.INITIALIZED)
-            return NodeStartEvent(
-                node=event_name,
-                step=langgraph_step,
-                status=status,
+        bootstrap = await active.recorder.bootstrap_session()
+        if isinstance(bootstrap, Failure):
+            error = bootstrap.failure()
+            await self._send_error(
+                node=None,
+                code="SESSION_BOOT_FAILED",
+                message="Transcript could not be initialised; run refused",
+                retryable=True,
             )
-
-        if event_type == "on_chain_end" and event_name in GRAPH_NODE_NAMES:
-            output = data.get("output")
-            output_keys = (
-                [key for key in output if isinstance(key, str)] if isinstance(output, dict) else []
+            self._log.bind(
+                thread_id=thread_id,
+                error_code=str(error.code),
+                error_operation=getattr(error, "operation", None),
+            ).warning("saul_t0_refused_run")
+            return None
+        active.transcript_ready = True
+        if isinstance(command, ResumeCommand):
+            return await self._resume_after_reconnect(
+                command, recorder=active.recorder, config=active.config, thread_id=thread_id
             )
-            return NodeEndEvent(
-                node=event_name,
-                step=langgraph_step,
-                output_keys=output_keys,
-            )
-
-        # ---- Status transitions (emitted by nodes setting state.status) -----
-        if event_type == "on_chain_end" and event_name in GRAPH_NODE_NAMES:
-            output = data.get("output")
-            if isinstance(output, dict) and "status" in output:
-                new_status = output["status"]
-                return StateUpdateEvent(
-                    status=new_status,
-                    step=langgraph_step,
-                    total_steps=_TOTAL_PIPELINE_STEPS,
-                )
-
-        return None
-
-    # ------------------------------------------------------------------
-    # HITL handling
-    # ------------------------------------------------------------------
+        return await self._start_input(
+            command, config=active.config, thread_id=thread_id, user_id=user_id
+        )
 
     @staticmethod
     def _interrupts_of(snapshot: StateSnapshot) -> list[Any]:
@@ -598,7 +664,7 @@ class AgentSaulService:
             return False
         finally:
             # Cleanup on EVERY exit path — including the guard itself being
-            # cancelled (client disconnect): run_session's cleanup releases
+            # cancelled (client disconnect): the run scope's cleanup releases
             # the lock, and a still-running stream would then write
             # checkpoints on a thread whose fence is gone.
             for task in (lost, stream_task):
@@ -620,9 +686,14 @@ class AgentSaulService:
             config=config,
             version="v2",
         ):
-            mapped = self._map_event_to_frame(event=event, current_step=step)
+            mapped = project(event, step)
             if mapped is not None:
-                await self._transport.send_event(mapped)
+                await self._sink.emit(mapped)
+                if (
+                    isinstance(mapped, StepFinished)
+                    and (patch := project_step_state(event)) is not None
+                ):
+                    await self._sink.emit(patch)
 
     async def _hydrate_or_refuse(
         self,
@@ -707,14 +778,6 @@ class AgentSaulService:
                 retryable=False,
             )
             return None
-        if first_resume.thread_id != thread_id:
-            await self._send_error(
-                node=None,
-                code="THREAD_ID_MISMATCH",
-                message="Resume message thread_id does not match active session",
-                retryable=False,
-            )
-            return None
         # hydrate_state gate (§6 248): refuse incompatible persisted state
         # before any resume payload is applied.
         hydrated = await self._hydrate_or_refuse(config, {}, thread_id)
@@ -734,55 +797,28 @@ class AgentSaulService:
                 retryable=False,
             )
             return None
-        await self._emit_hitl_prompt(
-            thread_id,
-            {str(key): value for key, value in first_value.items()},
-            recorder,
-            snapshot,
-            config=config,
-        )
+        if not first_resume.interrupt_answers:
+            await self._emit_hitl_prompt(
+                thread_id,
+                {str(key): value for key, value in first_value.items()},
+                recorder,
+                snapshot,
+                config=config,
+                log_transition=False,
+            )
         return await self._apply_resume(
             first_resume, thread_id=thread_id, recorder=recorder, config=config
         )
 
-    async def _session_first_input(
+    async def _start_input(
         self,
+        start: StartSessionCommand,
         *,
-        start: StartSessionCommand | None,
-        first_resume: ResumeCommand | None,
-        recorder: TurnRecorder,
         config: RunnableConfig,
         thread_id: str,
         user_id: str,
-    ) -> tuple[Any, bool] | None:
-        """First graph input for the session, plus whether output already streamed.
-
-        - reconnect-resume (§6): re-emit the saved HITL prompt and treat the
-          client's first-frame resume as its reply → ``Command(resume=...)``;
-          the checkpoint already holds this turn's prior output.
-        - fresh start (D2): hydrate-gate the initial state and run it.
-        ``None`` means the session was refused and the refusal is on the wire.
-        """
-        if first_resume is not None:
-            command = await self._resume_after_reconnect(
-                first_resume,
-                recorder=recorder,
-                config=config,
-                thread_id=thread_id,
-            )
-            if command is None:
-                return None
-            return command, True
-        if start is None:
-            # Fresh turn without a start frame is a protocol violation — the
-            # router only delivers start here when no reconnect-resume exists.
-            await self._send_error(
-                node=None,
-                code="INVALID_FIRST_FRAME",
-                message="Fresh turn requires a 'start' frame",
-                retryable=False,
-            )
-            return None
+    ) -> dict[str, Any] | None:
+        """Validate document scope and hydrate a new turn's input."""
         scope_error = await self._validate_document_scope(start, config, user_id)
         if scope_error is not None:
             readiness_code = (
@@ -802,14 +838,11 @@ class AgentSaulService:
                 in {"DOCUMENT_NOT_READY", "DOCUMENT_READINESS_UNAVAILABLE"},
             )
             return None
-        initial_input = await self._hydrate_or_refuse(
+        return await self._hydrate_or_refuse(
             config,
             self._build_initial_state(start, thread_id, user_id),
             thread_id,
         )
-        if initial_input is None:
-            return None
-        return initial_input, False
 
     async def _validate_document_scope(
         self, start: StartSessionCommand, config: RunnableConfig, user_id: str
@@ -846,6 +879,11 @@ class AgentSaulService:
                 return f"Document ingestion failed for {doc_id}" + (
                     f": {current.error_message}" if current.error_message else ""
                 )
+            if (
+                current.status == "completed_with_warnings"
+                and not get_settings().DOCUMENTS_PHASE3_INGESTION_ENABLED
+            ):
+                return "Warning-bearing ingestion is held while Phase 3 is disabled"
             if current.status not in {"completed", "completed_with_warnings"}:
                 warning_suffix = (
                     f" ({current.warning_count} warnings)" if current.warning_count else ""
@@ -896,12 +934,8 @@ class AgentSaulService:
         recorder: TurnRecorder,
         thread_id: str,
         config: RunnableConfig,
-    ) -> tuple[str, StateSnapshot | None]:
-        """Post-stream decision point: done / unexpected-pause / paused-HITL.
-
-        Returns ``("paused", snapshot)`` for the HITL open; the other outcomes
-        carry ``None`` and have already put the terminal frame on the wire.
-        """
+    ) -> StateSnapshot | None:
+        """Return the interrupted checkpoint or emit the terminal outcome."""
         state_snapshot = await self._graph.aget_state(config)
 
         # Graph has no pending nodes → pipeline completed
@@ -910,8 +944,8 @@ class AgentSaulService:
             final_report = final_state.get("final_report")
             summary = final_report.summary if final_report else None
             review = final_state.get("human_review")
-            await self._transport.send_event(
-                DoneEvent(
+            await self._sink.emit(
+                RunTerminal(
                     thread_id=thread_id,
                     summary=summary,
                     self_reviewed=bool(
@@ -933,8 +967,14 @@ class AgentSaulService:
             )
             # T2 runs AFTER the DoneFrame is on the wire (§5.2).
             await recorder.on_end()
-            self._log.info("saul_session_completed", thread_id=thread_id)
-            return "done", None
+            self._log.bind(
+                thread_id=thread_id,
+                tenant_id=self._context.tenant_id,
+                correlation_id=self._correlation_id,
+                outcome="success",
+            ).info("saul_agui_run_terminal")
+            self._terminal_logged = True
+            return None
 
         pause = self._interrupts_of(state_snapshot)
         if not pause:
@@ -950,8 +990,8 @@ class AgentSaulService:
                 message="Graph paused without a pending interrupt",
                 retryable=False,
             )
-            return "unexpected_pause", None
-        return "paused", state_snapshot
+            return None
+        return state_snapshot
 
     async def _gate_and_reconcile(  # noqa: PLR0912, PLR0914, PLR0915 — connect-time owner/status/HITL gate
         self,
@@ -1166,7 +1206,7 @@ class AgentSaulService:
         self,
         *,
         config: RunnableConfig,
-        state_snapshot: object,
+        state_snapshot: StateSnapshot,
         thread_id: str,
         lease_checker: Callable[[], bool] | None = None,
     ) -> bool:
@@ -1198,9 +1238,10 @@ class AgentSaulService:
         thread_id: str,
         interrupt_value: dict[str, Any],
         recorder: TurnRecorder,
-        state_snapshot: object,
+        state_snapshot: StateSnapshot,
         *,
         config: RunnableConfig,
+        log_transition: bool = True,
     ) -> bool:
         """Re-emit the saved HITL frame (live loop and reconnect-resume, §6).
 
@@ -1208,18 +1249,62 @@ class AgentSaulService:
         client). Returns False when the pre-wait expiry check already closed
         the turn and put SESSION_PAUSE_EXPIRED on the wire (§8).
         """
-        interrupt_type_raw = interrupt_value.get("type", HITLInterruptType.PLAN_APPROVAL)
+        interrupt_type_raw = interrupt_value.get("type")
         try:
             interrupt_type = HITLInterruptType(interrupt_type_raw)
         except ValueError:
-            interrupt_type = HITLInterruptType.PLAN_APPROVAL
+            await self._send_error(
+                node=None,
+                code="INVALID_INTERRUPT",
+                message="Saved interrupt type is not supported",
+                retryable=False,
+            )
+            return False
 
-        await self._transport.send_event(
-            HITLInterruptEvent(
+        interrupts = self._interrupts_of(state_snapshot)
+        if not interrupts:
+            await self._send_error(
+                node=None,
+                code="INVALID_INTERRUPT",
+                message="Saved interrupt identity is unavailable",
+                retryable=False,
+            )
+            return False
+        first_interrupt = interrupts[0]
+        native_id = _native_interrupt_id(first_interrupt)
+        metadata = getattr(state_snapshot, "metadata", None)
+        raw_checkpoint_step = metadata.get("step") if isinstance(metadata, Mapping) else None
+        if not native_id and type(raw_checkpoint_step) is not int:
+            # D3's step/index fallback requires a persisted checkpoint step.
+            await self._send_error(
+                node=None,
+                code="INVALID_INTERRUPT",
+                message="Saved interrupt identity is unavailable",
+                retryable=False,
+            )
+            return False
+        checkpoint_step = raw_checkpoint_step if type(raw_checkpoint_step) is int else 0
+        identifier = public_interrupt_id(
+            thread_id,
+            checkpoint_step=checkpoint_step,
+            interrupt_index=0,
+            native_id=native_id,
+        )
+
+        await self._sink.emit(
+            InterruptOpened(
                 thread_id=thread_id,
                 interrupt_type=interrupt_type,
+                interrupt_id=identifier,
                 payload=interrupt_value,
                 message=interrupt_value.get("message", "Human input required"),
+                response_schema=response_schema(interrupt_type),
+                metadata=interrupt_metadata(interrupt_type),
+                decision_context=decision_context(
+                    interrupt_type,
+                    interrupt_value,
+                    dict(state_snapshot.values),
+                ),
             )
         )
         if not await self._persist_budget_pause(
@@ -1241,11 +1326,13 @@ class AgentSaulService:
             )
             return False
 
-        self._log.info(
-            "saul_hitl_interrupt_sent",
-            thread_id=thread_id,
-            interrupt_type=interrupt_type,
-        )
+        if log_transition:
+            self._log.bind(
+                thread_id=thread_id,
+                tenant_id=self._context.tenant_id,
+                correlation_id=self._correlation_id,
+                interrupt_type=interrupt_type,
+            ).info("saul_agui_interrupt")
         return True
 
     async def _apply_resume(  # noqa: PLR0912, PLR0914, PLR0915 — resume authorization and evidence gate
@@ -1262,12 +1349,6 @@ class AgentSaulService:
         A resume arriving past the 24 h window is refused with
         SESSION_PAUSE_EXPIRED — the projector closed the turn (§8).
         """
-        self._log.info(
-            "saul_hitl_resume_received",
-            thread_id=thread_id,
-            action=command.action,
-        )
-
         if not _recorder_resume_alive(recorder):
             await self._send_lock_lost(thread_id)
             return None
@@ -1277,6 +1358,81 @@ class AgentSaulService:
         # after the 24 h window (the user walked away with the prompt on
         # screen) still closes the turn instead of resuming it.
         fresh_snapshot = await self._graph.aget_state(config)
+        interrupt_answers = getattr(command, "interrupt_answers", ())
+        if interrupt_answers:
+            snapshot_metadata = getattr(fresh_snapshot, "metadata", None)
+            raw_checkpoint_step = (
+                snapshot_metadata.get("step") if isinstance(snapshot_metadata, Mapping) else None
+            )
+            pending_interrupts = self._interrupts_of(fresh_snapshot)
+            if (
+                any(not _native_interrupt_id(item) for item in pending_interrupts)
+                and type(raw_checkpoint_step) is not int
+            ):
+                await self._send_error(
+                    node=None,
+                    code="INTERRUPT_RESUME_INVALID",
+                    message="The current pause has no stable checkpoint identity",
+                    retryable=False,
+                )
+                return None
+            checkpoint_step = raw_checkpoint_step if type(raw_checkpoint_step) is int else 0
+            try:
+                normalized = resolve_resume_answers(
+                    thread_id,
+                    checkpoint_step,
+                    pending_interrupts,
+                    interrupt_answers,
+                    state=(
+                        fresh_snapshot.values if isinstance(fresh_snapshot.values, dict) else None
+                    ),
+                )
+            except (TypeError, ValueError):
+                await self._send_error(
+                    node=None,
+                    code="INTERRUPT_RESUME_INVALID",
+                    message="The resume answer does not match the current pause",
+                    retryable=False,
+                )
+                return None
+            if len(normalized) != 1:
+                await self._send_error(
+                    node=None,
+                    code="INTERRUPT_RESUME_INVALID",
+                    message="The current graph pause cannot accept multiple answers",
+                    retryable=False,
+                )
+                return None
+            _interrupt_type, native_id, answer_value = normalized[0]
+            graph_resume_value: dict[str, object]
+            if native_id is None:
+                if len(self._interrupts_of(fresh_snapshot)) != 1:
+                    await self._send_error(
+                        node=None,
+                        code="INTERRUPT_RESUME_INVALID",
+                        message="The current pause has no resumable native identity",
+                        retryable=False,
+                    )
+                    return None
+                graph_resume_value = answer_value
+            else:
+                graph_resume_value = {native_id: answer_value}
+            raw_modified_plan = answer_value.get("modified_plan")
+            modified_plan = (
+                [PlanStep.model_validate(step) for step in raw_modified_plan]
+                if isinstance(raw_modified_plan, list)
+                else None
+            )
+            command = command.model_copy(
+                update={
+                    "action": answer_value.get("action", "approve"),
+                    "feedback": answer_value.get("feedback"),
+                    "modified_plan": modified_plan,
+                    "overrides": answer_value.get("overrides"),
+                    "resume_value": graph_resume_value,
+                    "interrupt_answers": (),
+                }
+            )
         fresh_values = fresh_snapshot.values if isinstance(fresh_snapshot.values, dict) else {}
         persisted_ids = fresh_values.get("allowed_doc_ids")
         if not isinstance(persisted_ids, list) or not persisted_ids:
@@ -1433,7 +1589,7 @@ class AgentSaulService:
             return None
 
         # Build the resume payload the interrupted node's interrupt() call returns.
-        resume_payload: dict[str, Any] = {
+        resume_payload: dict[str, Any] = getattr(command, "resume_value", None) or {
             "action": command.action,
             "feedback": command.feedback,
             "modified_plan": (
@@ -1544,6 +1700,10 @@ class AgentSaulService:
         if not _recorder_resume_alive(recorder):
             await self._send_lock_lost(thread_id)
             return None
+        created_at = _coerce_ts(getattr(fresh_snapshot, "created_at", None))
+        if created_at is not None:
+            record_interrupt_wait(max(0.0, (datetime.now(tz=UTC) - created_at).total_seconds()))
+        self._resume_accepted = True
         return Command(update=legacy_update, resume=resume_payload)
 
     async def _live_authorization(self) -> tuple[tuple[str, ...] | None, bool, int]:
@@ -1567,74 +1727,6 @@ class AgentSaulService:
             authorization.role_revision,
         )
 
-    async def _handle_hitl(
-        self,
-        thread_id: str,
-        interrupt_value: dict[str, Any],
-        recorder: TurnRecorder,
-        state_snapshot: object,
-        *,
-        config: RunnableConfig,
-    ) -> Command[Any] | None:
-        """Emit a HITL interrupt event, await a resume command, return ``Command``.
-
-        A paused turn past the 24 h window is refused with
-        SESSION_PAUSE_EXPIRED (§8) — the projector closed it.
-        """
-        delivered = await self._emit_hitl_prompt(
-            thread_id, interrupt_value, recorder, state_snapshot, config=config
-        )
-        if not delivered:
-            return None
-
-        # Wait for the client to respond — may take arbitrarily long (human reviewing)
-        while True:
-            try:
-                command = await self._transport.receive_command()
-            except (SessionTransportIdleTimeoutError, SessionTransportSecurityViolationError):
-                raise
-            except InvalidInboundFrameError as exc:
-                await self._send_error(
-                    node=None,
-                    code="INVALID_FRAME",
-                    message=f"Frame parse error: {exc.error_count} validation error(s)",
-                    retryable=True,
-                )
-                continue  # Ask client to resend
-            except (ValidationError, ValueError, TypeError) as exc:
-                self._log.warning("saul_ws_receive_failed", error=str(exc))
-                return None
-
-            if isinstance(command, PingCommand):
-                await self._transport.send_event(PongEvent())
-                continue
-
-            if not isinstance(command, ResumeCommand):
-                await self._send_error(
-                    node=None,
-                    code="EXPECTED_RESUME",
-                    message=f"Expected 'resume' message, got '{command.kind}'",
-                    retryable=True,
-                )
-                continue
-
-            if command.thread_id != thread_id:
-                await self._send_error(
-                    node=None,
-                    code="THREAD_ID_MISMATCH",
-                    message="Resume message thread_id does not match active session",
-                    retryable=False,
-                )
-                return None
-
-            if not _recorder_resume_alive(recorder):
-                await self._send_lock_lost(thread_id)
-                return None
-
-            return await self._apply_resume(
-                command, thread_id=thread_id, recorder=recorder, config=config
-            )
-
     async def _send_lock_lost(self, thread_id: str) -> None:
         await self._send_error(
             node=None,
@@ -1652,9 +1744,49 @@ class AgentSaulService:
         message: str,
         retryable: bool,
     ) -> None:
-        await self._transport.send_event(
+        refusal_reason = {
+            "AUTHORIZATION_CHANGED": "authorization",
+            "REVIEWER_ROLE_REQUIRED": "authorization",
+            "SELF_REVIEW_DISABLED": "authorization",
+            "SESSION_PAUSE_EXPIRED": "expired",
+            "NOT_PAUSED": "stale_interrupt",
+            "INTERRUPT_RESUME_INVALID": "stale_interrupt",
+            "INVALID_INTERRUPT": "invalid",
+            "STATE_SCHEMA_INCOMPATIBLE": "invalid",
+        }.get(code)
+        if refusal_reason is not None:
+            # These codes are only emitted by the resume gate. Deriving the
+            # refusal from its typed wire code keeps this boundary independent
+            # of mutable run-phase flags and permits direct gate composition.
+            self._resume_refused = True
+            reason = refusal_reason
+            record_resume_refusal(reason)
+        else:
+            reason = "run_failed"
+        if getattr(self, "_run_started", False) and not getattr(self, "_terminal_logged", False):
+            self._terminal_logged = True
+            context = getattr(self, "_context", None)
+            self._log.bind(
+                thread_id=getattr(context, "thread_id", None),
+                tenant_id=getattr(context, "tenant_id", None),
+                correlation_id=self._correlation_id,
+                outcome="error",
+                reason=reason,
+            ).info("saul_agui_run_terminal")
+        await self._sink.emit(
             ErrorEvent(node=node, code=code, message=message, retryable=retryable)
         )
+
+    def _log_terminal_error(self, error: Exception) -> None:
+        if self._run_started and not self._terminal_logged:
+            self._terminal_logged = True
+            self._log.bind(
+                thread_id=self._context.thread_id,
+                tenant_id=self._context.tenant_id,
+                correlation_id=self._correlation_id,
+                outcome="error",
+                error_type=type(error).__name__,
+            ).info("saul_agui_run_terminal")
 
     # ------------------------------------------------------------------
     # Helpers
@@ -1835,6 +1967,19 @@ def _legacy_resume_update(
     if proposal is not None:
         update["plan"] = proposal
     return update
+
+
+def _interrupt_value(interrupt: object) -> object:
+    if isinstance(interrupt, Mapping):
+        return interrupt.get("value", interrupt)
+    return getattr(interrupt, "value", None)
+
+
+def _native_interrupt_id(interrupt: object) -> str | None:
+    raw_id = (
+        interrupt.get("id") if isinstance(interrupt, Mapping) else getattr(interrupt, "id", None)
+    )
+    return raw_id if isinstance(raw_id, str) and raw_id else None
 
 
 def _snapshot_checkpoint_id(snapshot: StateSnapshot) -> str:

@@ -70,6 +70,7 @@ _TERMINAL_STATUS_VALUES: frozenset[str] = frozenset(
         SessionStatus.COMPLETED.value,
         SessionStatus.FAILED.value,
         SessionStatus.ABANDONED_EXPIRED.value,
+        SessionStatus.CANCELLED.value,
     )
 )
 

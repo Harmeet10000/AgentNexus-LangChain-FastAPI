@@ -25,6 +25,7 @@ class TranscriptCode(StrEnum):
     SCHEMA_VERSION = "TRANSCRIPT_SCHEMA_VERSION"
     SESSION_NOT_FOUND = "TRANSCRIPT_SESSION_NOT_FOUND"
     DATABASE_ERROR = "TRANSCRIPT_DATABASE_ERROR"
+    FORBIDDEN = "TRANSCRIPT_FORBIDDEN"
 
 
 class TranscriptNotFoundError(FeatureError):
@@ -33,6 +34,14 @@ class TranscriptNotFoundError(FeatureError):
     retryable: ClassVar[bool] = False
 
     session_id: str
+
+
+class TranscriptForbiddenError(FeatureError):
+    """Same-tenant session exists but caller is not its owner."""
+
+    kind: ClassVar[ErrorKind] = ErrorKind.AUTHORIZATION
+    code: ClassVar[TranscriptCode] = TranscriptCode.FORBIDDEN
+    retryable: ClassVar[bool] = False
 
 
 class TranscriptSchemaError(FeatureError):
@@ -58,7 +67,10 @@ class TranscriptInfrastructureError(FeatureError):
 
 
 type TranscriptError = (
-    TranscriptNotFoundError | TranscriptSchemaError | TranscriptInfrastructureError
+    TranscriptNotFoundError
+    | TranscriptForbiddenError
+    | TranscriptSchemaError
+    | TranscriptInfrastructureError
 )
 type TranscriptResult[T] = Result[T, TranscriptError]
 
@@ -66,6 +78,8 @@ type TranscriptResult[T] = Result[T, TranscriptError]
 def transcript_error_to_http_status(error: TranscriptError) -> int:
     match error:
         case TranscriptNotFoundError() | TranscriptSchemaError():
+            return http_status_for_kind(error.kind, retryable=error.retryable)
+        case TranscriptForbiddenError():
             return http_status_for_kind(error.kind, retryable=error.retryable)
         case TranscriptInfrastructureError():
             return http_status_for_kind(error.kind, retryable=error.retryable)

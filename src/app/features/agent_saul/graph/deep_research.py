@@ -52,9 +52,12 @@ from app.features.documents.public import (
     trusted_tool_context,
 )
 
+from .specialist_events import invoke_specialist
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from langchain_core.runnables import RunnableConfig
     from langchain_core.tools import BaseTool
     from langgraph.graph.state import CompiledStateGraph
 
@@ -539,10 +542,12 @@ def make_deep_research_tool(
             "message": None,
         }
         try:
-            final = await subgraph.ainvoke(
-                initial,
-                config={"recursion_limit": max_steps * 2 + _RECURSION_HEADROOM},
-            )
+
+            async def research(config: RunnableConfig) -> dict[str, Any]:
+                config["recursion_limit"] = max_steps * 2 + _RECURSION_HEADROOM
+                return await subgraph.ainvoke(initial, config=config)
+
+            final = await invoke_specialist("deep_research", research)
         except GraphRecursionError:
             # Belt-and-braces behind the in-state counter: a hard stop is a
             # typed exhaustion, never a truncated answer.

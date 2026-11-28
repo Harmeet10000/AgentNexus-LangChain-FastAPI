@@ -47,6 +47,9 @@ dependencies = [
     "langgraph>=1.2.16,<1.3.0",
     "langgraph-checkpoint-postgres>=3.2.0,<4.0.0",
     "langsmith>=0.14.12,<1.0.0",
+    # --- AG-UI protocol / SSE (exact pins; see openspec/changes/ag-ui-copilotkit-console) ---
+    "ag-ui-protocol==1.0.0",
+    "sse-starlette==3.3.2",
     # --- DATABASE: POSTGRESQL ---
     "alembic==1.16.5",
     "asyncpg==0.29.0",
@@ -239,6 +242,7 @@ constraint-dependencies = ["torch==2.9.1+cpu", "torchvision==0.24.1+cpu"]
 # Your existing dependency-groups is perfect (modern replacement for old dev-dependencies)
 [dependency-groups]
 evaluation = ["honcho-ai>=2.0.1", "openevals>=0.2.0"]
+agui-copilotkit-spike = ["ag-ui-langgraph==0.0.48", "copilotkit==0.1.97"]
 dev = [
     "import-linter>=2.5,<3",
     "icecream>=2.1.10",

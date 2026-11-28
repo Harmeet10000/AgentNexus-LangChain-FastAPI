@@ -558,6 +558,8 @@ class ReviewOverride(BaseModel):
     # reviewer never supplies it.
     contract_index: int | None = None
 
+    model_config = {"extra": "allow"}
+
 
 class HumanReviewOutput(BaseModel):
     reviewer_id: str

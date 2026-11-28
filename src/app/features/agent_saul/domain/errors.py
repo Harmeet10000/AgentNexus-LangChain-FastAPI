@@ -13,6 +13,12 @@ from app.kernel.errors import ErrorKind, FeatureError
 
 
 class AgentSaulCode(StrEnum):
+    CONSOLE_ORIGIN_FORBIDDEN = "CONSOLE_ORIGIN_FORBIDDEN"
+    CONSOLE_NOT_FOUND = "CONSOLE_NOT_FOUND"
+    RUN_ALREADY_ACTIVE = "RUN_ALREADY_ACTIVE"
+    RUN_THREAD_NOT_FOUND = "RUN_THREAD_NOT_FOUND"
+    RUN_RESUME_UNAVAILABLE = "RUN_RESUME_UNAVAILABLE"
+    RUN_INTERRUPT_UNAVAILABLE = "RUN_INTERRUPT_UNAVAILABLE"
     INVALID_SESSION = "AGENT_SAUL_INVALID_SESSION"
     GRAPH_FAILED = "AGENT_SAUL_GRAPH_FAILED"
     DOCUMENT_NOT_FOUND = "AGENT_SAUL_DOCUMENT_NOT_FOUND"
@@ -69,8 +75,38 @@ class AgentSaulDocumentIngestionFailedError(FeatureError):
     status: str
 
 
+class AgentSaulConsoleOriginError(FeatureError):
+    kind: ClassVar[ErrorKind] = ErrorKind.AUTHORIZATION
+    code: ClassVar[AgentSaulCode] = AgentSaulCode.CONSOLE_ORIGIN_FORBIDDEN
+
+
+class AgentSaulConsoleNotFoundError(FeatureError):
+    kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
+    code: ClassVar[AgentSaulCode] = AgentSaulCode.CONSOLE_NOT_FOUND
+
+
+class AgentSaulRunAlreadyActiveError(FeatureError):
+    kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
+    code: ClassVar[AgentSaulCode] = AgentSaulCode.RUN_ALREADY_ACTIVE
+
+
+class AgentSaulRunThreadNotFoundError(FeatureError):
+    kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
+    code: ClassVar[AgentSaulCode] = AgentSaulCode.RUN_THREAD_NOT_FOUND
+
+
+class AgentSaulRunResumeUnavailableError(FeatureError):
+    kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
+    code: ClassVar[AgentSaulCode] = AgentSaulCode.RUN_RESUME_UNAVAILABLE
+
+
 type AgentSaulError = (
     AgentSaulValidationError
+    | AgentSaulConsoleOriginError
+    | AgentSaulConsoleNotFoundError
+    | AgentSaulRunAlreadyActiveError
+    | AgentSaulRunThreadNotFoundError
+    | AgentSaulRunResumeUnavailableError
     | AgentSaulInfrastructureError
     | AgentSaulDocumentNotFoundError
     | AgentSaulDocumentNotReadyError

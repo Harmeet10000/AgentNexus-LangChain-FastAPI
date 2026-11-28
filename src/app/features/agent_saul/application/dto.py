@@ -11,11 +11,8 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
-from app.features.agent_saul.domain.state import (
-    HITLInterruptType,
-    PlanStep,
-    WorkflowStatus,
-)
+from app.features.agent_saul.application.projection.events import ProjectionEvent
+from app.features.agent_saul.domain.state import PlanStep
 
 # ---------------------------------------------------------------------------
 # Inbound commands (transport → application)
@@ -40,16 +37,27 @@ class StartSessionCommand(BaseModel, frozen=True):
     model_config = {"extra": "forbid"}
 
 
+class InterruptResumeAnswer(BaseModel, frozen=True):
+    """AG-UI answer addressed to one currently open public interrupt id."""
+
+    interrupt_id: str = Field(min_length=1, max_length=128)
+    value: Any
+
+    model_config = {"extra": "forbid"}
+
+
 class ResumeCommand(BaseModel, frozen=True):
     """Resume a graph paused by ``interrupt()``."""
 
     kind: ClassVar[str] = "resume"
 
     thread_id: str
-    action: Literal["approve", "reject", "modify"]
+    action: Literal["approve", "reject", "modify"] = "approve"
     feedback: str | None = Field(default=None, max_length=8192)
     modified_plan: list[PlanStep] | None = None
     overrides: list[dict[str, Any]] | None = None
+    interrupt_answers: tuple[InterruptResumeAnswer, ...] = Field(default=(), max_length=32)
+    resume_value: dict[str, Any] | None = None
     # Deprecated compatibility field. Deliberately ignored by the service;
     # reviewer authority comes from live tenant membership.
     reviewer_role: str | None = None
@@ -71,46 +79,6 @@ SessionCommand = StartSessionCommand | ResumeCommand | PingCommand
 # ---------------------------------------------------------------------------
 
 
-class TokenEvent(BaseModel, frozen=True):
-    """Streaming LLM token from within an active node."""
-
-    node: str
-    token: str
-
-
-class NodeStartEvent(BaseModel, frozen=True):
-    """A top-level graph node began execution."""
-
-    node: str
-    step: int
-    status: WorkflowStatus
-
-
-class NodeEndEvent(BaseModel, frozen=True):
-    """A top-level graph node finished; ``output_keys`` names changed state."""
-
-    node: str
-    step: int
-    output_keys: list[str]
-
-
-class HITLInterruptEvent(BaseModel, frozen=True):
-    """The graph paused at ``interrupt()`` awaiting a resume command."""
-
-    thread_id: str
-    interrupt_type: HITLInterruptType
-    payload: dict[str, Any]
-    message: str
-
-
-class StateUpdateEvent(BaseModel, frozen=True):
-    """Coarse-grained status transition between pipeline stages."""
-
-    status: WorkflowStatus
-    step: int
-    total_steps: int
-
-
 class ErrorEvent(BaseModel, frozen=True):
     node: str | None
     code: str
@@ -122,26 +90,7 @@ class PongEvent(BaseModel, frozen=True):
     """Reply to a client keepalive."""
 
 
-class DoneEvent(BaseModel, frozen=True):
-    """Terminal event for a completed turn."""
-
-    thread_id: str
-    summary: str | None = None
-    self_reviewed: bool = False
-    reviewer_id: str | None = None
-    reviewer_role: str | None = None
-
-
-SessionEvent = (
-    TokenEvent
-    | NodeStartEvent
-    | NodeEndEvent
-    | HITLInterruptEvent
-    | StateUpdateEvent
-    | ErrorEvent
-    | PongEvent
-    | DoneEvent
-)
+type SessionEvent = ProjectionEvent | ErrorEvent | PongEvent
 
 
 # ---------------------------------------------------------------------------

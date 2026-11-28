@@ -32,6 +32,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column  # noqa: TC002 — ORM mapper resolves at runtime
 
 from database.base import Base
@@ -47,6 +48,7 @@ _SESSION_STATUS_VALUES = (
     "completed",
     "abandoned_expired",
     "failed",
+    "cancelled",
 )
 
 # Row kinds evolve, hence a CHECK (not a PG enum); the tuple is exported so the
@@ -75,7 +77,18 @@ class ChatSession(Base):
 
     __tablename__ = "chat_sessions"
     __table_args__: tuple[Any, ...] = (
+        CheckConstraint(
+            "interrupt_reason IS NULL OR interrupt_reason IN "
+            "('clarification_needed', 'plan_approval', 'ocr_reupload', 'human_review_required')",
+            name="ck_chat_sessions_safe_interrupt_reason",
+        ),
         Index("ix_chat_sessions_user_updated", "user_id", text("updated_at DESC")),
+        Index(
+            "ix_chat_sessions_tenant_updated",
+            "tenant_id",
+            text("updated_at DESC"),
+            text("id DESC"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -83,6 +96,14 @@ class ChatSession(Base):
     # 0022 dropped the redundant single-column index; the composite below leads
     # with user_id, so index=True must NOT come back on this column.
     user_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    document_scope: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    attention_required: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    interrupt_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
     title: Mapped[str | None] = mapped_column(String(500), nullable=True)
     extra_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 

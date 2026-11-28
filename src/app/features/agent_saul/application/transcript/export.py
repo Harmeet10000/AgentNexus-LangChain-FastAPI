@@ -36,6 +36,7 @@ class ExportTranscript(BaseModel):
 
     session_id: str
     requesting_user_id: str
+    requesting_tenant_id: str | None = None
 
 
 class TranscriptExportRow(BaseModel):
@@ -94,6 +95,50 @@ class PreparedTranscriptExport:
         self._repository = repository
         self._session_id = session_id
         self._user_id = user_id
+
+    async def page(
+        self,
+        *,
+        limit: int,
+        after_turn_seq: int | None = None,
+        after_ordinal: int | None = None,
+        after_id: int | None = None,
+    ) -> Result[tuple[tuple[TranscriptExportRow, ...], bool], TranscriptError]:
+        """Read one bounded JSON page through the export repository boundary.
+
+        The extra row is a lookahead only; it is never returned. The cursor
+        uses the same complete ordering key as ``events()``, so concurrent
+        appends cannot shift a later page or duplicate an earlier row.
+        """
+        result = await self._repository.read_transcript(
+            session_id=self._session_id,
+            user_id=self._user_id,
+            limit=limit + 1,
+            after_turn_seq=after_turn_seq,
+            after_ordinal=after_ordinal,
+            after_id=after_id,
+        )
+        if isinstance(result, Failure):
+            return Failure(result.failure())
+        source_rows = list(result.unwrap())
+        has_more = len(source_rows) > limit
+        rows = tuple(
+            TranscriptExportRow(
+                row_id=item.row_id,
+                turn_seq=item.turn_seq,
+                ordinal=item.ordinal,
+                kind=item.kind,
+                role=item.role,
+                content=item.content,
+                model=item.model,
+                tokens_used=item.tokens_used,
+                redacted=item.redacted,
+                created_at=item.created_at,
+                extra_metadata=item.extra_metadata,
+            )
+            for item in source_rows[:limit]
+        )
+        return Success((rows, has_more))
 
     async def events(self) -> AsyncIterator[TranscriptExportEvent]:
         """Stream transcript events (rows or mid-stream errors).
@@ -177,10 +222,17 @@ class TranscriptExporter:
             - Failure(TranscriptSchemaError) if schema version unsupported
             - Failure(TranscriptInfrastructureError) on DB error
         """
-        meta_result = await self._repository.get_session_meta(
-            session_id=request.session_id,
-            user_id=request.requesting_user_id,
-        )
+        if request.requesting_tenant_id is None:
+            meta_result = await self._repository.get_session_meta(
+                session_id=request.session_id,
+                user_id=request.requesting_user_id,
+            )
+        else:
+            meta_result = await self._repository.get_session_meta_for_tenant(
+                session_id=request.session_id,
+                user_id=request.requesting_user_id,
+                tenant_id=request.requesting_tenant_id,
+            )
         if isinstance(meta_result, Failure):
             return Failure(meta_result.failure())
         meta = meta_result.unwrap()

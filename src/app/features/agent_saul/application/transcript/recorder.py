@@ -49,7 +49,10 @@ if TYPE_CHECKING:
     from langgraph.types import StateSnapshot
     from redis.asyncio import Redis
 
-    from app.features.agent_saul.application.ports.transcript_repository import TranscriptRepository
+    from app.features.agent_saul.application.ports.transcript_repository import (
+        TranscriptCancellationUnitOfWork,
+        TranscriptRepository,
+    )
     from app.features.agent_saul.application.thread_lock import ThreadLock
     from app.features.agent_saul.application.transcript.errors import (
         TranscriptResult,
@@ -248,6 +251,8 @@ class TurnRecorder:
         config: RunnableConfig,
         thread_id: str,
         user_id: str,
+        tenant_id: str = "",
+        document_scope: tuple[str, ...] = (),
         redis: Redis,
         lock: ThreadLock,
         timeout_ms: float = DEFAULT_PROJECTION_TIMEOUT_MS,
@@ -257,6 +262,8 @@ class TurnRecorder:
         self._config = config
         self._thread_id = thread_id
         self._user_id = user_id
+        self._tenant_id = tenant_id
+        self._document_scope = document_scope
         self._redis = redis
         self._lock = lock
         self._timeout = timeout_ms / 1000
@@ -281,6 +288,18 @@ class TurnRecorder:
         discovery still needs a durable session row before graph execution.
         """
         return await self._repo.ensure_session(
+            session_id=self._thread_id,
+            user_id=self._user_id,
+            tenant_id=self._tenant_id,
+            document_scope=self._document_scope,
+        )
+
+    async def mark_cancelled(
+        self,
+        unit_of_work: TranscriptCancellationUnitOfWork,
+    ) -> TranscriptResult[bool]:
+        """Persist cancellation inside the caller-owned phase-cleanup transaction."""
+        return await unit_of_work.mark_cancelled(
             session_id=self._thread_id,
             user_id=self._user_id,
         )

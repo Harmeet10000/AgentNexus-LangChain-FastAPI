@@ -60,6 +60,7 @@ class SessionMeta(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    row_id: int = 0
     session_id: str
     user_id: str
     title: str | None = None
@@ -71,3 +72,7 @@ class SessionMeta(BaseModel):
     gc_pending: bool = False
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    tenant_id: str | None = None
+    document_scope: tuple[str, ...] = ()
+    attention_required: bool = False
+    interrupt_reason: str | None = None

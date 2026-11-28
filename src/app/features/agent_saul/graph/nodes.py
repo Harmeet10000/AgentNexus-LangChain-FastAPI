@@ -89,6 +89,7 @@ from .prompts import (
     _RELATIONSHIP_MAPPING_SYSTEM_PROMPT,
     _RISK_ANALYSIS_SYSTEM_PROMPT,
 )
+from .specialist_events import invoke_specialist
 
 _CLARIFICATION_THRESHOLD = 0.72
 _MAX_RETRIES = 3
@@ -1834,6 +1835,7 @@ async def _invoke_analysis_agent(
     payload: dict[str, Any],
     *,
     context: ToolRuntimeContext,
+    specialist: str,
 ) -> Any:
     """Invoke a nested agent with scope context, preserving narrow test doubles.
 
@@ -1850,6 +1852,10 @@ async def _invoke_analysis_agent(
         parameter.kind is inspect.Parameter.VAR_KEYWORD for parameter in parameters.values()
     )
     if accepts_context:
+        if "config" in parameters:
+            return await invoke_specialist(
+                specialist, lambda config: agent.ainvoke(payload, context=context, config=config)
+            )
         return await agent.ainvoke(payload, context=context)
     return await agent.ainvoke(payload)
 
@@ -1880,6 +1886,7 @@ def make_risk_analysis_node(risk_agent: Any) -> StateNode:
                     ]
                 },
                 context=_analysis_tool_context(state, role="risk"),
+                specialist="risk",
             )
         except Exception as exc:
             exc.add_note(f"node=risk_analysis, doc_id={state['doc_id']}")
@@ -1999,6 +2006,7 @@ def make_compliance_node(compliance_agent: Any) -> StateNode:
                     ]
                 },
                 context=_analysis_tool_context(state, role="compliance"),
+                specialist="compliance",
             )
         except (StructuredOutputValidationError, OutputParserException) as exc:
             exc.add_note(f"node=compliance, doc_id={state['doc_id']}")
@@ -2589,10 +2597,14 @@ def _downgrade_findings_and_build_ledger(
             )
         state["compliance_result"] = compliance.model_copy(update={"findings": findings})
         if any(item.support_status != ClaimSupportStatus.SUPPORTED for item in findings):
+            reasons = list(compliance.not_assessable_reasons)
+            if ComplianceNotAssessableReason.INSUFFICIENT_COVERAGE not in reasons:
+                reasons.append(ComplianceNotAssessableReason.INSUFFICIENT_COVERAGE)
             state["compliance_result"] = state["compliance_result"].model_copy(
                 update={
                     "compliance_status": ComplianceStatus.NOT_ASSESSABLE,
                     "overall_compliant": None,
+                    "not_assessable_reasons": reasons,
                 }
             )
     return ledger

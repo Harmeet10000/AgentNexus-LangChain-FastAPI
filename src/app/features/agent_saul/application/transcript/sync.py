@@ -38,6 +38,7 @@ class PreparedSnapshot(StrictModel):
     projection: Projection
     usage: Mapping[str, int] | None = None
     usage_metadata: Mapping[str, Mapping[str, Any]] | None = None
+    interrupt_reason: str | None = None
 
 
 class SnapshotSync(StrictModel):
@@ -64,7 +65,9 @@ def prepare_snapshot(
         aliveness=aliveness,
     )
     if projection.is_no_op or (not usage_total and not usage_metadata):
-        return PreparedSnapshot(projection=projection)
+        return PreparedSnapshot(
+            projection=projection, interrupt_reason=_safe_interrupt_reason(view)
+        )
     usage_key = next(
         (row.source_key for row in reversed(projection.rows) if row.kind in _ASSISTANT_ROW_KINDS),
         next(
@@ -77,7 +80,9 @@ def prepare_snapshot(
         ),
     )
     if usage_key is None:
-        return PreparedSnapshot(projection=projection)
+        return PreparedSnapshot(
+            projection=projection, interrupt_reason=_safe_interrupt_reason(view)
+        )
     # A zero-token segment can still carry tool-call facts. Keep the zero in
     # the usage map so a metadata-only segment remains a durable usage target;
     # repository application is fill-once and therefore replay-safe.
@@ -87,7 +92,22 @@ def prepare_snapshot(
         projection=projection,
         usage=usage,
         usage_metadata=metadata,
+        interrupt_reason=_safe_interrupt_reason(view),
     )
+
+
+def _safe_interrupt_reason(view: SnapshotView) -> str | None:
+    allowed = {
+        "clarification_needed",
+        "plan_approval",
+        "ocr_reupload",
+        "human_review_required",
+    }
+    for interrupt in view.interrupts:
+        reason = interrupt.value.get("type")
+        if isinstance(reason, str) and reason in allowed:
+            return reason
+    return None
 
 
 async def apply_snapshot(
@@ -117,6 +137,7 @@ async def apply_snapshot(
         usage=prepared.usage,
         usage_metadata=prepared.usage_metadata,
         prior_checkpoint_id=prior_checkpoint_id,
+        interrupt_reason=prepared.interrupt_reason,
     )
     if isinstance(result, Failure):
         return result

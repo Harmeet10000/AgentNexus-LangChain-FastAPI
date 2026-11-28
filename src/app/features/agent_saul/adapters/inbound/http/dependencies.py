@@ -14,6 +14,8 @@ every WS handshake keeps exactly the HTTP chain's auth semantics.
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated, Any
 from uuid import uuid4
 
@@ -22,16 +24,20 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph.state import CompiledStateGraph
 from redis.asyncio import Redis
 from returns.result import Failure
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.features.agent_saul.adapters.outbound.documents.document_source import (
     PostgresDocumentContentSource,
 )
 from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
+    PostgresTranscriptCancellationUnitOfWork,
     PostgresTranscriptRepository,
 )
 from app.features.agent_saul.application.ports.document_source import DocumentContentSource
 from app.features.agent_saul.application.ports.transcript_repository import (
+    TranscriptCancellationUnitOfWork,
+    TranscriptCancellationUnitOfWorkFactory,
     TranscriptRepository,
     TranscriptRepositoryFactory,
 )
@@ -117,6 +123,9 @@ async def get_transcript_repository(
     return PostgresTranscriptRepository(session_factory)
 
 
+TranscriptRepositoryDep = Annotated[TranscriptRepository, Depends(get_transcript_repository)]
+
+
 def make_transcript_repository_factory(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> TranscriptRepositoryFactory:
@@ -124,6 +133,34 @@ def make_transcript_repository_factory(
 
     def build() -> TranscriptRepository:
         return PostgresTranscriptRepository(session_factory)
+
+    return build
+
+
+def make_transcript_cancellation_uow_factory(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> TranscriptCancellationUnitOfWorkFactory:
+    """Bind the caller-owned cancellation transaction to the runtime session maker."""
+
+    @asynccontextmanager
+    async def build() -> AsyncIterator[TranscriptCancellationUnitOfWork]:
+        async with session_factory() as session:
+            transaction = await session.begin()
+            unit_of_work = PostgresTranscriptCancellationUnitOfWork(session)
+            try:
+                yield unit_of_work
+            except BaseException:
+                await transaction.rollback()
+                raise
+            else:
+                if unit_of_work.rollback_required:
+                    await transaction.rollback()
+                else:
+                    try:
+                        await transaction.commit()
+                    except SQLAlchemyError as exc:
+                        unit_of_work.capture_commit_failure(exc)
+                        await transaction.rollback()
 
     return build
 

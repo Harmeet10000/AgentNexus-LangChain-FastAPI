@@ -6,7 +6,7 @@ boundary that translates between those values and the client-facing wire:
 discriminated ``type`` frames, aliases, and JSON shapes live here only.
 
 Inbound:  wire frame → ``to_*_command`` → application command
-Outbound: application event → ``frame_for_event`` → wire frame
+Outbound frames are encoded by the WebSocket adapter.
 """
 
 from typing import Annotated, Any, Literal, assert_never
@@ -14,23 +14,15 @@ from typing import Annotated, Any, Literal, assert_never
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
 from app.features.agent_saul.application.dto import (
-    DoneEvent,
-    ErrorEvent,
-    HITLInterruptEvent,
-    NodeEndEvent,
-    NodeStartEvent,
     PingCommand,
-    PongEvent,
     ResumeCommand,
     SessionCommand,
-    SessionEvent,
     StartSessionCommand,
-    StateUpdateEvent,
-    TokenEvent,
 )
 from app.features.agent_saul.domain.state import (
     HITLInterruptType,
     PlanStep,
+    ReviewOverride,
     WorkflowStatus,
 )
 
@@ -120,7 +112,7 @@ class WSResumeMessage(BaseModel, frozen=True):
     feedback: str | None = Field(default=None, max_length=8192)
     modified_plan: list[PlanStep] | None = None
     # Human review fields — populated when action relates to human_review HITL
-    overrides: list[dict[str, Any]] | None = None
+    overrides: list[ReviewOverride] | None = None
     # Deprecated compatibility field. It is deliberately ignored by the
     # service; reviewer authority comes from live tenant membership.
     reviewer_role: str | None = None
@@ -259,7 +251,11 @@ def to_resume_command(message: WSResumeMessage) -> ResumeCommand:
         action=message.action,
         feedback=message.feedback,
         modified_plan=message.modified_plan,
-        overrides=message.overrides,
+        overrides=(
+            [item.model_dump(mode="json", exclude_none=True) for item in message.overrides]
+            if message.overrides is not None
+            else None
+        ),
         reviewer_role=message.reviewer_role,
     )
 
@@ -272,48 +268,3 @@ def to_session_command(message: WSInboundMessage) -> SessionCommand:
     if isinstance(message, WSPingMessage):
         return PingCommand()
     assert_never(message)
-
-
-# ---------------------------------------------------------------------------
-# Outbound presentation: application event → wire frame
-# ---------------------------------------------------------------------------
-
-
-def frame_for_event(event: SessionEvent) -> WSOutbound:
-    if isinstance(event, TokenEvent):
-        return WSTokenFrame(node=event.node, token=event.token)
-    if isinstance(event, NodeStartEvent):
-        return WSNodeStartFrame(node=event.node, step=event.step, status=event.status)
-    if isinstance(event, NodeEndEvent):
-        return WSNodeEndFrame(node=event.node, step=event.step, output_keys=event.output_keys)
-    if isinstance(event, HITLInterruptEvent):
-        return WSHITLInterruptFrame(
-            thread_id=event.thread_id,
-            interrupt_type=event.interrupt_type,
-            payload=event.payload,
-            message=event.message,
-        )
-    if isinstance(event, StateUpdateEvent):
-        return WSStateUpdateFrame(
-            status=event.status,
-            step=event.step,
-            total_steps=event.total_steps,
-        )
-    if isinstance(event, ErrorEvent):
-        return WSErrorFrame(
-            node=event.node,
-            code=event.code,
-            message=event.message,
-            retryable=event.retryable,
-        )
-    if isinstance(event, PongEvent):
-        return WSPongFrame()
-    if isinstance(event, DoneEvent):
-        return WSDoneFrame(
-            thread_id=event.thread_id,
-            summary=event.summary,
-            self_reviewed=event.self_reviewed,
-            reviewer_id=event.reviewer_id,
-            reviewer_role=event.reviewer_role,
-        )
-    assert_never(event)

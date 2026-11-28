@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from app.features.agent_saul.adapters.inbound.agui.router import router as agent_saul_agui_router
 from app.features.agent_saul.adapters.inbound.http.router import router as agent_saul_router
 from app.features.auth.adapters.inbound.http.admin_users_router import router as users_router
 from app.features.auth.adapters.inbound.http.router import router as auth_router
@@ -43,5 +44,6 @@ v2_router.include_router(users_router)
 v2_router.include_router(profile_router)
 v2_router.include_router(documents_router)
 v2_router.include_router(agent_saul_router)
+v2_router.include_router(agent_saul_agui_router)
 v2_router.include_router(search_router)
 v2_router.include_router(billing_router)

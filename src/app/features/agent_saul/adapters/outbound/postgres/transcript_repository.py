@@ -40,6 +40,7 @@ from app.features.agent_saul.adapters.outbound.postgres.models import (
     ChatSession,
 )
 from app.features.agent_saul.application.transcript.errors import (
+    TranscriptForbiddenError,
     TranscriptInfrastructureError,
     TranscriptNotFoundError,
     TranscriptSchemaError,
@@ -113,7 +114,9 @@ def _session_set_values(
     projection: Projection,
     checkpoint_id: str | None,
     turn_opened: bool,
+    *,
     status: str,
+    interrupt_reason: str | None,
 ) -> dict[str, Any]:
     """Build the trailing ChatSession UPDATE payload (watermark + counters)."""
     values: dict[str, Any] = {"updated_at": func.now()}
@@ -128,6 +131,19 @@ def _session_set_values(
     if turn_opened:
         values["turn_count"] = session_row.turn_count + 1
     values["status"] = status
+    values["attention_required"] = status == SessionStatus.CLARIFYING.value
+    values["interrupt_reason"] = (
+        interrupt_reason
+        if status == SessionStatus.CLARIFYING.value
+        and interrupt_reason
+        in {
+            "clarification_needed",
+            "plan_approval",
+            "ocr_reupload",
+            "human_review_required",
+        }
+        else None
+    )
     if (
         projection.watermark_checkpoint_id
         and session_row.pending_plan_decision_checkpoint_id == projection.watermark_checkpoint_id
@@ -220,6 +236,46 @@ async def _load_session_for_update(
     ).scalar_one_or_none()
 
 
+class PostgresTranscriptCancellationUnitOfWork:
+    """Cancellation writer bound to the caller's active SQL transaction."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+        self.rollback_required = False
+        self._commit_failure: TranscriptError | None = None
+
+    @property
+    def commit_failure(self) -> TranscriptError | None:
+        return self._commit_failure
+
+    def capture_commit_failure(self, exc: SQLAlchemyError) -> None:
+        self._commit_failure = _sanitize_db_error(
+            exc,
+            "mark_cancelled",
+            table="chat_sessions",
+        ).failure()
+
+    @trace_layer("repository")
+    async def mark_cancelled(self, *, session_id: str, user_id: str) -> TranscriptResult[bool]:
+        """Update only phase summary fields; retain checkpoint identity and timestamp."""
+        try:
+            result = await self._session.execute(
+                update(ChatSession)
+                .where(ChatSession.session_id == session_id, ChatSession.user_id == user_id)
+                .values(status=SessionStatus.CANCELLED.value, updated_at=func.now())
+            )
+        except SQLAlchemyError as exc:
+            self.rollback_required = True
+            return _sanitize_db_error(exc, "mark_cancelled", table="chat_sessions")
+        if result.rowcount == 0:
+            return Failure(
+                TranscriptNotFoundError(
+                    message="transcript session not found", session_id=session_id
+                )
+            )
+        return Success(True)
+
+
 class PostgresTranscriptRepository:
     """Owns chat_session/chat_message persistence. No per-run state kept."""
 
@@ -236,6 +292,8 @@ class PostgresTranscriptRepository:
         *,
         session_id: str,
         user_id: str,
+        tenant_id: str | None = None,
+        document_scope: Sequence[str] = (),
     ) -> TranscriptResult[bool]:
         """Ensure the owner-bound discovery anchor exists.
 
@@ -254,6 +312,8 @@ class PostgresTranscriptRepository:
                         .values(
                             session_id=sid,
                             user_id=uid,
+                            tenant_id=tenant_id,
+                            document_scope=list(document_scope),
                             schema_version=TRANSCRIPT_SCHEMA_VERSION,
                             status=SessionStatus.ACTIVE.value,
                         )
@@ -280,6 +340,16 @@ class PostgresTranscriptRepository:
                 )
                 if schema_failure is not None:
                     return Failure(schema_failure)
+                if tenant_id is not None:
+                    await session.execute(
+                        update(ChatSession)
+                        .where(ChatSession.id == session_row.id)
+                        .values(
+                            tenant_id=tenant_id,
+                            document_scope=list(document_scope),
+                            updated_at=func.now(),
+                        )
+                    )
                 return Success(inserted_id is not None)
         except SQLAlchemyError as exc:
             await session.rollback()
@@ -499,6 +569,7 @@ class PostgresTranscriptRepository:
         usage: Mapping[str, int] | None = None,
         usage_metadata: Mapping[str, Mapping[str, Any]] | None = None,
         prior_checkpoint_id: str | None,
+        interrupt_reason: str | None = None,
     ) -> TranscriptResult[ApplyOutcome]:
         """One boundary = one transaction: watermark + rows + status (§5.1).
 
@@ -684,6 +755,7 @@ class PostgresTranscriptRepository:
                     projection.watermark_checkpoint_id,
                     turn_opened,
                     status=projection.session_status.value,
+                    interrupt_reason=interrupt_reason,
                 )
                 await session.execute(
                     update(ChatSession).where(ChatSession.id == session_row.id).values(**set_values)
@@ -1370,6 +1442,42 @@ class PostgresTranscriptRepository:
             return _sanitize_db_error(exc, "get_session_meta")
 
     @trace_layer("repository")
+    async def get_session_meta_for_tenant(
+        self, *, session_id: str, user_id: str, tenant_id: str
+    ) -> TranscriptResult[SessionMeta]:
+        """Hide foreign tenants while returning a typed, metadata-free owner refusal."""
+        try:
+            async with self._session_factory() as session:
+                row = (
+                    await session.execute(
+                        select(ChatSession).where(
+                            ChatSession.session_id == session_id,
+                            ChatSession.tenant_id == tenant_id,
+                        )
+                    )
+                ).scalar_one_or_none()
+                if row is None:
+                    return Failure(
+                        TranscriptNotFoundError(
+                            message="transcript session not found", session_id=session_id
+                        )
+                    )
+                if row.user_id != user_id:
+                    return Failure(
+                        TranscriptForbiddenError(message="session access is not authorized")
+                    )
+                schema_failure = _schema_gate(
+                    row.schema_version, operation="get_session_meta_for_tenant"
+                )
+                return (
+                    Failure(schema_failure)
+                    if schema_failure is not None
+                    else Success(_session_meta_of(row))
+                )
+        except SQLAlchemyError as exc:
+            return _sanitize_db_error(exc, "get_session_meta_for_tenant")
+
+    @trace_layer("repository")
     async def list_sessions(
         self,
         *,
@@ -1399,6 +1507,67 @@ class PostgresTranscriptRepository:
                 return Success(tuple(_session_meta_of(row) for row in rows))
         except SQLAlchemyError as exc:
             return _sanitize_db_error(exc, "list_sessions")
+
+    @trace_layer("repository")
+    async def list_session_summaries(
+        self,
+        *,
+        user_id: str,
+        tenant_id: str,
+        authorized_document_ids: Sequence[str],
+        limit: int,
+        after_updated_at: datetime | None = None,
+        after_id: int | None = None,
+        status: str | None = None,
+        attention_required: bool | None = None,
+        document_id: str | None = None,
+    ) -> TranscriptResult[Sequence[SessionMeta]]:
+        """Apply authorization and all safe projection filters before keyset paging."""
+        try:
+            async with self._session_factory() as session:
+                predicates = [
+                    ChatSession.user_id == user_id,
+                    ChatSession.tenant_id == tenant_id,
+                    ChatSession.document_scope.contained_by(list(authorized_document_ids)),
+                ]
+                if status is not None:
+                    predicates.append(ChatSession.status == status)
+                if attention_required is not None:
+                    predicates.append(ChatSession.attention_required.is_(attention_required))
+                if document_id is not None:
+                    predicates.append(ChatSession.document_scope.contains([document_id]))
+                if after_updated_at is not None and after_id is not None:
+                    predicates.append(
+                        or_(
+                            ChatSession.updated_at < after_updated_at,
+                            and_(
+                                ChatSession.updated_at == after_updated_at,
+                                ChatSession.id < after_id,
+                            ),
+                        )
+                    )
+                rows = (
+                    (
+                        await session.execute(
+                            select(ChatSession)
+                            .where(*predicates)
+                            .order_by(ChatSession.updated_at.desc(), ChatSession.id.desc())
+                            .limit(limit)
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                for session_row in rows:
+                    version_failure = _schema_gate(
+                        session_row.schema_version,
+                        operation="list_session_summaries",
+                    )
+                    if version_failure is not None:
+                        return Failure(version_failure)
+                return Success(tuple(_session_meta_of(row) for row in rows))
+        except SQLAlchemyError as exc:
+            return _sanitize_db_error(exc, "list_session_summaries")
 
     @trace_layer("repository")
     async def read_transcript(
@@ -1479,8 +1648,13 @@ class PostgresTranscriptRepository:
     # ------------------------------------------------------------------
 
 
-def _sanitize_db_error(exc: SQLAlchemyError, operation: str) -> Failure[TranscriptError]:
-    add_database_error_note(exc, table="chat_messages", operation=operation)
+def _sanitize_db_error(
+    exc: SQLAlchemyError,
+    operation: str,
+    *,
+    table: str = "chat_messages",
+) -> Failure[TranscriptError]:
+    add_database_error_note(exc, table=table, operation=operation)
     exc.add_note(format_exc())
     logger.bind(
         operation=operation,
@@ -1542,6 +1716,7 @@ def _schedule_stale_session_rows(
 
 def _session_meta_of(row: ChatSession) -> SessionMeta:
     return SessionMeta(
+        row_id=row.id,
         session_id=row.session_id,
         user_id=row.user_id,
         title=row.title,
@@ -1553,4 +1728,8 @@ def _session_meta_of(row: ChatSession) -> SessionMeta:
         gc_pending=(row.extra_metadata or {}).get(_GC_PENDING_KEY) is True,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        tenant_id=row.tenant_id,
+        document_scope=tuple(row.document_scope or ()),
+        attention_required=row.attention_required,
+        interrupt_reason=row.interrupt_reason,
     )

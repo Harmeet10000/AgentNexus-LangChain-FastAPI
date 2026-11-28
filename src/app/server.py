@@ -24,6 +24,8 @@ def main() -> None:
         log_config=None,  # Use custom logging
         access_log=False,  # Custom access logging via middleware
         workers=4 if settings.ENVIRONMENT == "production" else 1,
+        proxy_headers=True,
+        forwarded_allow_ips=settings.UVICORN_FORWARDED_ALLOW_IPS,
         ws_max_size=settings.UVICORN_WS_MAX_SIZE,
         ws_max_queue=settings.UVICORN_WS_MAX_QUEUE,
         ws_ping_interval=settings.UVICORN_WS_PING_INTERVAL,

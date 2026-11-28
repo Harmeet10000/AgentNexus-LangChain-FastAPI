@@ -14,18 +14,23 @@ AgentSaulService.  Routers handle: transport lifecycle, dependency injection,
 validation of the first inbound frame, and structured error emission.
 """
 
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from collections.abc import AsyncIterator
-from json import dumps
+from datetime import datetime
+from hashlib import sha256
+from json import dumps, loads
 from typing import TYPE_CHECKING, Annotated, Any
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.responses import StreamingResponse
-from returns.result import Failure
+from returns.result import Failure, Success
 
+from app.features.agent_saul.adapters.inbound.agui.dependencies import admit_console_origin
 from app.features.agent_saul.adapters.inbound.http.dependencies import (
     DocumentContentSourceDep,
     TranscriptExporterDep,
+    TranscriptRepositoryDep,
 )
 from app.features.agent_saul.adapters.inbound.http.dto import (
     CreateSessionRequest,
@@ -33,9 +38,10 @@ from app.features.agent_saul.adapters.inbound.http.dto import (
 )
 from app.features.agent_saul.application.service import AgentSaulService
 from app.features.agent_saul.application.transcript.export import ExportTranscript
+from app.features.agent_saul.application.transcript.projection import SessionStatus
+from app.features.agent_saul.domain.errors import AgentSaulValidationError
 from app.features.auth.adapters.inbound.http.dependencies import (
     CurrentAuthorizationContext,
-    CurrentClaims,
 )
 from app.features.documents.adapters.inbound.http.dependencies import DocumentAuthorizationDep
 from app.platform.config import get_settings
@@ -46,12 +52,86 @@ from app.platform.resilience.rate_limit import get_rate_limiter
 if TYPE_CHECKING:
     from app.features.agent_saul.application.transcript.export import PreparedTranscriptExport
 
+if TYPE_CHECKING:
+    from app.features.agent_saul.application.transcript.export import PreparedTranscriptExport
+
 router = APIRouter(
     prefix="/agent-saul",
     tags=["agent-saul"],
 )
 
 limit_agent_session_creation = get_rate_limiter(10, 10, 60, scope="agent-sessions")
+
+
+def _encode_transcript_cursor(turn_seq: int, ordinal: int, row_id: int) -> str:
+    raw = dumps([turn_seq, ordinal, row_id], separators=(",", ":")).encode()
+    return urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def _decode_transcript_cursor(value: str | None) -> tuple[int, int, int] | None:
+    if value is None:
+        return None
+    decode_error: Exception | None = None
+    parts: object = None
+    try:
+        decoded = urlsafe_b64decode(value + "=" * (-len(value) % 4))
+        parts = loads(decoded)
+    except (ValueError, TypeError, UnicodeDecodeError) as exc:
+        decode_error = exc
+    if decode_error is not None:
+        message = "invalid transcript cursor"
+        raise ValueError(message) from decode_error
+    if (
+        not isinstance(parts, list)
+        or len(parts) != 3
+        or any(type(part) is not int or part < 0 for part in parts)
+    ):
+        message = "invalid cursor tuple"
+        raise ValueError(message)
+    return parts[0], parts[1], parts[2]
+
+
+def _session_filter_fingerprint(
+    status: str | None, attention: bool | None, document_id: str | None
+) -> str:
+    return sha256(
+        dumps([status, attention, document_id], separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def _encode_session_cursor(updated_at: Any, row_id: int, fingerprint: str) -> str:
+    raw = dumps(
+        {"v": 1, "updatedAt": updated_at.isoformat(), "id": row_id, "filters": fingerprint},
+        separators=(",", ":"),
+    ).encode()
+    return urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def _decode_session_cursor(value: str | None, fingerprint: str) -> tuple[Any, int] | None:
+    if value is None:
+        return None
+    try:
+        raw = urlsafe_b64decode(value + "=" * (-len(value) % 4))
+        payload = loads(raw)
+    except (ValueError, TypeError, KeyError, UnicodeDecodeError) as exc:
+        message = "invalid session cursor"
+        raise ValueError(message) from exc
+    if not isinstance(payload, dict) or not _valid_session_cursor(payload, fingerprint):
+        message = "invalid session cursor"
+        raise ValueError(message)
+    return datetime.fromisoformat(payload["updatedAt"]), payload["id"]
+
+
+def _valid_session_cursor(payload: dict[str, Any], fingerprint: str) -> bool:
+    row_id = payload.get("id")
+    updated_at = payload.get("updatedAt")
+    return (
+        payload.get("v") == 1
+        and payload.get("filters") == fingerprint
+        and type(row_id) is int
+        and row_id > 0
+        and isinstance(updated_at, str)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -94,9 +174,10 @@ async def create_session(  # noqa: PLR0917 — FastAPI dependency injection boun
     document_source: DocumentContentSourceDep,
     authorization: CurrentAuthorizationContext,
     document_authorization: DocumentAuthorizationDep,
+    transcript_repository: TranscriptRepositoryDep,
     request: Request,
     response: Response,
-) -> APIResponse[CreateSessionResponse]:
+) -> APIResponse[Any]:
     thread_id = str(uuid4())
     ws_path = f"{get_settings().API_PREFIX}/agent-saul/ws/{thread_id}"
     ws_url = get_websocket_url(request, ws_path)
@@ -134,6 +215,14 @@ async def create_session(  # noqa: PLR0917 — FastAPI dependency injection boun
             error_code=str(result.failure().code),
         )
     else:
+        persisted = await transcript_repository.ensure_session(
+            session_id=thread_id,
+            user_id=authorization.user_id,
+            tenant_id=authorization.tenant_id,
+            document_scope=tuple(scoped_doc_ids),
+        )
+        if isinstance(persisted, Failure):
+            return render_result(persisted, response, message="Session could not be created")
         log.info("saul_session_created")
     transport_result = result.map(
         lambda created: CreateSessionResponse(
@@ -153,11 +242,100 @@ async def create_session(  # noqa: PLR0917 — FastAPI dependency injection boun
 # ---------------------------------------------------------------------------
 
 
-@router.get("/sessions/{session_id}/export", response_model=None)
+@router.get(
+    "/sessions",
+    dependencies=[Depends(admit_console_origin)],
+    response_model=None,
+    include_in_schema=get_settings().AGENT_CONSOLE_ENABLED,
+)
+async def list_agent_sessions(  # noqa: PLR0917 — FastAPI query/dependency boundary
+    response: Response,
+    authorization: CurrentAuthorizationContext,
+    document_authorization: DocumentAuthorizationDep,
+    repository: TranscriptRepositoryDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    status: Annotated[str | None, Query(max_length=32)] = None,
+    attention_required: Annotated[bool | None, Query()] = None,
+    document_id: Annotated[str | None, Query(min_length=1, max_length=100)] = None,
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
+) -> APIResponse[Any]:
+    """List only owner-authorized session summaries from the safe projection."""
+    valid_statuses = {item.value for item in SessionStatus}
+    if status is not None and status not in valid_statuses:
+        return render_result(
+            Failure(AgentSaulValidationError(message="Session status filter is invalid")),
+            response,
+            message="Session list failed",
+        )
+    if document_id is not None and document_id not in document_authorization.allowed_doc_ids:
+        return render_result(
+            Failure(AgentSaulValidationError(message="Document filter is not authorized")),
+            response,
+            message="Session list failed",
+        )
+    fingerprint = _session_filter_fingerprint(status, attention_required, document_id)
+    try:
+        key = _decode_session_cursor(cursor, fingerprint)
+    except ValueError:
+        return render_result(
+            Failure(AgentSaulValidationError(message="Session cursor is invalid")),
+            response,
+            message="Session list failed",
+        )
+    result = await repository.list_session_summaries(
+        user_id=authorization.user_id,
+        tenant_id=authorization.tenant_id,
+        authorized_document_ids=document_authorization.allowed_doc_ids,
+        limit=limit + 1,
+        after_updated_at=key[0] if key else None,
+        after_id=key[1] if key else None,
+        status=status,
+        attention_required=attention_required,
+        document_id=document_id,
+    )
+    if isinstance(result, Failure):
+        return render_result(result, response, message="Session list failed")
+    sessions = list(result.unwrap())
+    has_more = len(sessions) > limit
+    page = sessions[:limit]
+    next_cursor = (
+        _encode_session_cursor(page[-1].updated_at, page[-1].row_id, fingerprint)
+        if has_more and page and page[-1].updated_at is not None
+        else None
+    )
+    return render_result(
+        Success(
+            {
+                "sessions": [
+                    {
+                        "sessionId": item.session_id,
+                        "documentScope": item.document_scope,
+                        "status": item.status,
+                        "updatedAt": item.updated_at,
+                        "attentionRequired": item.attention_required,
+                        "interruptReason": item.interrupt_reason,
+                    }
+                    for item in page
+                ],
+                "nextCursor": next_cursor,
+                "hasMore": has_more,
+            }
+        ),
+        response,
+        message="Session summaries loaded",
+    )
+
+
+@router.get(
+    "/sessions/{session_id}/export",
+    dependencies=[Depends(admit_console_origin)],
+    response_model=None,
+    include_in_schema=get_settings().AGENT_CONSOLE_ENABLED,
+)
 async def export_session_transcript(
     session_id: Annotated[str, Path(min_length=1, max_length=100)],
     exporter: TranscriptExporterDep,
-    claims: CurrentClaims,
+    authorization: CurrentAuthorizationContext,
     response: Response,
 ) -> StreamingResponse | APIResponse[Any]:
     """Stream one session's transcript in display order (turn_seq, ordinal).
@@ -170,7 +348,11 @@ async def export_session_transcript(
     """
     # Preflight: ownership + schema gate. Fails with proper HTTP status.
     prepare_result = await exporter.prepare(
-        ExportTranscript(session_id=session_id, requesting_user_id=claims.sub)
+        ExportTranscript(
+            session_id=session_id,
+            requesting_user_id=authorization.user_id,
+            requesting_tenant_id=authorization.tenant_id,
+        )
     )
     if isinstance(prepare_result, Failure):
         return render_result(prepare_result, response, message="Transcript export failed")
@@ -187,6 +369,66 @@ async def export_session_transcript(
         rows(),
         media_type="application/x-ndjson",
         headers={"Content-Disposition": f'attachment; filename="transcript-{session_id}.ndjson"'},
+    )
+
+
+@router.get(
+    "/sessions/{session_id}/transcript",
+    dependencies=[Depends(admit_console_origin)],
+    response_model=None,
+    include_in_schema=get_settings().AGENT_CONSOLE_ENABLED,
+)
+async def read_session_transcript(  # noqa: PLR0917 — FastAPI dependency boundary
+    session_id: Annotated[str, Path(min_length=1, max_length=100)],
+    response: Response,
+    exporter: TranscriptExporterDep,
+    authorization: CurrentAuthorizationContext,
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    cursor: Annotated[str | None, Query(max_length=128)] = None,
+) -> APIResponse[Any]:
+    """Return one schema-gated JSON page from the shared export read model."""
+    try:
+        key = _decode_transcript_cursor(cursor)
+    except ValueError:
+        return render_result(
+            Failure(AgentSaulValidationError(message="Transcript cursor is invalid")),
+            response,
+            message="Transcript read failed",
+        )
+    prepared_result = await exporter.prepare(
+        ExportTranscript(
+            session_id=session_id,
+            requesting_user_id=authorization.user_id,
+            requesting_tenant_id=authorization.tenant_id,
+        )
+    )
+    if isinstance(prepared_result, Failure):
+        return render_result(prepared_result, response, message="Transcript read failed")
+    prepared: PreparedTranscriptExport = prepared_result.unwrap()
+    page_result = await prepared.page(
+        limit=limit,
+        after_turn_seq=key[0] if key else None,
+        after_ordinal=key[1] if key else None,
+        after_id=key[2] if key else None,
+    )
+    if isinstance(page_result, Failure):
+        return render_result(page_result, response, message="Transcript read failed")
+    rows, has_more = page_result.unwrap()
+    next_cursor = (
+        _encode_transcript_cursor(rows[-1].turn_seq, rows[-1].ordinal, rows[-1].row_id)
+        if rows and has_more
+        else None
+    )
+    return render_result(
+        Success(
+            {
+                "rows": [row.model_dump(mode="json", by_alias=False) for row in rows],
+                "nextCursor": next_cursor,
+                "hasMore": has_more,
+            }
+        ),
+        response,
+        message="Transcript page loaded",
     )
 
 

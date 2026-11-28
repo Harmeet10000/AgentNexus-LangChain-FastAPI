@@ -1,11 +1,12 @@
 # src/settings.py
 
+import ipaddress
 import warnings
 from decimal import Decimal
 from functools import cache
 from typing import Final, Literal, override
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PRODUCTION_SECRET_FIELDS: dict[str, list[str]] = {
@@ -48,6 +49,38 @@ class Settings(BaseSettings):
         frozen=True,  # Immutable configuration
         extra="ignore",  # Prevents "pollution" from unknown env vars
     )
+
+    @field_validator("UVICORN_FORWARDED_ALLOW_IPS")
+    @classmethod
+    def validate_uvicorn_forwarded_allow_ips(cls, value: str) -> str:
+        """Validate and canonicalize Uvicorn's forwarded-header trust entries."""
+        entries = [entry.strip() for entry in value.split(",")]
+        if not entries or any(not entry for entry in entries):
+            message = "UVICORN_FORWARDED_ALLOW_IPS must be a non-empty IP list"
+            raise ValueError(message)
+        if "*" in entries:
+            if entries != ["*"]:
+                message = "'*' must be the only forwarded-header trust entry"
+                raise ValueError(message)
+
+            # Uvicorn treats this as trust-all, so it has no meaningful list
+            # ordering or duplication semantics.
+            return "*"
+
+        normalized_entries: set[str] = set()
+        for entry in entries:
+            try:
+                if "/" in entry:
+                    normalized_entries.add(str(ipaddress.ip_network(entry, strict=False)))
+                else:
+                    # Keep a literal IP as a host, rather than serializing it
+                    # as an equivalent /32 or /128 network.
+                    normalized_entries.add(str(ipaddress.ip_address(entry)))
+            except ValueError as error:
+                message = "UVICORN_FORWARDED_ALLOW_IPS entries must be IP addresses or CIDRs"
+                raise ValueError(message) from error
+
+        return ",".join(sorted(normalized_entries))
 
     @model_validator(mode="before")
     @classmethod
@@ -387,6 +420,7 @@ class Settings(BaseSettings):
     # gate on top of it — while False, even approved reports perform zero
     # memory writes. Fail-closed default: rollout enables it only after the
     # approved-output gates (9.5) pass.
+    AGENT_CONSOLE_ENABLED: bool = Field(default=False)
     AGENT_SAUL_MEMORY_PERSIST_ENABLED: bool = Field(default=False)
 
     # --- LangSmith ---
@@ -527,6 +561,9 @@ class Settings(BaseSettings):
     # Flipping the default on is a later change that cites that report.
     # Disabled is a normal serving state, never a provisioning failure.
     DOCUMENTS_GRAPHITI_FUSION_ENABLED: bool = Field(default=False)
+    # Reviewer console surfaces are opt-in. Capture and review APIs remain
+    # available to existing callers regardless of this presentation gate.
+    RETRIEVAL_FEEDBACK_CONSOLE_ENABLED: bool = Field(default=False)
 
     # --- Documents ingest-time contextual preambles (contextual-chunk-retrieval) ---
     # DEFAULT OFF until a recorded baseline comparison per document class
@@ -664,6 +701,10 @@ class Settings(BaseSettings):
     TOOL_WORKSPACE_ROOTS: tuple[str, ...] = Field(default_factory=tuple)
 
     # --- Uvicorn WebSocket Transport ---
+    # Forwarded headers are trusted only from loopback by default. Production
+    # proxies must set their exact peer IP/CIDR; Cloud Run uses '*' only because
+    # managed ingress is the sole network path to the container.
+    UVICORN_FORWARDED_ALLOW_IPS: str = Field(default="127.0.0.1,::1")
     UVICORN_WS_MAX_SIZE: int = Field(default=1_048_576)
     UVICORN_WS_MAX_QUEUE: int = Field(default=32)
     UVICORN_WS_PING_INTERVAL: float = Field(default=20.0)

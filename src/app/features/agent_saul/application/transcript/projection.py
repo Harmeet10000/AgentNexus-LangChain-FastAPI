@@ -82,6 +82,7 @@ class SessionStatus(StrEnum):
     COMPLETED = "completed"
     ABANDONED_EXPIRED = "abandoned_expired"
     FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 class ContentRole(StrEnum):
@@ -546,7 +547,9 @@ def derive_status(
 
 
 _REPLY_KINDS = frozenset({"clarification_reply", "plan_decision"})
-_TERMINAL_STATUSES = frozenset((SessionStatus.FAILED, SessionStatus.ABANDONED_EXPIRED))
+_TERMINAL_STATUSES = frozenset(
+    (SessionStatus.FAILED, SessionStatus.ABANDONED_EXPIRED, SessionStatus.CANCELLED)
+)
 
 
 # ---------------------------------------------------------------------------
