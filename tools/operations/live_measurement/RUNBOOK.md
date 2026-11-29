@@ -22,6 +22,14 @@ Verify readiness: `curl http://127.0.0.1:5000/health` → **200** (it is `/healt
 - Regenerate: boot the API, then `uv run python tools/operations/live_measurement/testing_user.py`
   (idempotent; register tolerates 409/429; verification is seeded via Mongo
   `verification_token_hash` then flipped through the real `/auth/verify-email`).
+- Provision approved named personas with `uv run python
+  tools/operations/live_measurement/testing_user.py --persona viewer` and
+  `--persona cross_tenant`. Both are ordinary verified `UserRole.USER`
+  accounts: `viewer` is a test label for the non-admin user contract, and
+  `cross_tenant` is a second personal tenant used to verify isolation. The
+  generated password, identity, cookies, and expiry stay in the mode-0600
+  `.testing-credentials.json`; call `ensure_test_session("viewer")` or
+  `ensure_test_session("cross_tenant")` before authenticated drivers.
 
 ## Rate limits (live API)
 
