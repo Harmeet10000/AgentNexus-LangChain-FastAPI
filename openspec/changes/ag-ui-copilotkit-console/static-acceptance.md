@@ -1351,3 +1351,62 @@ switch invalidation, adversarial rendering, and keyboard-only operation. A
 real screen-reader inspection remains gated on an available assistive
 technology surface; do not infer that evidence from the Preview accessibility
 tree. Tasks 6.11, 6.16, and 6.17 remain open.
+
+### Assistive-technology surface probe (2026-11-30)
+
+Task 6.11 was probed for real assistive-technology evidence without editing
+application source. The host's screen-reader stack partly works:
+
+- `orca --replace --debug-file /tmp/opencode/orca-debug.log` started, registered
+  on the dedicated a11y bus as AT-SPI client `:1.709`, and its debug file
+  recorded the exact speech-presenter text, e.g.
+  `SPEECH PRESENTER: Adjusted text: 'Screen reader on.'`. When a tree is
+  reachable, Orca's spoken text is capturable as text on this host.
+- `org.a11y.atspi.Registry` is present on the a11y bus
+  (`unix:path=/run/user/1000/at-spi/bus`), but its cache returned
+  `a((so)(so)(so)a(so)assusau) 0` — zero registered applications.
+
+The browser surfaces are the blocker:
+
+- T3 Preview was opened with `reuseExistingTab:false` in the registered
+  `Firefox` profile (`profile-a100ec94-b61f-45ff-8762-d327ca01b3c2`). Process
+  inspection found only Playwright `chrome-headless-shell` processes
+  (`--headless --remote-debugging-pipe`, `chromium_headless_shell-1208`); no
+  Firefox process and no browser client in the AT-SPI registry. The profile
+  name does not change the engine, so Orca cannot attach to the T3 Preview
+  surface.
+- Real system Firefox (`/snap/firefox/9263`, snap-confined) started with a
+  throwaway profile and registered bus name `:1.711`, but Orca's
+  `org.a11y.atspi.Accessible` `GetRole` / `GetRoleName` calls were refused:
+  `atspi_error: An AppArmor policy prevents this sender from sending this
+  message to this recipient ... destination=":1.711" ...
+  label="snap.firefox.firefox (enforce)"`. With zero applications in the
+  registry cache, no accessibility tree was traversable and no announcement
+  was observed.
+
+Keyboard traversal was exercised only on a synthetic loopback probe page (two
+native buttons plus a `role="status" aria-live="polite"` region) in the owned
+Preview tab: `document.activeElement.id` was `approve`; `Enter` changed the
+status to `Plan approved`; `Tab` moved focus to `reject`. This is programmatic
+keyboard/DOM evidence. It is not screen-reader output and is not evidence for
+the console's decision controls, which were not reachable without an
+authenticated run.
+
+No spoken announcement was observed for any required 6.11 case — decision
+controls, pending/streaming/reconnecting/error statuses, plan and review
+outcomes, conflict/terminal messages, focus changes, drawers, or tenant
+context. Task 6.11 stays unchecked.
+
+Unblock signal: provide an AT-visible browser session with the authenticated
+console loaded — either a non-confined (APT/deb) Firefox with Orca attached
+(`orca --debug-file <log>`) plus the existing development fixture and secure
+loopback cookie bridge, an AppArmor rule allowing unconfined AT clients to call
+`org.a11y.atspi.Accessible` on snap Firefox, or a T3/CUA browser surface that
+genuinely registers with AT-SPI. Then drive keyboard-only traversal and read
+the exact spoken text from Orca's debug file. A DOM accessibility tree or ARIA
+snapshot alone is insufficient.
+
+Cleanup: the owned Preview tab was closed; the throwaway loopback HTTP server,
+Orca and Firefox processes were stopped; probe files and the empty
+speech-dispatcher config directory were removed. The pre-existing Vite listener
+and unrelated dirty work were untouched.
