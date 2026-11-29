@@ -1741,6 +1741,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             (
                 not isinstance(terminal_preflight, Failure),
                 terminal_phase_calls == 1,
+                terminal_phase_error_type is None,
                 producer_started[terminal_thread].is_set(),
                 terminal_producer_done,
                 terminal_wire_error,
