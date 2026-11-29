@@ -227,14 +227,14 @@ Opening, filtering, or paginating history MUST preserve the currently selected s
 
 ### Requirement: Responsive workspace and non-sensitive preferences
 
-The console SHALL provide a usable single-column layout on narrow screens and a resizable history/transcript/progress workspace on wider screens. Moving between layouts MUST NOT discard an in-memory draft, pending decision, selected session, or scroll position.
+The console SHALL provide a resizable history/transcript/progress desktop workspace. Narrow-screen single-column layout, focused drawers, and preservation of an in-memory draft, pending decision, selected session, or scroll position across layout changes are best-effort source behavior and are not acceptance-gated (owner de-scope 2026-11-30).
 
 Theme, reduced-motion, and panel-size preferences MAY be persisted locally, but the stored values MUST contain no message, transcript, document, interrupt, tenant, or user content. Loading, empty, offline, reconnecting, and terminal states SHALL have distinct text and accessible status announcements.
 
 #### Scenario: Review continues on a narrow viewport
 
 - **WHEN** the viewport becomes narrow while a plan decision is being edited
-- **THEN** the editor remains reachable in a focused panel or drawer and the unsent decision is preserved
+- **THEN** this scenario is de-scoped by owner decision (2026-11-30); existing narrow/drawer behavior remains best-effort and is not an acceptance or archive gate
 
 #### Scenario: Preference storage is inspected
 

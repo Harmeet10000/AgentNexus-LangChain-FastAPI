@@ -179,7 +179,7 @@ _Alternatives:_ keep the open dict and publish `{"type": "object"}` (the console
 
 ### D14 — The console is a review workspace, not a chat transcript skin
 
-The UI uses three explicit surfaces: session history, the transcript/decision workspace, and a collapsible progress rail. On narrow screens these become focused panels or drawers rather than compressed columns. The state model preserves selection, scroll anchor, draft, and an in-progress decision across layout changes, but never writes content or identifiers to browser storage.
+The UI uses three explicit surfaces: session history, the transcript/decision workspace, and a collapsible progress rail. The accepted target is the resizable desktop workspace. Narrow-screen panels/drawers and cross-layout state preservation are retained as best-effort source behavior only: owner decision 2026-11-30 removes responsive/narrow/mobile layout from product and acceptance requirements, so it is not an archive blocker and is not claimed as observed evidence. The state model never writes content or identifiers to browser storage.
 
 Assistant output uses one sanitized Markdown adapter with raw HTML disabled and unsafe URL schemes rejected. Streaming scroll follows only when the reviewer is already near the end; otherwise a “jump to latest” control accumulates an unread count. The composer submits on `Ctrl+Enter` / `Meta+Enter`, keeps failed drafts in memory, and creates no duplicate optimistic turn.
 
@@ -257,7 +257,7 @@ Additive schema migration: the change adds the `cancelled` enum label and a narr
 2. **Projection + port + phase split.** Land `application/projection/`, `application/ports/sink.py`, and the `start_run`/`resume_run` split; rewire the WS adapter to compose the phases. The golden-frame replay test must pass and the WS integration suite must be unchanged before this merges. Deployable alone.
 3. **AG-UI endpoint.** Add `POST /api/v2/agent-saul/agui/runs` behind `AGENT_CONSOLE_ENABLED` (default off). Auth, scope narrowing, interrupt/resume and the SSE framing tests land here.
 4. **Transcript read endpoints.** Add the two GETs behind the same flag; parity test against the NDJSON export.
-5. **Console.** Build `web/`, mount at `/console` behind the flag; serve only when built; keep `/api`, `/swagger.json`, `/metrics`, `/health` and `/api-docs` precedence intact.
+5. **Console.** Build `apps/console/`, mount at `/console` behind the flag; serve only when built; keep `/api`, `/swagger.json`, `/metrics`, `/health` and `/api-docs` precedence intact.
 6. **Deploy order:** additive migration → backend with flag off → proxy SSE config → static bundle → flag on for internal users → widen. Rollback is flag-off; retain the additive enum and summary facts, with no destructive downgrade and no WS wire change.
 
 **Rollback:** disable the flag and unmount `/console`. Keep the additive status value and summary columns/index so rows remain readable and no durable cancellation fact is lost. The WS path and every existing endpoint behave exactly as before.

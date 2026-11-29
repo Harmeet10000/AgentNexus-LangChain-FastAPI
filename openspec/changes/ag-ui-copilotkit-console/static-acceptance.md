@@ -1389,6 +1389,105 @@ real screen-reader inspection remains gated on an available assistive
 technology surface; do not infer that evidence from the Preview accessibility
 tree. Tasks 6.11, 6.16, and 6.17 remain open.
 
+## Owner responsive de-scope and desktop browser acceptance (2026-11-30)
+
+Owner decision: responsive/narrow/mobile UI is no longer a product or
+acceptance requirement; desktop rendering is sufficient. Narrow/drawer source
+is preserved as best-effort behavior and was not deleted. Responsive clauses
+are removed as acceptance and archive blockers. Task 6.16 is closed on the
+de-scope plus verified desktop layout, not as a mobile pass.
+
+Runtime ownership for this pass: one generated fixture namespace
+`agui_accept_20261129_94be007394fc509e` with a private mode-0600 manifest
+outside the repository; one guarded acceptance server on `127.0.0.1:5011`
+with `AGENT_CONSOLE_ENABLED=true`; one owned T3 Preview tab opened with
+`reuseExistingTab=false`. Authentication used the guarded
+`/__acceptance/session` bridge, which sets only an HttpOnly, Secure,
+SameSite=Lax cookie from `ensure_test_session()`, and the documented
+`testing_user.py` refresh. No credential or cookie value was read into the
+page, a log, or this record. The pre-existing shared Vite listener on 5173
+and all unrelated dirty checkout work were left untouched.
+
+Observed by criterion (desktop only):
+
+- **6.16 desktop layout:** at 1440/1892 CSS px the workspace rendered a
+  two-column grid (`1000.8px 320px`) with a sticky sidebar, and the narrow
+  drawer triggers were `display:none`. Theme `dark`, reduced motion `true`,
+  and a resized 480px panel were applied and persisted under
+  `agent-console-presentation-v1` containing only `{theme, reducedMotion,
+  sidebarWidth}`; they survived a reload. No narrow-viewport, drawer, or
+  unsent-decision-across-viewport result is claimed.
+- **6.17 start/stream:** preflight accepted the scoped document, successive
+  synthetic tokens appeared in the assistant region, and the progress rail
+  showed `Analysis in progress` with matched step/completed entries and a
+  Cancel control. The plan interrupt arrived as a complete descriptor (plan
+  id/version, editable action/description, one step) with the header
+  `Reviewer decision: plan approval`.
+- **6.17 plan edit:** a step description was changed, a step was added, step 1
+  was moved down (move-up became disabled at the top), and a step was removed.
+  Removing every step and submitting `Modify and approve` was **not** blocked
+  client-side; the server then refused the resume with a terminal
+  `NOT_PAUSED` explanation. This contradicts the earlier static claim that an
+  empty modified plan is stopped before resume.
+- **6.17 keyboard-only:** with focus in the decision feedback textarea, Tab
+  landed on `Approve plan` and Enter submitted it; the gate announced
+  `Decision pending server confirmation…`.
+- **6.17 cancel/resume handoff:** an early cancel of the `cancel resume`
+  stream exposed `Resume this session`; activating it announced
+  `Reconnecting to the same session. The server will restore its checkpoint.`,
+  reopened the Cancel control, and streaming restarted. The private manifest
+  recorded a second run on the same thread id with no new interrupt answer.
+  This is UI handoff evidence only; no backend durability proof is repeated.
+- **6.17 reload at interrupt:** reloading a decision surface reconstructed a
+  clean workspace with no stale gate, no selected documents, an empty query,
+  and empty history, while the presentation preferences persisted. A new
+  scoped run remained available.
+- **6.17 history pagination:** history loaded 30 of 47 scoped sessions;
+  `Load more sessions` appended the remainder, removed the loader, and
+  reported `More sessions loaded.`; opening a session showed its transcript
+  with selection preserved after pagination.
+- **6.17 tenant-switch invalidation:** switching from the acceptance team
+  tenant to the registered personal tenant cleared the selected document, the
+  56-character draft, all session rows, the open transcript selection, and
+  the decision gate, and reported the workspace change.
+- **Loading/empty/offline wording:** observed `Preparing your review
+  workspace`, `Loading session history…`, `No records in scope yet`, and
+  `Waiting for a run to begin.` The offline/reconnecting history branch was
+  not triggered and remains source-path evidence only.
+- **Terminal error presentation:** `NOT_PAUSED` rendered as `This run stopped
+  with NOT_PAUSED. It will not be retried automatically.`
+
+Blocked / not claimed:
+
+- Human-review override and adversarial rendering were not observed. Browser
+  resumes of a plan interrupt failed with `NOT_PAUSED` because the checkpoint
+  had no pending interrupt at resume time, so the fixture never reached the
+  human-review gate or the adversarial token stream. Resumable checkpoint:
+  confirm resume checkpoint identity on the guarded server, repeat the
+  approve path, then inspect the review fieldset and SafeMarkdown DOM for the
+  inert `<img>`, the rejected `javascript:` href, and the safe
+  `rel="noopener noreferrer"` link.
+- No screen-reader result is claimed; task 6.11 remains out of scope.
+- The terminal frame took roughly 38 s because pause persistence is slow on
+  the configured cloud database; shorter client waits produced `stream ended
+  unexpectedly` and are not acceptance evidence.
+
+Verification gates for this pass: `bun check --threads 4` (17 files),
+`bun run lint`, `bun fmt --check`, and `bun run build` passed;
+`uv run pytest tests/unit/operations/test_agui_browser_fixtures.py
+tests/unit/operations/test_agui_browser_server.py -q` → 10 passed;
+`openspec validate ag-ui-copilotkit-console --type change --strict` → valid;
+`git diff --check` on the five changed AG-UI artifacts → passed.
+
+Cleanup for this pass: the owned Preview tab was closed; both guarded
+listeners (the acceptance server on 5011 and the diagnostic server on 5012)
+were stopped and their processes verified gone. Fixture cleanup deleted only
+manifest-owned rows — 3 documents, 3 chunks, 49 history sessions,
+93 history messages, 2 memberships, 1 tenant and 22 checkpoint threads —
+and reported zero remaining Redis keys. The shared Vite listener on 5173 and
+all unrelated dirty checkout files were untouched. No repository test, source,
+or environment file was changed by this pass.
+
 ### Assistive-technology surface probe (2026-11-30)
 
 Task 6.11 was probed for real assistive-technology evidence without editing
