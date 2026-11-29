@@ -28,9 +28,6 @@ import asyncio
 import json
 import sys
 
-from app.platform.config import get_settings
-from app.platform.db.mongodb import close_mongo_client, create_mongo_client
-from app.platform.db.postgres import close_db_engine, init_db
 from app.features.auth.adapters.outbound.mongodb.models import UserDocument
 from app.features.auth.adapters.outbound.mongodb.tenancy_migration_store import (
     build_migration_account_store,
@@ -47,6 +44,9 @@ from app.features.auth.application.tenancy_migration import (
     PersonalTenantMigration,
     check_tenant_readiness,
 )
+from app.platform.config import get_settings
+from app.platform.db.mongodb import close_mongo_client, create_mongo_client
+from app.platform.db.postgres import close_db_engine, init_db
 
 
 async def _run(*, dry_run: bool, check: bool, reconcile: bool, limit: int) -> dict[str, object]:

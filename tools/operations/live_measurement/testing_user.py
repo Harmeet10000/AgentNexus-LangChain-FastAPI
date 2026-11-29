@@ -15,6 +15,7 @@ Run: ``uv run python tools/operations/live_measurement/testing_user.py``
 Requires: the API app already listening on ``BASE_URL``.
 """
 
+# ruff: noqa: T201
 from __future__ import annotations
 
 import asyncio
@@ -24,8 +25,11 @@ import os
 import secrets
 from pathlib import Path
 
+import anyio
 import httpx
 from pymongo import AsyncMongoClient
+
+from app.platform.config import get_settings
 
 BASE_URL = os.environ.get("LIVE_BASE_URL", "http://127.0.0.1:5000")
 API = f"{BASE_URL}/api/v1"
@@ -65,8 +69,6 @@ def _sha(token: str) -> str:
 
 async def _mongo_flip_and_identity() -> tuple[str, str]:
     """Seed the verification hash; return (user_id, mongo_collection)."""
-    from app.platform.config import get_settings
-
     settings = get_settings()
     client = AsyncMongoClient(settings.MONGODB_URI)
     db = client.get_database(settings.MONGODB_DB_NAME)
@@ -102,17 +104,20 @@ async def main() -> None:
             "full_name": "Live Measurement Testing",
         },
     )
-    if register.status_code not in (200, 201, 409, 429):
-        raise RuntimeError(f"register failed [{register.status_code}]: {register.text[:300]}")
+    if register.status_code not in {200, 201, 409, 429}:
+        message = f"register failed [{register.status_code}]: {register.text[:300]}"
+        raise RuntimeError(message)
 
     user_id, raw_token = await _mongo_flip_and_identity()
     verify = await transport.post("/auth/verify-email", json={"token": raw_token})
     if verify.status_code != 200:
-        raise RuntimeError(f"verify-email failed [{verify.status_code}]: {verify.text[:300]}")
+        message = f"verify-email failed [{verify.status_code}]: {verify.text[:300]}"
+        raise RuntimeError(message)
 
     login = await transport.post("/auth/login", json={"email": TESTING_EMAIL, "password": password})
     if login.status_code != 200:
-        raise RuntimeError(f"login failed [{login.status_code}]: {login.text[:300]}")
+        message = f"login failed [{login.status_code}]: {login.text[:300]}"
+        raise RuntimeError(message)
 
     cookie_header = dict(transport.cookies)
     creds = {
@@ -124,8 +129,9 @@ async def main() -> None:
         "cookies": cookie_header,
         "note": "LIVE-measurement testing principal; reuse; never commit",
     }
-    CREDENTIALS_PATH.write_text(json.dumps(creds, indent=2))
-    CREDENTIALS_PATH.chmod(0o600)
+    credentials_path = anyio.Path(CREDENTIALS_PATH)
+    await credentials_path.write_text(json.dumps(creds, indent=2), encoding="utf-8")
+    await credentials_path.chmod(0o600)
     await transport.aclose()
     print(f"credentials stored: {CREDENTIALS_PATH} (user_id={user_id})")
 

@@ -15,11 +15,14 @@ from __future__ import annotations
 
 import ipaddress
 import socket
-from typing import Any
+from importlib import import_module
+from typing import TYPE_CHECKING, override
 
-from proxy.http.parser import HttpParser
-from proxy.http.proxy import HttpProxyBasePlugin
+HttpParser = getattr(import_module("proxy.http.parser"), "HttpParser")  # noqa: B009
+HttpProxyBasePlugin = getattr(import_module("proxy.http.proxy"), "HttpProxyBasePlugin")  # noqa: B009
 
+if TYPE_CHECKING:
+    from typing import Any
 
 DENY_BODY = b"Egress proxying is denied"
 DENY_PRIVATE_HOSTS = True
@@ -52,6 +55,7 @@ def _is_private_host(host: str) -> bool:
 class EgressBoundaryPlugin(HttpProxyBasePlugin):
     """Deny private/loopback destinations with the marker body; allow the rest."""
 
+    @override
     def before_upstream_connection(self, request: HttpParser) -> HttpParser | None:
         host = (request.host or b"").decode("utf-8", "ignore")
         if DENY_PRIVATE_HOSTS and _is_private_host(host):
@@ -59,9 +63,11 @@ class EgressBoundaryPlugin(HttpProxyBasePlugin):
             return None
         return request
 
+    @override
     def handle_request(self, request: HttpParser) -> HttpParser | None:
         return request
 
+    @override
     def handle_response(self, response: Any) -> Any:
         return response
 

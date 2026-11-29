@@ -22,6 +22,7 @@ import json
 import stat
 import sys
 from pathlib import Path
+from typing import cast
 
 _REDISTRIBUTION_DENY_TOKENS = (
     "disallow",
@@ -60,11 +61,12 @@ def _declared_redistribution_status(record: object) -> object:
     """Read the redistribution status from an acquisition record tolerantly."""
     if not isinstance(record, dict):
         return None
-    if "redistribution_status" in record:
-        return record["redistribution_status"]
-    nested = record.get("redistribution")
+    record_data = cast("dict[str, object]", record)
+    if "redistribution_status" in record_data:
+        return record_data["redistribution_status"]
+    nested = record_data.get("redistribution")
     if isinstance(nested, dict):
-        return nested.get("status")
+        return cast("dict[str, object]", nested).get("status")
     return nested
 
 

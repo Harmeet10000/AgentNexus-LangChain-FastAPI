@@ -24,17 +24,22 @@ Reads .testing-credentials.json for the principal.
 Writes .live-ingestion-mapping.json: {source_id: {doc_id, status, filename}}.
 """
 
+# ruff: noqa: T201
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from returns.result import Failure
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.platform.db.postgres import get_database_url
+from app.platform.db.postgres import init_db
+
+if TYPE_CHECKING:
+    from typing import Any
 
 REPO = Path(__file__).resolve().parents[3]
 CREDS = REPO / ".testing-credentials.json"
@@ -56,94 +61,102 @@ _CONTENT_TYPES = {
 }
 
 
-async def _build_session_factory():
-    from app.platform.db.postgres import init_db
-
-    _, session_factory = await init_db()
-    return session_factory
-
-
-async def _document_status(engine, doc_id: str) -> str | None:
-    """The document's CURRENT persisted status, or None when the row is gone."""
+async def _document_status(engine, doc_id: str, *, tenant_id: str, user_id: str) -> str | None:
+    """Read the mapped document only inside the evaluation principal's scope."""
     async with engine.connect() as conn:
         row = await conn.execute(
-            text("select status from documents where id = :id"), {"id": doc_id}
+            text(
+                "select status from documents "
+                "where id = :id and tenant_id = :tenant_id and user_id = :user_id"
+            ),
+            {"id": doc_id, "tenant_id": tenant_id, "user_id": user_id},
         )
         found = row.first()
         return str(found[0]) if found is not None else None
 
 
-async def main() -> None:
-    from app.platform.config import get_settings
-    from app.features.documents.adapters.outbound.postgres.document_repository import (
+async def main(artifacts: list[Path]) -> None:
+    from app.features.documents.adapters.outbound.postgres.document_repository import (  # noqa: PLC0415
         DocumentRepository,
     )
-    from app.features.documents.application.commands.upload_document import (
+    from app.features.documents.application.commands.upload_document import (  # noqa: PLC0415
         DocumentCommandService,
     )
-    from app.utils.storage import StorageService
+    from app.platform.config import get_settings  # noqa: PLC0415
+    from app.utils.storage import StorageService  # noqa: PLC0415
 
     creds = json.loads(CREDS.read_text())
+    user_id = creds["user_id"]
+    tenant_id = creds.get("tenant_id") or f"personal:{user_id}"
     settings = get_settings()
-    mapping: dict[str, dict[str, str]] = json.loads(MAPPING.read_text()) if MAPPING.exists() else {}
+    mapping: dict[str, dict[str, Any]] = json.loads(MAPPING.read_text()) if MAPPING.exists() else {}
 
-    session_factory = await _build_session_factory()
-    engine = create_async_engine(get_database_url(), pool_pre_ping=True)
+    engine, session_factory = await init_db()
     object_store = StorageService.from_settings(settings=settings)
-    # The command service owns this session for the whole run; the script
-    # supplies the commit the HTTP dependency normally supplies.
-    session = session_factory()
-    service = DocumentCommandService(DocumentRepository(session), object_store)
+    try:
+        async with session_factory() as session:
+            # The command service owns this session for the whole run; the script
+            # supplies the commit the HTTP dependency normally supplies.
+            service = DocumentCommandService(DocumentRepository(session), object_store)
 
-    artifacts = sorted(
-        p for p in ARTIFACTS.glob("*/original.*") if p.parent.name not in SKIP_SOURCES
-    )
-    print(f"ingesting {len(artifacts)} artifacts as {creds['email']}")
-    for artifact in artifacts:
-        source_id = artifact.parent.name
-        if source_id in mapping and mapping[source_id].get("doc_id"):
-            status = await _document_status(engine, mapping[source_id]["doc_id"])
-            if status in _SUCCESSFUL_TERMINAL_STATUSES:
-                print(f"skip {source_id}: already ingested ({status})")
-                continue
-            # Not a successful terminal status: re-uploading cannot help
-            # (content-hash duplicate returns the existing document without
-            # queuing new work) — the explicit re-drive path owns it.
-            print(
-                f"retry-needed {source_id}: doc {mapping[source_id]['doc_id']} status={status!r}; "
-                "re-drive with tools/operations/live_measurement/reingest_failed_inprocess.py"
-            )
-            mapping[source_id]["status"] = status or "missing"
-            continue
-        raw = artifact.read_bytes()
-        result = await service.upload_document(
-            user_id=creds["user_id"],
-            tenant_id=creds.get("tenant_id"),
-            filename=f"{source_id}{artifact.suffix}",
-            content_type=_CONTENT_TYPES.get(artifact.suffix, "application/octet-stream"),
-            raw_bytes=raw,
-        )
-        if isinstance(result, Failure):
-            failure = result.failure()
-            print(f"FAIL {source_id}: {getattr(failure, 'message', failure)}")
-            continue
-        payload = result.unwrap()
-        # Commit THIS artifact's transaction before recording it: an uncommitted
-        # mapping entry points at a document no worker can see.
-        await session.commit()
-        mapping[source_id] = {
-            "doc_id": payload.doc_id,
-            "status": payload.status,
-            "filename": artifact.name,
-            "duplicate": getattr(payload, "duplicate", False),
-        }
-        MAPPING.write_text(json.dumps(mapping, indent=2))
-        print(f"queued+committed {source_id} -> {payload.doc_id} ({payload.status})")
-
-    await session.close()
-    await engine.dispose()
+            print(f"ingesting {len(artifacts)} artifacts as {creds['email']}")
+            for artifact in artifacts:
+                source_id = artifact.parent.name
+                if source_id in mapping and mapping[source_id].get("doc_id"):
+                    status = await _document_status(
+                        engine, mapping[source_id]["doc_id"], tenant_id=tenant_id, user_id=user_id
+                    )
+                    if status in _SUCCESSFUL_TERMINAL_STATUSES:
+                        print(f"skip {source_id}: already ingested ({status})")
+                        continue
+                    if status is not None:
+                        # Content-hash deduplication returns the existing row without queuing.
+                        print(
+                            f"retry-needed {source_id}: status={status!r}; "
+                            "re-drive with tools/operations/live_measurement/reingest_failed_inprocess.py"
+                        )
+                        mapping[source_id]["status"] = status
+                        continue
+                    print(
+                        f"{source_id}: old mapping is missing in this evaluation scope; uploading fixture"
+                    )
+                raw = artifact.read_bytes()
+                result = await service.upload_document(
+                    user_id=user_id,
+                    tenant_id=tenant_id,
+                    filename=f"{source_id}{artifact.suffix}",
+                    content_type=_CONTENT_TYPES.get(artifact.suffix, "application/octet-stream"),
+                    raw_bytes=raw,
+                )
+                if isinstance(result, Failure):
+                    failure = result.failure()
+                    print(f"FAIL {source_id}: {getattr(failure, 'message', failure)}")
+                    continue
+                payload = result.unwrap()
+                # Commit THIS artifact's transaction before recording it: an uncommitted
+                # mapping entry points at a document no worker can see.
+                await session.commit()
+                mapping[source_id] = {
+                    "doc_id": payload.doc_id,
+                    "status": payload.status,
+                    "filename": artifact.name,
+                    "duplicate": getattr(payload, "duplicate", False),
+                }
+                MAPPING.write_text(json.dumps(mapping, indent=2))
+                print(f"queued+committed {source_id} -> {payload.doc_id} ({payload.status})")
+    finally:
+        await engine.dispose()
     print(f"mapping written: {MAPPING}")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    available = {
+        artifact.parent.name: artifact
+        for artifact in sorted(ARTIFACTS.glob("*/original.*"))
+        if artifact.parent.name not in SKIP_SOURCES
+    }
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", action="append", choices=sorted(available))
+    args = parser.parse_args()
+    sources = dict.fromkeys(args.source or available)
+    asyncio.run(main([available[source] for source in sources]))

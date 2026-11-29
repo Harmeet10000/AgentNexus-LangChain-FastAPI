@@ -17,30 +17,34 @@ import resource
 import sys
 import time
 from datetime import UTC, datetime
+from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from fastapi import UploadFile
 from returns.result import Failure
+from starlette.datastructures import Headers
 
-from app.platform.config import get_settings
-from app.features.documents.ingestion.chunking.classification import classify_document
-from app.features.documents.ingestion.parsing.parser import parse_document
-from app.platform.http.upload_validation import read_bounded_upload
+if __package__ in {None, ""}:
+    _root = str(Path(__file__).resolve().parents[2])
+    if _root not in sys.path:
+        sys.path.insert(0, _root)
+
+from tools._bootstrap import bootstrap_repository
+
+REPO = bootstrap_repository(__file__)
+
+from app.features.documents.application.ingestion.chunking.classification import (  # noqa: E402
+    classify_document,
+)
+from app.features.documents.application.ingestion.parsing.parser import parse_document  # noqa: E402
+from app.platform.config import get_settings  # noqa: E402
+from app.platform.http.upload_validation import read_bounded_upload  # noqa: E402
 
 if TYPE_CHECKING:
     from typing import Any
 
     from app.platform.config.settings import Settings
-
-
-class _MemoryUpload:
-    def __init__(self, data: bytes) -> None:
-        self.filename = "benchmark.txt"
-        self.content_type = "text/plain"
-        self.data = data
-
-    async def read(self, size: int = -1) -> bytes:
-        return self.data if size < 0 else self.data[:size]
 
 
 def _peak_rss_bytes() -> int:
@@ -54,7 +58,11 @@ async def _measure_upload(size: int, *, limit: int) -> dict[str, Any]:
     payload = b"x" * size
     started = time.perf_counter()
     result = await read_bounded_upload(
-        _MemoryUpload(payload),
+        UploadFile(
+            file=BytesIO(payload),
+            filename="benchmark.txt",
+            headers=Headers({"content-type": "text/plain"}),
+        ),
         max_size=limit,
         allowed_extensions=["txt"],
     )
@@ -147,7 +155,7 @@ def main() -> None:
     parser.add_argument(
         "--fixture",
         type=Path,
-        default=Path("tools/lynk/testdata/contracts/minimal-valid.docx"),
+        default=Path("apps/lynk/testdata/contracts/minimal-valid.docx"),
     )
     parser.add_argument(
         "--output",

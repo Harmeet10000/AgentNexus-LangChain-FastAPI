@@ -14,11 +14,11 @@ import json
 
 from redis.asyncio import Redis
 
-from app.platform.config import get_settings
 from app.features.auth.adapters.outbound.redis.session_index_repair_store import (
     RedisSessionIndexRepairStore,
 )
 from app.features.auth.application.session_index_repair import SessionIndexRepair
+from app.platform.config import get_settings
 
 
 def _parser() -> argparse.ArgumentParser:

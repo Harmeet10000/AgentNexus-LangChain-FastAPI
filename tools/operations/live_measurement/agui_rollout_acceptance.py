@@ -5,8 +5,6 @@ uses exact random Redis keys only; cleanup is in ``finally`` and the result is
 safe JSON (no URLs, credentials, user content, or provider output).
 """
 
-# ruff: noqa: INP001 — this script is invoked by path, not imported as a package.
-
 from __future__ import annotations
 
 import argparse

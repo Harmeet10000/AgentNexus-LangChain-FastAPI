@@ -31,6 +31,7 @@ Single-branch runs write ``evals/reports/live_<branch>_pass.json``.
 Writes evals/reports/live_*.json. See tools/operations/live_measurement/RUNBOOK.md.
 """
 
+# ruff: noqa: T201
 from __future__ import annotations
 
 import asyncio
@@ -41,36 +42,48 @@ import time
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO))
 
 from returns.result import Failure  # noqa: E402
 from sqlalchemy import text  # noqa: E402
-from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
 
-from app.ai.embeddings import EmbeddingTaskType, embed_text  # noqa: E402
-from app.ai.evaluation.metrics import (  # noqa: E402
+from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_text  # noqa: E402
+from app.capabilities.ai.evaluation.deterministic import (  # noqa: E402
+    chunks_for_page,
+    normalize_page_text,
+)
+from app.capabilities.ai.evaluation.metrics import (  # noqa: E402
     ndcg_at_k,
     precision_at_k,
     recall_at_k,
     reciprocal_rank,
 )
-from app.platform.config import get_settings  # noqa: E402
-from app.platform.db.postgres import get_database_url  # noqa: E402
 from app.features.documents.adapters.outbound.postgres.document_repository import (  # noqa: E402
     DocumentRepository,
 )
 from app.features.documents.application.retrieval.filters import (  # noqa: E402
     build_search_filter_params,
 )
-from app.features.documents.retrieval.graph.state import RetrievedChunk  # noqa: E402
-from app.features.documents.retrieval.reranking import reranker as reranker_module  # noqa: E402
-from app.features.documents.retrieval.reranking.reranker import (  # noqa: E402
+from app.features.documents.application.retrieval.graph.state import RetrievedChunk  # noqa: E402
+from app.features.documents.application.retrieval.reranking import (  # noqa: E402
+    reranker as reranker_module,
+)
+from app.features.documents.application.retrieval.reranking.reranker import (  # noqa: E402
     get_shared_reranker,
 )
-from app.observability.degradation import RERANK_FALLBACK, record_degradation  # noqa: E402
+from app.platform.config import get_settings  # noqa: E402
+from app.platform.db.postgres import get_database_url  # noqa: E402
+
+if TYPE_CHECKING:
+    from typing import Any
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.platform.observability.degradation import RERANK_FALLBACK, record_degradation  # noqa: E402
 
 GOLDEN = REPO / "evals" / "golden" / "legal_retrieval_v2.jsonl"
 CORPUS = REPO / "evals" / "corpus" / "artifacts"
@@ -100,7 +113,7 @@ def _install_degradation_tap() -> None:
         record_degradation(counter, amount=amount, **attributes)
         DEGRADATION_EVENTS.append({"counter": counter, "amount": amount, **attributes})
 
-    reranker_module.record_degradation = _tapped
+    reranker_module.__dict__["record_degradation"] = _tapped
 
 
 def _rerank_events_since(mark: int) -> list[dict[str, Any]]:
@@ -155,8 +168,6 @@ def load_golden() -> list[dict[str, Any]]:
 
 def build_convention_index() -> dict[str, str]:
     """Convention chunk id -> normalized text, from the recorded artifacts."""
-    from app.ai.evaluation.deterministic import chunks_for_page, normalize_page_text
-
     index: dict[str, str] = {}
     for pages_file in sorted(CORPUS.glob("*/pages.json")):
         source_id = pages_file.parent.name
@@ -216,18 +227,36 @@ class LiveIndex:
         self.engine = None
         self._convention = build_convention_index()
         self._live_chunks: list[dict[str, Any]] = []
-        self._repo = None
-        self._session_factory = None
+        self._session_factory: async_sessionmaker[AsyncSession] | None = None
         self.chunks_by_source: dict[str, int] = {}
+        self.tenant_id = creds.get("tenant_id") or f"personal:{creds['user_id']}"
 
     async def connect(self) -> None:
-        from app.platform.db.postgres import init_db
-
+        mapping = json.loads((REPO / ".live-ingestion-mapping.json").read_text())
+        self._doc_to_source = {m["doc_id"]: sid for sid, m in mapping.items()}
+        if not self._doc_to_source:
+            message = "The evaluation corpus has no mapped documents"
+            raise RuntimeError(message)
         self.engine = create_async_engine(get_database_url(), pool_pre_ping=True)
-        self._session_factory = (await init_db())[1]
-        self._repo = DocumentRepository(self._session_factory())
+        self._session_factory = async_sessionmaker(self.engine, expire_on_commit=False)
         async with self.engine.connect() as conn:
-            res = await conn.execute(text("select id, content, preamble, document_id from chunks"))
+            res = await conn.execute(
+                text(
+                    """
+                    SELECT c.id, c.content, c.preamble, c.document_id
+                    FROM chunks c JOIN documents d ON d.id = c.document_id
+                    WHERE d.id::text = ANY(:document_ids)
+                      AND d.tenant_id = :tenant_id AND c.tenant_id = d.tenant_id
+                      AND d.user_id = :user_id
+                      AND d.status IN ('completed', 'completed_with_warnings')
+                    """
+                ),
+                {
+                    "document_ids": list(self._doc_to_source),
+                    "tenant_id": self.tenant_id,
+                    "user_id": self.creds["user_id"],
+                },
+            )
             self._live_chunks = [
                 {
                     "chunk_id": str(r[0]),
@@ -237,14 +266,18 @@ class LiveIndex:
                 }
                 for r in res.all()
             ]
-        # Map each live chunk to its document's source via the ingestion mapping.
-        mapping = json.loads((REPO / ".live-ingestion-mapping.json").read_text())
-        self._doc_to_source = {m["doc_id"]: sid for sid, m in mapping.items()}
+        self._contents = {
+            row["chunk_id"]: f"{row['preamble']} {row['content']}" for row in self._live_chunks
+        }
         # chunk_id -> document_id, so a hit maps to its convention source by
         # provenance rather than by global text coincidence.
         self._chunk_to_doc = {
             chunk["chunk_id"]: chunk["document_id"] for chunk in self._live_chunks
         }
+        self._ready_document_ids = sorted(set(self._chunk_to_doc.values()))
+        if not self._ready_document_ids:
+            message = "The evaluation corpus has no completed documents with searchable chunks"
+            raise RuntimeError(message)
         for chunk in self._live_chunks:
             sid = self._doc_to_source.get(chunk["document_id"], "UNMAPPED")
             self.chunks_by_source[sid] = self.chunks_by_source.get(sid, 0) + 1
@@ -301,28 +334,23 @@ class LiveIndex:
         )
         return best_id, ties > 1
 
-    async def _hydrate(self, ids: list[str]) -> dict[str, str]:
-        contents: dict[str, str] = {}
-        async with self.engine.connect() as conn:
-            res = await conn.execute(
-                text("select id::text, content, preamble from chunks where id::text = any(:ids)"),
-                {"ids": ids},
-            )
-            for cid, content, preamble in res.all():
-                contents[cid] = (preamble or "") + " " + (content or "")
-        return contents
-
     async def _fetch_candidates(self, query: str, leg: str) -> list[dict[str, Any]]:
         """One production search leg over the live index, top-50 candidates."""
         if leg == "vector":
             embedding = await embed_text(query, task_type=EmbeddingTaskType.QUERY)
-        async with self._session_factory() as session:
+        session_factory = self._session_factory
+        if session_factory is None:
+            message = "live index is not connected"
+            raise RuntimeError(message)
+        async with session_factory() as session:
             repo = DocumentRepository(session)
-            filter_params = build_search_filter_params(metadata_filter={})
+            filter_params = build_search_filter_params(
+                metadata_filter={"document_ids": self._ready_document_ids}
+            )
             if leg == "bm25":
                 result = await repo.bm25_search(
                     user_id=self.creds["user_id"],
-                    tenant_id=self.creds.get("tenant_id"),
+                    tenant_id=self.tenant_id,
                     query=query,
                     candidate_limit=RERANK_CANDIDATES,
                     filter_params=filter_params,
@@ -330,7 +358,7 @@ class LiveIndex:
             elif leg == "trigram":
                 result = await repo.trigram_search(
                     user_id=self.creds["user_id"],
-                    tenant_id=self.creds.get("tenant_id"),
+                    tenant_id=self.tenant_id,
                     query=query,
                     candidate_limit=RERANK_CANDIDATES,
                     filter_params=filter_params,
@@ -338,7 +366,7 @@ class LiveIndex:
             else:
                 result = await repo.vector_search(
                     user_id=self.creds["user_id"],
-                    tenant_id=self.creds.get("tenant_id"),
+                    tenant_id=self.tenant_id,
                     embedding=embedding,
                     candidate_limit=RERANK_CANDIDATES,
                     filter_params=filter_params,
@@ -361,7 +389,7 @@ class LiveIndex:
 
     async def rank(
         self, query: str, k: int = K, branch: str = BRANCH
-    ) -> tuple[list[str], dict[str, Any]]:
+    ) -> tuple[list[str | None], dict[str, Any]]:
         """Production ranking over the live index.
 
         branch='bm25'/'trigram' run the text-based legs (no embeddings — usable
@@ -391,7 +419,7 @@ class LiveIndex:
             diagnostics["mapping_unmapped"] = 0
             diagnostics["mapping_ambiguous"] = 0
             return [], diagnostics
-        contents = await self._hydrate(ids)
+        contents = {cid: self._contents[cid] for cid in ids if cid in self._contents}
         scores_by_id = {
             str(row.get("chunk_id")): float(row.get("score", 0.0))
             for row in rows
@@ -460,7 +488,7 @@ def _aggregate_overall(rows: list[dict[str, Any]]) -> dict[str, float]:
 async def run_pass(
     index: LiveIndex, golden: list[dict[str, Any]], label: str, branch: str
 ) -> dict[str, Any]:
-    per_query = []
+    per_query: list[dict[str, Any]] = []
     started = time.perf_counter()
     for row in golden:
         t0 = time.perf_counter()
@@ -489,13 +517,11 @@ async def run_pass(
         by_kind[r["document_kind"] or "unknown"].append(r)
         by_jur[r["jurisdiction"] or "unknown"].append(r)
     degraded = [r for r in per_query if r["rerank_status"] not in {"ok", None}]
-    mapped_positions = sum(
-        r["mapping_total"] - r["mapping_unmapped"] for r in per_query
-    )
+    mapped_positions = sum(r["mapping_total"] - r["mapping_unmapped"] for r in per_query)
     total_positions = sum(r["mapping_total"] for r in per_query)
     latencies = [r["latency_ms"] for r in per_query if r["latency_ms"] is not None]
     rerank_only = [r["rerank_ms"] for r in per_query if r.get("rerank_ms") is not None]
-    report = {
+    return {
         "label": label,
         "branch": branch,
         "note": (
@@ -526,12 +552,9 @@ async def run_pass(
         "by_document_kind": {
             kind: _aggregate_overall(rows) for kind, rows in sorted(by_kind.items())
         },
-        "by_jurisdiction": {
-            jur: _aggregate_overall(rows) for jur, rows in sorted(by_jur.items())
-        },
+        "by_jurisdiction": {jur: _aggregate_overall(rows) for jur, rows in sorted(by_jur.items())},
         "per_query": per_query,
     }
-    return report
 
 
 async def verify_key_present_no_counter_flip() -> dict[str, Any]:
@@ -660,7 +683,7 @@ def delta(after: dict[str, float], before: dict[str, float]) -> dict[str, float]
     return {k: round(after[k] - before[k], 6) for k in keys if k in after and k in before}
 
 
-def build_comparison_report(
+def build_comparison_report(  # noqa: PLR0914 — report assembly is one coherent output boundary
     bm25: dict[str, Any],
     rerank: dict[str, Any],
     vector_pass: dict[str, Any] | None,
@@ -827,8 +850,8 @@ async def main() -> None:
     print(f"golden queries: {len(golden)}; branch mode: {BRANCH}")
     _install_degradation_tap()
     index = LiveIndex(creds)
-    await index.connect()
     try:
+        await index.connect()
         if BRANCH == "comparison":
             await _run_comparison(index, golden)
         else:

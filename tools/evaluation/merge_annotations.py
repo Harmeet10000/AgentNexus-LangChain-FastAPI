@@ -71,7 +71,7 @@ import sys
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -85,7 +85,6 @@ from tools.evaluation.compute_iaa import (
     relevance_of,
     validate_sidecar,
 )
-
 
 _EXIT_OK = 0
 _EXIT_STRUCTURAL = 1
@@ -343,7 +342,7 @@ def _annotation_payload(record: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in record.items() if key != "case_id"}
 
 
-def merge_row(
+def merge_row(  # noqa: PLR0914 — the merge gate keeps coupled decisions in one transaction
     row: dict[str, Any],
     record_a: dict[str, Any],
     record_b: dict[str, Any],
@@ -382,10 +381,11 @@ def merge_row(
 
     existing_adjudication: object = provenance.get("adjudication")
     pre_decided_status: str | None = None
-    if isinstance(existing_adjudication, dict) and existing_adjudication.get("status") in (
-        _HUMAN_DECIDED_STATUSES
-    ):
-        pre_decided_status = str(existing_adjudication["status"])
+    if isinstance(existing_adjudication, dict):
+        adjudication_data = cast("dict[str, object]", existing_adjudication)
+        status = adjudication_data.get("status")
+        if status in _HUMAN_DECIDED_STATUSES:
+            pre_decided_status = str(status)
     if pre_decided_status is not None and reopen:
         provenance["human_review_status"] = "pending"
         provenance["adjudication"] = {"status": "pending_sme"}

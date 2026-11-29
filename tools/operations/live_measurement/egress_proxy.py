@@ -10,15 +10,19 @@ crawler's egress preflight requires.
 from __future__ import annotations
 
 import sys
-from typing import Any
+from importlib import import_module
 from pathlib import Path
+from typing import TYPE_CHECKING, override
 
 REPO_ROOT = str(Path(__file__).resolve().parents[3])
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
-import proxy  # noqa: E402, PLC0415 — after sys.path is pinned
-from proxy.http.proxy import HttpProxyBasePlugin  # noqa: E402, PLC0415
+proxy = import_module("proxy")
+HttpProxyBasePlugin = getattr(import_module("proxy.http.proxy"), "HttpProxyBasePlugin")  # noqa: B009
+
+if TYPE_CHECKING:
+    from typing import Any
 
 DENY_BODY = b"Egress proxying is denied"
 
@@ -53,8 +57,8 @@ def _is_private_host(host: str) -> bool:
 class EgressBoundaryPlugin(HttpProxyBasePlugin):
     """Deny private/loopback destinations with the marker body; allow the rest."""
 
+    @override
     def before_upstream_connection(self, request: Any) -> Any:
-        from proxy.http.parser import HttpParser  # noqa: PLC0415
 
         host = (request.host or b"").decode("utf-8", "ignore")
         if _is_private_host(host):
@@ -62,9 +66,11 @@ class EgressBoundaryPlugin(HttpProxyBasePlugin):
             return None
         return request
 
+    @override
     def handle_request(self, request: Any) -> Any:
         return request
 
+    @override
     def handle_response(self, response: Any) -> Any:
         return response
 
