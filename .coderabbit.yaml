@@ -1,35 +1,111 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 reviews:
-  profile: assertive
+  profile: chill
   auto_review:
     enabled: true
     auto_incremental_review: true
+  high_level_summary: true
+  high_level_summary_in_walkthrough: true
+  high_level_summary_instructions: >-
+    Summarize user-visible behavior, security or tenant-boundary impact, data
+    migrations, deployment risks, and required follow-up. Keep it concise and
+    distinguish confirmed defects from risks that need verification.
+  changed_files_summary: true
+  review_status: true
+  review_progress: true
+  commit_status: true
+  fail_commit_status: false
   path_filters:
-    - "!uv.lock"
+    - "!**/node_modules/**"
+    - "!**/vendor/**"
+    - "!**/__pycache__/**"
+    - "!**/.pytest_cache/**"
+    - "!**/.ruff_cache/**"
+    - "!**/.mypy_cache/**"
+    - "!**/.next/**"
+    - "!**/.turbo/**"
+    - "!**/coverage/**"
+    - "!**/*.pyc"
+    - "!**/*.pyo"
+    - "!apps/api/build/**"
+    - "!apps/console/dist/**"
     - "!evals/corpus/artifacts/**"
     - "!evals/annotations/wave3-annotator-*.jsonl"
     - "!evals/reports/**"
-    - "!docs/learning/**"
-    - "!openspec/changes/**/archive/**"
-    - "!tests/performance/**"
+    - "!openspec/changes/archive/**"
   path_instructions:
-    - path: "apps/api/src/app/features/crawler/**"
+    - path: "apps/api/src/app/**"
       instructions: |
-        - Hunt for SSRF gaps: every URL reaching the browser must pass DNS + redirect revalidation. Flag any fetch path that skips validate_navigation_destination.
-        - Check Redis job-state races: read-modify-write transitions, TTL expiry mid-crawl, idempotency-key collisions.
-        - Verify Celery worker browser lifecycle: per-worker reuse must not leak across tasks; shutdown must close cleanly.
-        - Flag unbounded output, missing timeouts, or uncapped recursion depth.
+        Review authorization and tenant scope at every read/write boundary; never trust client-supplied tenant identity. Check feature-to-shared dependency direction, thin transport handlers, persistence-only repositories, and correct Result/exception boundaries. Preserve asyncio cancellation and task retry/idempotency semantics. Report concrete security, data-integrity, or behavior defects; omit style-only findings covered by Ruff and ast-grep.
+    - path: "apps/api/src/alembic/**"
+      instructions: |
+        Treat migrations as production data changes: verify ordering, upgrade/downgrade safety, existing-row behavior, constraints/indexes, and compatibility with deployed application versions. Never assume a destructive operation is safe because a migration is reversible. Keep migration and deployment implications visible in the review.
+    - path: "apps/api/src/app/features/auth/**"
+      instructions: |
+        Trace identity, token/session lifecycle, and authorization through the full request path. Check object-level authorization and tenant isolation before data access; reject privilege escalation, stale credentials, and cross-tenant cache or token reuse.
     - path: "apps/api/src/app/features/billing/**"
       instructions: |
-        - Money correctness is critical: all arithmetic must stay in Decimal/paisa, never float. Verify proration fractions, tax splits (CGST/SGCT/IGST), and rounding.
-        - Check that Failure returns propagate instead of raising, and that Celery retry splits (retryable vs permanent) match the error's retryable flag.
-    - path: "apps/api/src/app/shared/langgraph_layer/**"
+        Keep monetary values in Decimal and integer minor units; verify rounding, proration, tax allocation, idempotency, and persisted/provider state transitions. Check that retries cannot double-charge and that tenant ownership is enforced for reads and mutations.
+    - path: "apps/api/src/app/features/documents/**"
       instructions: |
-        - All graph state must be TypedDict with total=False; flag any BaseModel used as graph state.
-        - State reads must use .get() with documented fallbacks so resumed plain dicts behave like fresh ones.
-        - Checkpointer resume paths must hydrate/migrate before logic nodes touch state.
-    - path: "src/tasks/**"
+        Treat document, chunk, embedding, graph, and retrieval results as tenant-scoped sensitive data. Trace authorization through ingestion, deletion, caches, vector/graph retrieval, hydration, and citations; check stale data, fallback paths, prompt-injection boundaries, and cancellation cleanup.
+    - path: "apps/api/src/app/capabilities/retrieval/**"
       instructions: |
-        - Entry points must raise (never swallow) so Celery retry/DLQ semantics hold. Flag any success-return on failure paths.
+        Treat every candidate, chunk, embedding, graph edge, cache entry, and citation as tenant-scoped data. Verify tenant filters survive ranking, fusion, fallbacks, hydration, and pagination; check authorization before retrieval and prevent stale or partial results from crossing request boundaries.
+    - path: "apps/api/src/app/features/agent_saul/graph/**"
+      instructions: |
+        Keep graph state typed and compatible with checkpoint resume; initialize state keys defensively and hydrate persisted state before nodes consume it. Preserve tenant-scoped evidence, cancellation, tool authorization, and bounded recursion across graph branches.
+    - path: "apps/api/src/app/capabilities/ai/langgraph/**"
+      instructions: |
+        Keep graph state typed and resume-safe; validate persisted state before nodes use it. Preserve tool authorization, tenant-scoped context, cancellation, bounded retries/recursion, and explicit fallback behavior.
+    - path: "apps/api/src/app/features/crawler/**"
+      instructions: |
+        Check SSRF defenses at every navigation and redirect, including DNS revalidation; bound time, response size, recursion, and retries. Review worker state transitions, idempotency, per-task browser isolation, and guaranteed shutdown cleanup.
+    - path: "apps/api/src/app/**/tasks.py"
+      instructions: |
+        Check cancellation propagation, task idempotency, visibility/lease expiry, and retry classification. A failure must not be reported as success; retryable failures must reach the worker framework without duplicating side effects.
+    - path: "apps/console/src/**"
+      instructions: |
+        Treat the API as the authorization authority; UI state or hidden controls never enforce access. Check tenant-scoped query/cache keys, stale async responses and cancellation, safe rendering of untrusted document/LLM content, and consistency with API contracts.
+    - path: "apps/lynk/**"
+      instructions: |
+        Validate protocol inputs and tenant identity at service boundaries. Preserve Go context cancellation and deadlines through outbound work; check authentication, resource bounds, error handling, and compatibility with API callers.
+    - path: "packages/**"
+      instructions: |
+        Shared packages affect multiple applications: check API and data-contract compatibility, dependency direction, tenant/security assumptions, and whether callers can safely adopt the change. Avoid adding app-specific policy to a generic package.
+    - path: "tests/**"
+      instructions: |
+        Tests must assert externally meaningful behavior and security boundaries, especially cross-tenant denial, cancellation, migration safety, and billing/retrieval correctness. Flag weakened, deleted, skipped, or over-mocked coverage when it hides a regression.
+    - path: "evals/**"
+      instructions: |
+        Check that evaluation inputs and outputs are appropriately de-identified, scoring remains comparable, and changes do not mask regressions in retrieval quality, tenant isolation, or prompt-injection resistance. Treat generated reports as excluded artifacts, but review harness, dataset, and scoring logic.
+    - path: "infra/**"
+      instructions: |
+        Review least-privilege IAM, secret handling, network exposure, data retention, encryption, backup/restore, and tenant boundaries. Check rollout/rollback behavior and compatibility with application migrations and health checks.
+    - path: "apps/**/deploy/**"
+      instructions: |
+        Check image provenance, secret injection, least privilege, health/readiness behavior, resource limits, and safe rollout/rollback. Keep deployment configuration consistent with runtime ports, migrations, and worker roles.
+    - path: ".github/workflows/**"
+      instructions: |
+        Check token permissions, untrusted-input handling, pinned third-party actions, secret exposure, and whether required quality/security gates still run on the intended paths.
+    - path: "tools/**"
+      instructions: |
+        Treat operational and evaluation tools as production-capable: validate inputs, bound resource use, protect credentials and tenant data, and make destructive or live-infrastructure effects explicit and guarded.
+    - path: "apps/docs/**"
+      instructions: |
+        Check that setup, API, deployment, and security guidance matches current shipped behavior and uses safe defaults. Keep examples internally consistent and avoid documenting secrets or obsolete interfaces.
+    - path: "docs/**"
+      instructions: |
+        Check technical accuracy against the implementation, especially runbooks, incident procedures, and security guidance. Preserve warnings and rollback steps when operational behavior changes.
+    - path: "openspec/**"
+      instructions: |
+        Keep active proposals, specs, designs, and tasks internally consistent. Check that security, tenant-boundary, migration, cancellation, deployment, and acceptance requirements are explicit and do not contradict implemented contracts.
+    - path: "uv.lock"
+      instructions: |
+        Review dependency lock changes for unexpected package/source changes and security or compatibility impact. Relate them to the Python dependency declarations; do not flag a mechanical refresh without a concrete risk.
+    - path: "apps/console/bun.lock"
+      instructions: |
+        Review dependency lock changes for unexpected package/source changes and security or compatibility impact. Relate them to the console manifest; do not flag a mechanical refresh without a concrete risk.
   tools:
     ruff:
       enabled: true
@@ -37,3 +113,15 @@ reviews:
       enabled: true
       rule_dirs:
         - .ast-grep/rules
+    eslint:
+      enabled: true
+    golangci-lint:
+      enabled: true
+    checkov:
+      enabled: true
+    tflint:
+      enabled: true
+    actionlint:
+      enabled: true
+    zizmor:
+      enabled: true
