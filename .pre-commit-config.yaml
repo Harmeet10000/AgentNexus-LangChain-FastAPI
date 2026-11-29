@@ -59,7 +59,7 @@ repos:
     hooks:
       - id: warn-large-staged-files
         name: Warn about large staged files
-        entry: python scripts/warn_large_staged_files.py
+        entry: python tools/development/warn_large_staged_files.py
         language: system
         types: [file]
         exclude: '(?i)(^|/)(uv\.lock|poetry\.lock|Pipfile\.lock|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lock(?:b)?|Cargo\.lock|Gemfile\.lock|composer\.lock|.*(?:\.generated|_generated|\.gen|_gen|\.min)\.[^/]+|.*_pb2\.py|.*\.pb\.go)$|(^|/)(?:generated|codegen|vendor|dist|build)/'

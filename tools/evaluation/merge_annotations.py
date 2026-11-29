@@ -44,7 +44,7 @@ re-run after SME review cannot clobber the decision; pass ``--reopen`` to
 downgrade those rows to ``pending_sme`` and let the normal rules rewrite them.
 
 Usage:
-    uv run python scripts/merge_annotations.py \
+    uv run python tools/evaluation/merge_annotations.py \
         --gold evals/golden/legal_retrieval_v2.jsonl \
         --a evals/annotations/wave3-annotator-a.jsonl \
         --b evals/annotations/wave3-annotator-b.jsonl \
@@ -57,7 +57,7 @@ recomputed).
 Dependency-free: standard library only, mirroring ``compute_iaa.py``.  The
 sidecar validation helpers are imported from ``compute_iaa`` so both tools
 enforce one identical contract; the fallback import keeps the script runnable
-when executed directly as a file (``python scripts/merge_annotations.py``).
+when executed directly as a file (``python tools/evaluation/merge_annotations.py``).
 """
 
 from __future__ import annotations
@@ -73,23 +73,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 if TYPE_CHECKING:
     from typing import Any
 
-try:
-    from scripts.compute_iaa import (
-        annotator_id_overlap,
-        load_jsonl_objects,
-        relevance_of,
-        validate_sidecar,
-    )
-except ImportError:  # pragma: no cover - direct script execution puts scripts/ on sys.path
-    from compute_iaa import (
-        annotator_id_overlap,
-        load_jsonl_objects,
-        relevance_of,
-        validate_sidecar,
-    )
+from tools.evaluation.compute_iaa import (
+    annotator_id_overlap,
+    load_jsonl_objects,
+    relevance_of,
+    validate_sidecar,
+)
 
 
 _EXIT_OK = 0
@@ -210,7 +205,7 @@ def _recheck_iaa_gate(inputs: _MergeInputs) -> list[str]:
     if reported_entries != disagreements:
         errors.append(
             "IAA report is stale: recomputed disagreement set does not match the report "
-            "(recompute with scripts/compute_iaa.py)"
+            "(recompute with tools/evaluation/compute_iaa.py)"
         )
     reported_kappa = report.get("kappa")
     if (
@@ -220,7 +215,7 @@ def _recheck_iaa_gate(inputs: _MergeInputs) -> list[str]:
     ):
         errors.append(
             f"IAA report is stale: reported kappa {reported_kappa!r} differs from the "
-            f"recomputed kappa {kappa:.6f} (recompute with scripts/compute_iaa.py)"
+            f"recomputed kappa {kappa:.6f} (recompute with tools/evaluation/compute_iaa.py)"
         )
     thresholds = report["gate"].get("thresholds")
     threshold_map = thresholds if isinstance(thresholds, dict) else {}
@@ -691,7 +686,7 @@ def _check_consistency(inputs: _MergeInputs, args: argparse.Namespace, errors: l
     if reported_ids != disagreements or inputs.report.get("n") != len(inputs.rows):
         errors.append(
             "IAA report is stale: it does not match the sidecars/gold row set "
-            "(recompute with scripts/compute_iaa.py)"
+            "(recompute with tools/evaluation/compute_iaa.py)"
         )
 
 
@@ -754,7 +749,7 @@ def run(argv: list[str] | None = None) -> int:
     if inputs.report["gate"].get("passed") is not True:
         sys.stderr.write(
             "error: IAA gate has not passed; refusing to merge "
-            "(run scripts/compute_iaa.py and clear the gate first)\n"
+            "(run tools/evaluation/compute_iaa.py and clear the gate first)\n"
         )
         return _EXIT_GATE_FAILED
 

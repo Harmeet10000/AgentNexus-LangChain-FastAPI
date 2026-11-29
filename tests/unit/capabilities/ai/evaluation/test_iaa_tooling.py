@@ -15,12 +15,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import scripts.compute_iaa as iaa
+import tools.evaluation.compute_iaa as iaa
 from returns.result import Success
-from scripts import merge_annotations
-from scripts.compute_iaa import kappa_from_margins as script_kappa_from_margins
-from scripts.compute_iaa import run as run_iaa
-from scripts.merge_annotations import run as run_merge
+from tools.evaluation import merge_annotations
+from tools.evaluation.compute_iaa import kappa_from_margins as script_kappa_from_margins
+from tools.evaluation.compute_iaa import run as run_iaa
+from tools.evaluation.merge_annotations import run as run_merge
 
 from app.capabilities.ai.evaluation.metrics import cohen_kappa_unweighted, kappa_from_margins
 from app.capabilities.ai.evaluation.schema import (
@@ -715,7 +715,7 @@ def test_merge_temp_file_removed_on_any_exception(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Even a KeyboardInterrupt mid-merge must not leave temp-file litter."""
-    from scripts import merge_annotations
+    from tools.evaluation import merge_annotations
 
     fixture = wave3_fixture(tmp_path)
     original = fixture["gold"].read_bytes()

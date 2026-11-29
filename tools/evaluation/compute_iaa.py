@@ -17,7 +17,7 @@ dual-annotated cases, kappa >= --min-kappa (0.70) AND raw agreement >=
 --min-agreement (0.80); for n < 5, 100% agreement is required.
 
 Usage:
-    uv run python scripts/compute_iaa.py \
+    uv run python tools/evaluation/compute_iaa.py \
         --a evals/annotations/wave3-annotator-a.jsonl \
         --b evals/annotations/wave3-annotator-b.jsonl \
         [--out evals/reports/iaa_wave3.json]

@@ -11,7 +11,7 @@ Idempotent flow, all through the production paths:
 3. POST /auth/login and capture the session cookie.
 4. Store everything in ``.testing-credentials.json`` (gitignored) for reuse.
 
-Run: ``uv run python scripts/live_measurement/testing_user.py``
+Run: ``uv run python tools/operations/live_measurement/testing_user.py``
 Requires: the API app already listening on ``BASE_URL``.
 """
 
@@ -110,9 +110,7 @@ async def main() -> None:
     if verify.status_code != 200:
         raise RuntimeError(f"verify-email failed [{verify.status_code}]: {verify.text[:300]}")
 
-    login = await transport.post(
-        "/auth/login", json={"email": TESTING_EMAIL, "password": password}
-    )
+    login = await transport.post("/auth/login", json={"email": TESTING_EMAIL, "password": password})
     if login.status_code != 200:
         raise RuntimeError(f"login failed [{login.status_code}]: {login.text[:300]}")
 

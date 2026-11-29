@@ -8,7 +8,7 @@ errors during graph writes.
 
 Read-only: connectivity check plus SHOW PROCEDURES queries. No tokens spent,
 no graph writes. Usage:
-    uv run python scripts/verify_cognee_graph.py [--env-file .env.development]
+    uv run python tools/operations/verify_cognee_graph.py [--env-file .env.development]
 """
 
 from __future__ import annotations

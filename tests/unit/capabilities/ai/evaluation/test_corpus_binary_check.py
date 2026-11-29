@@ -1,4 +1,4 @@
-"""Unit tests for the fail-closed corpus binary check (scripts/check_corpus_binaries.py).
+"""Unit tests for the fail-closed corpus binary check (tools/evaluation/check_corpus_binaries.py).
 
 Only a genuinely absent ``artifacts/`` root is a clean no-op: an unreadable
 existing acquisition record or an uninspectable artifacts path must fail the
@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from scripts.check_corpus_binaries import check_corpus, main
+from tools.evaluation.check_corpus_binaries import check_corpus, main
 
 
 def _corpus(tmp_path: Path) -> tuple[Path, Path]:

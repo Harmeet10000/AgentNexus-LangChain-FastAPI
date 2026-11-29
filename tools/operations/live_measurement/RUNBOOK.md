@@ -19,14 +19,14 @@ Verify readiness: `curl http://127.0.0.1:5000/health` → **200** (it is `/healt
 - File: `.testing-credentials.json` (**gitignored**) — email, password, user_id,
   cookies for the testing principal `testing@live-measurement.dev`
   (user_id `6af208ec501517bb55b81c8b`, tenant `personal:<user_id>`).
-- Regenerate: boot the API, then `uv run python scripts/live_measurement/testing_user.py`
+- Regenerate: boot the API, then `uv run python tools/operations/live_measurement/testing_user.py`
   (idempotent; register tolerates 409/429; verification is seeded via Mongo
   `verification_token_hash` then flipped through the real `/auth/verify-email`).
 
 ## Rate limits (live API)
 
 - register 3/60s · login 5/60s · **document upload 3/300s** — the ingest driver
-  (`scripts/live_measurement/ingest_corpus.py`) bypasses the HTTP limiter by calling
+  (`tools/operations/live_measurement/ingest_corpus.py`) bypasses the HTTP limiter by calling
   the production `DocumentCommandService.upload_document` in-process (still enqueues
   the real Celery task on CloudAMQP).
 
@@ -53,8 +53,8 @@ Verify readiness: `curl http://127.0.0.1:5000/health` → **200** (it is `/healt
 
 ## Run artifacts
 
-- Ingest driver: `scripts/live_measurement/ingest_corpus.py`
-- Testing user: `scripts/live_measurement/testing_user.py`
+- Ingest driver: `tools/operations/live_measurement/ingest_corpus.py`
+- Testing user: `tools/operations/live_measurement/testing_user.py`
 - Reports land in `evals/reports/live_*.json`
 
 ## Flags (all default-off in src/app/config/settings.py — restore after runs)
@@ -94,13 +94,13 @@ autoretries burned it. Quota resets ~12h from first 429 (2026-11-10 ~09:00 UTC).
 
 **Resume procedure (zero code changes needed):**
 1. Ensure API + `make celery` + `make celery-ingestion` are running (RUNBOOK top).
-2. `uv run python scripts/live_measurement/ingest_corpus.py` — idempotent; each
+2. `uv run python tools/operations/live_measurement/ingest_corpus.py` — idempotent; each
    artifact now commits BEFORE its mapping entry is written, and already-mapped
    sources skip only on a successful terminal status (failed/parked documents
    report `retry-needed` — re-drive them with
-   `scripts/live_measurement/reingest_failed_inprocess.py`, which now also
+   `tools/operations/live_measurement/reingest_failed_inprocess.py`, which now also
    includes terminal `failed` rows).
-3. `uv run python scripts/live_measurement/live_score.py` — branch modes via
+3. `uv run python tools/operations/live_measurement/live_score.py` — branch modes via
    `LIVE_BRANCH`: `bm25` / `trigram` / `vector` / `bm25_rerank` / `vector_rerank`
    dispatch exactly the requested branch (a text-only run makes no hosted
    rerank or embedding calls); `LIVE_BRANCH=comparison` (default) runs the

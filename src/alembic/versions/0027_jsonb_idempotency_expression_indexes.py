@@ -16,7 +16,7 @@ branch_labels: str | tuple[str, ...] | None = None
 depends_on: str | tuple[str, ...] | None = None
 
 # NOTE: index names/expressions are inlined as literals on purpose — the schema
-# identifier gate (`scripts/schema_identifier_gate.py`, asserted by
+# identifier gate (`tools/development/schema_identifier_gate.py`, asserted by
 # tests/unit/test_schema_identifier_gate.py) maps `op.create_index` creators
 # from their literal name only, and an index modeled on a `models.Index` must
 # have a findable creator. Do not reintroduce a loop over a names table here.

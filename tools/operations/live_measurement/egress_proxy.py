@@ -13,7 +13,7 @@ import sys
 from typing import Any
 from pathlib import Path
 
-REPO_ROOT = str(Path(__file__).resolve().parents[2])
+REPO_ROOT = str(Path(__file__).resolve().parents[3])
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
@@ -30,7 +30,9 @@ def _is_private_host(host: str) -> bool:
         address = ipaddress.ip_address(host)
     except ValueError:
         try:
-            resolved = __import__("socket").getaddrinfo(host, None, proto=__import__("socket").IPPROTO_TCP)
+            resolved = __import__("socket").getaddrinfo(
+                host, None, proto=__import__("socket").IPPROTO_TCP
+            )
         except OSError:
             return True
         for entry in resolved:
@@ -38,7 +40,12 @@ def _is_private_host(host: str) -> bool:
                 address = ipaddress.ip_address(entry[4][0])
             except ValueError:
                 continue
-            if address.is_private or address.is_loopback or address.is_link_local or address.is_reserved:
+            if (
+                address.is_private
+                or address.is_loopback
+                or address.is_link_local
+                or address.is_reserved
+            ):
                 return True
     return address.is_private or address.is_loopback or address.is_link_local or address.is_reserved
 
@@ -79,7 +86,7 @@ def main() -> None:
     proxy.main(
         hostname=ipaddress.ip_address("127.0.0.1"),
         port=8899,
-        plugins=["scripts.live_measurement.egress_proxy.EgressBoundaryPlugin"],
+        plugins=["tools.operations.live_measurement.egress_proxy.EgressBoundaryPlugin"],
     )
 
 

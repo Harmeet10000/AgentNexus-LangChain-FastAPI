@@ -14,8 +14,8 @@ Preview the Mongo-to-SQL backfill, then apply it in resumable batches (the
 command can be safely rerun after a process or Mongo outage):
 
 ```sh
-uv run python scripts/migrate_personal_tenants.py --dry-run
-uv run python scripts/migrate_personal_tenants.py
+uv run python tools/operations/migrate_personal_tenants.py --dry-run
+uv run python tools/operations/migrate_personal_tenants.py
 ```
 
 The rollout gate must pass before enabling tenant-scoped writes. It scans every
@@ -28,7 +28,7 @@ and are not a readiness failure; requests with more than one membership must
 select their tenant explicitly:
 
 ```sh
-uv run python scripts/migrate_personal_tenants.py --check
+uv run python tools/operations/migrate_personal_tenants.py --check
 ```
 
 If a SQL transaction committed but the Mongo mirror write failed, the
@@ -36,8 +36,8 @@ membership is marked `mirror_sync_pending` with a bounded diagnostic. Retry the
 pending rows and rerun the gate:
 
 ```sh
-uv run python scripts/migrate_personal_tenants.py --reconcile --limit 250
-uv run python scripts/migrate_personal_tenants.py --check
+uv run python tools/operations/migrate_personal_tenants.py --reconcile --limit 250
+uv run python tools/operations/migrate_personal_tenants.py --check
 ```
 
 The reconciler never changes SQL roles or tenant policy. It clears a pending

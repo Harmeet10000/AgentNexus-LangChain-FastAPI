@@ -13,7 +13,7 @@ from app.features.health.adapters.outbound.neo4j.probe import check_neo4j_plugin
 
 def test_standalone_cognee_probe_imports_with_application_logger() -> None:
     """The executable probe must use the logger's canonical module path."""
-    path = "scripts/verify_cognee_graph.py"
+    path = "tools/operations/verify_cognee_graph.py"
     spec = importlib.util.spec_from_file_location("verify_cognee_graph", path)
     assert spec is not None
     assert spec.loader is not None

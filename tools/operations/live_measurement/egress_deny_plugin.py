@@ -39,7 +39,12 @@ def _is_private_host(host: str) -> bool:
                 address = ipaddress.ip_address(candidate)
             except ValueError:
                 continue
-            if address.is_private or address.is_loopback or address.is_link_local or address.is_reserved:
+            if (
+                address.is_private
+                or address.is_loopback
+                or address.is_link_local
+                or address.is_reserved
+            ):
                 return True
     return address.is_private or address.is_loopback or address.is_link_local or address.is_reserved
 

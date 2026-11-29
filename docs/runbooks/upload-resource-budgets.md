@@ -14,7 +14,7 @@ The production defaults are deliberately bounded at two different edges:
 Run the deterministic local benchmark with:
 
 ```bash
-.venv/bin/python scripts/benchmark_upload_pipeline.py \
+.venv/bin/python tools/evaluation/benchmark_upload_pipeline.py \
   --output evals/benchmarks/upload_pipeline_latest.json
 ```
 

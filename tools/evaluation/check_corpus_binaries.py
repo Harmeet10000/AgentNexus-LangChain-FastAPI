@@ -11,7 +11,7 @@ EXISTING acquisition record that cannot be read or parsed is a hard error
 but is not a directory (or cannot be inspected) is a hard error too.  Only a
 genuinely absent ``artifacts/`` path is a clean no-op.
 
-Usage: uv run python scripts/check_corpus_binaries.py [corpus_root]
+Usage: uv run python tools/evaluation/check_corpus_binaries.py [corpus_root]
 Dependency-free: standard library only, so it can run in any CI step.
 """
 

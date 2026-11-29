@@ -4,7 +4,7 @@
 
 Independent human adjudication of disputed gold-row labels before release. Dual
 engineer annotation and agreement statistics (`evals/reports/iaa_wave3.json`,
-produced by `scripts/compute_iaa.py`) measure consistency but never settle a
+produced by `tools/evaluation/compute_iaa.py`) measure consistency but never settle a
 legal-interpretation dispute. This runbook is the procedure for the human who does.
 
 ## Who adjudicates (manifest `sme_requirements`, verbatim)

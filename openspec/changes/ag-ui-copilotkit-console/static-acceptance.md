@@ -871,7 +871,7 @@ or harden 9.7.
 
 ## Guarded rollout acceptance utility — scoped storage continuation (2026-11-28)
 
-Added `scripts/live_measurement/agui_rollout_acceptance.py` and the invocation
+Added `tools/operations/live_measurement/agui_rollout_acceptance.py` and the invocation
 and cleanup runbook at `docs/runbooks/agui-rollout-acceptance.md`. The utility
 requires both `ENVIRONMENT=development` (or `test`) and the explicit
 `--i-understand-dev-only` acknowledgement. It emits safe JSON, creates one
@@ -908,8 +908,8 @@ is incomplete. It observed `production_checkpointer_setup=true`,
 run by the utility continuation.
 
 Scoped verification after the final source/docs edits: `uv run ruff check
-scripts/live_measurement/agui_rollout_acceptance.py`, `uv run ty check
-scripts/live_measurement/agui_rollout_acceptance.py`, repo `uv run ruff check
+tools/operations/live_measurement/agui_rollout_acceptance.py`, `uv run ty check
+tools/operations/live_measurement/agui_rollout_acceptance.py`, repo `uv run ruff check
 src/`, repo `uv run ty check src/`, `uv run ast-grep scan src/`, strict
 validation of both affected OpenSpec changes, and `git diff --check` all
 passed. No tests were run. The test-tree status fingerprint remains

@@ -4,7 +4,7 @@ Task 4.7 of ``harden-agent-saul-evidence-pipeline``: run the queued pipeline's
 deterministic stages against the I4 corpus and publish a machine-readable
 fidelity report.  The live queued run (real docling parse, embeddings, Graphiti,
 LangExtract) is a separate, quota-gated activity recorded in
-``scripts/live_measurement/RUNBOOK.md``; when it is blocked, this module runs
+``tools/operations/live_measurement/RUNBOOK.md``; when it is blocked, this module runs
 the stages that are fully offline and deterministic:
 
 - contract boundaries: the real ``establish_contract_boundaries`` over the
@@ -88,7 +88,7 @@ OFFLINE_LIMITATIONS: Final[tuple[str, ...]] = (
     "signals only",
 )
 
-# The live queued run state at report time (scripts/live_measurement/RUNBOOK.md,
+# The live queued run state at report time (tools/operations/live_measurement/RUNBOOK.md,
 # 2026-11-10/11): 12/15 corpus ingestions failed on Gemini free-tier daily
 # embedding quota exhaustion; the rerun is queued behind the quota reset.
 LIVE_RUN_PENDING: Final[dict[str, str]] = {
@@ -96,7 +96,7 @@ LIVE_RUN_PENDING: Final[dict[str, str]] = {
     "reason": (
         "live queued run blocked by Gemini free-tier daily embedding quota "
         "exhaustion (12/15 ingestions failed, 2026-11-10); resume per "
-        "scripts/live_measurement/RUNBOOK.md"
+        "tools/operations/live_measurement/RUNBOOK.md"
     ),
 }
 

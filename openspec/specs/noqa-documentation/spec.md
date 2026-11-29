@@ -114,7 +114,7 @@ The migration success SHALL be verified by counting `# noqa` comments before and
 
 #### Scenario: Pre-migration baseline
 - **WHEN** the migration starts
-- **THEN** a baseline count is recorded: `rg "# noqa" --count-matches` across `src/` and `scripts/`
+- **THEN** a baseline count is recorded: `rg "# noqa" --count-matches` across `src/` and `tools/`
 
 #### Scenario: Post-migration verification
 - **WHEN** the migration is complete

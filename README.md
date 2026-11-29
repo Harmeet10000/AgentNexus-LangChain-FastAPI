@@ -257,7 +257,7 @@ database stops at revisions whose tables predate the chain (documented in
 extensions, you are past what a fresh database can reach — use a provisioned snapshot.
 
 **Tenancy note:** new users need a personal tenant before tenant-scoped routes work
-(`scripts/migrate_personal_tenants.py` backfills; registration-based provisioning is
+(`tools/operations/migrate_personal_tenants.py` backfills; registration-based provisioning is
 tracked in [docs/server-smoke-2026-10-28.md](docs/server-smoke-2026-10-28.md) F4).
 
 The app also runs against fully managed infrastructure (Timescale Cloud, Redis Cloud,

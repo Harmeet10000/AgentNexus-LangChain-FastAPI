@@ -2,10 +2,10 @@
 
 Examples::
 
-    uv run python scripts/migrate_personal_tenants.py --dry-run
-    uv run python scripts/migrate_personal_tenants.py
-    uv run python scripts/migrate_personal_tenants.py --check
-    uv run python scripts/migrate_personal_tenants.py --reconcile --limit 250
+    uv run python tools/operations/migrate_personal_tenants.py --dry-run
+    uv run python tools/operations/migrate_personal_tenants.py
+    uv run python tools/operations/migrate_personal_tenants.py --check
+    uv run python tools/operations/migrate_personal_tenants.py --reconcile --limit 250
 
 Mode semantics (deliberately distinct):
 

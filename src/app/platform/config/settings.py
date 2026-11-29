@@ -738,7 +738,7 @@ class Settings(BaseSettings):
     S3_PRESIGNED_GET_TTL_SECONDS: int = Field(default=18_000, ge=18_000, le=604_800)
 
     # --- File Upload ---
-    # Benchmark decision (scripts/benchmark_upload_pipeline.py): retain a 10 MiB
+    # Benchmark decision (tools/evaluation/benchmark_upload_pipeline.py): retain a 10 MiB
     # cap. The request path reads at most cap+1 bytes, while Docling can expand
     # a compact PDF substantially during OCR/table inference. Operators may
     # lower or raise this within the hard 25 MiB safety ceiling after rerunning

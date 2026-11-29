@@ -36,7 +36,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.platform.db.postgres import get_database_url
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 CREDS = REPO / ".testing-credentials.json"
 MAPPING = REPO / ".live-ingestion-mapping.json"
 ARTIFACTS = REPO / "evals" / "corpus" / "artifacts"
@@ -111,7 +111,7 @@ async def main() -> None:
             # queuing new work) — the explicit re-drive path owns it.
             print(
                 f"retry-needed {source_id}: doc {mapping[source_id]['doc_id']} status={status!r}; "
-                "re-drive with scripts/live_measurement/reingest_failed_inprocess.py"
+                "re-drive with tools/operations/live_measurement/reingest_failed_inprocess.py"
             )
             mapping[source_id]["status"] = status or "missing"
             continue

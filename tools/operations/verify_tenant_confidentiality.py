@@ -5,7 +5,7 @@ tenant fence at every configured persistence boundary.  It never reads or
 deletes non-fixture records; cleanup targets the generated fixture token only.
 Run with::
 
-    uv run python scripts/verify_tenant_confidentiality.py
+    uv run python tools/operations/verify_tenant_confidentiality.py
 """
 
 from __future__ import annotations

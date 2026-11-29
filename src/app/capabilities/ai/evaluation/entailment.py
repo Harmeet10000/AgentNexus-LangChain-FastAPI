@@ -9,7 +9,7 @@ token-anchoring judge â€” reproducible with no model provider and no database â€
 so CI stays offline. The judge field on the report is part of the schema: a
 live provider-backed NLI judge records its model id, prompt id, and prompt
 hash on the same report shape when the quota-blocked live run resumes (see
-``scripts/live_measurement/RUNBOOK.md``).
+``tools/operations/live_measurement/RUNBOOK.md``).
 
 Usage:
 

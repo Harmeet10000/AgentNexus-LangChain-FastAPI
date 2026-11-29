@@ -4,7 +4,7 @@ Run this manually from the repository root against the configured development
 services:
 
 ```bash
-ENVIRONMENT=development uv run python scripts/live_measurement/agui_rollout_acceptance.py --i-understand-dev-only --json
+ENVIRONMENT=development uv run python tools/operations/live_measurement/agui_rollout_acceptance.py --i-understand-dev-only --json
 ```
 
 The runner refuses to start without the explicit acknowledgement and an

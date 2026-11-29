@@ -28,7 +28,7 @@ Branch modes (``LIVE_BRANCH`` env) — the requested branch IS dispatched:
   measured rerank delta and the reranker-latency overhead.
 
 Single-branch runs write ``evals/reports/live_<branch>_pass.json``.
-Writes evals/reports/live_*.json. See scripts/live_measurement/RUNBOOK.md.
+Writes evals/reports/live_*.json. See tools/operations/live_measurement/RUNBOOK.md.
 """
 
 from __future__ import annotations
