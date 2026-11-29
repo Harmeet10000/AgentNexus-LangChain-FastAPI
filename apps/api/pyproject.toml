@@ -231,12 +231,9 @@ Repository = "https://github.com/Harmeet10000/langchain-fastapi-production"
 "Bug Tracker" = "https://github.com/Harmeet10000/langchain-fastapi-production/issues"
 
 [tool.uv]
-default-groups = ["dev", "test"] # uv sync installs all verification tools by default
 constraint-dependencies = ["torch==2.9.1+cpu", "torchvision==0.24.1+cpu"]
 # Optional: add if you hit index issues
 # index-strategy = "first-index"
-
-# Your existing dependency-groups is perfect (modern replacement for old dev-dependencies)
 
 [tool.setuptools.package-dir]
 "" = "src"

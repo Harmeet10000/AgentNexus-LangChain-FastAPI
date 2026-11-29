@@ -51,6 +51,21 @@ if get_settings().OTEL_ENABLED:
     setup_otel(service_name="langchain-fastapi")
 
 
+def _local_console_dist_dir() -> Path:
+    """Find the repository's console build for local API development.
+
+    The API can also run from an installed wheel where the console source is
+    absent; in that case return a stable nonexistent path and let the static
+    mount keep its existing no-bundle behavior.
+    """
+    module_path = Path(__file__).resolve()
+    for candidate in module_path.parents:
+        console = candidate / "apps" / "console"
+        if (console / "package.json").is_file():
+            return console / "dist"
+    return module_path.parent / "console" / "dist"
+
+
 def create_app() -> FastAPI:
     """Create and configure FastAPI application with proper middleware order."""
 
@@ -167,7 +182,7 @@ def create_app() -> FastAPI:
         app,
         enabled=settings.AGENT_CONSOLE_ENABLED,
         retrieval_feedback_enabled=settings.RETRIEVAL_FEEDBACK_CONSOLE_ENABLED,
-        dist_dir=Path(__file__).resolve().parents[2] / "apps" / "console" / "dist",
+        dist_dir=_local_console_dist_dir(),
     )
 
     # 404 handler (Catch-all route)
