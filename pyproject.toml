@@ -193,7 +193,7 @@ worker-completeness = "app.platform.worker.celery.cli:completeness"
 test = "pytest:main"
 replay-outbox = "app.entrypoints.relay:main"
 seed = "database.seeders.run_seeders:main"
-migrate-personal-tenants = "scripts.migrate_personal_tenants:main"
+migrate-personal-tenants = "tools.operations.migrate_personal_tenants:main"
 legal-eval = "app.ai.evaluation.experiment:main"
 
 
@@ -840,8 +840,14 @@ exclude = [
 # placeholder).
 # ────────────────────────────────────────
 
+[tool.setuptools.package-dir]
+"" = "src"
+tools = "tools"
+
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["src", "."]
+include = ["app*", "database*", "tools", "tools.operations*"]
+exclude = ["apps*"]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
