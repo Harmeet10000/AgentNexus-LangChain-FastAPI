@@ -43,6 +43,7 @@ from app.features.documents.application.retrieval.service import (
 )
 from app.features.documents.domain.errors import DocumentStatusNotFoundError
 from app.platform.observability.degradation import (
+    COMPLETED_WITH_WARNINGS,
     INDEX_NOT_READY,
     NO_EVIDENCE,
     record_degradation,
@@ -873,6 +874,10 @@ def _ingestion_state(record: dict[str, object], document_id: str) -> IngestionDo
         state = "completed_with_warnings"
     else:
         state = "index_not_ready"
+    if state == "completed_with_warnings":
+        # O1: the warning terminal state is counted where it is observed
+        # (harden 5.9); the worker boundary owns the primary counter.
+        record_degradation(COMPLETED_WITH_WARNINGS, surface="ingestion_state_read")
     return IngestionDocumentState(
         document_id=document_id,
         state=state,

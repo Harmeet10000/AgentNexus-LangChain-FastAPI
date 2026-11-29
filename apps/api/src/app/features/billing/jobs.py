@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from returns.result import Failure, Success
+from returns.result import Failure
 from sqlalchemy import select
 
 from app.features.audit.module import build_audit_recorder
@@ -22,7 +22,6 @@ from app.features.billing.payments.service import PaymentService
 from app.features.billing.plans.repository import PlanRepository
 from app.features.billing.plans.service import PlanService
 from app.features.billing.providers import (
-    FindSubscriptionByCorrelationOperation,
     ListPaymentsOperation,
     ObserveSubscriptionOperation,
     ProviderPaymentBatch,
@@ -506,67 +505,6 @@ async def reconciliation_job(  # noqa: PLR0912, PLR0914, PLR0915 — typed facts
     since = _current_utc() - timedelta(days=lookback_days)
     reconciled = 0
     missing = 0
-    binding_candidates = (
-        await subscriptions.list_needing_provider_reconciliation(limit=100, since=since)
-        if isinstance(subscriptions, SubscriptionRepository)
-        else Success(())
-    )
-    if isinstance(binding_candidates, Failure):
-        logger.bind(
-            operation="billing.reconciliation",
-            error=binding_candidates.failure().message,
-        ).warning("Subscription binding candidate scan failed")
-    else:
-        for subscription in binding_candidates.unwrap():
-            try:
-                correlation_id = f"billing:reconciliation:subscription:{subscription.id}"
-                operation = (
-                    ObserveSubscriptionOperation(
-                        correlation_id=correlation_id,
-                        provider_subscription_id=subscription.razorpay_subscription_id,
-                    )
-                    if subscription.razorpay_subscription_id
-                    else FindSubscriptionByCorrelationOperation(
-                        correlation_id=correlation_id,
-                        subscription_id=str(subscription.id),
-                    )
-                )
-                observed_subscription = await provider.execute(operation)
-            except Exception as exc:  # noqa: BLE001 -- one provider failure must not stop the sweep
-                exc.add_note(f"operation=billing.reconciliation, subscription_id={subscription.id}")
-                logger.bind(
-                    operation="billing.reconciliation",
-                    subscription_id=str(subscription.id),
-                    error=str(exc),
-                ).warning("Provider subscription binding observation raised")
-                continue
-            if isinstance(observed_subscription, Failure):
-                logger.bind(
-                    operation="billing.reconciliation",
-                    subscription_id=str(subscription.id),
-                    error=observed_subscription.failure().message,
-                ).warning("Provider subscription binding observation failed")
-                continue
-            value = observed_subscription.unwrap().value
-            if not isinstance(value, ProviderSubscriptionState):
-                continue
-            metadata = subscription.metadata_ or {}
-            has_new_fact = subscription.razorpay_subscription_id is None or (
-                bool(value.payment_url) and not metadata.get("payment_url")
-            )
-            bound = await subscriptions.bind_provider_observation(
-                subscription,
-                expected_version=subscription.version,
-                provider_subscription_id=value.provider_subscription_id,
-                payment_url=value.payment_url,
-            )
-            if isinstance(bound, Failure):
-                # A webhook or another reconciliation worker may have won the
-                # optimistic-lock race.  Never overwrite that winner.
-                continue
-            if has_new_fact:
-                reconciled += 1
-
     try:
         observed = await provider.execute(
             ListPaymentsOperation(
@@ -583,19 +521,19 @@ async def reconciliation_job(  # noqa: PLR0912, PLR0914, PLR0915 — typed facts
                 error=error.message,
                 details=error,
             ).warning("Billing provider payment observation failed")
-            return {"reconciled": reconciled, "missing": missing}
+            return {"reconciled": 0, "missing": 0}
         value = observed.unwrap().value
         if not isinstance(value, ProviderPaymentBatch):
             logger.bind(operation="billing.reconciliation").warning(
                 "Billing provider returned an unexpected payment observation"
             )
-            return {"reconciled": reconciled, "missing": missing}
+            return {"reconciled": 0, "missing": 0}
     except Exception as exc:  # noqa: BLE001 -- upstream failure degrades this scheduled run
         exc.add_note("operation=billing.reconciliation, stage=fetch_payments")
         logger.bind(operation="billing.reconciliation", error=str(exc)).exception(
             "Razorpay payment fetch failed"
         )
-        return {"reconciled": reconciled, "missing": missing}
+        return {"reconciled": 0, "missing": 0}
 
     for payment in value.payments:
         rz_id = payment.provider_payment_id

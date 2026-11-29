@@ -253,8 +253,6 @@ class IdempotencyGuard:
                     result_json,
                     ex=_REDIS_TTL_SECONDS,
                 )
-                await self._redis.sadd(_redis_owner_index_key(user_id), key)
-                await self._redis.expire(_redis_owner_index_key(user_id), _REDIS_TTL_SECONDS)
             except RedisError as exc:
                 exc.add_note(f"key={key[:16]}, tool={tool_name}")
                 self._log.bind(error=str(exc), tool_name=tool_name).warning(
@@ -376,17 +374,3 @@ class IdempotencyGuard:
 
 def _redis_key(key: str) -> str:
     return f"{_REDIS_KEY_PREFIX}{key}"
-
-
-def redis_key_for_idempotency(key: str) -> str:
-    """Return the Redis key used for an idempotency digest."""
-    return _redis_key(key)
-
-
-def redis_owner_index_key(user_id: str) -> str:
-    """Return the per-identity index of Redis idempotency digests."""
-    return _redis_owner_index_key(user_id)
-
-
-def _redis_owner_index_key(user_id: str) -> str:
-    return f"{_REDIS_KEY_PREFIX}owner:{user_id}"

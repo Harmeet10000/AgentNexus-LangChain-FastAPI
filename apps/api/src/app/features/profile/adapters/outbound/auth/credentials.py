@@ -64,8 +64,8 @@ class AuthCredentialGateway:
             self._account_store,
             self._session_port,
             self._password_hasher,
-            account_id=command.profile.id,
-            change=PasswordChange(
+            command.profile.id,
+            PasswordChange(
                 current_password=command.current_password,
                 new_password=command.new_password,
                 revoke_other_sessions=command.revoke_other_sessions,
@@ -73,5 +73,5 @@ class AuthCredentialGateway:
             current_session_id=command.current_session_id,
         )
         if isinstance(result, Failure):
-            return Failure(inner_value=_credential_failure(result.failure()))
-        return Success(inner_value=None)
+            return Failure(_credential_failure(result.failure()))
+        return Success(None)

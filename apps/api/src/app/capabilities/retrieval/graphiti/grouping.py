@@ -123,19 +123,6 @@ def build_graphiti_group_id(
     return group_id
 
 
-def build_graphiti_group_prefix(*, tenant_id: str, document_id: str) -> str:
-    """Build the canonical prefix shared by every document partition.
-
-    Deletion cannot rely on the SQL partition inventory: a graph write may
-    succeed before its inventory row is persisted.  The prefix deliberately
-    ends immediately before ``version_`` so it covers all canonical versions
-    and contracts while retaining both tenant and document identity.
-    """
-    if not document_id:
-        raise ValueError(_EMPTY_DOCUMENT)
-    return f"tenant_{_encode(tenant_id)}_document_{_encode(document_id)}_version_"
-
-
 def parse_graphiti_group_id(group_id: str) -> GraphitiGroupScope:
     """Decode and validate a canonical group ID (useful for diagnostics/tests)."""
     try:

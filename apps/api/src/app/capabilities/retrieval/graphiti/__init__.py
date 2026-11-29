@@ -38,7 +38,6 @@ from .grouping import (
     GraphitiDocumentScope,
     GraphitiGroupScope,
     build_graphiti_group_id,
-    build_graphiti_group_prefix,
     fanout_graphiti_group_ids,
     parse_graphiti_group_id,
 )
@@ -50,7 +49,6 @@ __all__ = [
     "GraphitiDocumentScope",
     "GraphitiGroupScope",
     "build_graphiti_group_id",
-    "build_graphiti_group_prefix",
     "fanout_graphiti_group_ids",
     "fetch_ranked_chunk_ids",
     "get_obligation_chain",

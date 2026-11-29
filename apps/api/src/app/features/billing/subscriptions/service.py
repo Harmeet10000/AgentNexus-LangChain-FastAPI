@@ -82,9 +82,6 @@ if TYPE_CHECKING:
 def _subscription_to_response(
     subscription: Subscription, plan: Plan | None = None, payment_url: str | None = None
 ) -> SubscriptionResponse:
-    if payment_url is None:
-        candidate = (subscription.metadata_ or {}).get("payment_url")
-        payment_url = candidate if isinstance(candidate, str) and candidate else None
     return SubscriptionResponse(
         id=str(subscription.id),
         user_id=subscription.user_id,
@@ -634,8 +631,6 @@ class SubscriptionService:
                 source="subscription_service",
             )
         if error.kind is ErrorKind.VALIDATION:
-            if isinstance(error, SubscriptionInvalidTransitionError):
-                return error
             return SubscriptionValidationError(
                 message=error.message,
                 details=details,
@@ -1115,20 +1110,6 @@ class SubscriptionService:
         if isinstance(owned, Failure):
             return owned
         subscription = owned.unwrap()
-        if subscription.status != SubscriptionStatus.ACTIVE.value:
-            return Failure(
-                SubscriptionInvalidTransitionError(
-                    message=f"Invalid state transition: {subscription.status} -> {SubscriptionStatus.ACTIVE.value}",
-                    details={
-                        "current": subscription.status,
-                        "target": SubscriptionStatus.ACTIVE.value,
-                    },
-                    source="subscription_service",
-                    subscription_id=str(subscription.id),
-                    current=subscription.status,
-                    target=SubscriptionStatus.ACTIVE.value,
-                )
-            )
         current_plan_result = await self._load_plan(subscription.plan_id)
         if isinstance(current_plan_result, Failure):
             return current_plan_result
@@ -1283,13 +1264,10 @@ class SubscriptionService:
         subscription = owned.unwrap()
         if subscription.trial_end is None:
             return Failure(
-                SubscriptionInvalidTransitionError(
+                SubscriptionValidationError(
                     message="Subscription is not in trial",
-                    details={"current": subscription.status, "target": "trial_extension"},
+                    details={"subscription_id": str(subscription.id)},
                     source="subscription_service",
-                    subscription_id=str(subscription.id),
-                    current=subscription.status,
-                    target="trial_extension",
                 )
             )
         now: datetime = datetime.now(tz=UTC)

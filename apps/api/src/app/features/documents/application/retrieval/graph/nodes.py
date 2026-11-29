@@ -1596,21 +1596,13 @@ def make_generator_node() -> Callable[[RetrievalState, Any], Awaitable[dict[str,
             answer = answer.model_copy(update={"answer": f"{answer.answer}\n\n{FALLBACK_ANSWER}"})
 
         finalised = _finalise_ask_state(state, answer)
-        violation_state = _violation_state(violations)
-        if violations:
-            finalised["quality_warnings"] = _merge_warning_lists(
-                [
-                    cast("list[StageWarning]", finalised["quality_warnings"]),
-                    cast("list[StageWarning]", violation_state["stage_warnings"]),
-                ]
-            )
         await _cache_ask_envelope(state, redis, answer, finalised)
 
         return {
             **finalised,
             "messages": [AIMessage(content=answer.answer)],
             **_stage_usage(STAGE_GENERATE, 1),
-            **violation_state,
+            **_violation_state(violations),
         }
 
     return generator_node

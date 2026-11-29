@@ -403,8 +403,7 @@ class PlanService:
             # metadata the DTO carries and stamp the operation keys onto it.
             dto_metadata = values.pop("metadata_", None)
             values["metadata_"] = {
-                **dict(plan.metadata_ or {}),
-                **(dto_metadata if isinstance(dto_metadata, dict) else {}),
+                **(dto_metadata if isinstance(dto_metadata, dict) else dict(plan.metadata_ or {})),
                 "billing_operation_key": operation_key,
                 "billing_idempotency_scope": idempotency_scope,
                 "billing_request_fingerprint": request_fingerprint,
@@ -461,15 +460,12 @@ class PlanService:
             if dto.refund_policy is not None
             else plan.refund_policy,
             features=dto.features if dto.features is not None else plan.features,
-            metadata_={
-                **dict(plan.metadata_ or {}),
-                **(dto.metadata if dto.metadata is not None else {}),
-                "billing_operation_key": operation_key,
-                "billing_idempotency_scope": idempotency_scope,
-                "billing_request_fingerprint": request_fingerprint,
-            },
+            metadata_=dto.metadata if dto.metadata is not None else plan.metadata_,
             is_active=True,
         )
+        new_version.metadata_["billing_operation_key"] = operation_key
+        new_version.metadata_["billing_idempotency_scope"] = idempotency_scope
+        new_version.metadata_["billing_request_fingerprint"] = request_fingerprint
         if self._sync_razorpay_enabled():
             new_version.metadata_["billing_provider_sync"] = "pending"
         created_result = await self.plans.create(new_version)
