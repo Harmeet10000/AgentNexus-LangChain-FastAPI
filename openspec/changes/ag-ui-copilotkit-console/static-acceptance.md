@@ -958,7 +958,7 @@ WebSocket boundaries.
 | ASGI disconnect and durable cancellation | PASS | Real `RunEventSourceResponse` streamed and started its producer before disconnect. Status became `cancelled`; the exact lease was held during the phase and released afterward; checkpoint ID and value hash stayed unchanged; producer was cancelled/done and no graph task leaked. Safe hash: `43816d21cf456e2f658f0f7042cbc8120f950d2d53febec278ec7ccfbd78481f`. |
 | Fresh authorization and message lifecycle | PASS | At the actual resume boundary, the live authorization reader returned role revision 2 and the service context observed revision 2. Resume retained its checkpoint and completed with a fresh assistant message ID and one persisted assistant row. Final-07 also captured the boundary read itself; task acceptance is based on the fresh revision and matching context, not an arbitrary read count. Safe hash: `ced8a02dfcdf0b86dc919481163ed82b5668073d28953fca04295985debbef8e`. |
 | SSE overflow and authorized retry | PASS | The real sink used capacity 24 and a five-second send deadline. Queue peak was 24; the emitted prefix was ordered; 21 text chunks were emitted; the propagated overflow exception and `consumer_overflow` telemetry were present; service status became `cancelled`; the exact lease was released; and a fresh authorized phase completed. The checkpoint ID and value hash from the first streamed step stayed unchanged through overflow cancellation. Safe hash: `2503d6eeb6232a282b9495a6bbcd67889e7f4c05ad91c984975fa199c5dda7ac`. |
-| Flag rebuild and legacy WebSocket rollback | PASS | Enabled console returned 200 and enabled HTTP surfaces were reached; all seven console/AG-UI/session/transcript/export paths returned 404 when disabled. The legacy WebSocket transport completed and projected three synthetic messages. Schema-scoped before/after snapshots confirmed only expected synthetic session/message/checkpoint mutations and unchanged prior rows. Safe hash: `02bf307c31100334ac7231680796bb179fd05ccc3be838ddb9e3f10c106355cb`. |
+| Flag rebuild and legacy WebSocket rollback | PASS | Enabled console returned 200 and enabled HTTP surfaces were reached; all seven console/AG-UI/session/transcript/export paths returned 404 when disabled. The legacy WebSocket transport completed and projected two synthetic messages. Schema-scoped before/after snapshots confirmed only expected synthetic session/message/checkpoint mutations and unchanged prior rows. Safe hash: `d38171e6fee5aaa7bd988e2d90521dd2d5a5890902d86071672b8b3867b68038`. |
 | Legacy hydration, retrieval adapter, queued read-only status, preservation | PASS | V7 hydrated to the current state schema; the compatibility retrieval adapter returned its synthetic chunk; queued readiness was `not_ready` and run preflight refused read-only. Tenant/session, provenance, audit, chunk provenance, and queued-document hashes were unchanged. Only the synthetic legacy checkpoint and one blob were added. Safe hash: `52371cd865b3fcf538257d71524894f7887c56495bab8b6467a16fe4df7eadd0`. |
 
 For the overflow comparison, the accepted resume updated only `budget_ledger`
@@ -996,6 +996,43 @@ read-only counts were observed against shared public transcript tables
 (369 sessions, 10,899 messages), with no row content read and no mutation. It
 is not evidence for this acceptance. The completed guarded run performed no
 public transcript query and verified generated-schema and exact-key absence.
+
+## Task 6.9 and 8.5 guarded follow-up (2026-11-30)
+
+The complete guarded production-boundary harness was rerun after adding one
+deterministic terminal scenario. The terminal graph omits `final_report` and
+therefore exercises the existing `FINAL_REPORT_MISSING` invariant; it does not
+inject an exception into the service or replace any production repository.
+The run used the real schema-scoped LangGraph checkpointer, transcript
+repositories, `AgentSaulService`, Redis lease, and `SSERunSink`.
+
+| Clause | Result | Evidence |
+|---|---:|---|
+| Terminal wire failure | PASS | Exactly one terminal `RUN_ERROR` was emitted with code `FINAL_REPORT_MISSING`; no `RUN_FINISHED` followed it. The AG-UI `RunErrorEvent` protocol schema has no `retryable` field, so the harness observed the production `ErrorEvent` immediately before sink encoding: the same code had `retryable=false`. The fixed client explanation was `The Agent Saul run could not continue.` and contained no fixture/provider detail. |
+| Durable terminal classification | PASS | The real transcript projection persisted a typed `turn_closed` outcome of `failed`; the session status was `failed`; the checkpoint reached graph END; two transcript rows had unique ordered `(turn_seq, ordinal)` values and non-empty source checkpoint provenance. |
+| No retry and resource release | PASS | The terminal phase was invoked exactly once, the producer completed, no phase exception occurred, the exact Redis lease was absent afterward, and checkpoint/transcript integrity remained true. |
+| Cancellation and authorized recovery | PASS | The existing ASGI disconnect, durable cancellation, fresh authorization, retained-checkpoint resume, message lifecycle, and bounded SSE overflow/retry clauses remained green in the same run. |
+| Flag rollback / legacy WebSocket | PASS | Enabled console/HTTP surfaces were reached; all seven flag-off paths returned 404 without unrelated durable mutation. The legacy frames were exactly `token`, `token`, `node_start`, `token`, `token`, `token`, `node_end`, `done`; the session completed, the exact lease released, and two synthetic message rows were projected. |
+
+The earlier `agui_8_5` failure was a stale harness expectation, not a
+regression from `3631b062` or `891e113e`, and not shared dirty-work
+interference. That expectation required a `hitl_interrupt` frame and three
+new transcript rows. The rollback graph mode selected by the completed
+implementation follows the direct-completion path after `3631b062`, so the
+production transcript is the deterministic eight-frame sequence above with
+two rows. The focused acceptance expectation now matches that established
+rollback contract without weakening flag-off 404s, no-durable-mutation, or
+lease-release guarantees.
+
+The authoritative JSON result reported `agui_3_12`, `agui_3_16`, `agui_6_9`,
+`agui_8_5`, and `harden_9_7` all true. The terminal scenario safe hash was
+`33491799d49c9496c4a3a1da7e08f0ba8f6c2ea5ed08ac7ea7b0b5cd0f2b3ccf`; the
+rollback safe hash was
+`d38171e6fee5aaa7bd988e2d90521dd2d5a5890902d86071672b8b3867b68038`.
+Cleanup reported true for all checks: every scenario lock was released before
+cleanup, the generated schema was absent, exact Redis keys were absent, and
+the SSE sinks, Redis client, ORM engine, and checkpointer were closed. The
+JSON artifact contained only allowlisted structural facts and hashes.
 
 ## Final remaining-gate audit (2026-11-29)
 

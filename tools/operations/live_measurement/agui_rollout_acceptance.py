@@ -297,6 +297,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
         ChatSession,
     )
     from app.features.agent_saul.application.dto import (  # noqa: PLC0415 — defer app setup until after guard
+        ErrorEvent,
         ResumeCommand,
         StartSessionCommand,
     )
@@ -646,7 +647,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             if mode == "disconnect":
                 await hold_graph[current_thread].wait()
                 return {}
-            if mode not in {"complete", "retry_complete"}:
+            if mode not in {"complete", "retry_complete", "terminal_error"}:
                 _ = interrupt(
                     {
                         "type": "plan_approval",
@@ -676,12 +677,14 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             )
             chunks = [chunk async for chunk in model.astream("synthetic acceptance prompt")]
             content = "".join(str(chunk.content) for chunk in chunks)
-            return {
+            result: dict[str, Any] = {
                 "messages": [
                     AIMessage(content=content, id=f"synthetic-assistant-{current_thread}")
                 ],
                 "status": WorkflowStatus.COMPLETED,
-                "final_report": FinalReport(
+            }
+            if mode != "terminal_error":
+                result["final_report"] = FinalReport(
                     document_id=str(state["doc_id"]),
                     summary="Synthetic acceptance completion",
                     risk_findings=[],
@@ -695,8 +698,8 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
                             confidence=1.0,
                         )
                     ],
-                ),
-            }
+                )
+            return result
 
         source = SyntheticDocumentSource()
         authorization_reader = SyntheticAuthorizationReader()
@@ -1603,10 +1606,199 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
         )
         evidence.record("agui_3_16", disconnect_passed and resume_passed and overflow_passed)
 
+        set_stage("scenario4_terminal_error")
+        scenario_started = perf_counter()
+        terminal_thread = f"{thread_id}-terminal-error"
+        graph_modes[terminal_thread] = "terminal_error"
+        producer_started[terminal_thread] = asyncio.Event()
+        resumed_inside_node[terminal_thread] = asyncio.Event()
+        terminal_key = lock_key(terminal_thread)
+        redis_keys.add(terminal_key)
+        redis_key_labels[terminal_key] = "terminal_error"
+        terminal_command = StartSessionCommand(
+            doc_id="synthetic-document",
+            primary_doc_id="synthetic-document",
+            allowed_doc_ids=["synthetic-document"],
+            user_query="synthetic terminal error acceptance",
+        )
+        terminal_phase_calls = 0
+        terminal_phase_error_type: str | None = None
+        terminal_service_error_code: str | None = None
+        terminal_service_error_retryable: bool | None = None
+        terminal_frame_types: list[str] = []
+        terminal_error_frames: list[dict[str, Any]] = []
+
+        class ObservingTerminalSink(SSERunSink):
+            @override
+            async def emit(self, event: Any) -> None:
+                nonlocal terminal_service_error_code, terminal_service_error_retryable
+                if isinstance(event, ErrorEvent):
+                    terminal_service_error_code = event.code
+                    terminal_service_error_retryable = event.retryable
+                await super().emit(event)
+
+        terminal_sink = ObservingTerminalSink(terminal_thread, f"run-terminal-error-{uuid4()}")
+        sinks.append(terminal_sink)
+        terminal_service = make_service(terminal_thread, terminal_sink, role_revision=2)
+        await _assert_checkpointer_pool_schema(checkpointer, schema)
+        terminal_preflight = await terminal_service.prepare_run(terminal_command)
+
+        async def terminal_phase() -> bool:
+            nonlocal terminal_phase_calls, terminal_phase_error_type
+            terminal_phase_calls += 1
+            await _assert_checkpointer_pool_schema(checkpointer, schema)
+            try:
+                return await terminal_service.start_run(terminal_command)
+            except Exception as exc:
+                terminal_phase_error_type = type(exc).__name__
+                raise
+
+        if not isinstance(terminal_preflight, Failure):
+            async for terminal_frame in terminal_sink.events(StatePatch(), terminal_phase):
+                raw_data = terminal_frame.data
+                event_data = json.loads(raw_data) if isinstance(raw_data, str) else raw_data
+                if isinstance(event_data, dict) and isinstance(event_data.get("type"), str):
+                    terminal_frame_types.append(event_data["type"])
+                    if event_data["type"] == "RUN_ERROR":
+                        terminal_error_frames.append(event_data)
+        terminal_producer_done = (
+            terminal_sink._producer is not None and terminal_sink._producer.done()
+        )
+        await _assert_checkpointer_pool_schema(checkpointer, schema)
+        terminal_snapshot = await acceptance_graph.aget_state(
+            cast("Any", {"configurable": {"thread_id": terminal_thread}})
+        )
+        terminal_checkpoint_id = terminal_snapshot.config.get("configurable", {}).get(
+            "checkpoint_id"
+        )
+        terminal_checkpoint_hash = hashlib.sha256(
+            json.dumps(terminal_snapshot.values, sort_keys=True, default=str).encode()
+        ).hexdigest()
+        async with session_factory() as session:
+            await _assert_generated_schema(await session.connection(), schema)
+            terminal_session_row = (
+                await session.execute(
+                    select(
+                        ChatSession.status,
+                        ChatSession.last_checkpoint_id,
+                        ChatSession.tenant_id,
+                    ).where(ChatSession.session_id == terminal_thread)
+                )
+            ).one_or_none()
+            terminal_message_rows = (
+                await session.execute(
+                    select(
+                        ChatMessage.kind,
+                        ChatMessage.extra_metadata,
+                        ChatMessage.source_checkpoint_id,
+                        ChatMessage.turn_seq,
+                        ChatMessage.ordinal,
+                    )
+                    .where(ChatMessage.session_id == terminal_thread)
+                    .order_by(ChatMessage.turn_seq, ChatMessage.ordinal)
+                )
+            ).all()
+        terminal_error = terminal_error_frames[-1] if terminal_error_frames else {}
+        terminal_message = terminal_error.get("message")
+        terminal_wire_error = (
+            len(terminal_error_frames) == 1
+            and terminal_frame_types[-1:] == ["RUN_ERROR"]
+            and "RUN_FINISHED" not in terminal_frame_types
+            and terminal_error.get("code") == "FINAL_REPORT_MISSING"
+            and terminal_service_error_code == "FINAL_REPORT_MISSING"
+            and terminal_service_error_retryable is False
+        )
+        terminal_explanation_safe = (
+            terminal_message == "The Agent Saul run could not continue."
+            and "synthetic" not in str(terminal_message).lower()
+        )
+        terminal_closed_rows = [row for row in terminal_message_rows if row.kind == "turn_closed"]
+        durable_error_markers = [
+            marker
+            for row in terminal_closed_rows
+            for marker in (row.extra_metadata or {}).get("errors", [])
+            if isinstance(marker, dict)
+        ]
+        terminal_durable_error = any(
+            (row.extra_metadata or {}).get("outcome") == "failed" for row in terminal_closed_rows
+        )
+        terminal_transcript_integrity = (
+            terminal_session_row is not None
+            and terminal_session_row.tenant_id == "synthetic-tenant"
+            and terminal_session_row.last_checkpoint_id == terminal_checkpoint_id
+            and bool(terminal_closed_rows)
+            and len(terminal_message_rows)
+            == len({(row.turn_seq, row.ordinal) for row in terminal_message_rows})
+            and [row.ordinal for row in terminal_message_rows]
+            == sorted(row.ordinal for row in terminal_message_rows)
+            and all(bool(row.source_checkpoint_id) for row in terminal_message_rows)
+        )
+        terminal_lock_released = await redis.exists(terminal_key) == 0
+        terminal_session_failed = (
+            terminal_session_row is not None and terminal_session_row.status == "failed"
+        )
+        terminal_passed = all(
+            (
+                not isinstance(terminal_preflight, Failure),
+                terminal_phase_calls == 1,
+                producer_started[terminal_thread].is_set(),
+                terminal_producer_done,
+                terminal_wire_error,
+                terminal_explanation_safe,
+                terminal_durable_error,
+                terminal_session_failed,
+                not terminal_snapshot.next,
+                terminal_transcript_integrity,
+                terminal_lock_released,
+            )
+        )
+        terminal_safe_hash = hashlib.sha256(
+            f"{terminal_checkpoint_hash}:{terminal_session_row}:{terminal_message_rows}".encode()
+        ).hexdigest()
+        evidence.record_scenario(
+            "terminal_non_retryable_final_report_missing_is_durable",
+            terminal_passed,
+            elapsed_ms=(perf_counter() - scenario_started) * 1000,
+            safe_hash=terminal_safe_hash,
+            preflight_passed=not isinstance(terminal_preflight, Failure),
+            phase_calls=terminal_phase_calls,
+            phase_error_type=terminal_phase_error_type,
+            producer_started=producer_started[terminal_thread].is_set(),
+            producer_done=terminal_producer_done,
+            wire_event_types=terminal_frame_types,
+            wire_error_code=terminal_error.get("code"),
+            wire_retryable=terminal_error.get("retryable"),
+            service_error_code=terminal_service_error_code,
+            service_error_retryable=terminal_service_error_retryable,
+            client_explanation_fixed=terminal_explanation_safe,
+            persisted_error_classification=terminal_durable_error,
+            persisted_error_markers=durable_error_markers,
+            durable_session_status=terminal_session_row.status if terminal_session_row else None,
+            terminal_checkpoint_reached=not terminal_snapshot.next,
+            transcript_rows=len(terminal_message_rows),
+            transcript_integrity=terminal_transcript_integrity,
+            exact_lease_released=terminal_lock_released,
+        )
+        evidence.record(
+            "agui_6_9",
+            disconnect_passed and resume_passed and terminal_passed,
+            scenarios=[
+                "asgi_disconnect_cancels_owned_phase",
+                "fresh_authorization_resumes_retained_checkpoint",
+                "terminal_non_retryable_final_report_missing_is_durable",
+            ],
+        )
+
         set_stage("scenario4_flag_rollback_legacy_ws")
         scenario_started = perf_counter()
         rollback_thread = f"{thread_id}-ws"
-        flag_scope_threads = [disconnect_thread, resume_thread, overflow_thread, rollback_thread]
+        flag_scope_threads = [
+            disconnect_thread,
+            resume_thread,
+            overflow_thread,
+            terminal_thread,
+            rollback_thread,
+        ]
 
         async def flag_durable_snapshot(label: str) -> dict[str, Any]:
             nonlocal current_stage
@@ -1975,7 +2167,12 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
                 )
             ).all()
         flag_after_ws = await flag_durable_snapshot("after_legacy_ws")
-        unchanged_thread_ids = {disconnect_thread, resume_thread, overflow_thread}
+        unchanged_thread_ids = {
+            disconnect_thread,
+            resume_thread,
+            overflow_thread,
+            terminal_thread,
+        }
         ws_other_sessions_unchanged = [
             row for row in flag_before_ws["sessions"] if row[0] != rollback_thread
         ] == [row for row in flag_after_ws["sessions"] if row[0] != rollback_thread]
@@ -2004,18 +2201,17 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             and not any(row[0] == rollback_thread for row in flag_before_ws["sessions"])
             and not any(row[0] == rollback_thread for row in flag_before_ws["messages"])
             and len(ws_new_sessions) == 1
-            and len(ws_new_messages) == 3
+            and len(ws_new_messages) == 2
             and ws_new_checkpoint_rows > 0
         )
         ws_lock_released = await redis.exists(rollback_key) == 0
         ws_projection_complete = (
-            "hitl_interrupt" in ws_frame_types
-            and "token" in ws_frame_types
-            and "done" in ws_frame_types
+            ws_frame_types
+            == ["token", "token", "node_start", "token", "token", "token", "node_end", "done"]
             and ws_session_row is not None
             and ws_session_row[0] == "completed"
             and ws_session_row[1] == "synthetic-tenant"
-            and bool(ws_message_rows)
+            and len(ws_message_rows) == 2
             and all(
                 row.user_id == "synthetic-user" and bool(row.source_checkpoint_id)
                 for row in ws_message_rows
@@ -2435,6 +2631,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             "asgi_disconnect_cancels_owned_phase",
             "fresh_authorization_resumes_retained_checkpoint",
             "sse_24_frame_5_second_overflow_cancels_and_resumes",
+            "terminal_non_retryable_final_report_missing_is_durable",
             "flag_off_rebuild_hides_http_surfaces_and_legacy_ws_completes",
             "harden_9_7_schema_scoped_legacy_hydration_and_read_only_preflight",
         )
@@ -2448,7 +2645,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
                     blocker_stage=current_stage,
                     blocker_type=type(exc).__name__,
                 )
-        for clause in ("agui_3_12", "agui_3_16", "agui_8_5", "harden_9_7"):
+        for clause in ("agui_3_12", "agui_3_16", "agui_6_9", "agui_8_5", "harden_9_7"):
             if clause not in evidence.checks:
                 evidence.record(
                     clause,
@@ -2545,14 +2742,14 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
         "cleanup": evidence.cleanup,
         "rollout_tasks_markable": {
             name: evidence.checks.get(name, {}).get("passed", False)
-            for name in ("agui_3_12", "agui_3_16", "agui_8_5", "harden_9_7")
+            for name in ("agui_3_12", "agui_3_16", "agui_6_9", "agui_8_5", "harden_9_7")
         },
     }
     print(json.dumps(result, sort_keys=True, separators=(",", ":")))  # noqa: T201 — safe JSON is the CLI artifact
     all_clean = all(evidence.cleanup.values())
     all_clauses_passed = all(
         evidence.checks.get(name, {}).get("passed", False)
-        for name in ("agui_3_12", "agui_3_16", "agui_8_5", "harden_9_7")
+        for name in ("agui_3_12", "agui_3_16", "agui_6_9", "agui_8_5", "harden_9_7")
     )
     return 0 if all_clean and all_clauses_passed else 1
 
