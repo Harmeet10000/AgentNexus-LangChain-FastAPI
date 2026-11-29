@@ -1,0 +1,265 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "langchain-fastapi-production"
+version = "1.0.0"
+description = "Production-grade FastAPI application with LangChain integration"
+license = "MIT"
+authors = [{ name = "Harmeet Singh", email = "harmeetsinghfbd@gmail.com" }]
+maintainers = [{ name = "Harmeet Singh", email = "harmeetsinghfbd@gmail.com" }]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Framework :: FastAPI",
+    "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+    "Topic :: AI Agents :: Libraries :: Langchain",
+]
+keywords = ["fastapi", "langchain", "ai", "api", "async"]
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    # --- WEB FRAMEWORK ---
+    "fastapi[standard]>=0.143.0",
+    "httptools>=0.7.1",
+    "python-multipart>=0.0.20",
+    "uvicorn[standard]>= 0.50.1",
+    # --- DATA VALIDATION ---
+    "pydantic>=2.11.0,<3.0.0",
+    "pydantic-settings>=2.5.0,<3.0.0",
+    # --- HTTP CLIENT ---
+    "httpx[http2]>=0.28.1,<1.0.0",
+    # --- AI/LLM FRAMEWORK ---
+    "deepagents>=0.7.31,<1.0.0",
+    "langchain>=1.4.7,<2.0.0",
+    "langchain-collapse==0.1.1",
+    "langchain-cisco-aidefense>=1.1.1,<2.0.0",
+    "langchain-community>=0.4.2,<1.0.0",
+    "langchain-core>=1.7.0,<2.0.0",
+    "langchain-google-genai>=4.4.2,<5.0.0",
+    "langchain-mcp-adapters>=0.3.2,<1.0.0",
+    "langchain-tavily>=0.2.18,<1.0.0",
+    "langchain-text-splitters>=1.1.3,<2.0.0",
+    "langgraph>=1.2.16,<1.3.0",
+    "langgraph-checkpoint-postgres>=3.2.0,<4.0.0",
+    "langsmith>=0.14.12,<1.0.0",
+    # --- AG-UI protocol / SSE (exact pins; see openspec/changes/ag-ui-copilotkit-console) ---
+    "ag-ui-protocol==1.0.0",
+    "sse-starlette==3.3.2",
+    # --- DATABASE: POSTGRESQL ---
+    "alembic==1.16.5",
+    "asyncpg==0.29.0",
+    "asyncpg-listen>=0.0.9",
+    "pgvector>=0.4.2",
+    "sqlalchemy==2.0.39",
+    # --- DATABASE: MONGODB ---
+    "beanie>=2.0.1",
+    "motor==3.7.1",
+    # --- DATABASE: NEO4J ---
+    "graphiti-core[google-genai]>=0.29.1",
+    "neo4j>=6.0.3",
+    # --- CACHE: REDIS ---
+    "redis[hiredis]>=6.0.0",
+    "fastapi-redis-sdk>=0.8.1,<0.9.0",
+    # --- MESSAGE QUEUE: CELERY + RABBITMQ ---
+    "celery>=5.6.2",
+    "faststream>=0.6.2",
+    "flower>=2.0.1",
+    # --- WEB SCRAPING ---
+    "crawl4ai>=0.8.0,<1.0.0",
+    # Crawl4AI pulls mbstrdecoder/chardet; keep it below chardet 6, which
+    # Requests explicitly rejects and otherwise emits a warning at import time.
+    "chardet>=5.2.0,<6.0.0",
+    "nh3>=0.3.3",
+    # --- DOCUMENT PROCESSING ---
+    "docling>=2.72.0",
+    "langextract>=1.7.1,<2.0.0",
+    # Docling declares these directly. Pin their CPU wheels explicitly so uv
+    # cannot resolve a multi-gigabyte CUDA runtime for a RapidOCR deployment.
+    "torch==2.9.1+cpu",
+    "torchvision==0.24.1+cpu",
+    # --- AUTHENTICATION ---
+    "argon2-cffi>=25.1.0",
+    "authlib>=1.6.9",
+    "bcrypt>=5.0.0",
+    "itsdangerous>=2.2.0",
+    "passlib[bcrypt]>=1.7.4",
+    "python-jose[cryptography]>=3.5.0",
+    # --- LOGGING ---
+    "loguru==0.7.3",
+    # --- UTILITIES ---
+    "aiofiles==24.1.0",
+    "asyncer>=0.0.17",
+    "async-timeout>=5.0.1",
+    "nanoid==2.0.0",
+    "psutil==7.1.0",
+    "tenacity>=9.1.2",
+    # --- API FEATURES ---
+    "fastapi-guard>=4.4.0",
+    "fastapi-limiter>=0.2.0",
+    "fastapi-pagination==0.12.1",
+    # --- MONITORING ---
+    "opentelemetry-api>=1.39.1",
+    "opentelemetry-instrumentation-asgi==0.66b1",
+    "opentelemetry-instrumentation-celery==0.66b1",
+    "opentelemetry-instrumentation-httpx==0.66b1",
+    "opentelemetry-instrumentation-redis==0.66b1",
+    "opentelemetry-instrumentation-sqlalchemy==0.66b1",
+    "opentelemetry-exporter-prometheus>=0.60b0",
+    "opentelemetry-sdk>=1.39.1",
+    # --- MCP ---
+    "fastmcp>=3.4.2",
+    # --- DEVELOPMENT & EVALUATION ---
+    "apscheduler>=3.11.2",
+    "cognee>=1.1.0",
+    "compact-middleware>=0.1.1",
+    "dspy>=2.5.7",
+    "returns>=0.26.0",
+    # --- UTILITIES & OTHER ---
+    "boto3>=1.42.68",
+    "botocore>=1.42.68",
+    "charset-normalizer>=3.0.0",
+    "fpdf2>=2.8.7",
+    "gepa>=0.1.1",
+    "pendulum>=3.2.0",
+    # `binary` ships the libpq wrapper: without it `import psycopg` raises ImportError on this
+    # machine (no psycopg_c, no system libpq). `pool` is imported directly by the LangGraph
+    # checkpointer, which owns its own AsyncConnectionPool; it arrives transitively through
+    # langgraph-checkpoint-postgres today, and a direct import deserves a direct declaration.
+    "psycopg[binary,pool]>=3.3.3",
+    "python-docx>=1.2.0",
+    "resend>=2.24.0",
+    "sqlmodel>=0.0.37",
+    "thordata-sdk>=1.8.5",
+    "toons>=0.5.4",
+    "tree-sitter>=0.25.2",
+    "tree-sitter-python>=0.25.0",
+    "urllib3>=2.2.0",
+    "langchain-openrouter>=0.2.9,<1.0.0",
+    "markitdown>=0.1.5",
+    "langchain-nvidia-ai-endpoints>=1.5.0,<2.0.0",
+    "langcache>=0.12.0",
+    "redisvl>=0.18.0",
+    "headroom-ai>=0.25.0",
+    "mypy-boto3-s3>=1.43.14",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.40.0",
+    "opentelemetry-instrumentation-asyncio==0.66b1",
+    "opentelemetry-instrumentation-dbapi==0.66b1",
+    "opentelemetry-instrumentation-logging==0.66b1",
+    "opentelemetry-instrumentation-sqlite3==0.66b1",
+    "opentelemetry-instrumentation-threading==0.66b1",
+    "opentelemetry-instrumentation-urllib==0.66b1",
+    "opentelemetry-instrumentation-wsgi==0.66b1",
+    "opentelemetry-instrumentation-openai-v2>=2.4b0",
+    "opentelemetry-instrumentation-aiohttp-client==0.66b1",
+    "opentelemetry-instrumentation-aiohttp-server==0.66b1",
+    "opentelemetry-instrumentation-asyncpg==0.66b1",
+    "opentelemetry-instrumentation-boto3sqs==0.66b1",
+    "opentelemetry-instrumentation-botocore==0.66b1",
+    "opentelemetry-instrumentation-click==0.66b1",
+    "opentelemetry-instrumentation-fastapi==0.66b1",
+    "opentelemetry-instrumentation-grpc==0.66b1",
+    "opentelemetry-instrumentation-jinja2==0.66b1",
+    "opentelemetry-instrumentation-psycopg==0.66b1",
+    "opentelemetry-instrumentation-pymongo==0.66b1",
+    "opentelemetry-instrumentation-requests==0.66b1",
+    "opentelemetry-instrumentation-starlette==0.66b1",
+    "opentelemetry-instrumentation-system-metrics==0.66b1",
+    "opentelemetry-instrumentation-tornado==0.66b1",
+    "opentelemetry-instrumentation-tortoiseorm==0.66b1",
+    "opentelemetry-instrumentation-urllib3==0.66b1",
+    "llvmlite>=0.48.0",
+    "numba>=0.66.0",
+    "msgspec>=0.21.1",
+    "autoregistry>=1.3.1",
+    "dacite>=1.9.2",
+    "dishka>=1.10.1",
+    "geopy>=2.5.0",
+    "pint>=0.25.3",
+    "zensical>=0.0.54",
+    "transformers>=5.12.0",
+]
+
+[project.scripts]
+dev = "app.entrypoints.api:main"
+worker = "app.entrypoints.worker:main"
+beat = "app.entrypoints.scheduler:main"
+worker-completeness = "app.platform.worker.celery.cli:completeness"
+# precommit = "pre-commit:run"
+test = "pytest:main"
+replay-outbox = "app.entrypoints.relay:main"
+seed = "database.seeders.run_seeders:main"
+migrate-personal-tenants = "app.entrypoints.migrate_personal_tenants:main"
+legal-eval = "app.ai.evaluation.experiment:main"
+
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.2,<9.0.0",
+    "pytest-asyncio>=0.23.7,<1.0.0",
+    "pytest-cov>=5.0.0,<6.0.0",
+    "pytest-timeout>=2.4.0,<3.0.0",
+    "httpx>=0.27.0,<1.0.0",          # bumped slightly; use latest stable
+    "pre-commit==4.3.0",
+    "bandit>=1.8.6,<2.0.0",
+    "safety>=3.6.2,<4.0.0",
+    "ty>=0.0.56",                    # Astral type checker
+]
+test = [
+    "pytest>=8.2.2,<9.0.0",
+    "pytest-asyncio>=0.23.7,<1.0.0",
+    "pytest-cov>=5.0.0,<6.0.0",
+    "pytest-timeout>=2.4.0,<3.0.0",
+    "httpx>=0.27.0,<1.0.0",
+    "factory-boy>=3.3.0,<4.0.0",
+    "fakeredis[lua]>=2.24.0,<3.0.0",
+]
+docs = [
+    "mkdocs>=1.5.0",
+    "mkdocs-material>=9.4.0",
+    "mkdocstrings[python]>=0.24.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/Harmeet10000/langchain-fastapi-production"
+Documentation = "https://github.com/Harmeet10000/langchain-fastapi-production#readme"
+Repository = "https://github.com/Harmeet10000/langchain-fastapi-production"
+"Bug Tracker" = "https://github.com/Harmeet10000/langchain-fastapi-production/issues"
+
+[tool.uv]
+default-groups = ["dev", "test"] # uv sync installs all verification tools by default
+constraint-dependencies = ["torch==2.9.1+cpu", "torchvision==0.24.1+cpu"]
+# Optional: add if you hit index issues
+# index-strategy = "first-index"
+
+# Your existing dependency-groups is perfect (modern replacement for old dev-dependencies)
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["app*", "database*"]
+exclude = ["apps*"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[tool.setuptools.package-data]
+"*" = ["*.txt", "*.md", "*.yml", "*.yaml", "*.json"]
+
+
+[tool.setuptools.data-files]
+"share/langchain-fastapi-production" = ["alembic.ini"]
+"share/langchain-fastapi-production/src/alembic" = ["src/alembic/env.py", "src/alembic/script.py.mako"]
+"share/langchain-fastapi-production/src/alembic/versions" = ["src/alembic/versions/*.py"]

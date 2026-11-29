@@ -15,9 +15,35 @@ resolution-markers = [
 ]
 
 [manifest]
-constraints = [
-    { name = "torch", specifier = "==2.9.1+cpu", index = "https://download.pytorch.org/whl/cpu" },
-    { name = "torchvision", specifier = "==0.24.1+cpu", index = "https://download.pytorch.org/whl/cpu" },
+members = [
+    "langchain-fastapi-production",
+]
+
+[manifest.dependency-groups]
+agui-copilotkit-spike = [
+    { name = "ag-ui-langgraph", specifier = "==0.0.48" },
+    { name = "copilotkit", specifier = "==0.1.97" },
+]
+dev = [
+    { name = "factory-boy", specifier = ">=3.3.0,<4.0.0" },
+    { name = "faker", specifier = ">=40.11.0" },
+    { name = "fakeredis", extras = ["lua"], specifier = ">=2.24.0,<3.0.0" },
+    { name = "httpx", specifier = ">=0.27.0,<1.0.0" },
+    { name = "hypothesis", specifier = ">=6.151.9" },
+    { name = "icecream", specifier = ">=2.1.10" },
+    { name = "import-linter", specifier = ">=2.5,<3" },
+    { name = "pre-commit", specifier = ">=4.3.0" },
+    { name = "pytest", specifier = ">=8.2.2,<9.0.0" },
+    { name = "pytest-asyncio", specifier = ">=0.23.7,<1.0.0" },
+    { name = "pytest-cov", specifier = ">=5.0.0,<6.0.0" },
+    { name = "pytest-timeout", specifier = ">=2.4.0,<3.0.0" },
+    { name = "ruff", specifier = ">=0.15.20" },
+    { name = "schemathesis" },
+    { name = "ty", specifier = ">=0.0.56" },
+]
+evaluation = [
+    { name = "honcho-ai", specifier = ">=2.0.1" },
+    { name = "openevals", specifier = ">=0.2.0" },
 ]
 
 [[package]]
@@ -3614,7 +3640,7 @@ wheels = [
 [[package]]
 name = "langchain-fastapi-production"
 version = "1.0.0"
-source = { editable = "." }
+source = { editable = "apps/api" }
 dependencies = [
     { name = "ag-ui-protocol" },
     { name = "aiofiles" },
@@ -3776,35 +3802,6 @@ test = [
     { name = "pytest-timeout" },
 ]
 
-[package.dev-dependencies]
-agui-copilotkit-spike = [
-    { name = "ag-ui-langgraph" },
-    { name = "copilotkit" },
-]
-dev = [
-    { name = "hypothesis" },
-    { name = "icecream" },
-    { name = "import-linter" },
-    { name = "pre-commit" },
-    { name = "ruff" },
-    { name = "ty" },
-]
-evaluation = [
-    { name = "honcho-ai" },
-    { name = "openevals" },
-]
-test = [
-    { name = "factory-boy" },
-    { name = "faker" },
-    { name = "fakeredis", extra = ["lua"] },
-    { name = "httpx" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "pytest-cov" },
-    { name = "pytest-timeout" },
-    { name = "schemathesis" },
-]
-
 [package.metadata]
 requires-dist = [
     { name = "ag-ui-protocol", specifier = "==1.0.0" },
@@ -3959,35 +3956,6 @@ requires-dist = [
     { name = "zensical", specifier = ">=0.0.54" },
 ]
 provides-extras = ["dev", "test", "docs"]
-
-[package.metadata.requires-dev]
-agui-copilotkit-spike = [
-    { name = "ag-ui-langgraph", specifier = "==0.0.48" },
-    { name = "copilotkit", specifier = "==0.1.97" },
-]
-dev = [
-    { name = "hypothesis", specifier = ">=6.151.9" },
-    { name = "icecream", specifier = ">=2.1.10" },
-    { name = "import-linter", specifier = ">=2.5,<3" },
-    { name = "pre-commit", specifier = ">=4.3.0" },
-    { name = "ruff", specifier = ">=0.15.20" },
-    { name = "ty", specifier = ">=0.0.56" },
-]
-evaluation = [
-    { name = "honcho-ai", specifier = ">=2.0.1" },
-    { name = "openevals", specifier = ">=0.2.0" },
-]
-test = [
-    { name = "factory-boy", specifier = ">=3.3.0,<4.0.0" },
-    { name = "faker", specifier = ">=40.11.0" },
-    { name = "fakeredis", extras = ["lua"], specifier = ">=2.24.0,<3.0.0" },
-    { name = "httpx", specifier = ">=0.27.0,<1.0.0" },
-    { name = "pytest", specifier = ">=8.2.2,<9.0.0" },
-    { name = "pytest-asyncio", specifier = ">=0.23.7,<1.0.0" },
-    { name = "pytest-cov", specifier = ">=5.0.0,<6.0.0" },
-    { name = "pytest-timeout", specifier = ">=2.4.0,<3.0.0" },
-    { name = "schemathesis" },
-]
 
 [[package]]
 name = "langchain-google-genai"
