@@ -76,7 +76,8 @@ class SSERunSink:
     def _sse(self, event: BaseEvent) -> JSONServerSentEvent:
         return JSONServerSentEvent(
             event.model_dump(mode="json", by_alias=True)
-            | {"runId": self._encoder.run_id, "threadId": self._encoder.thread_id}
+            | {"runId": self._encoder.run_id, "threadId": self._encoder.thread_id},
+            sep="\n",
         )
 
     async def _produce(self, run: Callable[[], Awaitable[bool]]) -> None:
@@ -147,7 +148,12 @@ class RunEventSourceResponse(EventSourceResponse):
             sink.events(initial, run),
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             ping=ping_seconds,
-            ping_message_factory=lambda: ServerSentEvent(comment="ping"),
+            # @ag-ui/client's SSE parser frames on literal ``\n\n`` and does
+            # not normalize the spec-valid CRLF separator emitted by the
+            # sse-starlette default. Keep these frames LF-delimited so each
+            # JSON event reaches the client independently.
+            sep="\n",
+            ping_message_factory=lambda: ServerSentEvent(comment="ping", sep="\n"),
             send_timeout=send_seconds,
         )
 

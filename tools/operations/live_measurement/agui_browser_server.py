@@ -68,6 +68,10 @@ def _build_acceptance_graph(checkpointer: Any, redis: Any) -> Any:  # noqa: PLR0
     from app.features.agent_saul.application.thread_lock import (  # noqa: PLC0415 — import after guard
         lock_key,
     )
+    from app.features.agent_saul.domain.state import (  # noqa: PLC0415 — import after guard
+        Citation,
+        FinalReport,
+    )
     from app.features.agent_saul.graph.state import (  # noqa: PLC0415 — import after guard
         LegalAgentState,
     )
@@ -218,8 +222,19 @@ def _build_acceptance_graph(checkpointer: Any, redis: Any) -> Any:  # noqa: PLR0
         return {"human_review": decision, "status": "completed"}
 
     async def finish(state: dict[str, Any]) -> dict[str, Any]:
-        _ = state
-        return {}
+        document_id = state["doc_id"]
+        summary = "The sample notice period is thirty days in SYN-01."
+        return {
+            "final_report": FinalReport(
+                document_id=document_id,
+                summary=summary,
+                risk_findings=[],
+                compliance_findings=[],
+                human_overrides=[],
+                suggested_actions=[],
+                citations=[Citation(claim=summary, source="SYN-01", evidence_id=document_id, confidence=1)],
+            ),
+        }
 
     async def _collect_tokens(model: AcceptanceChatModel, prompt: str) -> str:
         chunks = [chunk async for chunk in model.astream(prompt)]

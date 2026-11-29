@@ -449,41 +449,56 @@ class AgentSaulService:
         try:
             yield active
         finally:
+            current_task = asyncio.current_task()
+            cleanup_cancelled = (
+                current_task is not None and current_task.cancelling()
+            ) or isinstance(sys.exception(), RunConsumerOverflowError)
+
+            async def cleanup() -> None:
+                """Finish transcript cleanup outside the cancelled producer task."""
+                try:
+                    # A refused foreign checkpoint cannot become a discovery row
+                    # through cleanup. Abort projection is enabled after bootstrap.
+                    if active.transcript_ready:
+                        await recorder.on_abort()
+                        if getattr(self, "_cancel_on_abort", False) and cleanup_cancelled:
+                            # Keep the lease until this short status transaction completes so a new
+                            # phase cannot overtake the durable cancellation fact.
+                            async with self._transcript_cancellation_uow_factory() as unit_of_work:
+                                cancelled = await recorder.mark_cancelled(unit_of_work)
+                            if unit_of_work.commit_failure is not None:
+                                cancelled = Failure(unit_of_work.commit_failure)
+                            if isinstance(cancelled, Failure):
+                                self._log.bind(thread_id=thread_id).warning(
+                                    "saul_cancelled_status_persist_failed"
+                                )
+                            else:
+                                self._log.bind(
+                                    thread_id=thread_id,
+                                    tenant_id=self._context.tenant_id,
+                                    correlation_id=self._correlation_id,
+                                ).info("saul_agui_run_cancelled")
+                except Exception as exc:  # noqa: BLE001 — cleanup must not mask session error
+                    exc.add_note(f"thread_id={thread_id}, operation=t3_abort")
+                    self._log.bind(
+                        thread_id=thread_id,
+                        error=str(exc),
+                        error_notes=list(getattr(exc, "__notes__", ())),
+                    ).warning("saul_t3_abort_failed")
+                finally:
+                    await lock.release()
+
             try:
-                # A refused foreign checkpoint cannot become a discovery row
-                # through cleanup. Abort projection is enabled after bootstrap.
-                if active.transcript_ready:
-                    await recorder.on_abort()
-                    current_task = asyncio.current_task()
-                    if getattr(self, "_cancel_on_abort", False) and (
-                        (current_task is not None and current_task.cancelling())
-                        or isinstance(sys.exception(), RunConsumerOverflowError)
-                    ):
-                        # Keep the lease until this short status transaction completes so a new
-                        # phase cannot overtake the durable cancellation fact.
-                        async with self._transcript_cancellation_uow_factory() as unit_of_work:
-                            cancelled = await recorder.mark_cancelled(unit_of_work)
-                        if unit_of_work.commit_failure is not None:
-                            cancelled = Failure(unit_of_work.commit_failure)
-                        if isinstance(cancelled, Failure):
-                            self._log.bind(thread_id=thread_id).warning(
-                                "saul_cancelled_status_persist_failed"
-                            )
-                        else:
-                            self._log.bind(
-                                thread_id=thread_id,
-                                tenant_id=self._context.tenant_id,
-                                correlation_id=self._correlation_id,
-                            ).info("saul_agui_run_cancelled")
-            except Exception as exc:  # noqa: BLE001 — cleanup must not mask session error
-                exc.add_note(f"thread_id={thread_id}, operation=t3_abort")
-                self._log.bind(
-                    thread_id=thread_id,
-                    error=str(exc),
-                    error_notes=list(getattr(exc, "__notes__", ())),
-                ).warning("saul_t3_abort_failed")
-            finally:
-                await lock.release()
+                cleanup_task = asyncio.create_task(cleanup(), name=f"saul-cleanup-{thread_id}")
+                if cleanup_cancelled:
+                    await asyncio.shield(cleanup_task)
+                else:
+                    await cleanup_task
+            except asyncio.CancelledError:
+                # The child owns the transaction and lease. Let it finish even
+                # when a second disconnect cancellation reaches this task.
+                await asyncio.shield(cleanup_task)
+                raise
 
     async def _run_phase(
         self, command: StartSessionCommand | ResumeCommand, *, active: ActiveRun | None
@@ -942,6 +957,19 @@ class AgentSaulService:
         if not state_snapshot.next:
             final_state = state_snapshot.values
             final_report = final_state.get("final_report")
+            if final_report is None:
+                await self._send_error(
+                    node="finalization",
+                    code="FINAL_REPORT_MISSING",
+                    message="The run reached its terminal state without a final report",
+                    retryable=False,
+                )
+                # The graph reached END, but this is not a successful terminal
+                # state. Project the same snapshot the transcript projector
+                # sees so the non-retryable wire error and persisted status
+                # agree on failure.
+                await recorder.on_end()
+                return None
             summary = final_report.summary if final_report else None
             review = final_state.get("human_review")
             await self._sink.emit(

@@ -603,7 +603,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             if mode == "disconnect":
                 await hold_graph[current_thread].wait()
                 return {}
-            if mode != "retry_complete":
+            if mode not in {"complete", "retry_complete"}:
                 _ = interrupt(
                     {
                         "type": "plan_approval",
@@ -900,6 +900,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
         resume_run_started = False
         resume_authorization_before_boundary: LiveAuthorization | None = None
         resume_authorization_after_boundary: LiveAuthorization | None = None
+        resume_terminal_success = False
 
         async with pause_service.run_scope() as active_run:
             if active_run is not None and not isinstance(pause_preflight, Failure):
@@ -971,6 +972,10 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
                                     event_data.get("code"), str
                                 ):
                                     resume_error_codes.append(event_data["code"])
+                                if event_type == "RUN_FINISHED":
+                                    resume_terminal_success = event_data.get("outcome") == {
+                                        "type": "success"
+                                    }
                                 if event_type.startswith("TEXT_MESSAGE_"):
                                     message_id = event_data.get("messageId")
                                     if isinstance(message_id, str):
@@ -1046,6 +1051,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
                 retained_checkpoint,
                 live_reauthorization,
                 resume_result,
+                resume_terminal_success,
                 resumed_status == "completed",
                 bool(assistant_rows),
                 assistant_message_lifecycle,
@@ -1088,6 +1094,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             ),
             resume_event_types=resume_frame_types,
             resume_error_codes=resume_error_codes,
+            resume_terminal_success=resume_terminal_success,
             live_role_revision=authorization_reader.revision,
             context_role_revision=(
                 resume_service._context.role_revision if resume_service is not None else None

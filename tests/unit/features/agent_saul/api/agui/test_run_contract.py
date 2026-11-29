@@ -46,7 +46,7 @@ from app.features.agent_saul.domain.state import (
     WorkflowStatus,
 )
 from app.features.auth.adapters.inbound.http.dependencies import get_tenant_membership_service
-from app.features.documents.adapters.inbound.http.dependencies import get_document_authorization
+from app.features.documents.adapters.inbound.http.dependencies import get_stream_document_authorization
 from app.platform.http.middleware.global_exception_handler import register_exception_handlers
 
 _THREAD = "3145b524-742b-466b-a27e-1d1906198339"
@@ -128,7 +128,7 @@ def _bind_service(app: FastAPI, monkeypatch: pytest.MonkeyPatch, run) -> None:
         narrow_document_ids=lambda requested: tuple(doc for doc in requested if doc == "owned"),
     )
     redis = FakeRedis()
-    app.dependency_overrides[get_document_authorization] = lambda: auth
+    app.dependency_overrides[get_stream_document_authorization] = lambda: auth
     app.dependency_overrides[get_agent_saul_deps] = lambda: SimpleNamespace(
         graph=object(), redis=redis, session_factory=object()
     )

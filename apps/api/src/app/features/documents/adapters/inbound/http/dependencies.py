@@ -253,6 +253,14 @@ async def get_document_authorization(
     )
 
 
+async def get_stream_document_authorization(
+    context: CurrentAuthorizationContext,
+    session: Annotated[AsyncSession, Depends(get_postgres_db, scope="function")],
+) -> AuthorizationContext:
+    """Finish the allowlist transaction before sending any streaming response."""
+    return await get_document_authorization(context, DocumentRepository(session))
+
+
 async def get_document_authorization_ws(
     websocket: WebSocket,
     context: WebSocketAuthorizationContext,
@@ -295,6 +303,9 @@ RetrievalFeedbackQueueQueryDep = Annotated[
     Depends(get_retrieval_feedback_queue_query),
 ]
 UserIdDep = Annotated[str, Depends(get_current_user_id)]
+StreamDocumentAuthorizationDep = Annotated[
+    AuthorizationContext, Depends(get_stream_document_authorization)
+]
 DocumentAuthorizationDep = Annotated[AuthorizationContext, Depends(get_document_authorization)]
 DocumentAuthorizationWsDep = Annotated[AuthorizationContext, Depends(get_document_authorization_ws)]
 

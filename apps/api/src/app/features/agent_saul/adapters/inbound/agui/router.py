@@ -6,6 +6,7 @@ from hashlib import sha256
 from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, Depends, Response
+from pydantic import ValidationError
 from redis.exceptions import RedisError
 from returns.result import Failure, Success
 
@@ -42,7 +43,7 @@ from app.features.auth.adapters.inbound.http.dependencies import (
     CurrentAuthorizationContext,
     TenantMembershipServiceDep,
 )
-from app.features.documents.adapters.inbound.http.dependencies import DocumentAuthorizationDep
+from app.features.documents.adapters.inbound.http.dependencies import StreamDocumentAuthorizationDep
 from app.platform.config import get_settings
 from app.platform.http.result.render import APIResponse, render_result
 
@@ -100,12 +101,16 @@ async def run_agent(
     request: RunAgentInput,
     response: Response,
     *,
-    authorization: DocumentAuthorizationDep,
+    authorization: StreamDocumentAuthorizationDep,
     deps: AgentSaulDepsAnnotated,
     document_source: DocumentContentSourceDep,
     tenant_membership_service: TenantMembershipServiceDep,
 ) -> RunEventSourceResponse | APIResponse[Any]:
-    command = request.to_command()
+    try:
+        command = request.to_command()
+    except ValidationError:
+        error = AgentSaulValidationError(message="The run request is invalid.")
+        return render_result(Failure(error), response)
     thread_id = str(command.thread_id)
     context = SaulThreadContext(
         user_id=authorization.user_id,
