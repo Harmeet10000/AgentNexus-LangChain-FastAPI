@@ -203,7 +203,9 @@ class RetrievalFeedbackService:
             except SQLAlchemyError as exc:
                 await self._session.rollback()
                 exc.add_note("operation=retrieval_feedback.capture_queue_insert")
-                return Failure(_audit_failure("capture_queue_write", {"error": str(exc)}))
+                return Failure(
+                    _audit_failure("capture_queue_write", {"error_type": type(exc).__name__})
+                )
         return Success(signal)
 
     async def _replay_capture(
@@ -356,7 +358,7 @@ class RetrievalFeedbackService:
             except SQLAlchemyError as exc:
                 await self._session.rollback()
                 exc.add_note("operation=retrieval_feedback.review_claim")
-                return Failure(_audit_failure("review_claim", {"error": str(exc)}))
+                return Failure(_audit_failure("review_claim", {"error_type": type(exc).__name__}))
 
         recorded = await self._recorder.record(
             RecordAuditEntryInput(

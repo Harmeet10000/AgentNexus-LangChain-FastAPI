@@ -1,10 +1,18 @@
 import {
   useCallback,
   useEffect,
+  useReducer,
   useRef,
   useState,
   type FormEvent,
 } from "react";
+import { fetchConsole } from "./api";
+import { useTenantIdentity } from "./TenantSelector";
+import { subscribeToTenantChanged } from "./tenantContext";
+import {
+  initialReviewConflictState,
+  reviewConflictReducer,
+} from "./reviewConflict";
 
 type QueueItem = {
   signal_id: string;
@@ -62,16 +70,13 @@ class FeedbackRequestError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+export async function feedbackRequest<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  const response = await fetchConsole(path, {
     ...init,
-    credentials: "include",
     cache: "no-store",
-    headers: {
-      Accept: "application/json",
-      "X-Agent-Console": "1",
-      ...init?.headers,
-    },
   });
   const body = (await response.json().catch(() => ({}))) as Envelope<T>;
   if (!response.ok || body.success === false) {
@@ -107,6 +112,7 @@ function localDayBoundary(value: string, end: boolean): string | undefined {
 }
 
 export default function FeedbackApp() {
+  const { tenantId } = useTenantIdentity();
   const identityGeneration = useRef(0);
   const searchGeneration = useRef(0);
   const captureKeys = useRef(new Map<string, string>());
@@ -129,6 +135,11 @@ export default function FeedbackApp() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [reviewConflict, dispatchReviewConflict] = useReducer(
+    reviewConflictReducer,
+    initialReviewConflictState,
+  );
+  const reviewConflictRef = useRef<HTMLDivElement>(null);
   const [disabled, setDisabled] = useState(false);
   const [selected, setSelected] = useState<QueueItem | null>(null);
   const [decision, setDecision] = useState<"promote" | "reject">("reject");
@@ -143,6 +154,10 @@ export default function FeedbackApp() {
   const [uncertainId, setUncertainId] = useState("");
   const [reconciling, setReconciling] = useState(false);
 
+  useEffect(() => {
+    if (reviewConflict.active) reviewConflictRef.current?.focus();
+  }, [reviewConflict.active]);
+
   const queryPage = useCallback(
     async (next: string | null = null) => {
       const params = new URLSearchParams({ limit: "50", status });
@@ -152,13 +167,21 @@ export default function FeedbackApp() {
       if (dateFrom) params.set("captured_from", dateFrom);
       if (dateTo) params.set("captured_to", dateTo);
       if (next) params.set("cursor", next);
-      return request<QueuePage>(`/api/v2/search/feedback/queue?${params}`);
+      return feedbackRequest<QueuePage>(
+        `/api/v2/search/feedback/queue?${params}`,
+      );
     },
     [from, kind, status, to],
   );
 
   const refresh = useCallback(
     async (next: string | null = null) => {
+      if (!tenantId) {
+        setItems([]);
+        setNextCursor(null);
+        setLoading(false);
+        return;
+      }
       const generation = identityGeneration.current;
       setLoading(true);
       setError("");
@@ -198,12 +221,16 @@ export default function FeedbackApp() {
         if (generation === identityGeneration.current) setLoading(false);
       }
     },
-    [queryPage],
+    [queryPage, tenantId],
   );
 
   useEffect(() => {
+    if (!tenantId) {
+      setLoading(false);
+      return;
+    }
     void refresh();
-  }, [identityRefresh, refresh]);
+  }, [identityRefresh, refresh, tenantId]);
 
   useEffect(() => {
     setItems([]);
@@ -234,6 +261,7 @@ export default function FeedbackApp() {
       setDecision("reject");
       setReceipt(null);
       setUncertainId("");
+      dispatchReviewConflict({ type: "identity-changed" });
       setBusy(false);
       setReconciling(false);
       setLoading(false);
@@ -271,18 +299,19 @@ export default function FeedbackApp() {
       setDecision("reject");
       setReceipt(null);
       setUncertainId("");
+      dispatchReviewConflict({ type: "identity-changed" });
       setBusy(false);
       setReconciling(false);
       setLoading(false);
       setError("Reviewer access is unavailable for the current account.");
       setNotice("");
     };
-    window.addEventListener("tenant:changed", clearTenantState);
+    const unsubscribeTenantChanged = subscribeToTenantChanged(clearTenantState);
     window.addEventListener("auth:logout", logout);
     window.addEventListener("auth:expired", logout);
     window.addEventListener("auth:forbidden", forbidden);
     return () => {
-      window.removeEventListener("tenant:changed", clearTenantState);
+      unsubscribeTenantChanged();
       window.removeEventListener("auth:logout", logout);
       window.removeEventListener("auth:expired", logout);
       window.removeEventListener("auth:forbidden", forbidden);
@@ -291,6 +320,7 @@ export default function FeedbackApp() {
 
   async function searchServedResults(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!tenantId) return;
     const generation = identityGeneration.current;
     const requestGeneration = ++searchGeneration.current;
     const query = searchQuery.trim();
@@ -301,7 +331,7 @@ export default function FeedbackApp() {
     setCaptureStates({});
     captureKeys.current.clear();
     try {
-      const result = await request<{ items: ServedResult[] }>(
+      const result = await feedbackRequest<{ items: ServedResult[] }>(
         "/api/v2/search",
         {
           method: "POST",
@@ -355,7 +385,7 @@ export default function FeedbackApp() {
       },
     }));
     try {
-      await request("/api/v2/search/feedback", {
+      await feedbackRequest("/api/v2/search/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -444,7 +474,7 @@ export default function FeedbackApp() {
     setNotice("");
     setReceipt(null);
     try {
-      const result = await request<ReviewReceipt>(
+      const result = await feedbackRequest<ReviewReceipt>(
         "/api/v2/search/feedback/review",
         {
           method: "POST",
@@ -453,6 +483,7 @@ export default function FeedbackApp() {
         },
       );
       if (generation !== identityGeneration.current) return;
+      dispatchReviewConflict({ type: "decision-succeeded" });
       setReceipt(result);
       setNotice(`Decision recorded for signal ${result.signal_id}.`);
       clearDraft();
@@ -460,9 +491,7 @@ export default function FeedbackApp() {
     } catch (cause) {
       if (generation !== identityGeneration.current) return;
       if (cause instanceof FeedbackRequestError && cause.status === 409) {
-        setError(
-          "Another reviewer already recorded a decision. The queue has been refreshed; this signal was not resubmitted.",
-        );
+        dispatchReviewConflict({ type: "conflict" });
         setSelected(null);
         await refresh();
       } else if (
@@ -497,7 +526,7 @@ export default function FeedbackApp() {
         captured_to: selected.captured_at,
       });
       if (kind) params.set("kind", kind);
-      const page = await request<QueuePage>(
+      const page = await feedbackRequest<QueuePage>(
         `/api/v2/search/feedback/queue?${params}`,
       );
       if (generation !== identityGeneration.current) return;
@@ -592,7 +621,7 @@ export default function FeedbackApp() {
             />
             <button
               type="submit"
-              disabled={searching || !searchQuery.trim()}
+              disabled={searching || !tenantId || !searchQuery.trim()}
               className="min-h-11 rounded-lg bg-forest px-5 text-sm font-semibold text-white disabled:opacity-50"
             >
               {searching ? "Searching…" : "Search"}
@@ -795,6 +824,29 @@ export default function FeedbackApp() {
           >
             {error || notice || (loading ? "Loading feedback queue…" : "")}
           </p>
+          {reviewConflict.active && (
+            <div
+              ref={reviewConflictRef}
+              role="alert"
+              aria-live="assertive"
+              aria-atomic="true"
+              tabIndex={-1}
+              className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500 bg-amber-50 p-3 text-sm text-amber-950"
+            >
+              <span>
+                Another reviewer already recorded a decision for this signal.
+                The queue was reconciled with the server; your submitted
+                decision was not applied.
+              </span>
+              <button
+                type="button"
+                onClick={() => dispatchReviewConflict({ type: "dismiss" })}
+                className="min-h-10 rounded-lg border border-amber-700 px-3 font-semibold"
+              >
+                Dismiss conflict message
+              </button>
+            </div>
+          )}
           {disabled && (
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
               This read surface is disabled by the server rollout flag.

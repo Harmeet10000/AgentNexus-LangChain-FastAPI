@@ -32,8 +32,13 @@ import anyio
 import httpx
 from pymongo import AsyncMongoClient
 
+from app.features.auth.adapters.outbound.postgres.tenancy_repository import (
+    TenantMembershipRepository,
+)
 from app.features.auth.domain.enums import UserRole
+from app.features.auth.domain.tenancy import LegalRole
 from app.platform.config import get_settings
+from app.platform.db.postgres.client import init_db
 
 if TYPE_CHECKING:
     from typing import Any
@@ -42,7 +47,11 @@ BASE_URL = os.environ.get("LIVE_BASE_URL", "http://127.0.0.1:5000")
 API = f"{BASE_URL}/api/v1"
 TESTING_EMAIL = os.environ.get("LIVE_TESTING_EMAIL", "testing@live-measurement.dev")
 CREDENTIALS_PATH = Path(".testing-credentials.json")
-PERSONA_ROLE = {"viewer": UserRole.USER, "cross_tenant": UserRole.USER}
+PERSONA_ROLE = {
+    "viewer": UserRole.USER,
+    "cross_tenant": UserRole.USER,
+    "reviewer": UserRole.USER,
+}
 
 
 def _testing_password() -> str:
@@ -76,6 +85,21 @@ def _sha(token: str) -> str:
 
 
 SESSION_TTL = timedelta(hours=1)
+
+
+def _guard_named_persona(*, acknowledged: bool) -> None:
+    """Keep account and authorization writes inside explicit local test envs."""
+    environment = os.environ.get("ENVIRONMENT", "").strip().lower()
+    if environment not in {"development", "test"}:
+        message = "refused: ENVIRONMENT must be development or test"
+        raise RuntimeError(message)
+    if not acknowledged:
+        message = "refused: pass --i-understand-dev-only explicitly"
+        raise RuntimeError(message)
+    settings = get_settings()
+    if settings.ENVIRONMENT.lower() not in {"development", "test"}:
+        message = "refused: loaded application environment is not development or test"
+        raise RuntimeError(message)
 
 
 def _session_expired(creds: dict[str, Any]) -> bool:
@@ -233,12 +257,77 @@ async def _provision_persona(persona: str) -> None:
     print(f"persona provisioned: {persona} (role=user, state=verified)")
 
 
-async def main(persona: str | None = None) -> None:
+async def _grant_reviewer_role(*, tenant_id: str, user_id: str) -> tuple[tuple[str, ...], int]:
+    """Grant the single reviewer capability using the SQL authority of record."""
+    engine, session_factory = await init_db()
+    try:
+        async with session_factory.begin() as session:
+            repository = TenantMembershipRepository(session)
+            membership = await repository.get_membership(tenant_id, user_id)
+            if membership is None:
+                message = "reviewer membership missing after account provisioning"
+                raise RuntimeError(message)
+            previous_roles = tuple(str(role) for role in membership.legal_roles)
+            updated = await repository.set_membership_roles(
+                tenant_id, user_id, legal_roles=(LegalRole.REVIEWER,)
+            )
+            return previous_roles, updated.role_revision
+    finally:
+        await engine.dispose()
+
+
+async def _restore_membership_roles(
+    *, tenant_id: str, user_id: str, roles: tuple[str, ...], expected_revision: int
+) -> None:
+    """Undo only our grant; a later concurrent membership update wins."""
+    engine, session_factory = await init_db()
+    try:
+        async with session_factory.begin() as session:
+            repository = TenantMembershipRepository(session)
+            membership = await repository.get_membership(tenant_id, user_id)
+            if membership is None:
+                return
+            await repository.set_membership_roles(
+                tenant_id,
+                user_id,
+                legal_roles=roles,
+                expected_revision=expected_revision,
+            )
+    finally:
+        await engine.dispose()
+
+
+async def main(persona: str | None = None, *, acknowledged: bool = False) -> None:  # noqa: PLR0914 — legacy default-principal provisioning remains explicit
     if persona is not None:
+        _guard_named_persona(acknowledged=acknowledged)
         if persona not in PERSONA_ROLE:
             supported_personas = ", ".join(PERSONA_ROLE)
             raise ValueError(supported_personas)
         await _provision_persona(persona)
+        if persona == "reviewer":
+            credentials_file = anyio.Path(CREDENTIALS_PATH)
+            root: dict[str, Any] = json.loads(await credentials_file.read_text(encoding="utf-8"))
+            entry = root["personas"][persona]
+            tenant_id = str(entry["tenant_id"])
+            user_id = str(entry["user_id"])
+            previous_roles, revision = await _grant_reviewer_role(
+                tenant_id=tenant_id, user_id=user_id
+            )
+            try:
+                entry["legal_roles"] = [LegalRole.REVIEWER.value]
+                entry["role_revision"] = revision
+                entry["authorization_status"] = "reviewer-granted"
+                await credentials_file.write_text(json.dumps(root, indent=2), encoding="utf-8")
+                await credentials_file.chmod(0o600)
+            except OSError:
+                await _restore_membership_roles(
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    roles=previous_roles,
+                    expected_revision=revision,
+                )
+                raise
+            print("reviewer authorization granted for the persona's personal tenant")
         return
 
     password = _testing_password()
@@ -298,5 +387,6 @@ async def main(persona: str | None = None) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--persona", choices=tuple(PERSONA_ROLE))
+    parser.add_argument("--i-understand-dev-only", action="store_true")
     arguments = parser.parse_args()
-    asyncio.run(main(arguments.persona))
+    asyncio.run(main(arguments.persona, acknowledged=arguments.i_understand_dev_only))

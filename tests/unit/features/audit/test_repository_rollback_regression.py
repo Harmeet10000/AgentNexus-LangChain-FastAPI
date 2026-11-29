@@ -10,12 +10,12 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
 from returns.result import Failure
 from sqlalchemy.exc import IntegrityError, PendingRollbackError
 
 from app.features.audit.adapters.outbound.postgres.models import AuditLog
 from app.features.audit.adapters.outbound.postgres.repository import PostgresAuditLogRepository
+from app.platform.observability.logging import logger
 
 
 def _run(coro):
@@ -130,3 +130,33 @@ class TestRollbackRegression:
         result2 = _run(repo.find_by_entity("t", "1"))
         assert isinstance(result2, RetSuccess)
         assert session.rollback.await_count == 1  # no extra rollback on success
+
+    def test_audit_database_failure_telemetry_omits_bound_parameter_content(self):
+        marker = "QUERY_SENTINEL_DATABASE_ERROR_PARAMETER"
+        flush_err = IntegrityError("insert", {"query": marker}, Exception(marker))
+        session = _mock_session_with_rollback(raise_on_flush=flush_err)
+        repo = PostgresAuditLogRepository(session)
+        entry = MagicMock(spec=AuditLog)
+        entry.entity_type = "retrieval_feedback"
+        entry.entity_id = "signal-telemetry-test"
+        events: list[dict[str, object]] = []
+        sink_id = logger.add(
+            lambda message: events.append(
+                {"message": message.record["message"], **message.record["extra"]}
+            ),
+            level="ERROR",
+        )
+
+        try:
+            result = _run(repo.create(entry))
+        finally:
+            logger.remove(sink_id)
+
+        assert isinstance(result, Failure)
+        assert result.failure().details["error_type"] == "IntegrityError"
+        assert len(events) == 1
+        event = events[0]
+        assert event["operation"] == "create"
+        assert event["entity_type"] == "retrieval_feedback"
+        assert event["error_type"] == "IntegrityError"
+        assert marker not in repr(event)

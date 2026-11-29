@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
@@ -61,3 +62,70 @@ async def test_ensure_test_session_rejects_unprovisioned_persona(
 
     with pytest.raises(TypeError, match="unknown or unprovisioned"):
         await testing_user.ensure_test_session("billing_customer")
+
+
+def test_named_persona_guard_requires_dev_environment_and_acknowledgment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    with pytest.raises(RuntimeError, match="ENVIRONMENT must be development or test"):
+        testing_user._guard_named_persona(acknowledged=True)
+
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setattr(
+        testing_user, "get_settings", lambda: SimpleNamespace(ENVIRONMENT="development")
+    )
+    with pytest.raises(RuntimeError, match="i-understand-dev-only"):
+        testing_user._guard_named_persona(acknowledged=False)
+    testing_user._guard_named_persona(acknowledged=True)
+
+
+@pytest.mark.asyncio
+async def test_reviewer_grant_uses_only_legal_reviewer_role(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[str, ...]] = []
+
+    class FakeRepository:
+        async def get_membership(self, tenant_id: str, user_id: str) -> SimpleNamespace:
+            assert (tenant_id, user_id) == ("personal:user", "user")
+            return SimpleNamespace(legal_roles=["analyst"])
+
+        async def set_membership_roles(
+            self, tenant_id: str, user_id: str, *, legal_roles: tuple[object, ...]
+        ) -> SimpleNamespace:
+            assert (tenant_id, user_id) == ("personal:user", "user")
+            calls.append(tuple(str(role) for role in legal_roles))
+            return SimpleNamespace(role_revision=3)
+
+    class FakeSession:
+        async def __aenter__(self) -> object:
+            return object()
+
+        async def __aexit__(self, *_args: object) -> None:
+            return None
+
+    class FakeEngine:
+        async def dispose(self) -> None:
+            return None
+
+    class FakeFactory:
+        def begin(self) -> FakeSession:
+            return FakeSession()
+
+    monkeypatch.setattr(
+        testing_user, "TenantMembershipRepository", lambda _session: FakeRepository()
+    )
+
+    async def fake_init_db() -> tuple[FakeEngine, FakeFactory]:
+        return FakeEngine(), FakeFactory()
+
+    monkeypatch.setattr(testing_user, "init_db", fake_init_db)
+
+    previous, revision = await testing_user._grant_reviewer_role(
+        tenant_id="personal:user", user_id="user"
+    )
+
+    assert previous == ("analyst",)
+    assert revision == 3
+    assert calls == [("reviewer",)]

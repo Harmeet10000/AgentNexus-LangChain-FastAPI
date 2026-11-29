@@ -40,10 +40,15 @@ class PostgresAuditLogRepository:
             add_database_error_note(exc, table="audit_logs")
             await self.session.rollback()
             logger.bind(
-                operation="create", entity_type=entry.entity_type, error=str(exc)
-            ).exception("audit_repository_failed")
+                operation="create",
+                entity_type=entry.entity_type,
+                error_type=type(exc).__name__,
+            ).error("audit_repository_failed")
             return Failure(
-                _database_error("create", {"entity_type": entry.entity_type, "error": str(exc)})
+                _database_error(
+                    "create",
+                    {"entity_type": entry.entity_type, "error_type": type(exc).__name__},
+                )
             )
 
     @trace_layer("repository")
@@ -72,12 +77,16 @@ class PostgresAuditLogRepository:
                 operation="find_by_entity",
                 entity_type=entity_type,
                 entity_id=entity_id,
-                error=str(exc),
-            ).exception("audit_repository_failed")
+                error_type=type(exc).__name__,
+            ).error("audit_repository_failed")
             return Failure(
                 _database_error(
                     "find_by_entity",
-                    {"entity_type": entity_type, "entity_id": entity_id, "error": str(exc)},
+                    {
+                        "entity_type": entity_type,
+                        "entity_id": entity_id,
+                        "error_type": type(exc).__name__,
+                    },
                 )
             )
 
@@ -123,8 +132,10 @@ class PostgresAuditLogRepository:
         except SQLAlchemyError as exc:
             add_database_error_note(exc, table="audit_logs")
             await self.session.rollback()
-            logger.bind(operation="query", error=str(exc)).exception("audit_repository_failed")
-            return Failure(_database_error("query", {"error": str(exc)}))
+            logger.bind(operation="query", error_type=type(exc).__name__).error(
+                "audit_repository_failed"
+            )
+            return Failure(_database_error("query", {"error_type": type(exc).__name__}))
 
 
 def _database_error(operation: str, details: dict[str, object]) -> AuditInfrastructureError:

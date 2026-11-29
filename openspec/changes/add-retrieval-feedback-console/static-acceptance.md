@@ -34,11 +34,11 @@
   under `devDependencies` only. The advisory is below the configured high
   threshold; no ignore or suppression was added.
 - `bun dedupe --check` and `bun prune --check`: passed with no changes needed.
-- `uv run ruff check src/`, `uv run ruff format --check src/`,
-  `uv run ty check src/`, and `ast-grep scan src/`: passed repo-wide.
+- `uv run ruff check apps/api/src/`, `uv run ruff format --check apps/api/src/`,
+  `uv run ty check apps/api/src/`, and `ast-grep scan apps/api/src/`: passed repo-wide.
 - `openspec validate add-retrieval-feedback-console --type change --strict`,
   YAML parsing for 2 change contract files and 6 workflow files, and JSON
-  parsing for `docs-site/openapi.json` (OpenAPI 3.1.0): passed. Scoped
+  parsing for `apps/docs/openapi.json` (OpenAPI 3.1.0): passed. Scoped
   `git diff --check` passed for the changed retrieval-feedback backend and
   OpenAPI paths. `codegraph sync .` reported no changes, and `codegraph status .`
   reported the index up to date (1,514 files, 25,318 nodes, 68,271 edges).
@@ -56,13 +56,13 @@ unrun. Task 6.2 therefore stays open.
 
 | Acceptance clause | Implementation and test source | Existing durable verification record | Assessment / smallest missing proof |
 |---|---|---|---|
-| Tenant isolation | `src/app/features/documents/application/retrieval/{feedback,queue}.py`; `src/app/features/documents/adapters/inbound/http/router.py`; `tests/unit/features/documents/api/test_retrieval_feedback_queue_http.py` | The 2026-11-28 focused unit run below passed the queue HTTP module. | Missing database-backed live-membership and cross-tenant queue/cursor acceptance against the current implementation. |
-| Legacy reads / backfill | `src/alembic/versions/0036_retrieval_feedback_projection.py`; `src/app/features/documents/adapters/outbound/postgres/retrieval_feedback_reconciliation.py`; `tests/integration/features/documents/test_retrieval_feedback_projection.py` | `tasks.md` 1.2 lists an integration command and claimed outcome, but no durable run result exists. | Missing an integration result with audit capture/review and projection identity, including repeated reconciliation. |
-| Capture retries | `src/app/features/documents/application/retrieval/feedback.py`; `src/app/features/documents/adapters/inbound/http/feedback_capture_context.py`; `tests/unit/features/documents/test_retrieval_feedback_idempotency.py` | The 2026-11-28 focused unit run below passed the idempotency module. | Database-backed retry/race persistence evidence remains missing; the recorded unit result only covers its in-process module. |
-| Review races | `src/app/features/documents/application/retrieval/feedback.py`; `src/app/features/documents/adapters/outbound/postgres/retrieval_feedback_models.py`; `tests/integration/features/documents/test_retrieval_feedback_projection.py` | `tasks.md` 2.2 lists an integration command and claimed outcome, but no dated result or CI log is attached. | Missing a database-backed race result showing one immutable winner and a conflict for the loser. |
-| Queue ordering and filtering | `src/app/features/documents/application/retrieval/queue.py`; `tests/unit/features/documents/test_retrieval_feedback_queue_query.py` | The 2026-11-28 focused unit run below passed the query module. | Missing the disposable-schema integration result; in-process tests do not establish persisted ordering under real concurrent changes. |
-| Content redaction | `src/app/features/documents/adapters/inbound/http/dto.py`; `src/app/features/documents/adapters/inbound/http/router.py`; `src/app/features/documents/application/retrieval/feedback.py`; `tests/unit/features/documents/api/test_retrieval_feedback_queue_http.py` | The 2026-11-28 focused unit run below passed the queue HTTP module; static source review checks allowlisted request/fact fields. | Missing a recorded runtime telemetry check proving query, answer, and evidence content are absent from emitted logs as well as queue responses. |
-| Frozen candidate export | `src/app/capabilities/ai/evaluation/retrieval_feedback.py`; `tests/unit/capabilities/ai/evaluation/test_retrieval_feedback_refresh.py` | The 2026-11-28 focused unit run below passed the export module. | No generated acceptance artifact/hash is recorded; current source-set immutability, deterministic case IDs, and pending-SME behavior have unit pass evidence only. |
+| Tenant isolation | `apps/api/src/app/features/documents/application/retrieval/{feedback,queue}.py`; `apps/api/src/app/features/documents/adapters/inbound/http/router.py`; `tests/unit/features/documents/api/test_retrieval_feedback_queue_http.py` | The 2026-11-28 focused unit run below passed the queue HTTP module. | Missing database-backed live-membership and cross-tenant queue/cursor acceptance against the current implementation. |
+| Legacy reads / backfill | `apps/api/src/alembic/versions/0036_retrieval_feedback_projection.py`; `apps/api/src/app/features/documents/adapters/outbound/postgres/retrieval_feedback_reconciliation.py`; `tests/integration/features/documents/test_retrieval_feedback_projection.py` | `tasks.md` 1.2 lists an integration command and claimed outcome, but no durable run result exists. | Missing an integration result with audit capture/review and projection identity, including repeated reconciliation. |
+| Capture retries | `apps/api/src/app/features/documents/application/retrieval/feedback.py`; `apps/api/src/app/features/documents/adapters/inbound/http/feedback_capture_context.py`; `tests/unit/features/documents/test_retrieval_feedback_idempotency.py` | The 2026-11-28 focused unit run below passed the idempotency module. | Database-backed retry/race persistence evidence remains missing; the recorded unit result only covers its in-process module. |
+| Review races | `apps/api/src/app/features/documents/application/retrieval/feedback.py`; `apps/api/src/app/features/documents/adapters/outbound/postgres/retrieval_feedback_models.py`; `tests/integration/features/documents/test_retrieval_feedback_projection.py` | `tasks.md` 2.2 lists an integration command and claimed outcome, but no dated result or CI log is attached. | Missing a database-backed race result showing one immutable winner and a conflict for the loser. |
+| Queue ordering and filtering | `apps/api/src/app/features/documents/application/retrieval/queue.py`; `tests/unit/features/documents/test_retrieval_feedback_queue_query.py` | The 2026-11-28 focused unit run below passed the query module. | Missing the disposable-schema integration result; in-process tests do not establish persisted ordering under real concurrent changes. |
+| Content redaction | `apps/api/src/app/features/documents/adapters/inbound/http/dto.py`; `apps/api/src/app/features/documents/adapters/inbound/http/router.py`; `apps/api/src/app/features/documents/application/retrieval/feedback.py`; `tests/unit/features/documents/api/test_retrieval_feedback_queue_http.py` | The 2026-11-28 focused unit run below passed the queue HTTP module; static source review checks allowlisted request/fact fields. | Missing a recorded runtime telemetry check proving query, answer, and evidence content are absent from emitted logs as well as queue responses. |
+| Frozen candidate export | `apps/api/src/app/capabilities/ai/evaluation/retrieval_feedback.py`; `tests/unit/capabilities/ai/evaluation/test_retrieval_feedback_refresh.py` | The 2026-11-28 focused unit run below passed the export module. | No generated acceptance artifact/hash is recorded; current source-set immutability, deterministic case IDs, and pending-SME behavior have unit pass evidence only. |
 | Manual scripted operator behavior | `docs/runbooks/retrieval-feedback-console.md`; the walkthrough below | The runbook describes the operator procedure. The walkthrough below explicitly says not run; no dated outcome record exists. | Missing a dated walkthrough record with environment/fixture identifiers redacted and outcomes for the operator-visible parts of these clauses. |
 
 The smallest closure package is a dated evidence record linking the exact
@@ -99,6 +99,9 @@ checks could not be performed because no browser provider was available;
 task 5.3 remains open pending that walkthrough and actual telemetry evidence.
 
 ## Manual browser walkthrough
+
+The first 2026-11-28 entry below is the original "not run" record and is
+superseded by the live T3 Preview walkthrough at the end of this document.
 
 **Status:** not run on 2026-11-28. The CUA browser provider reported that no
 browser is available (`getBrowser` and the in-app browser both unavailable), so
@@ -149,7 +152,7 @@ manual walkthrough. Do not record query, answer, or evidence text.
 - Mutation outcomes: missing Origin, mismatched Origin, and missing `X-Agent-Console` each returned **403**; valid same-origin plus marker returned **200**. Same-key retry returned the original signal ID; changed-kind reuse returned **409**. Reusing tenant A's context under tenant B was refused, tenant B's queue was empty, and tenant B's review of tenant A's signal returned **404**.
 - Queue checks returned **2 + 2** items across cursor pages, with four unique signals in `(captured_at, signal_id)` order. Kind filtering returned only matching rows. Queue response fields excluded answer/evidence/content, and the fixture body sentinel was absent.
 - Flag-off was checked in a second loopback process: `/console/retrieval-feedback` and `/api/v2/search/feedback/queue` returned **404**; `/console/` remained available.
-- Telemetry check initially found the SQLAlchemy INFO bridge emitting bound audit parameters, including query text. `src/app/platform/observability/logging.py` now holds `sqlalchemy.engine` and `sqlalchemy.pool` at WARNING while retaining warnings/errors. After restart, the query and result-body sentinels were absent from the server log; queue outcome and item-count telemetry remained present. Targeted Ruff, format, and Ty checks for that file passed.
+- Telemetry check initially found the SQLAlchemy INFO bridge emitting bound audit parameters, including query text. `apps/api/src/app/platform/observability/logging.py` now holds `sqlalchemy.engine` and `sqlalchemy.pool` at WARNING while retaining warnings/errors. After restart, the query and result-body sentinels were absent from the server log; queue outcome and item-count telemetry remained present. Targeted Ruff, format, and Ty checks for that file passed.
 
 ### Browser status and known test limitations
 
@@ -162,6 +165,273 @@ manual walkthrough. Do not record query, answer, or evidence text.
 - The managed development server refused creation of a custom database name, so acceptance used the documented disposable-schema fallback. Two schemas created by this run (`rf_test_20261128_a1c9e7` and `rf_test_20261128_b2d5e8`) were dropped. A final catalog check found neither schema.
 - During the first migration setup attempt, Alembic resolved its version table and unqualified DDL to shared `public` despite the attempted search-path configuration. The starting marker was `0035`; `0036` and the unrelated working-tree `0037` migration briefly advanced it. The migration-created feedback projection tables and `0037` chat-session columns/index/constraint were removed, the six original enum labels were restored, and `public.alembic_version` was returned to `0035`. The immutable `public.audit_logs` table was only read by the migration backfill and was not changed. Final checks found no public feedback projection tables, no `0037` columns, the original enum labels, and marker `0035`.
 - The initial database creation attempt failed with the managed service's allowed-database-name restriction before creating a database. No shared search-path setting was changed.
+
+### Reviewer persona and authorization probe (2026-11-29)
+
+- The guarded named-persona flow was extended to support `reviewer` as an
+  ordinary platform `user`. Provisioning requires `ENVIRONMENT=development` or
+  `test` and `--i-understand-dev-only`; its verification sequence followed the
+  runbook (registration, development-only verification-hash seed, production
+  `/auth/verify-email`, login). The generated password and cookies remain only
+  in the mode-0600 `.testing-credentials.json` registry.
+- The grant uses the existing SQL `TenantMembershipRepository` role setter and
+  assigns only `LegalRole.REVIEWER` in the persona's personal tenant. It does
+  not grant platform admin or corpus-admin authority. The write is idempotent;
+  if registry persistence fails after the grant, rollback uses the captured
+  membership revision and does not overwrite a concurrent later role change.
+- Using `ensure_test_session()` against a separate loopback API on port 5101
+  with the console flag enabled produced: reviewer queue **200**, viewer queue
+  **403**, and cross-tenant queue **403**. The response bodies were not stored
+  in this record. The older port-5000 process had the flag off and returned 404;
+  it was left untouched and was not used for the enabled authorization probe.
+- The T3 preview opened a separate incognito tab at the console route. The
+  static console loaded, its queue request returned **401** without browser
+  authentication, and the client navigated to `/login`; that path returned
+  **404** from this API. No search capture, reviewer decision, keyboard journey,
+  assistive-technology announcement, tenant switch, or flag-off browser journey
+  was performed. The tab and port-5101 API process were closed afterward.
+- Tasks 5.3 and 6.3 remain open. The earlier source review remains evidence of
+  implementation structure only; this live authorization probe does not prove
+  content-redacted telemetry at the sink or browser-observed accessibility and
+  tenant-memory behavior. This probe record is superseded by the later manual
+  walkthrough below; the persona provisioning and live 403/200 outcomes remain
+  current.
+
+### Manual browser acceptance (2026-11-29)
+
+- Ran the enabled console on a separate loopback API at port 5101 using the
+  development/test-only reviewer persona and exact synthetic fixtures. Search
+  returned two served results scoped to the reviewer's personal tenant. The
+  capture action was exercised by keyboard focus and Enter. A synthetic lost
+  response after server commit showed the retry state; retry succeeded and the
+  persisted capture reused the same idempotency key. Both served-result kinds
+  were captured and appeared in the reviewer queue.
+- Added 49 deterministic pending queue rows tied only to those two synthetic
+  document/chunk IDs. The queue rendered 50 items on its first page and one on
+  the next; keyboard Enter on “Load next page” loaded the second page. Filtering
+  to Accepted returned the accepted capture. Filtering to Rejected returned
+  rejected captures. A promotion through the typed form removed the pending
+  accepted signal; a rejection through the typed form removed the pending
+  rejected signal. The database subsequently showed both browser-captured
+  signals as reviewed.
+- A separate conflicting review request returned **409
+  `DOCUMENT_CONFLICT`**. The first terminal rejection remained stored. A
+  conflicting promotion was also submitted from the open console form and the
+  queue refreshed, but no persistent visible conflict message was observed
+  after refresh. Record the API first-writer result as observed and leave the
+  operator-visible conflict message clause open.
+- Keyboard behavior observed: Tab reached the result feedback control; Enter
+  submitted feedback; Enter advanced queue paging. Snapshot accessibility
+  output exposed labelled search/filter fields, labelled review inputs, named
+  buttons, and status text. No connected screen reader was available, so this
+  record does not claim screen-reader announcement evidence.
+- Dispatching the console's `tenant:changed` event cleared the displayed
+  served results, search input, and current queue rows before the queue reload.
+  This confirms the registered context-change handler's in-memory clearing;
+  there is no tenant picker on this console page, so a full account/tenant
+  selector journey was not observed. The live authorization probes separately
+  retained reviewer queue **200**, viewer queue **403**, and cross-tenant queue
+  **403**.
+- On the existing flag-off loopback API at port 5000, the browser opened
+  `/console/retrieval-feedback` and received **404** (`Console asset not found`).
+  The listener was not restarted or modified.
+- Checked the captured enabled-server log buffer for the synthetic query and
+  result-body sentinel strings; both were absent. This is runtime evidence for
+  those server log events only, not a claim about every external telemetry
+  sink. Same-origin rejection of missing/mismatched Origin or a missing custom
+  marker remains supported by existing source and loopback evidence, but was
+  not repeated through browser mutation attempts in this walkthrough.
+- Cleanup removed the exact acceptance rows: 4 terminal reviews, 51 queue
+  entries, 55 retrieval-feedback audit rows, 2 chunks, and 2 documents; a
+  follow-up query found zero rows for each fixture ID set. The private
+  mode-0600 fixture manifest was deleted. The reviewer identity and minimum
+  reviewer grant remain in `.testing-credentials.json` for repeatable runs.
+  No graph, Redis, or object-store fixtures were created. The helper/API
+  processes and all three walkthrough tabs were closed.
+- Tasks 5.3 and 6.3 remain open: no screen-reader evidence, real tenant-picker
+  switch, or persistent UI-visible first-writer conflict notice was observed.
+  The live browser and authorization evidence above supersedes the earlier
+  “not run” status, but does not satisfy every clause.
+
+### Conflict alert implementation follow-up (2026-11-29)
+
+- The 409 review path now stores conflict state independently from the queue's
+  transient error/status message. It renders a content-free `role="alert"`
+  with assertive live semantics, moves keyboard focus to the alert, and offers
+  explicit dismissal. The alert remains through queue reconciliation and clears
+  on authorized-context reset or a subsequently successful decision.
+- Console checks after this change: `bun run check`, `bun run lint`,
+  `bun run format:check`, and `bun run build` passed. These are source/build
+  checks only; browser-visible focus, persistence, and announcement behavior
+  have not been observed, so tasks 5.3 and 6.3 remain open.
+
+### Content-redacted telemetry sink checks (2026-11-29)
+
+- Added a reducer-level console test for conflict persistence across queue
+  refresh and clearing only on dismissal, successful decision, or identity
+  change. Added a focused API telemetry test that submits unique query/answer/
+  evidence sentinels in reviewer free text and captures the actual Loguru
+  review event; the output includes the signal ID and operation/outcome fields
+  and excludes every sentinel.
+- In the active development settings snapshot, `OTEL_ENABLED` is false and no
+  Sentry DSN is configured. The retrieval-feedback code adds no metrics or
+  trace attributes; therefore the currently configured runtime has no metrics,
+  span, OTEL-log exporter, or error-reporting sink to receive these payloads.
+  No paid or production telemetry endpoint was contacted. This is not runtime
+  evidence for environments that enable OTEL exporters.
+- The immutable retrieval-feedback capture audit fact intentionally contains
+  the captured query (and served identifiers) because the reviewer queue
+  projects those values from that business record. That domain audit payload
+  is durable application data, not a telemetry sink; asserting that it omits
+  query markers would contradict the current capture/review contract. A future
+  requirement to redact durable audit facts needs a separate storage design
+  that preserves reviewer access to the captured query.
+- The shared membership-authoritative selector is now mounted above the
+  retrieval-feedback route, and the route consumes the shared tenant identity
+  context. Its real authorized membership switch remains unobserved because
+  the T3 preview is still unavailable.
+- A further exception-path review found that SQLAlchemy exception strings and
+  attached tracebacks could include bound query values when immutable audit
+  persistence failed. The audit Postgres adapter now logs only operation,
+  entity type, and exception class (without attaching the exception); returned
+  infrastructure details use the exception class too. Retrieval queue/review
+  SQL failures follow the same rule. A regression test injects a unique
+  database-parameter sentinel and asserts it is absent from the actual
+  Loguru event and failure details while `error_type=IntegrityError` remains.
+- The active HTTP telemetry path was checked as well: request logs contain the
+  URL, method, and response status, while retrieval search content is sent in
+  the POST body; queue GET parameters are bounded filters/cursors. The custom
+  ASGI span name is derived from the normalized route path. In the current
+  development settings OTEL is disabled, so no metric, trace, or OTEL-log
+  exporter receives events. Sentry/error reporting is unconfigured. No feedback
+  metric instruments carry content-bearing attributes.
+- Tests/checks: `bun test src/reviewConflict.test.ts` (2 passed),
+  `ENVIRONMENT=test DEBUG=false uv run pytest
+  tests/unit/features/documents/api/test_retrieval_feedback_queue_http.py -q`
+  and `tests/unit/features/audit/test_repository_rollback_regression.py -q`
+  (8 passed), console build, scoped Ruff, Ty, and `git diff --check` passed.
+  Console typecheck/lint are currently blocked by a syntax error at line 39 in
+  the concurrent `TenantSelector.test.tsx`; that file was not modified here.
+  Browser accessibility and actual screen-reader evidence remain open with
+  the browser walkthrough. The configured OTEL exporters are inactive in this
+  development snapshot; enabled-exporter runtime evidence remains uncollected.
+
+## Manual browser walkthrough — T3 Preview (2026-11-29 UTC)
+
+**Environment.** An enabled API ran on loopback port 5101 with the real
+lifespan, cookie authentication, live SQL tenant membership, real feedback
+capture/review/queue and audit projection. Only the structured served-result
+source was replaced by a deterministic local fixture; two served results named
+`rf_browser_result_one` and `rf_browser_result_two` were issued from synthetic
+document/chunk IDs in the reviewer's tenants. A second, unchanged API ran on
+port 5102 with the flag off. Vite dev servers on 5174 (enabled) and 5175
+(flag-off) proxied to those APIs. T3 Preview opened a dedicated agent-owned tab
+with `reuseExistingTab=false`. The reviewer identity was obtained only through
+`ensure_test_session("reviewer")`; the private `/__acceptance/session` bridge set
+a single HttpOnly/Secure/SameSite=Lax `access_token` cookie in the browser. No
+credential value is recorded here. The query and result-body strings below are
+synthetic sentinels, not captured answer or evidence text.
+
+**Capture, uncertain retry, and citation (keyboard).** The Workspace combobox
+was focused with the keyboard and ArrowDown/Enter selected the personal
+membership; the queue then loaded 49 pending signals. The search input was
+typed into and submitted with Enter, returning two results with Accept, Reject,
+and “Open cited result” controls. Accept on the first result was activated with
+Enter and reported “Feedback recorded.” For the second result a one-shot
+in-page fetch wrapper called the real mutation and then discarded its response,
+simulating a lost answer after server commit; the UI showed “The response is
+uncertain. Retry safely with the same action key.” and a “Retry rejected”
+button. After restoring normal fetch, Enter on that retry reported “Feedback
+recorded.” The citation summary was activated with Enter and reported one
+`citation_clicked` signal. Server-side queue counts afterward were
+`accepted=26`, `rejected=25`, `citation_clicked=1` (49 seeded plus three browser
+captures). The retried signal has exactly one capture audit fact and one queue
+row carrying an idempotency key and request fingerprint, confirming that the
+retry reused the action key instead of appending a second signal.
+
+**Paging and filters (keyboard).** After Refresh queue via Enter, the first
+page rendered 50 of 52 pending items with “Load next page”; Enter loaded two
+more, for 52 rendered items and 52 unique signal IDs with no further page
+control. ArrowDown on Signal kind plus Enter on Apply filters rendered 26 items
+all labelled `accepted`; ArrowUp plus Apply rendered 25 items all labelled
+`rejected`.
+
+**Typed decisions and first-writer conflict.** A pending rejected signal was
+opened with Enter, its reason typed, and Enter on Confirm produced an immutable
+receipt (`reject · rejected`) and removed the item from pending. A pending
+accepted signal was opened the same way; Decision changed to promote by
+ArrowDown, expected chunk/document IDs, reviewer notes, and reason were typed,
+and Enter on Confirm produced `promote · promoted` and removed the item from
+pending. For a third signal, a competing reviewer decision was submitted
+through the authenticated API first (200). Enter on the already-open console
+Confirm then returned **409 `DOCUMENT_CONFLICT`**; the stored first decision was
+unchanged. The conflict alert was programmatically exposed as
+`role="alert"`, `aria-live="assertive"`, `aria-atomic="true"`, `tabIndex=-1`, and
+**received keyboard focus** on an `activeElement` check. It survived a full
+Refresh queue cycle and was dismissed with Enter on “Dismiss conflict message”.
+A separate mutation sent with a mismatched `Origin` returned **403**, consistent
+with the same-origin marker requirement.
+
+**Real membership tenant switching and memory clearing.** With two real SQL
+memberships listed by the shared selector, ArrowDown/Enter switched from the
+personal workspace to the synthetic team workspace while two served results, a
+non-empty search box, 49 queue rows, and an open decision draft were present.
+After the switch: workspace status named the new tenant, served results 2→0,
+search text 46→0 characters, draft closed, and queue 49→0 with “No signals match
+the selected filters.” ArrowUp/Enter switched back and the personal queue
+reloaded to 49 rows. This exercises the real membership selector rather than a
+synthetic `tenant:changed` dispatch.
+
+**Flag off.** On port 5102 with `RETRIEVAL_FEEDBACK_CONSOLE_ENABLED=false`,
+`GET /console/retrieval-feedback` and the authenticated queue request each
+returned **404**, while the existing capture route remained present (it
+answered a deliberately invalid token with 422 and required no console CSRF
+marker). In the browser on port 5175 the console shell loaded from Vite, but
+after workspace selection the queue alert read “Retrieval feedback review is
+disabled on this server.”, the disabled notice appeared, and the queue was
+empty. `/console/` was 404 in this environment because `AGENT_CONSOLE_ENABLED`
+is false there; that gate is independent of the retrieval flag.
+
+**Telemetry boundary.** After the full journey, the enabled server log buffer
+was searched for four unique sentinels (the query text, the served result body,
+the competing reviewer reason, and the promotion reason). Each appeared **0**
+times, while 63 `retrieval_feedback` operation log records remained present.
+This is runtime evidence for the emitted Loguru events; the active development
+settings have OTEL disabled and no configured error-reporting DSN, so no
+external exporter was exercised. The durable capture audit fact intentionally
+still contains the captured query because the reviewer queue projects that
+authorized business field; it is not a telemetry sink.
+
+**Accessibility claim boundary.** The accessibility tree exposed labelled
+Workspace/Status/Signal-kind/captured-date controls, labelled decision inputs,
+named buttons, `role="status"` queue feedback, and the `role="alert"` conflict
+state; keyboard Tab/Arrow/Enter operation was observed for every decision step.
+This verifies programmatic exposure and keyboard operability. It is **not** a
+screen-reader announcement result.
+
+**Exact unsatisfied clause:** `retrieval-feedback-console` / “Reviewer uses the
+console with keyboard and assistive technology” — no live screen-reader
+announcement was observed. Orca 50.3 is installed but no screen reader was
+running, `AT_SPI_BUS_ADDRESS` was unset, and the T3 Preview browser is a remote
+tab with no local AT-SPI bridge. An accessibility tree cannot substitute for
+this clause; it was recorded rather than repeatedly retried.
+
+**Session-expiry note.** One intermediate tenant switch produced a 401 and a
+redirect to `/login`; the API logged `Token has expired`. This was an expired
+test access token, not an authorization defect. The secure bridge refreshed the
+reviewer session and both tenant-switch directions then succeeded as recorded
+above.
+
+**Cleanup.** Exact fixture IDs were removed: 52 retrieval-feedback audit facts
+(49 seeded plus 3 browser captures), 52 signal IDs from queue and terminal
+projections (including 3 immutable decisions), 6 documents, 6 chunks, and the
+synthetic team tenant plus its reviewer membership. A follow-up query returned
+zero rows for every ID set. The private mode-0600 manifest was deleted. Both
+API processes, both Vite processes, the temporary Vite configs, and the agent's
+Preview tab were closed. The reviewer persona and its minimum reviewer grant
+remain in `.testing-credentials.json` for repeatable runs. No graph, Redis, or
+object-store fixtures were created. No automated browser or component test was
+added.
 
 ## Earlier focused backend/evaluation evidence (2026-11-28; superseded below)
 
