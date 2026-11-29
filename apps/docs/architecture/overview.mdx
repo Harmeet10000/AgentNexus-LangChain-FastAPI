@@ -44,6 +44,12 @@ Deep dive in [System design](/architecture/system-design).
 4. **Service layer** executes business logic through repositories, logging structurally and mapping expected failures to typed errors.
 5. **One envelope leaves**, success or failure: `{success, statusCode, data}` or `{success, statusCode, error, request}`.
 
+The browser console has a separate production artifact and release tag. Caddy
+routes `/console/` to its static container and `/api/*` to FastAPI on the same
+origin. This preserves browser cookie and Origin semantics without coupling the
+static bundle to the backend image; local development can still use FastAPI's
+optional `apps/console/dist` mount.
+
 ## Where to go next
 
 - [System design](/architecture/system-design) — the three layers in depth

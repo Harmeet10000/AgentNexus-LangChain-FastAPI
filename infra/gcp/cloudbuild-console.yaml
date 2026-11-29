@@ -1,0 +1,35 @@
+# Build and publish only the independently versioned static console artifact.
+# Deploy its tag through docker-compose.prod.yml with a separately pinned
+# CONSOLE_IMAGE_TAG; this pipeline does not rebuild or deploy the API image.
+steps:
+  - name: "gcr.io/cloud-builders/docker"
+    id: "build-console"
+    args:
+      - "build"
+      - "-t"
+      - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_ARTIFACT_REPO}/${_CONSOLE_IMAGE}:${SHORT_SHA}"
+      - "-f"
+      - "apps/console/Dockerfile"
+      - "apps/console"
+    env:
+      - "DOCKER_BUILDKIT=1"
+
+  - name: "gcr.io/cloud-builders/docker"
+    id: "push-console"
+    args:
+      - "push"
+      - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_ARTIFACT_REPO}/${_CONSOLE_IMAGE}:${SHORT_SHA}"
+
+substitutions:
+  _REGION: "us-central1"
+  _ARTIFACT_REPO: "langchain-fastapi-docker"
+  _CONSOLE_IMAGE: "langchain-fastapi-console"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  substitutionOption: "ALLOW_LOOSE"
+
+timeout: "1800s"
+
+images:
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_ARTIFACT_REPO}/${_CONSOLE_IMAGE}:${SHORT_SHA}"

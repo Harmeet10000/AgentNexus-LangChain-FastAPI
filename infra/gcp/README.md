@@ -57,7 +57,8 @@ infra/gcp/
 │       ├── dev.tfvars       # Development environment
 │       ├── staging.tfvars   # Staging environment
 │       └── production.tfvars # Production environment
-├── cloudbuild.yaml          # Cloud Build pipeline
+├── cloudbuild.yaml          # API Cloud Build pipeline
+├── cloudbuild-console.yaml  # Console-only artifact build/publish pipeline
 ├── deploy.sh                # Deployment script
 ├── destroy.sh               # Resource cleanup script
 └── outputs.sh               # Fetch Terraform outputs
@@ -108,6 +109,12 @@ gcloud builds submit \
   --region=us-central1 \
   --substitutions=_ENVIRONMENT=dev
 ```
+
+Build the console artifact independently with
+`gcloud builds submit --config=infra/gcp/cloudbuild-console.yaml --region=us-central1`.
+This publishes the static console image without rebuilding the API. See
+[`docs/runbooks/console-release.md`](../../docs/runbooks/console-release.md) for
+the separate Compose release and rollback procedure.
 
 ### 5. Verify Deployment
 

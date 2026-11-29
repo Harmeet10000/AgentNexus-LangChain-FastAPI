@@ -35,6 +35,17 @@ Access at: http://localhost:5000
 ✅ **Static Caching** - 1 year cache for assets  
 ✅ **Logging** - Access logs in /var/log/caddy
 
+## Independently released console
+
+Production Compose runs the static UI as the `console` service. Both Caddyfiles
+route `/console` to `/console/` and proxy `/console/*` to that service while
+leaving `/api/*` on FastAPI. The browser therefore keeps the API origin for
+cookie authentication and same-origin CSRF checks. The console container
+provides `/health/ready` for Compose readiness, a restrictive CSP, SPA fallback
+for extensionless routes, revalidation for the HTML document, and immutable
+caching for hashed assets. Its image uses `CONSOLE_IMAGE_TAG`, separately from
+the backend/workers' `IMAGE_TAG`.
+
 ## Advantages over Nginx
 
 - **Automatic HTTPS** - No manual certificate management

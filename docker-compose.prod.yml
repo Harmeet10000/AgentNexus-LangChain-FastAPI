@@ -7,6 +7,21 @@
 #   IMAGE_TAG=sha-<previous> docker compose -f docker-compose.prod.yml up -d
 # Never use `latest` in production.
 services:
+  console:
+    image: ${CONSOLE_IMAGE_REPOSITORY:-ghcr.io/harmeet10000/langchain-fastapi-console}:${CONSOLE_IMAGE_TAG:?CONSOLE_IMAGE_TAG must be set to an immutable console release tag}
+    container_name: console
+    expose:
+      - "8080"
+    networks:
+      - langchain-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
   ai-service-1:
     image: ghcr.io/harmeet10000/langchain-fastapi-production:${IMAGE_TAG:?IMAGE_TAG must be set to sha-<commit> or vX.Y.Z}
     container_name: ai-service-1
@@ -226,7 +241,10 @@ services:
         ipv4_address: 172.29.254.2
     restart: unless-stopped
     depends_on:
-      - ai-service-1
+      ai-service-1:
+        condition: service_started
+      console:
+        condition: service_healthy
 
 networks:
   langchain-network:

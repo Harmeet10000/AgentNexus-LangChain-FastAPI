@@ -16,9 +16,19 @@ http://damn-ai-service {
     # Compression
     encode gzip
 
+    # Keep the SPA on the API origin so its cookie and same-origin CSRF
+    # requests continue to reach FastAPI without cross-origin credentials.
+    handle /console {
+        redir /console/ 308
+    }
+    handle /console/* {
+        reverse_proxy console:8080
+    }
+
     # Static assets caching
     @static {
         path *.js *.css *.png *.jpg *.jpeg *.gif *.ico *.svg
+        not path /console/*
     }
     header @static Cache-Control "public, immutable, max-age=31536000"
 

@@ -262,6 +262,21 @@ Additive schema migration: the change adds the `cancelled` enum label and a narr
 
 **Rollback:** disable the flag and unmount `/console`. Keep the additive status value and summary columns/index so rows remain readable and no durable cancellation fact is lost. The WS path and every existing endpoint behave exactly as before.
 
+### Production artifact and origin boundary
+
+The production console is built and tagged as an artifact independent from the
+FastAPI/workers image. Production Compose runs the static artifact as `console`;
+Caddy routes `/console/` to it and keeps `/api/*` on FastAPI. Both paths remain
+on the browser's API origin, preserving access-token cookies and the AG-UI
+Origin plus `x-agent-console` CSRF checks. The static service serves the Vite
+`/console/` base, falls back to `index.html` for extensionless routes, returns
+404 for missing file-like assets, marks the index for revalidation and only
+immutable-caches content-hashed assets. Its CSP, nosniff and same-origin
+resource policy match the optional FastAPI local static mount. FastAPI retains
+that mount as a dev fallback when a local `apps/console/dist` exists; backend
+images do not bundle the console. Cloud Build publishes the console image
+separately, and deployment selects its tag independently from `IMAGE_TAG`.
+
 ## Open Questions
 
 - Which telemetry naming the new endpoint uses (`saul.agui.run.*` versus reusing existing `saul_*` event names) — cosmetic, decided during implementation.

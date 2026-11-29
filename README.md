@@ -183,14 +183,15 @@ portfolio tool layer (see
 Agent Saul also has a default-off AG-UI run API at
 `POST /api/v2/agent-saul/agui/runs`, with owner-scoped session and transcript
 reads at `GET /api/v2/agent-saul/sessions` and
-`GET /api/v2/agent-saul/sessions/{session_id}/transcript`. The planned
-same-origin `/console` client remains behind `AGENT_CONSOLE_ENABLED` and is
-served only when the built bundle exists. Its Agent Saul `RunProvider` uses
-the AG-UI `HttpAgent` directly; no Copilot Runtime service is deployed. Each
-human interrupt terminates one run, and the client resumes by posting a new
-run for the same `threadId`. The console is served only when the flag is on and
-`apps/console/dist/index.html` exists. Its SPA document uses a restrictive same-origin
-CSP and revalidation; hashed assets are cached immutably. The production
+`GET /api/v2/agent-saul/sessions/{session_id}/transcript`. The same-origin
+`/console` client remains behind `AGENT_CONSOLE_ENABLED`. Locally, FastAPI can
+serve `apps/console/dist` when the bundle is present; production Compose serves
+the independently tagged console image behind Caddy. Its Agent Saul
+`RunProvider` uses the AG-UI `HttpAgent` directly; no Copilot Runtime service
+is deployed. Each human interrupt terminates one run, and the client resumes by posting a new
+run for the same `threadId`. The console is served only when the corresponding
+feature flag is on. Its SPA document uses a restrictive same-origin CSP and
+revalidation; hashed assets are cached immutably. The production
 bundle still needs its build-under-CSP acceptance. The GCP Cloud Run request
 timeout is 2,100 seconds above the 1,800-second run budget. Other deployment
 proxies must disable buffering and allow a read timeout longer than the run;

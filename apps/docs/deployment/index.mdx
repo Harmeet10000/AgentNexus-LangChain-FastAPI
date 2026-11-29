@@ -24,6 +24,22 @@ Set `ENVIRONMENT=production`. This flips several safety defaults automatically:
 
 The ingestion queue exists because document ingestion occupies a worker slot for minutes; sharing a queue with sub-second billing tasks caused head-of-line blocking. Role startup uses the prefork profiles in `src/app/worker/celery/profiles.py`; operators must not add duplicate `-Q`, pool, concurrency, or recycling flags. See [Celery configuration](/configuration/celery) for defaults, DLX behavior, and completeness checks.
 
+## Console release
+
+The production console is a separate static image built from
+`apps/console/Dockerfile`. Its release tag is independent of the API/workers'
+`IMAGE_TAG`; set both `IMAGE_TAG` and `CONSOLE_IMAGE_TAG` when applying
+`docker-compose.prod.yml`. Caddy forwards `/console/` to the console container
+and keeps the browser on the API origin, so cookie authentication and the
+console's same-origin Origin/CSRF checks continue to work. `/api/*` stays
+routed to FastAPI. Local runs may still build `apps/console/dist` and let
+FastAPI's optional static mount serve it.
+
+Build and publish the static artifact separately with
+`gcloud builds submit --config=infra/gcp/cloudbuild-console.yaml --region=us-central1`.
+That pipeline publishes a console image only; it does not rebuild the API
+image. The Compose deployment consumes the selected console tag.
+
 ## Migrations
 
 ```bash
