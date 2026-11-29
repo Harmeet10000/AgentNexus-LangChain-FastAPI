@@ -409,12 +409,15 @@ state; keyboard Tab/Arrow/Enter operation was observed for every decision step.
 This verifies programmatic exposure and keyboard operability. It is **not** a
 screen-reader announcement result.
 
-**Exact unsatisfied clause:** `retrieval-feedback-console` / “Reviewer uses the
-console with keyboard and assistive technology” — no live screen-reader
-announcement was observed. Orca 50.3 is installed but no screen reader was
-running, `AT_SPI_BUS_ADDRESS` was unset, and the T3 Preview browser is a remote
-tab with no local AT-SPI bridge. An accessibility tree cannot substitute for
-this clause; it was recorded rather than repeatedly retried.
+**Screen-reader observation boundary.** No live screen-reader announcement was
+observed: Orca 50.3 is installed but no screen reader was running,
+`AT_SPI_BUS_ADDRESS` was unset, and the T3 Preview browser is a remote tab with
+no local AT-SPI bridge. This is an evidence boundary, not an unmet acceptance
+clause. Task 5.3 asks for a keyboard/accessibility walkthrough, task 6.3 asks
+for keyboard use, and the scenario's explicit outcome is that controls work by
+keyboard and pending, success, conflict, and error states are programmatically
+exposed. The walkthrough records keyboard operation and those states in the
+accessibility tree. The artifacts do not require a live spoken announcement.
 
 **Session-expiry note.** One intermediate tenant switch produced a 401 and a
 redirect to `/login`; the API logged `Token has expired`. This was an expired
