@@ -14,6 +14,7 @@ import json
 import os
 import re
 import secrets
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from time import perf_counter, sleep
@@ -46,6 +47,39 @@ class SchemaBoundaryError(RuntimeError):
     def __init__(self, checks: dict[str, bool]) -> None:
         super().__init__("database connection did not resolve exclusively to generated schema")
         self.checks = checks
+
+
+class AcceptanceStageTimeoutError(TimeoutError):
+    """A bounded wait expired at a named acceptance-driver stage."""
+
+    def __init__(self, stage: str, timeout_seconds: float) -> None:
+        super().__init__()
+        self.stage = stage
+        self.timeout_seconds = timeout_seconds
+
+
+def _progress(stage: str) -> None:
+    """Emit bounded driver progress without contaminating the JSON stdout artifact."""
+    print(  # noqa: T201 — progress is intentionally stderr-only
+        json.dumps(
+            {"utility": "agui_rollout_acceptance", "progress": stage},
+            separators=(",", ":"),
+        ),
+        file=sys.stderr,
+        flush=True,
+    )
+
+
+async def _wait_for_stage(awaitable: Any, *, stage: str, timeout_seconds: float) -> Any:
+    """Bound a live-driver wait and retain the wait location in the safe report."""
+    _progress(f"begin:{stage}")
+    try:
+        result = await asyncio.wait_for(awaitable, timeout=timeout_seconds)
+    except TimeoutError as exc:
+        _progress(f"timeout:{stage}")
+        raise AcceptanceStageTimeoutError(stage, timeout_seconds) from exc
+    _progress(f"done:{stage}")
+    return result
 
 
 def _guard(args: argparse.Namespace) -> None:
@@ -174,6 +208,9 @@ def _safe_error_shape(error: Exception) -> list[dict[str, object]]:
 def _safe_exception_tree(error: BaseException, *, depth: int = 0) -> dict[str, Any]:
     """Keep nested task-group failures useful without serializing messages."""
     result: dict[str, Any] = {"type": type(error).__name__}
+    if isinstance(error, AcceptanceStageTimeoutError):
+        result["stage"] = error.stage
+        result["timeout_seconds"] = error.timeout_seconds
     if isinstance(error, BaseExceptionGroup) and depth < 4:
         result["children"] = [
             _safe_exception_tree(child, depth=depth + 1) for child in error.exceptions[:8]
@@ -337,6 +374,12 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
     checkpointer = None
     lock: ThreadLock | None = None
     current_stage = "create_schema"
+
+    def set_stage(stage: str) -> None:
+        nonlocal current_stage
+        current_stage = stage
+        _progress(stage)
+
     original_console_flag = os.environ.get("AGENT_CONSOLE_ENABLED")
     try:  # noqa: PLR1702 — resource lifecycle is intentionally explicit
         # Identifier is generated from hex only; quote it even though its alphabet is safe.
@@ -346,16 +389,16 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
         scoped_dsn = make_conninfo(admin_dsn, options=f"-csearch_path={schema}")
         # The checkpointer uses unqualified table names internally. Prove its
         # server-side resolver points only at this generated schema first.
-        current_stage = "checkpointer_schema_preflight"
+        set_stage("checkpointer_schema_preflight")
         async with await AsyncConnection.connect(scoped_dsn) as connection:
             await _assert_generated_schema(connection, schema)
-        current_stage = "checkpointer_setup"
+        set_stage("checkpointer_setup")
         checkpointer = await setup_langgraph_checkpointer(scoped_dsn)
-        current_stage = "checkpointer_pool_preflight"
+        set_stage("checkpointer_pool_preflight")
         await _assert_checkpointer_pool_schema(checkpointer, schema)
         evidence.record("production_checkpointer_setup", True, scoped_schema=True)
 
-        current_stage = "transcript_probe"
+        set_stage("transcript_probe")
         engine = create_async_engine(
             get_database_url(flavour="async"),
             pool_size=1,
@@ -698,7 +741,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
                 cancel_on_abort=True,
             )
 
-        current_stage = "scenario1_asgi_disconnect"
+        set_stage("scenario1_asgi_disconnect")
         scenario_started = perf_counter()
         disconnect_thread = f"{thread_id}-disconnect"
         producer_started[disconnect_thread] = asyncio.Event()
@@ -747,8 +790,16 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             if not disconnect_sent.is_set():
                 disconnect_sent.set()
                 return {"type": "http.request", "body": b"", "more_body": False}
-            await asyncio.wait_for(response_streaming.wait(), timeout=15)
-            await asyncio.wait_for(producer_started[disconnect_thread].wait(), timeout=15)
+            await _wait_for_stage(
+                response_streaming.wait(),
+                stage="scenario1_wait_first_sse_frame",
+                timeout_seconds=15,
+            )
+            await _wait_for_stage(
+                producer_started[disconnect_thread].wait(),
+                stage="scenario1_wait_graph_start",
+                timeout_seconds=15,
+            )
             lease_held_during_run = await redis.exists(disconnect_key) == 1
             previous_checkpoint_id: str | None = None
             for _ in range(100):
@@ -791,7 +842,11 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             "state": {},
             "extensions": {},
         }
-        await asyncio.wait_for(response(asgi_scope, receive_disconnect, capture_send), timeout=25)
+        await _wait_for_stage(
+            response(asgi_scope, receive_disconnect, capture_send),
+            stage="scenario1_asgi_response",
+            timeout_seconds=25,
+        )
         await _assert_checkpointer_pool_schema(checkpointer, schema)
         checkpoint_after = await acceptance_graph.aget_state(cast("Any", checkpoint_config))
         checkpoint_id_after = checkpoint_after.config.get("configurable", {}).get("checkpoint_id")
@@ -864,7 +919,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             producer_task_done=producer_done,
             graph_task_leak=not no_graph_task_leak,
         )
-        current_stage = "scenario2_pause"
+        set_stage("scenario2_pause")
         scenario_started = perf_counter()
         resume_thread = f"{thread_id}-resume"
         graph_modes[resume_thread] = "pause"
@@ -931,7 +986,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
                 )
 
                 authorization_reader.revision = 2
-                current_stage = "scenario2_resume"
+                set_stage("scenario2_resume")
                 resume_service = make_service(resume_thread, resume_sink, role_revision=2)
                 await _assert_checkpointer_pool_schema(checkpointer, schema)
                 resume_preflight = await resume_service.prepare_resume()
@@ -1118,7 +1173,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             ],
         )
 
-        current_stage = "scenario3_sse_overflow"
+        set_stage("scenario3_sse_overflow")
         scenario_started = perf_counter()
         overflow_thread = f"{thread_id}-overflow"
         graph_modes[overflow_thread] = "flood"
@@ -1548,14 +1603,14 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
         )
         evidence.record("agui_3_16", disconnect_passed and resume_passed and overflow_passed)
 
-        current_stage = "scenario4_flag_rollback_legacy_ws"
+        set_stage("scenario4_flag_rollback_legacy_ws")
         scenario_started = perf_counter()
         rollback_thread = f"{thread_id}-ws"
         flag_scope_threads = [disconnect_thread, resume_thread, overflow_thread, rollback_thread]
 
         async def flag_durable_snapshot(label: str) -> dict[str, Any]:
             nonlocal current_stage
-            current_stage = f"scenario4_snapshot_{label}"
+            set_stage(f"scenario4_snapshot_{label}")
             async with session_factory() as session:
                 await _assert_generated_schema(await session.connection(), schema)
                 sessions = [
@@ -1659,7 +1714,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
         flag_before = await flag_durable_snapshot("before_flag_on")
         os.environ["AGENT_CONSOLE_ENABLED"] = "true"
         get_settings.cache_clear()
-        current_stage = "scenario4_flag_on_app_rebuild"
+        set_stage("scenario4_flag_on_app_rebuild")
         import httpx  # noqa: PLC0415 — runtime acceptance client
 
         from app.main import create_app  # noqa: PLC0415 — build real app after each flag change
@@ -1671,7 +1726,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             "origin": "http://acceptance.invalid",
         }
         enabled_http_statuses: list[int] = []
-        current_stage = "scenario4_flag_on_route_probes"
+        set_stage("scenario4_flag_on_route_probes")
         async with httpx.AsyncClient(
             transport=enabled_transport, base_url="http://acceptance.invalid"
         ) as client:
@@ -1714,7 +1769,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
 
         os.environ["AGENT_CONSOLE_ENABLED"] = "false"
         get_settings.cache_clear()
-        current_stage = "scenario4_flag_off_app_rebuild"
+        set_stage("scenario4_flag_off_app_rebuild")
         disabled_app = create_app()
         disabled_transport = httpx.ASGITransport(app=disabled_app)
         rollback_uuid = uuid4()
@@ -1742,7 +1797,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             ),
         )
         rollback_statuses: list[int] = []
-        current_stage = "scenario4_flag_off_http_probes"
+        set_stage("scenario4_flag_off_http_probes")
         async with httpx.AsyncClient(
             transport=disabled_transport, base_url="http://acceptance.invalid"
         ) as client:
@@ -1894,12 +1949,12 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             "subprotocols": [],
             "app": disabled_app,
         }
-        current_stage = "scenario4_legacy_ws_asgi_run"
+        set_stage("scenario4_legacy_ws_asgi_run")
         await _assert_checkpointer_pool_schema(checkpointer, schema)
         await asyncio.wait_for(disabled_app(ws_scope, ws_receive, ws_send), timeout=120)
         websocket_security.close()
         ws_frame_types = [str(frame.get("type")) for frame in ws_outbound]
-        current_stage = "scenario4_legacy_ws_projection_check"
+        set_stage("scenario4_legacy_ws_projection_check")
         async with session_factory() as session:
             await _assert_generated_schema(await session.connection(), schema)
             ws_session_row = (
@@ -2018,7 +2073,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             ),
         )
         evidence.record("agui_8_5", flag_on_passed and flag_off_passed)
-        current_stage = "scenario9_7_scoped_read_graph_and_queued_status"
+        set_stage("scenario9_7_scoped_read_graph_and_queued_status")
         scenario_started = perf_counter()
         from app.features.agent_saul.adapters.outbound.documents.document_source import (  # noqa: PLC0415 — real Postgres read adapter
             PostgresDocumentContentSource,
@@ -2071,7 +2126,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
                     "chunks",
                 )
                 for table_name in table_names:
-                    current_stage = f"scenario9_7_snapshot_table_check_{table_name}"
+                    set_stage(f"scenario9_7_snapshot_table_check_{table_name}")
                     check = await connection.execute(
                         sql.SQL("SELECT to_regclass({})").format(
                             sql.Literal(f"{schema}.{table_name}")
@@ -2089,7 +2144,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
                     params: tuple[Any, ...],
                 ) -> list[tuple[Any, ...]]:
                     nonlocal current_stage
-                    current_stage = f"scenario9_7_snapshot_{label}"
+                    set_stage(f"scenario9_7_snapshot_{label}")
                     result = await connection.execute(statement, params)
                     return await result.fetchall()
 
@@ -2209,7 +2264,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             legacy_thread,
             queued_thread,
         ]
-        current_stage = "scenario9_7_before_schema_snapshot"
+        set_stage("scenario9_7_before_schema_snapshot")
         before_9_7 = await schema_snapshot(scoped_threads)
         v7_state = {
             "schema_version": 7,
@@ -2220,11 +2275,11 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             "legal_roles": [LegalRole.REVIEWER.value],
         }
         legacy_config = {"configurable": {"thread_id": legacy_thread}}
-        current_stage = "scenario9_7_legacy_v7_checkpoint_write"
+        set_stage("scenario9_7_legacy_v7_checkpoint_write")
         await _assert_checkpointer_pool_schema(checkpointer, schema)
         _ = await acceptance_graph.aupdate_state(legacy_config, v7_state)
         read_graph = build_saul_read_graph(checkpointer)
-        current_stage = "scenario9_7_legacy_v7_read_graph"
+        set_stage("scenario9_7_legacy_v7_read_graph")
         await _assert_checkpointer_pool_schema(checkpointer, schema)
         legacy_snapshot = await read_graph.aget_state(cast("Any", legacy_config))
         legacy_values = dict(legacy_snapshot.values)
@@ -2249,7 +2304,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
                 return Success(("synthetic-legacy-chunk",))
 
         legacy_source = SyntheticLegacyRetrievalSource()
-        current_stage = "scenario9_7_legacy_retrieval_adapter"
+        set_stage("scenario9_7_legacy_retrieval_adapter")
         legacy_result = await _fetch_canonical_chunks(
             legacy_source,
             user_id="synthetic-user",
@@ -2264,7 +2319,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
         )
 
         queued_source = PostgresDocumentContentSource(session_factory)
-        current_stage = "scenario9_7_queued_status_read"
+        set_stage("scenario9_7_queued_status_read")
         async with session_factory() as session:
             await _assert_generated_schema(await session.connection(), schema)
         queued_readiness = await queued_source.check_readiness(
@@ -2294,7 +2349,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             else "unavailable"
         )
         queued_preflight_refused = isinstance(queued_preflight, Failure)
-        current_stage = "scenario9_7_queued_read_only_checkpoint"
+        set_stage("scenario9_7_queued_read_only_checkpoint")
         await _assert_checkpointer_pool_schema(checkpointer, schema)
         queued_checkpoint = await read_graph.aget_state(
             cast("Any", {"configurable": {"thread_id": queued_thread}})
@@ -2305,7 +2360,7 @@ async def _run() -> int:  # noqa: PLR0912, PLR0914, PLR0915 — resource lifecyc
             and not queued_checkpoint.values
             and await redis.exists(queued_key) == 0
         )
-        current_stage = "scenario9_7_after_schema_snapshot"
+        set_stage("scenario9_7_after_schema_snapshot")
         after_9_7 = await schema_snapshot(scoped_threads)
         expected_read_only_hashes_unchanged = all(
             before_9_7["hashes"][name] == after_9_7["hashes"][name]
