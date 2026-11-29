@@ -9,4 +9,4 @@ This site documents AgentNexus skills for Mintlify's agent.
 - `upload-analyze` — Document ingestion pipeline
 - `web-crawl-research` — Crawl4AI + Tavily research
 
-See `openspec/specs/` for capability specs and `docs-site/guides/` for usage.
+See `openspec/specs/` for capability specs and `apps/docs/guides/` for usage.

@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 DOCS_ROOT = Path(__file__).resolve().parents[1]
-REPO_ROOT = DOCS_ROOT.parent
+REPO_ROOT = DOCS_ROOT.parent.parent
 SPEC_PATH = DOCS_ROOT / "openapi.json"
 COLLECTION_PATH = REPO_ROOT / "postman" / "agentnexus-local.postman_collection.json"
 HTTP_METHODS = frozenset({"delete", "get", "head", "options", "patch", "post", "put"})
@@ -692,10 +692,10 @@ def main() -> int:
     if args.check:
         if synced != collection:
             print(
-                "Postman collection is out of sync. Run: uv run python docs-site/scripts/sync_postman_collection.py"
+                "Postman collection is out of sync. Run: uv run python apps/docs/scripts/sync_postman_collection.py"
             )
             return 1
-        print("Postman collection matches docs-site/openapi.json.")
+        print("Postman collection matches apps/docs/openapi.json.")
         return 0
 
     COLLECTION_PATH.write_text(

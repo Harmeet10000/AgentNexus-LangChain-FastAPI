@@ -2,7 +2,7 @@
 
 Builds the real FastAPI application and fetches ``/swagger.json`` through an
 in-process ASGI transport, validates the document shape, and writes it to
-``docs-site/openapi.json``.
+``apps/docs/openapi.json``.
 
 Two deliberate deviations from the original task sketch, both measured:
 

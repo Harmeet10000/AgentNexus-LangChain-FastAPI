@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate frontmatter in all docs-site .mdx files (task 6.1).
+"""Validate frontmatter in all docs app .mdx files (task 6.1).
 
 Checks every .mdx has frontmatter with non-empty ``title`` and
 ``description``. Reports missing/invalid per file. Exit 0 pass, 1 fail.
@@ -32,7 +32,7 @@ def parse_frontmatter(text: str) -> dict | None:
 def main() -> int:
     mdx_files = sorted(DOCS_ROOT.rglob("*.mdx"))
     if not mdx_files:
-        print("FAIL: no .mdx files found under docs-site/")
+        print("FAIL: no .mdx files found under apps/docs/")
         return 1
 
     failures: list[str] = []

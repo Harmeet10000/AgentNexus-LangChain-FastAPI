@@ -43,12 +43,12 @@ description: "Tour of the repository layout and what each directory owns."
     - server.py             # Uvicorn entrypoint
   - alembic/                # PostgreSQL migrations
   - database/               # SQLAlchemy base, registry, seeders (models live in features)
-  - tools/lynk/             # Go .docx contract linter (standalone module)
+  - apps/lynk/             # Go .docx contract linter (standalone module)
 - docs/
-  - diagrams/               # Architecture SVGs (mirrored into docs-site/images)
+  - diagrams/               # Architecture SVGs (mirrored into apps/docs/images)
 - tests/                    # unit/, integration/, e2e/, performance/
 - infra/ docker/ caddy/     # Deployment assets
-- docs-site/                # This documentation site (Mintlify)
+- apps/docs/                # This documentation site (Mintlify)
 - openspec/                 # Change specifications
 - pyproject.toml · uv.lock  # Authoritative deps; ruff + ty config
 </FileTree>

@@ -92,7 +92,7 @@ Agent Saul exposes a transport-neutral run projection through the existing
 application service and sink port. The AG-UI adapter accepts one run phase at
 `POST /api/v2/agent-saul/agui/runs` and sends ordered Server-Sent Events. The
 endpoint and same-origin `/console` experience remain default-off behind
-`AGENT_CONSOLE_ENABLED`. FastAPI serves `web/dist` only when the flag is on and
+`AGENT_CONSOLE_ENABLED`. FastAPI serves `apps/console/dist` only when the flag is on and
 the built `index.html` exists; otherwise startup succeeds and `/console` stays
 unavailable. Static responses apply a restrictive same-origin CSP, revalidate
 the SPA document, and cache content-hashed assets immutably. A production

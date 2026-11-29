@@ -216,14 +216,14 @@ celerybeat-schedule.db
 # Local opencode config (may contain API keys)
 .opencode/opencode.json
 
-# Mintlify docs build artifacts (docs-site/ source is committed; builds are not)
-docs-site/.mintlify/
+# Mintlify docs build artifacts (apps/docs/ source is committed; builds are not)
+apps/docs/.mintlify/
 
 # Local research artifacts; keep report source out of commits while retaining
 # the directory for reproducible local investigations.
 /reports/langchain-langgraph-middleware-*.json
 /reports/langchain-langgraph-middleware-*.md
-docs-site/node_modules/
+apps/docs/node_modules/
 
 # Local tool configs/backups may embed live API keys — never commit them
 .opencode/opencode.json*

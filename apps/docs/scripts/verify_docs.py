@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify Mintlify docs-site: nav↔files, frontmatter, stubs, internal links.
+"""Verify Mintlify docs app: nav↔files, frontmatter, stubs, internal links.
 
 Checks:
   (a) every docs.json nav entry resolves to an existing .mdx file
@@ -147,8 +147,8 @@ def main() -> int:
             target = lm.group(1)  # without leading /
             # target is like "architecture/overview" or "images/logo.svg"
             # try file resolution:
-            # 1) docs-site/<target>.mdx
-            # 2) docs-site/<target> (e.g. images, openapi.json if ever linked)
+            # 1) apps/docs/<target>.mdx
+            # 2) apps/docs/<target> (e.g. images, openapi.json if ever linked)
             # 3) skip openapi.json special case — not mdx but valid
             candidate_mdx = DOCS_ROOT / f"{target}.mdx"
             candidate_file = DOCS_ROOT / target

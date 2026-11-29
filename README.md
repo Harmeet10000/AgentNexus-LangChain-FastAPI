@@ -5,7 +5,7 @@ messy real-world contracts into canonical, versioned chunks, retrieves evidence 
 server-derived authorization, and produces grounded findings — every claim carried by a
 verified evidence handle, every terminal state typed, nothing answered from memory.
 
-📚 **Documentation:** Mintlify site in [`docs-site/`](docs-site/README.md) — `cd docs-site` and run `npx mintlify dev` locally.
+📚 **Documentation:** Mintlify site in [`apps/docs/`](apps/docs/README.md) — `cd apps/docs` and run `npx mintlify dev` locally.
 
 ![CI](https://github.com/Harmeet10000/AgentNexus-LangChain-FastAPI/actions/workflows/test.yml/badge.svg)
 [![Greptile: The War on Bugs](https://www.greptile.com/badge.svg)](https://www.greptile.com/?utm_source=oss_badge&utm_medium=readme&utm_campaign=greptile_for_open_source)
@@ -63,11 +63,11 @@ of it.
 
 ### Frontend toolchain
 
-The static console in `web/` uses Bun 1.4.4. Install and verify it with the
+The static console in `apps/console/` uses Bun 1.4.4. Install and verify it with the
 checked-in lockfile before changing frontend dependencies:
 
 ```bash
-cd web
+cd apps/console
 bun install --frozen-lockfile
 bun check --threads 4
 bun run lint
@@ -75,13 +75,13 @@ bun fmt --check
 bun run build
 ```
 
-The Bun version is pinned in `web/.bun-version` and `web/package.json`; CI uses
+The Bun version is pinned in `apps/console/.bun-version` and `apps/console/package.json`; CI uses
 the same version and `bun ci`. Bun 1.4.4 provides the built-in TypeScript
 checker and formatter. Its pinned CLI does not provide the newer native lint
 command, so this project retains ESLint for linting. Python tooling continues
 to use `uv`.
 
-CI caches Bun's package cache against `web/bun.lock`. For an offline or
+CI caches Bun's package cache against `apps/console/bun.lock`. For an offline or
 prewarmed install, run `bun pm fetch` before `bun ci`; to move the exact cache
 entries for this lockfile, use `bun pm cache pack <archive>` and
 `bun pm cache unpack <archive>`.
@@ -189,7 +189,7 @@ served only when the built bundle exists. Its Agent Saul `RunProvider` uses
 the AG-UI `HttpAgent` directly; no Copilot Runtime service is deployed. Each
 human interrupt terminates one run, and the client resumes by posting a new
 run for the same `threadId`. The console is served only when the flag is on and
-`web/dist/index.html` exists. Its SPA document uses a restrictive same-origin
+`apps/console/dist/index.html` exists. Its SPA document uses a restrictive same-origin
 CSP and revalidation; hashed assets are cached immutably. The production
 bundle still needs its build-under-CSP acceptance. The GCP Cloud Run request
 timeout is 2,100 seconds above the 1,800-second run budget. Other deployment
@@ -310,7 +310,7 @@ src/app/
 └── worker/              # Celery role profiles, task catalog, beat schedule
 evals/                   # golden corpus, provenance manifest, annotations, reports
 docs/                    # diagrams, runbooks, architecture.md, smoke-test findings
-docs-site/               # Mintlify documentation site
+apps/docs/               # Mintlify documentation site
 ```
 
 The modular-monolith / hexagonal-slice standard — dependency rule, the five
@@ -319,7 +319,7 @@ import-linter contracts, per-feature disposition — is recorded in
 
 ## Documentation
 
-- [`docs-site/`](docs-site/README.md) — Mintlify documentation site
+- [`apps/docs/`](apps/docs/README.md) — Mintlify documentation site
 - [`docs/diagrams/`](docs/diagrams/) — architecture SVGs (this README embeds them)
 - [`docs/server-smoke-2026-10-28.md`](docs/server-smoke-2026-10-28.md) — latest
   end-to-end server verification, with ranked open defects

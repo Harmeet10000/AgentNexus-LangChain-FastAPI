@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Check nav completeness for docs-site (task 6.2).
+"""Check nav completeness for docs app (task 6.2).
 
-Parses docs-site/docs.json navigation, verifies:
+Parses apps/docs/docs.json navigation, verifies:
   (a) every page path maps to an existing .mdx file
   (b) every .mdx (except 404.mdx) is referenced in nav
 

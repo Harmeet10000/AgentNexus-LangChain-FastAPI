@@ -167,7 +167,7 @@ def create_app() -> FastAPI:
         app,
         enabled=settings.AGENT_CONSOLE_ENABLED,
         retrieval_feedback_enabled=settings.RETRIEVAL_FEEDBACK_CONSOLE_ENABLED,
-        dist_dir=Path(__file__).resolve().parents[2] / "web" / "dist",
+        dist_dir=Path(__file__).resolve().parents[2] / "apps" / "console" / "dist",
     )
 
     # 404 handler (Catch-all route)

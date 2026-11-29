@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-DOCS_ROOT = REPOSITORY_ROOT / "docs-site"
+DOCS_ROOT = REPOSITORY_ROOT / "apps" / "docs"
 
 
 def _active_docs_and_tooling() -> list[Path]:

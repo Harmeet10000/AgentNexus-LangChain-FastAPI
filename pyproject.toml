@@ -555,7 +555,7 @@ section-order = [
 # Same @tool get_type_hints constraint holds at the tools' owning features.
 "src/app/features/documents/application/tools/*.py" = ["TC001", "TC002", "TC003"]
 # Docs-site scripts are standalone tools, not package modules.
-"docs-site/scripts/*" = ["INP001", "TC003", "S101", "T201", "PLC0415", "PT018"]
+"apps/docs/scripts/*" = ["INP001", "TC003", "S101", "T201", "PLC0415", "PT018"]
 "src/app/examples/rag_agent_advanced.py" = [
     "ANN201",
     "ARG001",

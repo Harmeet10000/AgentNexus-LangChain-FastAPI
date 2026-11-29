@@ -4,12 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "docs-site/**"
+      - "apps/docs/**"
       - ".markdownlint.jsonc"
   pull_request:
     branches: [main]
     paths:
-      - "docs-site/**"
+      - "apps/docs/**"
       - ".markdownlint.jsonc"
   workflow_dispatch:
 
@@ -35,13 +35,13 @@ jobs:
           python-version: "3.12"
 
       - name: Validate frontmatter
-        run: uv run --no-sync --with pyyaml python docs-site/scripts/validate_frontmatter.py
+        run: uv run --no-sync --with pyyaml python apps/docs/scripts/validate_frontmatter.py
 
       - name: Check nav completeness
-        run: uv run --no-sync python docs-site/scripts/check_nav_completeness.py
+        run: uv run --no-sync python apps/docs/scripts/check_nav_completeness.py
 
       - name: Verify docs (broken links, orphans, stubs)
-        run: uv run --no-sync --with pyyaml python docs-site/scripts/verify_docs.py
+        run: uv run --no-sync --with pyyaml python apps/docs/scripts/verify_docs.py
 
       - name: Set up Node for markdownlint
         uses: actions/setup-node@v4
@@ -50,4 +50,4 @@ jobs:
 
       - name: Run markdownlint
         run: |
-          npx --yes markdownlint-cli2 "docs-site/**/*.mdx" --config .markdownlint.jsonc
+          npx --yes markdownlint-cli2 "apps/docs/**/*.mdx" --config .markdownlint.jsonc

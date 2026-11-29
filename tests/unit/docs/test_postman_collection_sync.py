@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     from typing import Any
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-SYNC_SCRIPT = REPOSITORY_ROOT / "docs-site" / "scripts" / "sync_postman_collection.py"
+SYNC_SCRIPT = REPOSITORY_ROOT / "apps" / "docs" / "scripts" / "sync_postman_collection.py"
 sync_collection = cast(
     "Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]",
     runpy.run_path(str(SYNC_SCRIPT))["sync_collection"],

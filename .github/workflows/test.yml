@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: web
+        working-directory: apps/console
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,7 +31,7 @@ jobs:
         with:
           bun-version: 1.4.4
           cache: true
-          cache-dependency-path: web/bun.lock
+          cache-dependency-path: apps/console/bun.lock
 
       - name: Install locked dependencies
         run: bun ci
@@ -188,8 +188,8 @@ jobs:
 
       - name: Verify generated OpenAPI snapshot
         run: |
-          uv run python docs-site/scripts/extract_openapi.py
-          git diff --exit-code -- docs-site/openapi.json
+          uv run python apps/docs/scripts/extract_openapi.py
+          git diff --exit-code -- apps/docs/openapi.json
 
       - name: Wait for services
         run: |

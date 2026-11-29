@@ -851,7 +851,7 @@ upload .pytest_cache/, htmlcov/ on failure (lines 143-151)
 
 
 
-Other workflows: docs-ci.yml (docs-site lint only), docker.yml (build + compose config validation), greetings.yml. No eval job, no e2e job, no performance job, no scheduled nightly.
+Other workflows: docs-ci.yml (Mintlify docs lint only), docker.yml (build + compose config validation), greetings.yml. No eval job, no e2e job, no performance job, no scheduled nightly.
 
 Verdict: CI is not unit-only — it runs the 43 integration tests with a real Postgres/Mongo/Redis and migrations. But the default local run (make test → uv run pytest -x, Makefile:38-39; README:288) and the coverage gate only see the ~680 unit/property tests. There is no e2e at all.
 
