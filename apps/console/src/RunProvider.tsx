@@ -44,6 +44,7 @@ const RunContext = createContext<RunContextValue | null>(null);
 export function RunProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState(initialProgress);
   const [threadId, setThreadId] = useState<string | null>(null);
+  const [documentScope, setDocumentScope] = useState<string[]>([]);
   const [interrupts, setInterrupts] = useState<Interrupt[]>([]);
   const [running, setRunning] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -144,8 +145,12 @@ export function RunProvider({ children }: { children: ReactNode }) {
       setProgress({ ...initialProgress, status: "starting" });
       setInterrupts([]);
       setThreadId(nextThreadId);
+      setDocumentScope([...documentIds]);
       agent.threadId = nextThreadId;
-      agent.setState({ allowed_doc_ids: documentIds, doc_id: documentIds[0] });
+      agent.setState({
+        allowedDocIds: [...documentIds],
+        primaryDocId: documentIds[0],
+      });
       agent.setMessages([]);
       agent.addMessage({
         id: crypto.randomUUID(),
@@ -164,6 +169,10 @@ export function RunProvider({ children }: { children: ReactNode }) {
     ) => {
       if (!threadId) return;
       setProgress((current) => ({ ...current, status: "starting" }));
+      // An interrupt answer resumes the checkpoint and must not carry the
+      // initial RunScope. A dropped stream has no interrupt answer, so it starts
+      // a fresh phase on the same thread and needs the original request scope;
+      // the server reauthorizes that scope before using the checkpoint.
       const resume: ResumeEntry[] | undefined = interrupts.length
         ? interrupts.map((interrupt) => ({
             interruptId: interrupt.id,
@@ -171,9 +180,15 @@ export function RunProvider({ children }: { children: ReactNode }) {
             payload: answer,
           }))
         : undefined;
+      if (!resume?.length) {
+        agent.setState({
+          allowedDocIds: [...documentScope],
+          primaryDocId: documentScope[0],
+        });
+      }
       await run(resume, onText);
     },
-    [interrupts, run, threadId],
+    [agent, documentScope, interrupts, run, threadId],
   );
 
   const cancelRun = useCallback(() => {
@@ -189,6 +204,7 @@ export function RunProvider({ children }: { children: ReactNode }) {
     agent.setState({});
     agent.threadId = "";
     setThreadId(null);
+    setDocumentScope([]);
     setInterrupts([]);
     setErrorCode(null);
     setRetryable(false);

@@ -1233,3 +1233,121 @@ are outside this acceptance change and were not altered here. Tasks 6.9, 6.16,
 and 6.17 remain unchecked because no browser flow was run. Task 6.11 remains
 unchecked for the separate Orca/AT-SPI session, and task 7.4's accepted CSP
 evidence above is unchanged.
+
+### Shared selector and responsive source recheck (2026-11-30)
+
+Static review confirms `main.tsx` renders `TenantIdentityProvider` and the
+`TenantSelector` above both the AG-UI route and `/console/retrieval-feedback`.
+The provider clears the active request tenant while loading memberships, only
+restores a prior choice found in the live membership response, and rejects
+selections absent from that response. An accepted selection updates the shared
+request header and dispatches the tenant-change event consumed by both route
+surfaces; `fetchConsole` aborts requests from the previous tenant before the
+event handlers clear route state. Backend membership authorization remains the
+final authority.
+
+The selector tests cover empty, single and multiple membership rendering,
+native keyboard-operable selection, status/error announcements, and rejection
+of an unlisted tenant. The shared retrieval integration tests cover the tenant
+change event, `X-Tenant-Id`/`X-Agent-Console` request headers, and synchronous
+abort of an in-flight request. The console check, lint, focused formatting,
+production build, and seven focused tests passed on 2026-11-30.
+
+The existing responsive workspace source review still shows adjustable desktop
+history, focus-managed narrow drawers, loading/empty/offline/reconnecting
+announcements, and bounded theme/reduced-motion preferences. No usable browser
+preview was available for this pass, so this does not verify narrow/desktop
+rendering or preservation of an unsent decision during a viewport transition.
+Task 6.16 remains unchecked pending the live browser walkthrough; task 6.11
+also remains open.
+
+### Follow-up scoped browser attempt (2026-11-29)
+
+The development target was reopened only through a uniquely named disposable
+schema. Its isolated Alembic revision is 0039; `public.alembic_version` remains
+0035. Every SQLAlchemy/asyncpg, psycopg checkpointer, and Alembic connection used
+`search_path=<disposable>,public` with the disposable schema first. Catalog
+checks resolved `vector` from its extension namespace in `public`, and all
+application relations resolved in the disposable schema. `public` was present
+only to resolve shared extension objects; no public application table was
+queried. No change was made to the global/public Alembic revision.
+
+The documented root testing principal refreshed successfully with `make smoke`
+(login and `/health` both returned 200). The browser received its access cookie
+through the one-request loopback bridge as HttpOnly, Secure, SameSite=Lax; the
+cookie was never exposed to page JavaScript or printed. The console bootstrap
+returned 200. The first session-list calls returned 403 because the frontend
+omitted the required `X-Agent-Console: 1` marker on read-only requests; the
+shared console API request helper now sends that marker, and the rebuilt bundle
+loaded the console and empty session history successfully (HTTP 200).
+
+T3 snapshots showed the desktop workspace at 1280x800 and the narrow workspace
+at 390x844. At both sizes, authorized scope was empty and run submission stayed
+disabled; the narrow layout exposed the session-history drawer, which rendered
+its empty state. These checks do not cover an active stream, disconnect and
+resume, interrupt decision, unsent decision preservation, history pagination,
+tenant switching, or the documented adversarial and keyboard-only journeys.
+No authorized document exists in the disposable schema, so those flows could
+not be started. Tasks 6.9, 6.16, and 6.17 remain unchecked. Task 6.11 remains
+unchecked and out of scope for this browser acceptance.
+
+### Browser surface availability (2026-11-30)
+
+T3 `preview_status` reported `available:false`, `visible:false`, and
+`tabId:null`. Unified Computer Use was attempted twice: the initial surface
+inventory (`cua.getState()`) and isolated Chrome tab creation both returned the
+exact host error `CUA_REPL_ENABLED_SURFACES is required`. No browser tab or
+authenticated session was created, and no screen-reader evidence was collected.
+
+The API was available during this check: `/health` returned HTTP 200,
+`/console/` returned the static shell, and its referenced JavaScript bundle
+returned successfully with both the shared workspace label and retrieval route
+present. These HTTP checks establish serving only; they do not establish
+rendering or interaction. Task 6.16 remains unchecked until a T3 Preview or
+Unified Computer Use browser surface is enabled for the environment.
+
+### Guarded AG-UI browser recovery attempt (2026-11-30)
+
+T3 Preview became available and an owned tab loaded the console. The
+development-only fixture/server were started against the existing development
+database at public Alembic revision 0039; no migration was run. The secure
+loopback cookie bridge authenticated the registered test principal. Tenant
+choices, bootstrap, session history, and synthetic document status returned
+HTTP 200. The deterministic root-team acceptance document was shown Ready in
+the workspace.
+
+The browser transport was instrumented in-page to cancel the first response
+after `STEP_STARTED`. The console showed its recoverable stream-ended message
+and Resume control. The resume request used the original `RunScope`, contained
+no interrupt answer entries, and reused the same `threadId`; this confirms the
+wire-contract correction in `RunProvider`. The API returned HTTP 200 and the
+stream emitted `TEXT_MESSAGE_END`, but the session-history row for that thread
+was `failed`, and the tab redirected after its short-lived test session expired
+before a final success state and answer could be recorded. A later clean
+attempt stalled during pre-run scope/session handling. Closed PostgreSQL
+transaction errors were logged during the disconnect cleanup path. Therefore
+the retryable recovery success clause is still unproven and task 6.9 remains
+unchecked.
+
+A separate browser run of `controlled terminal` rendered the synthetic answer
+and a persistent `LOCK_LOST` explanation stating that the run would not be
+retried automatically. This verifies the terminal-error presentation clause,
+but does not close 6.9 without the retryable success observation above.
+
+The focused fixture/server/run-contract/interrupt/resume tests passed (44
+tests). Console typecheck, lint, formatting check, and production build passed.
+The build emitted the existing two Zod/Rollup annotation warnings. Fixture
+cleanup removed only manifest-owned data: 3 documents, 3 chunks, 47 synthetic
+history sessions, 87 synthetic history messages, 15 checkpoint threads, 2
+memberships, 1 tenant, and 1 exact Redis lease key; no object or graph data
+remained. The public schema stayed at 0039. The guarded API process was stopped;
+the shared Vite listener was left running. The owned Preview tab is left open.
+
+6.17 handoff: the deterministic fixture supplies plan approval/edit, human
+review, terminal/retry, adversarial rendering, and 40 seeded history sessions
+for pagination. The remaining browser walkthrough must observe plan edits,
+human-review override, reload at an interrupt, history pagination, tenant
+switch invalidation, adversarial rendering, and keyboard-only operation. A
+real screen-reader inspection remains gated on an available assistive
+technology surface; do not infer that evidence from the Preview accessibility
+tree. Tasks 6.11, 6.16, and 6.17 remain open.
