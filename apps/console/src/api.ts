@@ -10,6 +10,7 @@ export type AuthorizedDocument = {
 
 export type SessionPreflight = { thread_id: string; ws_url: string };
 export type ConsoleBootstrap = { identity_epoch: string };
+export type TenantOption = { tenantId: string; displayName: string };
 
 export type SessionSummary = {
   sessionId: string;
@@ -50,6 +51,22 @@ type ApiEnvelope<T> = {
   error?: { message?: string; code?: string };
 };
 
+let activeTenantId: string | null = null;
+let tenantRequestController = new AbortController();
+
+export function setActiveTenantId(tenantId: string | null): void {
+  if (activeTenantId === tenantId) return;
+  tenantRequestController.abort(
+    new DOMException("Tenant context changed", "AbortError"),
+  );
+  tenantRequestController = new AbortController();
+  activeTenantId = tenantId;
+}
+
+export function getActiveTenantId(): string | null {
+  return activeTenantId;
+}
+
 export class ApiRequestError extends Error {
   status: number;
   code?: string;
@@ -62,12 +79,28 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+export function fetchConsole(
+  path: string,
+  init?: RequestInit,
+): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  headers.set("Accept", "application/json");
+  headers.set("X-Agent-Console", "1");
+  headers.delete("X-Tenant-Id");
+  if (activeTenantId) headers.set("X-Tenant-Id", activeTenantId);
+
+  let signal = tenantRequestController.signal;
+  if (init?.signal) signal = AbortSignal.any([init.signal, signal]);
+  return fetch(path, {
     ...init,
     credentials: "include",
-    headers: { Accept: "application/json", ...init?.headers },
+    headers,
+    signal,
   });
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetchConsole(path, init);
   const body = (await response.json().catch(() => ({}))) as ApiEnvelope<T>;
   if (!response.ok || body.success === false) {
     if (response.status === 401 && typeof window !== "undefined")
@@ -94,6 +127,16 @@ export async function loadConsoleBootstrap(): Promise<ConsoleBootstrap> {
     headers: { "X-Agent-Console": "1" },
     cache: "no-store",
   });
+}
+
+export async function listTenantOptions(): Promise<TenantOption[]> {
+  const result = await request<{ tenants: TenantOption[] }>(
+    "/api/v2/auth/tenants",
+    {
+      cache: "no-store",
+    },
+  );
+  return result.tenants;
 }
 
 export async function checkDocumentStatus(

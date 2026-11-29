@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import FeedbackApp from "./FeedbackApp";
 import { RunProvider } from "./RunProvider";
+import { TenantIdentityProvider, TenantSelector } from "./TenantSelector";
 import "./styles.css";
 
 const isFeedbackRoute =
@@ -10,12 +11,15 @@ const isFeedbackRoute =
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {isFeedbackRoute ? (
-      <FeedbackApp />
-    ) : (
-      <RunProvider>
-        <App />
-      </RunProvider>
-    )}
+    <TenantIdentityProvider>
+      <TenantSelector />
+      {isFeedbackRoute ? (
+        <FeedbackApp />
+      ) : (
+        <RunProvider>
+          <App />
+        </RunProvider>
+      )}
+    </TenantIdentityProvider>
   </StrictMode>,
 );
