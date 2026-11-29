@@ -12,14 +12,14 @@ dispositions; use its recorded verification for the current dependency graph.
 
 ## Demonstrated source paths
 
-- `web/src/api.ts` sends same-origin JSON requests with `credentials: "include"`
+- `apps/console/src/api.ts` sends same-origin JSON requests with `credentials: "include"`
   and loads session summaries and transcript pages from the committed API paths.
-- `web/src/App.tsx` blocks runs unless every selected document is in a ready
+- `apps/console/src/App.tsx` blocks runs unless every selected document is in a ready
   ingestion state, performs session preflight before run submission, filters
   session history, appends cursor pages, and keeps the selected transcript
   separate from the paginated session list.
-- `web/src/progress.ts` reduces AG-UI run, step, activity, state and terminal
-  events into a progress model; `web/src/App.tsx` renders that model outside the
+- `apps/console/src/progress.ts` reduces AG-UI run, step, activity, state and terminal
+  events into a progress model; `apps/console/src/App.tsx` renders that model outside the
   assistant text area.
 - Transcript rows render in response order. Redacted rows remain visible with
   an “Erased turn” label and no reconstructed content.
@@ -262,7 +262,7 @@ Static verification for this pass:
 - `uv run ruff check` and `uv run ruff format --check` on the four changed
   Python source files → passed.
 - `uv run ty check` on those four files → passed.
-- `ast-grep scan src/` → passed with no findings.
+- `ast-grep scan apps/api/src/` → passed with no findings.
 - `bun ci`, `bun check --threads 4`, `bun run lint`, `bun fmt --check`,
   `bun run build`, `bun dedupe --check`, and `bun prune --check` → passed.
 - `bun audit --audit-level=high` → blocked by the unchanged high-severity
@@ -312,7 +312,7 @@ Amendment gates:
   `bun run build` → passed; the earlier `bun ci` and frozen offline install
   also passed.
 - Enabled FastAPI OpenAPI schema introspection → the bootstrap path is present.
-- Strict OpenSpec validation, AsyncAPI YAML parsing, `ast-grep scan src/`,
+- Strict OpenSpec validation, AsyncAPI YAML parsing, `ast-grep scan apps/api/src/`,
   scoped `git diff --check`, and `codegraph sync .` → passed.
 - `bun audit --audit-level=high` → blocked by locked `zod@3.25.76` advisory
   `GHSA-mrhx-c7xc-m3w5`; no incompatible major-version upgrade was applied.
@@ -328,7 +328,7 @@ Date: 2026-11-28
 
 The approved proposal still calls for a CopilotKit React console, and task 6.2
 specifically requires wiring the CopilotKit provider to the AG-UI run endpoint.
-The production `web/src` currently imports AG-UI `HttpAgent` and AG-UI types
+The production `apps/console/src` currently imports AG-UI `HttpAgent` and AG-UI types
 directly; it has no `@copilotkit/*` or direct `zod` imports. That proves the
 current implementation is using AG-UI directly, but it does not supersede the
 approved provider requirement or establish that CopilotKit is obsolete. Task
@@ -457,7 +457,7 @@ Verification for ADR-006 completed without running or adding tests:
 - `uv lock --check --offline` → passed; 528 packages resolved.
 - Focused Ruff check and format check on the six Agent Saul AG-UI adapter files
   → passed; `ty check` on that adapter package → passed.
-- `ast-grep scan src/` → passed with no output findings.
+- `ast-grep scan apps/api/src/` → passed with no output findings.
 - Non-mutating FastAPI router import → passed; the router exposes GET
   `/agent-saul/agui/bootstrap` and POST `/agent-saul/agui/runs` before the
   application-level `/api/v2` prefix.
@@ -495,7 +495,7 @@ Date: 2026-11-28
 - `codegraph sync .` → up to date.
 - After the one Python boundary correction, focused `ruff check --fix`,
   `ruff format --check`, and `ty check` on
-  `src/app/features/agent_saul/adapters/inbound/agui/dto.py` → passed.
+  `apps/api/src/app/features/agent_saul/adapters/inbound/agui/dto.py` → passed.
 
 No tests, browser, backend, database, or live service were run.
 
@@ -520,7 +520,7 @@ produces or consumes each fact.
 | Run cancelled | `Client aborts mid-run`; `Cancelled run is resumable`; `Abort before start` | Explicitly not a wire event: `x-discovery-events-not-published.Run cancelled` ties cancellation to `RunAgentInput` resume and a later `RunEvent` `STATE_SNAPSHOT` | `adapters/inbound/agui/stream.py` (`stop`); `application/service.py` cancellation path; `application/transcript/sync.py` |
 | Session summary read model | `Caller lists own sessions`; `Other tenant is invisible`; `Filter sessions requiring attention`; `Filters precede pagination`; `Unauthorized document filter`; frontend history scenarios | `x-http-session-list` → `SessionPage` | `adapters/inbound/http/router.py` (`list_agent_sessions`); `application/transcript` projection and repository |
 | Transcript read model | `Read first page`; `Export and read agree`; `Erased turn remains visible as erased`; authorization, schema-gating, and append-pagination scenarios | `x-http-transcript-page` → `TranscriptPage` / `TranscriptRow` | `adapters/inbound/http/router.py` (`read_session_transcript`); `application/transcript/export.py` |
-| Authenticated console epoch | `Authenticated context changes`; `Authentication is lost`; `Console is disabled`; `Logout clears local state` | `x-http-bootstrap` → `ConsoleBootstrap` payload under `APIResponse.data` | `adapters/inbound/agui/router.py` (`console_bootstrap`); `web/src/App.tsx`; `web/src/api.ts` |
+| Authenticated console epoch | `Authenticated context changes`; `Authentication is lost`; `Console is disabled`; `Logout clears local state` | `x-http-bootstrap` → `ConsoleBootstrap` payload under `APIResponse.data` | `adapters/inbound/agui/router.py` (`console_bootstrap`); `apps/console/src/App.tsx`; `apps/console/src/api.ts` |
 
 Requirement-to-contract coverage is grouped by capability so that UI-only
 scenarios still point to the protocol or read model whose data they render:
@@ -529,7 +529,7 @@ scenarios still point to the protocol or read model whose data they render:
 |---|---|---|
 | `agent-ui-streaming`: run input, lifecycle, text, state, activity/steps, subagents, interrupts, resume validation, authorization, cancellation, duplicate submission, message identity, transport equivalence, stream safety | `receiveRunCommand` / `RunAgentInput`; `sendRunEvents` / `RunEvent` and all referenced event schemas | `adapters/inbound/agui/{dto,router,stream,encoder}.py`; `application/{service.py,interrupts.py,projection/}` |
 | `agent-saul-transcript-query`: session listing, filtering, ownership, safe summary, transcript paging, redaction, schema gate, stable cursor | `x-http-session-list` / `SessionPage`; `x-http-transcript-page` / `TranscriptPage` and `TranscriptRow` | `adapters/inbound/http/router.py`; `application/transcript/{export.py,projection.py}`; transcript repository |
-| `agent-console-frontend`: document-scoped start, stream/progress, all decision gates, bootstrap/invalidation, session state/history, authentication/reconnect, rich rendering, composer/scroll, findability, accessibility, responsive preferences | `receiveRunCommand`, `sendRunEvents`, `x-http-bootstrap`, `x-http-session-list`, `x-http-transcript-page` | `web/src/{App.tsx,RunProvider.tsx,DecisionGate.tsx,client.ts,api.ts,progress.ts,SafeMarkdown.tsx}` |
+| `agent-console-frontend`: document-scoped start, stream/progress, all decision gates, bootstrap/invalidation, session state/history, authentication/reconnect, rich rendering, composer/scroll, findability, accessibility, responsive preferences | `receiveRunCommand`, `sendRunEvents`, `x-http-bootstrap`, `x-http-session-list`, `x-http-transcript-page` | `apps/console/src/{App.tsx,RunProvider.tsx,DecisionGate.tsx,client.ts,api.ts,progress.ts,SafeMarkdown.tsx}` |
 
 All contract messages and component schemas have a consumer/producer path:
 `RunAgentInput` is consumed by `receiveRunCommand`; `RunEvent` is emitted by
@@ -619,15 +619,15 @@ its pre-run status baseline.
 ## Task 3.17 — Pinned AG-UI request envelope boundary (2026-11-28)
 
 The installed `@ag-ui/client@1.0.5` source map was inspected at
-`web/node_modules/@ag-ui/client/dist/index.mjs.map`. `AbstractAgent` builds a
+`apps/console/node_modules/@ag-ui/client/dist/index.mjs.map`. `AbstractAgent` builds a
 request with `threadId`, generated `runId`, `tools` and `context` arrays,
 `forwardedProps`, `state`, and `messages`; `protocolVersion` is conditional,
 and `resume` is added when provided. `HttpAgent` serializes that request to
-JSON. The existing `web/src/client.ts` adapter converts SDK resume entries
+JSON. The existing `apps/console/src/client.ts` adapter converts SDK resume entries
 from `{interruptId, status, payload}` to the backend's typed
 `{interruptId, value}` shape and leaves the other request fields intact.
 
-`src/app/features/agent_saul/adapters/inbound/agui/dto.py` now has a strict
+`apps/api/src/app/features/agent_saul/adapters/inbound/agui/dto.py` now has a strict
 wire DTO with bounded protocol identifiers, message/state/resume collections,
 document ids and serialized resume values. Unknown nested fields remain
 forbidden. Empty `tools` and `context` and empty `forwardedProps` are accepted
@@ -643,9 +643,9 @@ Static verification:
 
 - Focused `uv run ruff check --fix` and `uv run ruff format` on `dto.py` and
   `router.py` → passed.
-- `uv run ty check src/app/features/agent_saul/adapters/inbound/agui` and
-  repo-wide `uv run ty check src/` → passed.
-- `ast-grep scan src/` → passed with no findings.
+- `uv run ty check apps/api/src/app/features/agent_saul/adapters/inbound/agui` and
+  repo-wide `uv run ty check apps/api/src/` → passed.
+- `ast-grep scan apps/api/src/` → passed with no findings.
 - `openspec validate ag-ui-copilotkit-console --type change --strict` → passed.
 - AsyncAPI CLI validation → valid with zero errors and zero warnings; it
   reports one informational recommendation to upgrade the declared AsyncAPI
@@ -658,7 +658,7 @@ These checks do not complete any outstanding live console acceptance task.
 
 ## Trusted proxy origin configuration
 
-Static source review on 2026-11-28 confirms that `src/app/server.py` enables
+Static source review on 2026-11-28 confirms that `apps/api/src/app/server.py` enables
 Uvicorn proxy-header reconstruction with the configured
 `UVICORN_FORWARDED_ALLOW_IPS`; the secure default is `127.0.0.1,::1`. The
 Agent Saul run/bootstrap guards and retrieval-feedback mutation guard all use
@@ -683,12 +683,12 @@ record.
 The following checks were run in the shared checkout without editing or
 creating test files:
 
-- `uv run ruff format --check src/ tests/` → passed (1,238 files).
-- `uv run ruff check src/ tests/` → failed with 12 findings in dirty test
+- `uv run ruff format --check apps/api/src/ tests/` → passed (1,238 files).
+- `uv run ruff check apps/api/src/ tests/` → failed with 12 findings in dirty test
   files, including import ordering and duplicate imports. No test file was
   changed to address them.
-- `uv run ruff check src/` → passed.
-- `uv run ty check src/` → passed.
+- `uv run ruff check apps/api/src/` → passed.
+- `uv run ty check apps/api/src/` → passed.
 - `uv run pytest` → collection stopped with two pre-test errors: the two
   existing `test_metrics.py` modules collide by import name, and
   `test_run_projection.py` constructs an `InterruptOpened` missing required
@@ -702,9 +702,9 @@ creating test files:
   passed. `bunx --yes @asyncapi/cli validate
   openspec/changes/ag-ui-copilotkit-console/contracts/asyncapi.yaml` → valid,
   zero errors and warnings, with the existing informational 3.0.0-to-3.1.0
-  recommendation. `uv run ast-grep scan src/` and `git diff --check` → passed.
+  recommendation. `uv run ast-grep scan apps/api/src/` and `git diff --check` → passed.
 
-A temporary host-native FastAPI/Uvicorn process mounted the built `web/dist`
+A temporary host-native FastAPI/Uvicorn process mounted the built `apps/console/dist`
 bundle. HTTP requests observed the strict CSP on the SPA and each asset,
 `no-cache, no-store, must-revalidate` on the HTML, and one-year immutable
 caching on hashed assets. The built HTML contains one external script element
@@ -763,8 +763,8 @@ the exact key was absent after owner-checked release. This proves the Redis
 lease primitive works in isolation, not its release through the cancelled
 service phase.
 
-Static gates on this checkout passed: `ruff check src/`, `ruff format --check
-src/`, `ty check src/`, `ast-grep scan src/`, and strict OpenSpec validation
+Static gates on this checkout passed: `ruff check apps/api/src/`, `ruff format --check
+src/`, `ty check apps/api/src/`, `ast-grep scan apps/api/src/`, and strict OpenSpec validation
 for both changes. No browser-only task was attempted. Tasks 3.12, 3.16, and
 8.5 remain unchecked; their clauses and harden 9.7 still lack service-level
 evidence.
@@ -836,20 +836,20 @@ console flag/static mount, and retrieval selections. Failures include AG-UI
 tests constructing `RunEncoder` / `SSERunSink` without their current required
 `run_id`, 422 responses from stale request fixtures, and a WebSocket golden
 sequence that differs at the interrupt/abort boundary. No test files were
-changed. `ast-grep scan src/` and strict OpenSpec validation for both changes
-passed. `ruff check src/` reported four existing findings in dirty document
-deletion files; `ty check src/` reported 14 type diagnostics in the same
+changed. `ast-grep scan apps/api/src/` and strict OpenSpec validation for both changes
+passed. `ruff check apps/api/src/` reported four existing findings in dirty document
+deletion files; `ty check apps/api/src/` reported 14 type diagnostics in the same
 feature. `uv run pytest -q` then stopped at collection with 2 errors and 92
 deselected: duplicate `test_metrics` module import/file mismatch, and a
 stale `InterruptOpened` fixture missing `interrupt_id`, `response_schema`, and
-`metadata`. It did not execute the full suite. `ruff format --check src/`
+`metadata`. It did not execute the full suite. `ruff format --check apps/api/src/`
 passed (810 files); `git diff --check` passed. The test-tree status fingerprint
 before and after these checks is identical:
 `76bbecff89faa45970cf08fb188622fc6d51d986f671ee80d267b19abebdc083`.
 
 Historical verification for the preceding scoped retry (superseded below):
-`ruff check src/`, `ruff format --check src/`
-(809 files), `ty check src/`, `ast-grep scan src/`, strict OpenSpec validation
+`ruff check apps/api/src/`, `ruff format --check apps/api/src/`
+(809 files), `ty check apps/api/src/`, `ast-grep scan apps/api/src/`, strict OpenSpec validation
 for both changes, and `git diff --check` for the updated records passed. The
 test-tree status matches the pre-run snapshot after sorting (no test files were
 created, modified, renamed, or deleted during this retry). The focused test
@@ -859,9 +859,9 @@ failures remain recorded and were not masked by the passing static gates.
 
 The focused run for this continuation was **69 passed, 17 failed**; the full
 `uv run pytest -q` collection stopped with **2 errors, 92 deselected**. Current
-`ruff check src/` has **4 findings**, and `ty check src/` has **14 diagnostics**,
-in the already-dirty document deletion feature. `ruff format --check src/`,
-`ast-grep scan src/`, strict OpenSpec validation for both changes, and
+`ruff check apps/api/src/` has **4 findings**, and `ty check apps/api/src/` has **14 diagnostics**,
+in the already-dirty document deletion feature. `ruff format --check apps/api/src/`,
+`ast-grep scan apps/api/src/`, strict OpenSpec validation for both changes, and
 `git diff --check` passed. The test-tree fingerprint stayed
 `76bbecff89faa45970cf08fb188622fc6d51d986f671ee80d267b19abebdc083` before
 and after. No test file changed. The temporary harness/output were removed;
@@ -910,7 +910,7 @@ run by the utility continuation.
 Scoped verification after the final source/docs edits: `uv run ruff check
 tools/operations/live_measurement/agui_rollout_acceptance.py`, `uv run ty check
 tools/operations/live_measurement/agui_rollout_acceptance.py`, repo `uv run ruff check
-src/`, repo `uv run ty check src/`, `uv run ast-grep scan src/`, strict
+src/`, repo `uv run ty check apps/api/src/`, `uv run ast-grep scan apps/api/src/`, strict
 validation of both affected OpenSpec changes, and `git diff --check` all
 passed. No tests were run. The test-tree status fingerprint remains
 `76bbecff89faa45970cf08fb188622fc6d51d986f671ee80d267b19abebdc083`.
@@ -1001,7 +1001,7 @@ public transcript query and verified generated-schema and exact-key absence.
 
 Task 2.9 was rerun without permitting formatter writes to the test tree. The
 format check reported all 1,240 files already formatted, and `uv run ty check
-src/` passed. `uv run ruff check src/ tests/` reported 12 diagnostics confined
+src/` passed. `uv run ruff check apps/api/src/ tests/` reported 12 diagnostics confined
 to pre-existing dirty test files. The full pytest invocation stopped during
 collection on two existing blockers: the two `test_metrics.py` modules import
 under the same top-level name, and `test_run_projection.py` constructs an
@@ -1063,3 +1063,168 @@ to managed ingress.
 Both temporary listeners and the downloaded release bundle were removed after
 the run. No repository test file, environment file, application data, provider,
 or shared service was used.
+
+
+## Task 2.9 verification (2026-11-29)
+
+Independent verification completed the Task 2.9 gate. `ruff format --check`
+reported all 1,241 files formatted; Ruff all passed; Ty passed;
+`ast-grep scan apps/api/src/` passed; full `uv run pytest` passed with 3,042
+passed, 1 skipped, and 92 deselected (exit 0, 272.22 seconds); strict
+OpenSpec validation passed; and `git diff --check` passed. Pytest emitted six
+warnings, not failures: five upstream Pydantic deprecation warnings and one
+unawaited `AsyncMock` warning in the named billing credit test.
+
+## Browser acceptance attempt (2026-11-29)
+
+The canonical `make smoke` first failed because the API was not listening. The
+API was started with `make backend BACKEND_HOST=127.0.0.1 BACKEND_PORT=5000`;
+startup completed, and a subsequent `make smoke` reused the registry's existing
+principal, received the expected registration conflict, refreshed its session,
+and returned `health 200`. No credential values were recorded here.
+
+The console production bundle was built with the repository-pinned Bun 1.4.4
+command `bun run build`. With the development configuration's
+`AGENT_CONSOLE_ENABLED=False`, the first browser request to
+`http://localhost:5000/console/` returned the API's JSON 404 envelope, and the
+browser console showed one failed-resource 404. This did not serve the console
+HTML or its CSP headers.
+
+The API was then restarted with the process-only override
+`AGENT_CONSOLE_ENABLED=true`. That startup failed with
+`PostgreSQL startup failed`; `/health` did not become available. The failed
+process exited. The preview tab opened for this attempt was closed afterward.
+No console development server or proxy was started. No AG-UI run, decision,
+transcript, tenant switch, keyboard walkthrough, responsive interaction, or
+CSP/inline-script check against a served console bundle was performed. Tasks
+6.9, 6.11, 6.16, 6.17, and 7.4 remain open; the response 404 is not acceptance
+evidence for those clauses.
+
+## Task 7.4 — Built console under the serving CSP (2026-11-29)
+
+The flag-on local API returned the built console at `/console/` with HTTP 200.
+The production HTML and all five content-hashed CSS/JavaScript assets loaded
+with HTTP 200. The HTML response carried
+`Content-Security-Policy: default-src 'self'; script-src 'self'; style-src
+'self'; connect-src 'self'; img-src 'self'; font-src 'self'; object-src
+'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` and
+`X-Content-Type-Options: nosniff`. A same-origin fetch of the served HTML
+confirmed `Cache-Control: no-cache, no-store, must-revalidate`.
+
+The browser console recorded no CSP or inline-script violation. It did record
+the expected unauthenticated bootstrap 401, followed by a `/login` 404 because
+this API deployment has no login page. This blocked the authenticated console
+walkthrough but did not prevent the built SPA and assets from loading under the
+serving CSP. Task 7.4 is accepted; tasks 6.9, 6.11, 6.16, and 6.17 remain open.
+
+## Remaining AG-UI browser acceptance attempt (2026-11-29)
+
+The flag-on API became healthy after startup was allowed more than 90 seconds:
+`/health` returned HTTP 200 and `make smoke` passed. The existing testing
+session was refreshed by the repository target without recording credential or
+cookie values. The built console was then served by FastAPI at `/console/`.
+
+The shared preview loaded the application shell and hashed assets, but its
+browser profile had no authenticated session. Bootstrap returned HTTP 401 and
+the app redirected to `/login`, which returned HTTP 404. A separate Vite
+development-server attempt showed the unauthenticated workspace-unavailable
+state and returned 404 for the API bootstrap path. No run, interrupt, decision,
+tenant switch, transcript page, or synthetic data mutation was performed.
+Thus 6.9 and 6.17 have no passing observation; 6.16's required responsive
+decision-preservation flow was not reachable.
+
+The preview provided page and accessibility-tree snapshots but no actual
+screen-reader runtime. Keyboard traversal of decision controls could not be
+performed because the authenticated console was unavailable. Task 6.11 remains
+open pending a keyboard-only review and inspection with an actual screen reader.
+The `browser_surface` registry gate is open; viewer and cross-tenant persona
+metadata remain placeholders because the documented testing-user workflow only
+handles the default principal, and the current auth role contract has no
+`viewer` role. No unapproved identity or role was created.
+
+### Follow-up authenticated browser attempt (2026-11-29)
+
+The running API was started on loopback with the existing
+`AGENT_CONSOLE_ENABLED=True` setting; `.env.development` still has
+`MAX_UPLOAD_SIZE=52428800`. `make smoke` passed after startup. The named persona
+path in `testing_user.py` provisioned `viewer` and `cross_tenant` through the
+production registration, verification, and login endpoints. Both are verified
+`UserRole.USER` accounts. Their registry entries have distinct user ids and
+distinct `personal:<user_id>` tenant ids, contain live-cookie expiry metadata,
+and remain in the gitignored mode-0600 registry. The default-principal behavior
+is unchanged. Authenticated bootstrap returned HTTP 200 for both personas.
+
+The T3 preview opened the built console in its isolated Incognito profile. The
+preview API has no cookie-import operation, so a one-request loopback helper
+replayed the registry-backed access cookie as `HttpOnly; Secure; SameSite=Lax`
+and redirected to `/console/`; the token was not placed in page JavaScript or
+printed. The browser then confirmed bootstrap HTTP 200. This exposed that
+same-origin browser GETs omit `Origin`; the former strict mutation guard rejected
+the session-list request before authorization. Read-only session/transcript
+GETs now admit an absent `Origin` only with `X-Agent-Console` and, when present,
+`Sec-Fetch-Site: same-origin`; any supplied mismatching Origin and any
+cross-site Fetch Metadata value remain refused. The AG-UI run POST retains the
+strict existing Origin guard.
+
+The session-list request next failed closed with HTTP 500
+`INFRASTRUCTURE_ERROR: Unable to resolve tenant document capability` for both
+personas. The application could not construct its server-owned document
+allowlist, so no document picker, run, stream, interrupt, history page, tenant
+switch, or decision control was reachable. No synthetic document or session
+state was created. Consequently tasks 6.9, 6.16, and 6.17 remain unchecked: no
+cancel/resume or terminal-error behavior was observed, no responsive drawer or
+unsent-decision preservation was observed, and the documented end-to-end
+walkthrough was not completed.
+
+Read-only diagnosis found PostgreSQL SQLSTATE `42703` (`documents.deleted_at`
+does not exist). `alembic current` reports revision `0035`; local heads report
+`0039`, and migration `0038_document_soft_deletion` adds that column. The
+application is pointed at a cloud Timescale database, while the
+`real_client_data` gate is closed, so no migration was run. Resume acceptance
+after the owner provides an approved test database at revision `0039` or
+explicitly authorizes a safe migration target.
+
+The host has Orca, Speech Dispatcher, AT-SPI registry services, and a graphical
+session, but no Orca process was active. The T3 preview exposed only DOM and
+accessibility-tree snapshots and did not attach its isolated browser profile to
+the host AT-SPI session. Decision controls therefore could not be reached for
+keyboard-only or screen-reader acceptance. Task 6.11 remains unchecked. To
+unblock it, enable an Orca-connected browser surface for the isolated test
+profile (or provide a Linux Firefox session with Orca active and the same
+approved test session loaded); a DOM accessibility tree alone is insufficient.
+
+The persona helper and GET-origin guard received focused Ruff/format/Ty checks;
+the persona role-mapping unit test passed before the later request to skip
+additional tests. These partial observations do not close any of tasks 6.9,
+6.11, 6.16, or 6.17. Task 7.4's existing passed evidence remains intact.
+
+### Schema-isolated acceptance preflight (2026-11-29)
+
+The owner authorized a unique disposable schema on the configured development
+Timescale/Postgres target, migrations through 0039 within that schema, synthetic
+acceptance data, and exact-key cleanup. Before creating the schema, review of
+revision 0034 found `_table_exists()` explicitly calls
+`to_regclass('public.<table>')`. The stock Alembic chain would therefore inspect
+`public`, contrary to the owner boundary. No schema, migration, API process,
+smoke session, synthetic database row, Redis key, graph node, or object was
+created in this preflight. The migration and browser acceptance remain blocked
+until the chain can run without inspecting or writing `public`.
+
+The existing `viewer` and `cross_tenant` registry entries were checked without
+printing identity or session values: both remain provisioned verified ordinary
+users with distinct tenant identities and unexpired sessions. No identity was
+created. The console read guard now requires `X-Agent-Console` plus
+`Sec-Fetch-Site: same-origin` when a browser GET omits `Origin`; a mismatched
+Origin or cross-site metadata is rejected, and the AG-UI run POST still requires
+an explicit matching Origin. Seven focused guard/persona tests passed, as did
+Ruff, Ty, `ast-grep scan apps/api/src/`, CodeGraph sync, strict OpenSpec
+validation, and `git diff --check`.
+
+`make selfcheck` passed Ruff and Ty, then stopped at `lint-imports` before pytest.
+It reported existing retrieval-feedback layering violations in
+`app.capabilities.ai.evaluation.retrieval_feedback` and
+`app.features.documents.application.retrieval.feedback` / `queue`; those files
+are outside this acceptance change and were not altered here. Tasks 6.9, 6.16,
+and 6.17 remain unchecked because no browser flow was run. Task 6.11 remains
+unchecked for the separate Orca/AT-SPI session, and task 7.4's accepted CSP
+evidence above is unchanged.
