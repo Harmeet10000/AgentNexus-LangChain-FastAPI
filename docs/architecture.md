@@ -143,6 +143,21 @@ deployment: Cloud Run managed ingress is the only route to the container, and
 the app port is not independently exposed. Any proxy trust change still needs
 live HTTPS and WebSocket proof through the deployed edge.
 
+## Deployment configuration and database bootstrap
+
+Repository-owned runtime deployment assets live under `deploy/`: the root
+Compose files use `deploy/docker/` for application and crawler images and
+`deploy/caddy/` for the edge configuration. Compose build contexts remain the
+repository root so Dockerfiles can still copy the same application sources.
+
+PostgreSQL schema setup belongs to the Alembic migration job. The Compose
+`scripts/init-db.sql` mount was stale: that file is absent, and existing Alembic
+revisions already create the required extensions (`vector`, `vectorscale`,
+`pg_trgm`, `pg_textsearch`, `unaccent`, and `uuid-ossp`) where the migration
+lineage requires them. The Postgres image's entrypoint init directory only runs
+against a newly initialized data directory; it cannot be the deployment's
+repeatable schema migration mechanism.
+
 ## Crawler execution and security boundary
 
 The crawler is one feature with two separately specified capabilities:

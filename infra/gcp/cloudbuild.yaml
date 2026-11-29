@@ -9,7 +9,7 @@ steps:
       - "-t"
       - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_ARTIFACT_REPO}/${_SERVICE_NAME}:latest"
       - "-f"
-      - "docker/prod.Dockerfile"
+      - "deploy/docker/prod.Dockerfile"
       - "."
     env:
       - "DOCKER_BUILDKIT=1"

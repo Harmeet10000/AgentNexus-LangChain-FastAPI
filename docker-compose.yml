@@ -24,7 +24,7 @@ services:
     image: langchain-crawler-smokescreen:v0.1.0
     build:
       context: .
-      dockerfile: docker/crawler-egress/smokescreen.Dockerfile
+      dockerfile: deploy/docker/crawler-egress/smokescreen.Dockerfile
     command:
       - --config-file
       - /etc/smokescreen/config.yaml
@@ -34,8 +34,8 @@ services:
       - --prometheus-port
       - "9810"
     volumes:
-      - ./docker/crawler-egress/smokescreen.production.yaml:/etc/smokescreen/config.yaml:ro
-      - ./docker/crawler-egress/smokescreen.production.acl.yaml:/etc/smokescreen/acl.yaml:ro
+      - ./deploy/docker/crawler-egress/smokescreen.production.yaml:/etc/smokescreen/config.yaml:ro
+      - ./deploy/docker/crawler-egress/smokescreen.production.acl.yaml:/etc/smokescreen/acl.yaml:ro
     networks:
       - crawler-control
       - langchain-network
@@ -52,7 +52,7 @@ services:
       CRAWLER_REDIS_UPSTREAM_HOST: ${CRAWLER_REDIS_UPSTREAM_HOST:-redis.example.invalid}
       CRAWLER_REDIS_UPSTREAM_PORT: ${CRAWLER_REDIS_UPSTREAM_PORT:-6380}
     volumes:
-      - ./docker/crawler-egress/haproxy.redis.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ./deploy/docker/crawler-egress/haproxy.redis.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     secrets:
       - crawler_redis_relay_server_pem
       - crawler_redis_relay_client_ca
@@ -78,7 +78,6 @@ services:
       TS_TUNE_MEMORY: 2GB
     volumes:
       - timescale-data:/home/postgres/pgdata/data
-      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
     networks:
       - langchain-network
     restart: unless-stopped
@@ -95,7 +94,7 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
     networks:
@@ -109,7 +108,7 @@ services:
     image: ghcr.io/harmeet10000/langchain-fastapi-production:${IMAGE_TAG:-dev}
     build:
       context: .
-      dockerfile: docker/dev.Dockerfile
+      dockerfile: deploy/docker/dev.Dockerfile
       target: dev
       args:
         GIT_SHA: ${GIT_SHA:-unknown}
@@ -172,7 +171,7 @@ services:
     image: ghcr.io/harmeet10000/langchain-fastapi-production:${IMAGE_TAG:-dev}
     build:
       context: .
-      dockerfile: docker/dev.Dockerfile
+      dockerfile: deploy/docker/dev.Dockerfile
       target: dev
       args:
         GIT_SHA: ${GIT_SHA:-unknown}
@@ -209,7 +208,7 @@ services:
     image: ghcr.io/harmeet10000/langchain-fastapi-production:${IMAGE_TAG:-dev}
     build:
       context: .
-      dockerfile: docker/dev.Dockerfile
+      dockerfile: deploy/docker/dev.Dockerfile
       target: dev
       args:
         GIT_SHA: ${GIT_SHA:-unknown}
@@ -240,7 +239,7 @@ services:
     image: ghcr.io/harmeet10000/langchain-fastapi-production:${IMAGE_TAG:-dev}
     build:
       context: .
-      dockerfile: docker/dev.Dockerfile
+      dockerfile: deploy/docker/dev.Dockerfile
       target: dev
       args:
         GIT_SHA: ${GIT_SHA:-unknown}
@@ -298,7 +297,7 @@ services:
     image: ghcr.io/harmeet10000/langchain-fastapi-production:${IMAGE_TAG:-dev}
     build:
       context: .
-      dockerfile: docker/dev.Dockerfile
+      dockerfile: deploy/docker/dev.Dockerfile
       target: dev
       args:
         GIT_SHA: ${GIT_SHA:-unknown}
@@ -335,7 +334,7 @@ services:
     image: langchain-crawler-smokescreen:v0.1.0
     build:
       context: .
-      dockerfile: docker/crawler-egress/smokescreen.Dockerfile
+      dockerfile: deploy/docker/crawler-egress/smokescreen.Dockerfile
     command:
       - --config-file
       - /etc/smokescreen/config.yaml
@@ -345,8 +344,8 @@ services:
       - --prometheus-port
       - "9810"
     volumes:
-      - ./docker/crawler-egress/smokescreen.test.yaml:/etc/smokescreen/config.yaml:ro
-      - ./docker/crawler-egress/smokescreen.test.acl.yaml:/etc/smokescreen/acl.yaml:ro
+      - ./deploy/docker/crawler-egress/smokescreen.test.yaml:/etc/smokescreen/config.yaml:ro
+      - ./deploy/docker/crawler-egress/smokescreen.test.acl.yaml:/etc/smokescreen/acl.yaml:ro
     networks:
       - crawler-control
       - crawler-egress-test
@@ -360,7 +359,7 @@ services:
     image: python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
     command: ["python", "/fixtures/fixture_server.py", "public"]
     volumes:
-      - ./docker/crawler-egress/fixtures:/fixtures:ro
+      - ./deploy/docker/crawler-egress/fixtures:/fixtures:ro
     networks:
       crawler-egress-test:
         ipv4_address: 198.18.0.10
@@ -372,7 +371,7 @@ services:
     image: python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
     command: ["python", "/fixtures/fixture_server.py", "private"]
     volumes:
-      - ./docker/crawler-egress/fixtures:/fixtures:ro
+      - ./deploy/docker/crawler-egress/fixtures:/fixtures:ro
       - crawler-egress-hits:/tmp
     networks:
       crawler-egress-test:
@@ -385,7 +384,7 @@ services:
     image: python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
     command: ["python", "/fixtures/fixture_server.py", "dns"]
     volumes:
-      - ./docker/crawler-egress/fixtures:/fixtures:ro
+      - ./deploy/docker/crawler-egress/fixtures:/fixtures:ro
     networks:
       crawler-egress-test:
         ipv4_address: 198.18.0.53
@@ -397,10 +396,10 @@ services:
     image: langchain-crawler-egress-evidence:playwright-1.58.0
     build:
       context: .
-      dockerfile: docker/crawler-egress/evidence.Dockerfile
+      dockerfile: deploy/docker/crawler-egress/evidence.Dockerfile
     command: ["python", "/fixtures/connection_policy_test.py"]
     volumes:
-      - ./docker/crawler-egress/fixtures:/fixtures:ro
+      - ./deploy/docker/crawler-egress/fixtures:/fixtures:ro
       - crawler-egress-hits:/tmp
     networks:
       - crawler-control
@@ -420,7 +419,7 @@ services:
     image: python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
     command: ["python", "/fixtures/bypass_test.py"]
     volumes:
-      - ./docker/crawler-egress/fixtures:/fixtures:ro
+      - ./deploy/docker/crawler-egress/fixtures:/fixtures:ro
     networks:
       - crawler-control
     profiles:
@@ -454,15 +453,15 @@ networks:
 
 secrets:
   crawler_redis_relay_server_pem:
-    file: ${CRAWLER_REDIS_RELAY_SERVER_PEM_FILE:-./docker/crawler-egress/secrets/relay-server.pem}
+    file: ${CRAWLER_REDIS_RELAY_SERVER_PEM_FILE:-./deploy/docker/crawler-egress/secrets/relay-server.pem}
   crawler_redis_relay_client_ca:
-    file: ${CRAWLER_REDIS_RELAY_CLIENT_CA_FILE:-./docker/crawler-egress/secrets/client-ca.pem}
+    file: ${CRAWLER_REDIS_RELAY_CLIENT_CA_FILE:-./deploy/docker/crawler-egress/secrets/client-ca.pem}
   crawler_redis_relay_ca:
-    file: ${CRAWLER_REDIS_RELAY_CA_FILE:-./docker/crawler-egress/secrets/relay-ca.pem}
+    file: ${CRAWLER_REDIS_RELAY_CA_FILE:-./deploy/docker/crawler-egress/secrets/relay-ca.pem}
   crawler_redis_client_cert:
-    file: ${CRAWLER_REDIS_CLIENT_CERT_FILE:-./docker/crawler-egress/secrets/client.crt}
+    file: ${CRAWLER_REDIS_CLIENT_CERT_FILE:-./deploy/docker/crawler-egress/secrets/client.crt}
   crawler_redis_client_key:
-    file: ${CRAWLER_REDIS_CLIENT_KEY_FILE:-./docker/crawler-egress/secrets/client.key}
+    file: ${CRAWLER_REDIS_CLIENT_KEY_FILE:-./deploy/docker/crawler-egress/secrets/client.key}
 
 volumes:
   timescale-data:

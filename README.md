@@ -255,6 +255,11 @@ make celery-ingestion                   # separate terminal — ingest your uplo
 database stops at revisions whose tables predate the chain (documented in
 `src/alembic/versions/0012_*` and `0014_*`). If `upgrade head` fails past the
 extensions, you are past what a fresh database can reach — use a provisioned snapshot.
+Compose does not mount a Postgres entrypoint init script: the referenced
+`scripts/init-db.sql` does not exist, and the Alembic revisions are the existing
+source of truth for extension and schema setup. Postgres entrypoint scripts run
+only while initializing an empty data directory, so they cannot replace the
+one-shot migration step for an existing volume.
 
 **Tenancy note:** new users need a personal tenant before tenant-scoped routes work
 (`tools/operations/migrate_personal_tenants.py` backfills; registration-based provisioning is

@@ -81,7 +81,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: docker/prod.Dockerfile
+          file: deploy/docker/prod.Dockerfile
           target: production
           push: false
           tags: ${{ steps.meta.outputs.tags }}
@@ -98,7 +98,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: docker/prod.Dockerfile
+          file: deploy/docker/prod.Dockerfile
           target: production
           push: true
           tags: ${{ steps.meta.outputs.tags }}

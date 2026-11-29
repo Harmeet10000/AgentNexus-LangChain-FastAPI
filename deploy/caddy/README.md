@@ -18,7 +18,7 @@ Access at: http://localhost:5000
 2. Update docker-compose.yml to use `Caddyfile.https`:
    ```yaml
    volumes:
-     - ./caddy/Caddyfile.https:/etc/caddy/Caddyfile:ro
+     - ./deploy/caddy/Caddyfile.https:/etc/caddy/Caddyfile:ro
    ```
 3. Run:
    ```bash

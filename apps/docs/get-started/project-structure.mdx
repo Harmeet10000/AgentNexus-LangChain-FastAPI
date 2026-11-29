@@ -47,7 +47,10 @@ description: "Tour of the repository layout and what each directory owns."
 - docs/
   - diagrams/               # Architecture SVGs (mirrored into apps/docs/images)
 - tests/                    # unit/, integration/, e2e/, performance/
-- infra/ docker/ caddy/     # Deployment assets
+- deploy/
+  - caddy/                 # Edge proxy configurations
+  - docker/                # Application and crawler images/configs
+- infra/                   # Provider infrastructure
 - apps/docs/                # This documentation site (Mintlify)
 - openspec/                 # Change specifications
 - pyproject.toml · uv.lock  # Authoritative deps; ruff + ty config

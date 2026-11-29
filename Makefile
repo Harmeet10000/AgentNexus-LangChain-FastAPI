@@ -144,7 +144,7 @@ image-tag:
 
 image-build:
 	docker build \
-		-f docker/dev.Dockerfile \
+		-f deploy/docker/dev.Dockerfile \
 		--target dev \
 		--build-arg GIT_SHA=$(GIT_SHA)$(GIT_DIRTY) \
 		--build-arg BUILD_DATE=$(BUILD_DATE) \
@@ -155,7 +155,7 @@ image-build:
 
 image-build-prod:
 	docker build \
-		-f docker/prod.Dockerfile \
+		-f deploy/docker/prod.Dockerfile \
 		--target production \
 		--build-arg GIT_SHA=$(GIT_SHA)$(GIT_DIRTY) \
 		--build-arg BUILD_DATE=$(BUILD_DATE) \
