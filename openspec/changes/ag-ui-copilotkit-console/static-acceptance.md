@@ -1205,10 +1205,15 @@ Timescale/Postgres target, migrations through 0039 within that schema, synthetic
 acceptance data, and exact-key cleanup. Before creating the schema, review of
 revision 0034 found `_table_exists()` explicitly calls
 `to_regclass('public.<table>')`. The stock Alembic chain would therefore inspect
-`public`, contrary to the owner boundary. No schema, migration, API process,
-smoke session, synthetic database row, Redis key, graph node, or object was
-created in this preflight. The migration and browser acceptance remain blocked
-until the chain can run without inspecting or writing `public`.
+`public`, contrary to the owner boundary. A temporary copy of the Alembic
+revision narrowed that check to the current schema and scoped its constraint
+lookup there. The isolated migration then stopped before 0039 because the
+`vector` type was unavailable on the schema-only search path. The runner dropped
+the exact disposable schema and verified it absent; the earlier generated
+schema name was also absent on a prefix-scoped schema-name check. No API process,
+smoke session, synthetic row, Redis key, graph node, or object was created.
+Acceptance remains blocked until the development target can resolve required
+extensions without adding `public` as a data lookup path.
 
 The existing `viewer` and `cross_tenant` registry entries were checked without
 printing identity or session values: both remain provisioned verified ordinary
