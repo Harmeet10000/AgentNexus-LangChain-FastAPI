@@ -63,7 +63,7 @@ files, uvicorn workers/fork mode, Celery init/capability code.
    - [ ] zero 5xx attributable to the restart window (compare with baseline)
    - [ ] worker containers: no rabbitmq reconnection storms post-restart,
          no in-flight task loss unless `task_acks_late` is confirmed OFF
-         (check `src/app/worker/celery/app.py` before assuming either way)
+         (check `apps/api/src/app/worker/celery/app.py` before assuming either way)
 
 5. **Healthcheck-rescue test** — proves `restart: unless-stopped` works alone:
    wedge the app loop (e.g. `py-spy` pause via a tiny script or an

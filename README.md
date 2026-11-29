@@ -246,7 +246,7 @@ cp .env.example .env.development        # fill in providers + infra credentials
 
 docker compose up -d rabbitmq timescale # local RabbitMQ + PostgreSQL/Timescale
 uv sync --extra dev
-uv run alembic upgrade head             # see caveat below
+uv run alembic -c apps/api/alembic.ini upgrade head             # see caveat below
 
 make backend
 make celery-ingestion                   # separate terminal — ingest your uploads
@@ -254,7 +254,7 @@ make celery-ingestion                   # separate terminal — ingest your uplo
 
 **Migration caveat:** the Alembic chain assumes the provisioned lineage. A brand-new
 database stops at revisions whose tables predate the chain (documented in
-`src/alembic/versions/0012_*` and `0014_*`). If `upgrade head` fails past the
+`apps/api/src/alembic/versions/0012_*` and `0014_*`). If `upgrade head` fails past the
 extensions, you are past what a fresh database can reach — use a provisioned snapshot.
 Compose does not mount a Postgres entrypoint init script: the referenced
 `scripts/init-db.sql` does not exist, and the Alembic revisions are the existing
@@ -274,10 +274,10 @@ MongoDB Atlas, Cloudflare R2, Railway RabbitMQ) — set the `POSTGRES_*`, `REDIS
 
 ```bash
 uv run ruff check --fix && uv run ruff format   # lint + format
-uv run ty check src/                            # types
+uv run ty check apps/api/src/                            # types
 uv run pytest                                   # unit suite (integration excluded by default)
 uv run pytest -m integration                    # integration (needs live services)
-ast-grep scan src/                              # structural rules
+ast-grep scan apps/api/src/                              # structural rules
 
 # worker role profiles — queue, pool, concurrency and child-recycle are
 # owned by the role definition; do not add a second -Q or process-shape flag
@@ -297,7 +297,7 @@ make celery-beat         # periodic scheduler
 ## Project structure
 
 ```
-src/app/
+apps/api/src/app/
 ├── api/                 # v1/v2 routers, strict response envelopes
 ├── ai/                  # LLM clients, embeddings, tools registry, evaluation
 │   └── evaluation/      # gold-set schema, provenance validator, experiment harness

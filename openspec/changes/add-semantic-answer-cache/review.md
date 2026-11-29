@@ -34,7 +34,7 @@ the integration seam against `features/documents/retrieval/graph/nodes.py`.
 ## Standards
 
 - [x] Layering respected: behavior port + adapter in the shared cache layer
-  (`src/app/utils/cache/`), integration confined to the documents retrieval graph, no
+  (`apps/api/src/app/utils/cache/`), integration confined to the documents retrieval graph, no
   consumer (documents ask query, agent_saul qna engine) edited; backend constructed in
   lifespan and read from `app.state`
 - [x] Secrets: no new secrets; backend selection is an enum setting; existing
@@ -42,8 +42,8 @@ the integration seam against `features/documents/retrieval/graph/nodes.py`.
 - [x] Test plan respects the `test-mock-isolation` convention (minimal proxies, no blanket
   module replacement) and keeps Redis-out-of-the-loop unit tests; the real-Redis integration
   test is gated and is a serve-mode acceptance gate, not optional evidence
-- [x] Gates appear as explicit tasks: `uv run ruff format src/ tests/`, `uv run ruff check
-  src/ tests/`, `uv run ty check src/`, default `uv run pytest`, `ast-grep scan src/`, and
+- [x] Gates appear as explicit tasks: `uv run ruff format apps/api/src/ tests/`, `uv run ruff check
+  src/ tests/`, `uv run ty check apps/api/src/`, default `uv run pytest`, `ast-grep scan apps/api/src/`, and
   the gated `-m "integration and real_redis"` run
 
 ## Risk
@@ -118,7 +118,7 @@ orphaned entries, TTL layering blur, oversized-query cap, task-type trap. Requir
 Fourth pass, same day — consistency pass against the parent review, with code and
 dependency facts re-verified:
 (1) embedding identity now includes the public embedding-contract revision exported by
-`src/app/ai/embeddings.py` (the module already versions `_CACHE_NAMESPACE`), because model +
+`apps/api/src/app/ai/embeddings.py` (the module already versions `_CACHE_NAMESPACE`), because model +
 dimension alone cannot detect query-instruction changes;
 (2) threshold acceptance is a spec requirement backed by a labeled safe-substitution
 evaluation, calibration/held-out family separation, adversarial cases, and a one-sided 95%

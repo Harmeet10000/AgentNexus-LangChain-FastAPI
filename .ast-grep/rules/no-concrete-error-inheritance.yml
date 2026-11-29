@@ -16,6 +16,6 @@ rule:
     - not:
         regex: '\(BaseModel'
 files:
-  - src/app/features/**/errors.py
-  - src/app/capabilities/**/errors.py
+  - apps/api/src/app/features/**/errors.py
+  - apps/api/src/app/capabilities/**/errors.py
   - .ast-grep/fixtures/no-concrete-error-inheritance/**

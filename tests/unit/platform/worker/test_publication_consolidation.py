@@ -2,7 +2,7 @@
 
 Job publication routes through :class:`app.platform.messaging.JobBus` — the direct
 ``typed_send``/``dispatch`` entrypath was deliberately removed. This module
-sweeps ``src/app`` and fails if any direct-send seam creeps back. It greps raw
+sweeps ``apps/api/src/app`` and fails if any direct-send seam creeps back. It greps raw
 file contents (deterministic, milliseconds) instead of relaunching the suite.
 
 What each assertion locks out:
@@ -25,8 +25,8 @@ from __future__ import annotations
 from pathlib import Path
 
 _SRC = Path(__file__).resolve().parents[4] / "src" / "app"
-_ALLOWED_SEND_TASK = "src/app/platform/broker/celery_producer.py"
-_READ_ONLY_TRANSPORT_USERS = frozenset({"src/app/features/search/application/service.py"})
+_ALLOWED_SEND_TASK = "apps/api/src/app/platform/broker/celery_producer.py"
+_READ_ONLY_TRANSPORT_USERS = frozenset({"apps/api/src/app/features/search/application/service.py"})
 _HARD_BYPASS_TOKENS = ("typed_send", "publish_sync", "publish_sync_result")
 
 

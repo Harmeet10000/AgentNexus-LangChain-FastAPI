@@ -1,4 +1,4 @@
-# src/app/api/versions.py
+# apps/api/src/app/api/versions.py
 
 from app.features.agent_saul.adapters.inbound.http.router import router as agent_saul_router
 from app.features.auth.adapters.inbound.http.admin_users_router import router as users_router

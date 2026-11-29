@@ -21,6 +21,6 @@ rule:
     - not:
         regex: "raise\\s+(RuntimeError|ValueError|KeyError|AttributeError|TypeError|NotImplementedError)\\s*\\("
 files:
-  - src/app/features/**/service.py
-  - src/app/features/**/services/*.py
+  - apps/api/src/app/features/**/service.py
+  - apps/api/src/app/features/**/services/*.py
   - .ast-grep/fixtures/no-raise-in-result-service/**

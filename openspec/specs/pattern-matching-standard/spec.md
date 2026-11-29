@@ -127,11 +127,11 @@ Where the scrutinee arrives as untyped graph-state data — a value that may be 
 
 #### Scenario: An exhaustive dispatch type-checks
 - **WHEN** a service matches every member of its feature's error union and closes with `assert_never`
-- **THEN** `uv run ty check src/` reports no diagnostic
+- **THEN** `uv run ty check apps/api/src/` reports no diagnostic
 
 #### Scenario: A missing arm fails the type check
 - **WHEN** one member of the union has no arm
-- **THEN** `uv run ty check src/` reports `type-assertion-failure` and names the uncovered member as the inferred argument type
+- **THEN** `uv run ty check apps/api/src/` reports `type-assertion-failure` and names the uncovered member as the inferred argument type
 
 #### Scenario: Arms are flat, never nested by inheritance
 - **WHEN** a match dispatches on error types

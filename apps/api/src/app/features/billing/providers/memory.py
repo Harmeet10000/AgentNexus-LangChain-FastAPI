@@ -161,6 +161,19 @@ class InMemoryBillingProvider(BillingProvider):
             return self._success(operation, value=state)
 
         if isinstance(operation, FindSubscriptionByCorrelationOperation):
+            if operation.subscription_id is not None:
+                # The memory provider has no raw Razorpay notes payload.  Its
+                # correlation map is the equivalent durable identity.
+                state = next(
+                    (
+                        candidate
+                        for candidate in self._subscriptions_by_correlation.values()
+                        if candidate.provider_subscription_id == operation.subscription_id
+                    ),
+                    None,
+                )
+                if state is not None:
+                    return self._success(operation, value=state)
             state = self._subscriptions_by_correlation.get(operation.correlation_id)
             if state is None:
                 return self._manual_review(operation)

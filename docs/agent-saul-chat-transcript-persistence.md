@@ -321,7 +321,7 @@ The purge does **not** reach cognee memory, Graphiti/Neo4j, or S3 documents. cog
 ## 10. Repository and service integration (thin)
 
 ```
-src/app/features/agent_saul/
+apps/api/src/app/features/agent_saul/
   transcript/
     projection.py     # snapshot_to_view, derive_status, project  (pure functions)
     repository.py     # ChatTranscriptRepository

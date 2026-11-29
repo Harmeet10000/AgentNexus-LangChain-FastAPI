@@ -363,7 +363,7 @@ async def test_duplicate_terminal_event_inserts_once_and_notifies_once() -> None
 def test_terminal_events_are_never_staged_from_an_http_module() -> None:
     """The request path only records/enqueues; terminal events are staged by
     the worker boundary, the relay dead-letter bridge, or the outbox writer."""
-    src_root = Path("src/app")
+    src_root = Path("apps/api/src/app")
     offenders: list[str] = []
     for path in src_root.rglob("*.py"):
         parts = {part.lower() for part in path.parts}

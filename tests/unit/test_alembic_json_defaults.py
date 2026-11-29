@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from alembic.runtime.migration import MigrationContext
     from sqlalchemy.schema import FetchedValue
 
-_ENV_SOURCE = (Path(__file__).resolve().parents[2] / "src/alembic/env.py").read_text(
+_ENV_SOURCE = (Path(__file__).resolve().parents[2] / "apps/api/src/alembic/env.py").read_text(
     encoding="utf-8"
 )
 

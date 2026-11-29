@@ -64,7 +64,7 @@
       verify: A dated walkthrough record captures the operator journeys and outcomes against deterministic fixture data.
 - [x] 6.4 Run static implementation gates for changed backend/frontend surfaces and review existing backend test evidence; do not run a test command for this task.
       Implements: all requirements
-      verify: `uv run ruff check src/ && uv run ty check src/ && ast-grep scan src/`; frontend uses `bun check --threads 4`, `bun run lint`, `bun fmt --check`, `bun run build`, `bun audit --audit-level=high`, `bun dedupe --check`, and `bun prune --check`. Existing backend test evidence is preserved as historical evidence, not rerun here. Bun 1.4.4 has no native `bun lint` command, so ESLint remains pinned for that gate.
+      verify: `uv run ruff check apps/api/src/ && uv run ty check apps/api/src/ && ast-grep scan apps/api/src/`; frontend uses `bun check --threads 4`, `bun run lint`, `bun fmt --check`, `bun run build`, `bun audit --audit-level=high`, `bun dedupe --check`, and `bun prune --check`. Existing backend test evidence is preserved as historical evidence, not rerun here. Bun 1.4.4 has no native `bun lint` command, so ESLint remains pinned for that gate.
       status: accepted on 2026-11-28. Repo-wide Ruff, formatting, Ty, and ast-grep gates passed; all Bun 1.4.4 gates passed; strict OpenSpec validation, YAML/OpenAPI parsing, scoped diff hygiene, and CodeGraph freshness passed. Existing backend test evidence remains historical and no test command was run. The single moderate dev-only minimatch advisory remains below the configured high audit threshold and is documented in `static-acceptance.md`.
 - [x] 6.5 Validate the complete change strictly before archive.
       Implements: all requirements and scenarios

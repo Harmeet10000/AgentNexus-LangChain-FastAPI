@@ -8,7 +8,7 @@ from pathlib import Path
 
 def test_top_level_feature_initializers_contain_no_imports() -> None:
     root = Path(__file__).resolve().parents[2]
-    feature_root = root / "src/app/features"
+    feature_root = root / "apps/api/src/app/features"
     for initializer in feature_root.glob("*/__init__.py"):
         tree = ast.parse(initializer.read_text(encoding="utf-8"))
         imports = [

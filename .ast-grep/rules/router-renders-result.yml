@@ -23,7 +23,7 @@ rule:
           has:
             pattern: "if not $ALLOWED:"
 files:
-  - src/app/features/**/router.py
-  - src/app/features/**/routers/*.py
-  - src/app/**/router.py
+  - apps/api/src/app/features/**/router.py
+  - apps/api/src/app/features/**/routers/*.py
+  - apps/api/src/app/**/router.py
   - .ast-grep/fixtures/router-renders-result/**

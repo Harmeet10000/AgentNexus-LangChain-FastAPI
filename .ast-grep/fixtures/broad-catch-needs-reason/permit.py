@@ -35,7 +35,7 @@ class FrameworkSettingsContract:
     @field_validator("environment")
     @classmethod
     def _check_environment(cls, value: str) -> str:
-        # src/app/config/settings.py:473 — Pydantic reads ValueError as validation failure.
+        # apps/api/src/app/config/settings.py:473 — Pydantic reads ValueError as validation failure.
         if value not in {"development", "production"}:
             msg = f"unknown environment: {value!r}"
             raise ValueError(msg)
@@ -44,13 +44,13 @@ class FrameworkSettingsContract:
 
 class StrictEnvelopeContract:
     def _assert_envelope(self, response_model: object) -> None:
-        # src/app/api/strict_envelope.py:26 — envelope shape assertion in a validator.
+        # apps/api/src/app/api/strict_envelope.py:26 — envelope shape assertion in a validator.
         if response_model is None:
             msg = "route must declare response_model=APIResponse[T]"
             raise ValueError(msg)
 
 
 def __getattr__(name: str) -> object:
-    # src/database/__init__.py:37 — PEP 562 module __getattr__; hasattr depends on it.
+    # apps/api/src/database/__init__.py:37 — PEP 562 module __getattr__; hasattr depends on it.
     msg = f"module {__name__!r} has no attribute {name!r}"
     raise AttributeError(msg)

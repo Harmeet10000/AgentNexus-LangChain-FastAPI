@@ -48,7 +48,7 @@ format:
 	uv run ruff format .
 
 type-check:
-	uv run ty check src/
+	uv run ty check apps/api/src/
 
 precommit:
 	uv run pre-commit run --all-files
@@ -59,19 +59,19 @@ test:
 
 # Database Migrations
 migrate-create:
-	uv run alembic revision --autogenerate -m "$(MSG)"
+	uv run alembic -c apps/api/alembic.ini revision --autogenerate -m "$(MSG)"
 
 migrate-up:
-	uv run alembic upgrade head
+	uv run alembic -c apps/api/alembic.ini upgrade head
 
 migrate-down:
-	uv run alembic downgrade -1
+	uv run alembic -c apps/api/alembic.ini downgrade -1
 
 migrate-current:
-	uv run alembic current
+	uv run alembic -c apps/api/alembic.ini current
 
 migrate-history:
-	uv run alembic history --verbose
+	uv run alembic -c apps/api/alembic.ini history --verbose
 
 # Celery
 #
@@ -136,7 +136,7 @@ REGISTRY ?= ghcr.io/harmeet10000/langchain-fastapi-production
 GIT_SHA ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 GIT_DIRTY ?= $(shell git diff --quiet 2>/dev/null || echo -dirty)
 BUILD_DATE ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
-APP_VERSION ?= $(shell grep -Po '(?<=^version = ")[^"]*' pyproject.toml 2>/dev/null || echo 1.0.0)
+APP_VERSION ?= $(shell grep -Po '(?<=^version = ")[^"]*' apps/api/pyproject.toml 2>/dev/null || echo 1.0.0)
 IMAGE_TAG ?= sha-$(GIT_SHA)$(GIT_DIRTY)
 
 image-tag:

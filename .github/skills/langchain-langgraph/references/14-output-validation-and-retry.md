@@ -174,7 +174,7 @@ have.
 ## Repository Context
 
 This repository is building that last layer: `PLAN-result-validation-layer.md` (repo root)
-specifies `src/app/ai/validation/` — a pydantic schema gate, mechanical + LLM semantic
+specifies `apps/api/src/app/ai/validation/` — a pydantic schema gate, mechanical + LLM semantic
 evaluators, a typed `ValidationDecision` (ACCEPT/RETRY/ESCALATE), feedback-carrying
 retries (`RetryFeedback` appended to the prompt, mirroring the `RetryOutputParser`
 semantics above), budget-ledger integration, and typed escalation sinks. Its contract

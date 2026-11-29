@@ -15,7 +15,7 @@ raise to signal an expected failure, and SHALL NOT vary their contract by which
 transport eventually consumes them — a WebSocket handler calling a service SHALL
 receive the same typed `Result` an HTTP router receives.
 
-The same obligation applies to a module under `src/app/shared/` that classifies a
+The same obligation applies to a module under `apps/api/src/app/shared/` that classifies a
 third-party exception on behalf of callers. Being cross-feature infrastructure
 rather than a feature changes which union it owns, not whether it returns one; see
 `shared-infrastructure-errors`.
@@ -135,7 +135,7 @@ nothing. The classification SHALL be:
 | Generation adapter behind a circuit breaker (`app/api/generation_with_cb.py`) | Result at the provider boundary | names the provider families it converts; SHALL NOT catch `Exception` and relabel it as service-unavailable |
 | API version routers (`app/api/v1.py`, `v2.py`) | none | aggregate routers; construct, catch, propagate and render nothing, so no row's obligation applies |
 | Framework-contract raises (Pydantic validators, PEP 562 module `__getattr__`, `NotImplementedError` stubs) | builtin raise | not error handling; the framework, not project code, reads the raise — exempt from the union rules |
-| Seeders and data scripts (`src/database/seeders/`) | exceptions | operator-facing, no envelope; owes an accurate exit status and the identity of the step that failed |
+| Seeders and data scripts (`apps/api/src/database/seeders/`) | exceptions | operator-facing, no envelope; owes an accurate exit status and the identity of the step that failed |
 | Example code (`app/examples/`) | whichever row its subject falls under | holds no exemption of its own; satisfies the same gates as production code, because its purpose is to be copied |
 | FastAPI auth dependencies | exceptions | the only way to short-circuit a route; converts Results it consumes |
 | LangGraph nodes | error in state | a node returns a state update and never raises |
@@ -179,7 +179,7 @@ The fourth kind is distinguished by **who reads the raise**, not by the exceptio
 type. `app/config/settings.py:473` and `app/api/strict_envelope.py:26` raise
 `ValueError` inside Pydantic validators, where `ValueError` *is* the signalling
 protocol — Pydantic catches it and produces `ValidationError`, and returning a
-`Result` there would make the field validate successfully. `src/database/__init__.py:37`
+`Result` there would make the field validate successfully. `apps/api/src/database/__init__.py:37`
 raises `AttributeError` from a PEP 562 module `__getattr__`, which `hasattr` and
 `from … import` depend on. The same builtin raised in a service is read by project
 code and converts like any other. `shared-infrastructure-errors` enumerates the three
@@ -194,7 +194,7 @@ sites and states the rule.
 - **THEN** no row is expected to apply, and its absence from the classification is not a gap
 
 #### Scenario: A non-feature directory is classified by role
-- **WHEN** a reviewer opens a file under `connections/`, `lifecycle/`, `middleware/`, `shared/`, `utils/`, `app/api/`, `app/config/`, `app/examples/`, `src/database/` or `src/tasks/` that handles an error
+- **WHEN** a reviewer opens a file under `connections/`, `lifecycle/`, `middleware/`, `shared/`, `utils/`, `app/api/`, `app/config/`, `app/examples/`, `apps/api/src/database/` or `src/tasks/` that handles an error
 - **THEN** a row applies to it by the role it plays — domain classifier, dispatcher, session dependency, degradation boundary, vocabulary, framework contract, task body, script or exemplar — and not being under `features/` is not grounds for exemption
 
 #### Scenario: An excluded tree is not a coverage gap

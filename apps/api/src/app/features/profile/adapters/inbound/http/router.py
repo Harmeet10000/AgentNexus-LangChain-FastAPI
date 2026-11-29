@@ -96,7 +96,7 @@ async def change_password(
     request: Request,
     response: Response,
 ) -> APIResponse[None]:
-    application = await build_profile_application(request)
+    application: ProfileApplication = await build_profile_application(request)
     result = await _profile_for_user(application, principal.user_id)
     if isinstance(result, Failure):
         return render_result(result, response)
@@ -132,7 +132,7 @@ async def upload_avatar(
             response,
         )
 
-    application = await build_profile_application(request)
+    application: ProfileApplication = await build_profile_application(request)
     profile_result = await _profile_for_user(application, principal.user_id)
     if isinstance(profile_result, Failure):
         return render_result(profile_result, response)

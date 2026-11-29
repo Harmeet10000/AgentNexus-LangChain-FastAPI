@@ -108,7 +108,7 @@ def test_abstract_base_not_reported_as_unreachable():
 
 
 def test_catch_order_narrowest_first():
-    text = pathlib.Path("src/app/platform/http/middleware/global_exception_handler.py").read_text(
+    text = pathlib.Path("apps/api/src/app/platform/http/middleware/global_exception_handler.py").read_text(
         encoding="utf-8"
     )
     api_idx = text.find("isinstance(exc, APIException)")
@@ -198,7 +198,7 @@ async def test_cognee_setup_base_caught_not_just_subclass():
 
 def test_state_schema_version_caught_at_callsite():
     """hydrate_state's raise is handled in the WS session loop, not in state.py."""
-    text = pathlib.Path("src/app/features/agent_saul/application/service.py").read_text(
+    text = pathlib.Path("apps/api/src/app/features/agent_saul/application/service.py").read_text(
         encoding="utf-8"
     )
     assert "except StateSchemaVersionError" in text
@@ -206,7 +206,7 @@ def test_state_schema_version_caught_at_callsite():
 
 def test_breaker_and_idempotency_render_deliberate_status():
     """Request-path dispatcher renders 503/409, never the 500 catch-all."""
-    text = pathlib.Path("src/app/platform/http/middleware/global_exception_handler.py").read_text(
+    text = pathlib.Path("apps/api/src/app/platform/http/middleware/global_exception_handler.py").read_text(
         encoding="utf-8"
     )
     breaker_idx = text.find("isinstance(exc, CircuitBreakerOpenError)")
@@ -222,7 +222,7 @@ def test_breaker_and_idempotency_render_deliberate_status():
 
 def test_agent_memory_narrow_before_broad():
     """Prefetch degrades on the named family before the fail-open catch-all."""
-    text = pathlib.Path("src/app/capabilities/ai/memory/prefetch.py").read_text(encoding="utf-8")
+    text = pathlib.Path("apps/api/src/app/capabilities/ai/memory/prefetch.py").read_text(encoding="utf-8")
     assert text.find("except AgentMemoryError") < text.find(
         "except Exception as exc:  # noqa: BLE001 — fail-open read path (8.3)"
     )

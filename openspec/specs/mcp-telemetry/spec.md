@@ -4,7 +4,7 @@
 TBD - created by archiving change mcp-split-enhance. Update Purpose after archive.
 ## Requirements
 ### Requirement: FastMCP telemetry hooks wired
-The system SHALL wire FastMCP's telemetry hooks (`on_tool_call`, `on_resource_read`, `on_prompt_executed`) to increment existing Prometheus counters from `src/app/middleware/server_middleware.py`.
+The system SHALL wire FastMCP's telemetry hooks (`on_tool_call`, `on_resource_read`, `on_prompt_executed`) to increment existing Prometheus counters from `apps/api/src/app/middleware/server_middleware.py`.
 
 #### Scenario: Tool call increment counter via hook
 - **WHEN** any MCP tool is called

@@ -22,7 +22,7 @@ Set `ENVIRONMENT=production`. This flips several safety defaults automatically:
 | Crawler worker | `worker --role crawler --loglevel=info` | Crawl/fetch work, isolated queue |
 | Beat scheduler | `beat --loglevel=info` | Credit expiration/reconciliation crons; run exactly one instance |
 
-The ingestion queue exists because document ingestion occupies a worker slot for minutes; sharing a queue with sub-second billing tasks caused head-of-line blocking. Role startup uses the prefork profiles in `src/app/worker/celery/profiles.py`; operators must not add duplicate `-Q`, pool, concurrency, or recycling flags. See [Celery configuration](/configuration/celery) for defaults, DLX behavior, and completeness checks.
+The ingestion queue exists because document ingestion occupies a worker slot for minutes; sharing a queue with sub-second billing tasks caused head-of-line blocking. Role startup uses the prefork profiles in `apps/api/src/app/worker/celery/profiles.py`; operators must not add duplicate `-Q`, pool, concurrency, or recycling flags. See [Celery configuration](/configuration/celery) for defaults, DLX behavior, and completeness checks.
 
 ## Console release
 
@@ -43,9 +43,9 @@ image. The Compose deployment consumes the selected console tag.
 ## Migrations
 
 ```bash
-uv run alembic upgrade head        # apply
-uv run alembic current             # inspect
-uv run alembic downgrade -1        # roll back one revision
+uv run alembic -c apps/api/alembic.ini upgrade head        # apply
+uv run alembic -c apps/api/alembic.ini current             # inspect
+uv run alembic -c apps/api/alembic.ini downgrade -1        # roll back one revision
 ```
 
 Run migrations as a release step before rolling new API workers.

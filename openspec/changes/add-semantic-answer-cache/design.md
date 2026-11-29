@@ -9,11 +9,11 @@ path writes the envelope back. Both consumers of the compiled graph — the docu
 Saul's qna engine (`features/agent_saul/graph/factory.py`) — receive cache behavior without
 knowing about it. Redis is Redis Cloud (Search & Query capability confirmed enabled), reached
 through the process-lifetime client built in `connections/redis.py` and read from
-`app.state`. Embeddings flow through one path (`src/app/ai/embeddings.py`, Gemini,
+`app.state`. Embeddings flow through one path (`apps/api/src/app/ai/embeddings.py`, Gemini,
 `EMBEDDING_DIMENSION` = 768), which already versions its own embedding cache namespace
 (`_CACHE_NAMESPACE = "embedding:v2"`) because query-side instructions can change the vector
 contract without changing model or width. Shared cache helpers with the
-`CacheError`/`CacheResult` union live in `src/app/utils/cache/`. See proposal.md — Why for
+`CacheError`/`CacheResult` union live in `apps/api/src/app/utils/cache/`. See proposal.md — Why for
 motivation.
 
 **Stated assumption (verified 2026-11-15):** every cache layer on the ask path — exact-match
@@ -55,12 +55,12 @@ the assumption cannot silently break.
 ## Decisions
 
 ### D1: Backend port + RedisVL adapter, LangCache deferred
-**Choose:** a thin async port (protocol with lookup/store/close) in `src/app/utils/cache/`,
+**Choose:** a thin async port (protocol with lookup/store/close) in `apps/api/src/app/utils/cache/`,
 implemented by a RedisVL `SemanticCache` adapter. `SEMANTIC_CACHE_BACKEND` accepts only
 `redisvl` in this change; an unsupported value fails settings/startup validation loudly
 instead of falling back. The LangCache value is added only with its adapter.
 **Why:** RedisVL runs on the Redis database already in the stack, and its custom vectorizer
-lets the cache embed through `src/app/ai/embeddings.py` — keeping the `unified-embedding`
+lets the cache embed through `apps/api/src/app/ai/embeddings.py` — keeping the `unified-embedding`
 one-path contract intact. LangCache embeds server-side with its own model, which would create
 a second embedding path and couple the ask path to an additional SaaS auth surface. The port
 is two methods; a LangCache adapter is a bounded future change, not a parallel
@@ -195,7 +195,7 @@ both layers (bypass flag verified at documents.py:596/620/880).
 ### D8: Vector-space identity includes a public embedding-contract revision
 **Choose:** the match predicate is partition-digest equality AND embedding-identity equality
 over `(model id, output dimension, embedding-contract revision)`, each stored as its own
-filterable attribute. The revision is exported by `src/app/ai/embeddings.py` — the module
+filterable attribute. The revision is exported by `apps/api/src/app/ai/embeddings.py` — the module
 already versions its internal embedding cache namespace (`embedding:v2`) for exactly this
 reason. The semantic adapter reads that public revision; it does not define its own.
 **Why:** the digest is the *authorization* boundary (user, tenant, scope, versions, policy);
@@ -364,8 +364,8 @@ touching specs, approach, or task order.
 | `_answer_cache_key` derivation | query-analyzer node (read), finalisation write | semantic `partition_digest` (reuses bytes, minus query) |
 | `_cache_ask_envelope` write path | finalisation node | semantic store (same gate plus quality/mode checks) |
 | `CachedAskEnvelope` model | cache read/write nodes, ask response building | serialized into semantic entries; `cache_provenance` is additive |
-| `src/app/ai/embeddings.py` client | hybrid retrieval, ingestion, memory paths | gains a cache-vectorizer consumer and a public contract-revision export; no embedding behavior change |
-| `src/app/utils/cache/` shared union | existing Redis ops, rate limits | gains semantic adapter; no change to existing members |
+| `apps/api/src/app/ai/embeddings.py` client | hybrid retrieval, ingestion, memory paths | gains a cache-vectorizer consumer and a public contract-revision export; no embedding behavior change |
+| `apps/api/src/app/utils/cache/` shared union | existing Redis ops, rate limits | gains semantic adapter; no change to existing members |
 | `lifecycle/lifespan.py` / `connections/redis.py` | app startup | inspects, creates-if-missing, validates the semantic index; wires the disable flag |
 | `config/settings.py` | everywhere | additive settings only; unsupported backend fails validation |
 

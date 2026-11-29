@@ -9,5 +9,5 @@ note: |
 rule:
   pattern: uuid4
 files:
-  - src/app/features/**/domain/**
+  - apps/api/src/app/features/**/domain/**
   - .ast-grep/fixtures/no-ad-hoc-uuid-in-domain/**

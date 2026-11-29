@@ -26,7 +26,7 @@ reconciled and SHALL include gate configuration as well as source matches.
 
 #### Scenario: Every union is closed and type-checked
 - **WHEN** the feature contracts and their dispatch sites are checked
-- **THEN** every concrete feature error is named in its union, exhaustive dispatch closes with `assert_never`, and `uv run ty check src/ tests/` passes
+- **THEN** every concrete feature error is named in its union, exhaustive dispatch closes with `assert_never`, and `uv run ty check apps/api/src/ tests/` passes
 
 #### Scenario: Enforcement coverage is demonstrated
 - **WHEN** every migration gate is verified

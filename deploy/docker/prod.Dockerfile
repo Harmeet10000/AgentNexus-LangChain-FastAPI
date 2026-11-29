@@ -18,7 +18,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
 COPY --from=ghcr.io/astral-sh/uv:latest@sha256:2bb3ebca0a796a155094a27773d290c4b074572e6107f171d88d086682fd2500 /uv /bin/uv
 
 COPY pyproject.toml uv.lock ./
-COPY src ./src
+COPY apps/api/pyproject.toml ./apps/api/pyproject.toml
+COPY apps/api/src ./apps/api/src
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev && \
@@ -44,7 +45,7 @@ RUN groupadd -r appuser && useradd -r -g appuser -d /app appuser
 
 COPY --from=builder --chown=appuser:appuser /app/.venv /app/.venv
 
-COPY --chown=appuser:appuser src ./src
+COPY --chown=appuser:appuser apps/api/src ./apps/api/src
 
 # Beat persists its scheduler state in a dedicated compose volume.  Seed the
 # mount point with the runtime user's ownership so the first volume creation
@@ -52,7 +53,7 @@ COPY --chown=appuser:appuser src ./src
 RUN mkdir -p /var/lib/celery && chown appuser:appuser /var/lib/celery
 
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONPATH="/app/src" \
+    PYTHONPATH="/app/apps/api/src" \
     ENVIRONMENT=production \
     GIT_SHA=$GIT_SHA \
     BUILD_DATE=$BUILD_DATE \

@@ -57,7 +57,7 @@ Verify readiness: `curl http://127.0.0.1:5000/health` → **200** (it is `/healt
 - Testing user: `tools/operations/live_measurement/testing_user.py`
 - Reports land in `evals/reports/live_*.json`
 
-## Flags (all default-off in src/app/config/settings.py — restore after runs)
+## Flags (all default-off in apps/api/src/app/config/settings.py — restore after runs)
 
 - `DOCUMENTS_CONTEXTUAL_PREAMBLE_ENABLED` (G2)
 - `DOCUMENTS_SECTION_HYDRATION_ENABLED` (G5)

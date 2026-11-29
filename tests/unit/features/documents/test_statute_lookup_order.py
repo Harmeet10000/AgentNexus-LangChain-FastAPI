@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from typing import Any
 
 _TOOL_SOURCE = Path(
-    "src/app/features/documents/adapters/outbound/postgres/legal_corpus.py"
+    "apps/api/src/app/features/documents/adapters/outbound/postgres/legal_corpus.py"
 ).read_text(encoding="utf-8")
 
 

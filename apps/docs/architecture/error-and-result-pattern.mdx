@@ -12,7 +12,7 @@ Why: expected failures are part of a function's contract; forcing callers to cat
 
 ## AppError hierarchy
 
-Per-feature concrete errors live in `src/app/features/<name>/errors.py` as flat siblings of `FeatureError`; the five `*AppError` in `src/app/shared/result/errors.py` are frozen and retire per feature; each is a frozen Pydantic model carrying `code`, `message`, optional `details`.
+Per-feature concrete errors live in `apps/api/src/app/features/<name>/errors.py` as flat siblings of `FeatureError`; the five `*AppError` in `apps/api/src/app/shared/result/errors.py` are frozen and retire per feature; each is a frozen Pydantic model carrying `code`, `message`, optional `details`.
 
 | Class | kind | Default code | Retryable | Extra fields |
 | --- | --- | --- | --- | --- |
@@ -53,11 +53,11 @@ Rules that keep this pattern honest:
 
 ## The bridge: `app_error_to_exception()`
 
-Where Results meet transport boundaries (legacy call sites, LangGraph node edges), `src/app/shared/result/mappers.py` translates the typed hierarchy into project exceptions using structural `match`/`case` — most-specific first, guard on `retryable=True` distinguishing retryable infrastructure from permanent database faults, catch-all `AppError()` at the end.
+Where Results meet transport boundaries (legacy call sites, LangGraph node edges), `apps/api/src/app/shared/result/mappers.py` translates the typed hierarchy into project exceptions using structural `match`/`case` — most-specific first, guard on `retryable=True` distinguishing retryable infrastructure from permanent database faults, catch-all `AppError()` at the end.
 
 ## APIException hierarchy
 
-Transport-facing exceptions live in `src/app/utils/exceptions.py`. All subclass `APIException` (itself an `HTTPException`) and render through the single global handler into the standard error envelope.
+Transport-facing exceptions live in `apps/api/src/app/utils/exceptions.py`. All subclass `APIException` (itself an `HTTPException`) and render through the single global handler into the standard error envelope.
 
 | Exception | HTTP status |
 | --- | --- |

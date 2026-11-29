@@ -46,7 +46,7 @@ partial write that failed.
 
 This is the live defect the rollback closes. The request-scoped session commits on
 successful exit and rolls back only when an exception escapes —
-`get_postgres_db` at `src/app/connections/postgres.py:241` yields, then calls
+`get_postgres_db` at `apps/api/src/app/connections/postgres.py:241` yields, then calls
 `await session.commit()`, with `except Exception: await session.rollback(); raise` as
 its only rollback path. A returned `Failure` is not an escaping exception. Where a
 service unwraps a `Failure` and continues — the webhooks service unwraps repository

@@ -36,7 +36,7 @@ Migration Plan, not here; the labeled evaluation artifact is task 4.4.
       fresh, `"exact"` | `"semantic"` on cache-served), strictly additive
       Implements: semantic-answer-cache "Cache hits carry truthful provenance" (scenario "Each serving mode is distinguishable")
       verify: `uv run pytest tests/unit/features/documents -q -k provenance` — DTO round-trip test passes
-- [ ] 1.4 Export a public embedding-contract revision from `src/app/ai/embeddings.py` (the
+- [ ] 1.4 Export a public embedding-contract revision from `apps/api/src/app/ai/embeddings.py` (the
       module already versions `_CACHE_NAMESPACE = "embedding:v2"`); the revision changes
       when the query-side instruction template, provider-input contract, normalisation, or
       output namespace changes. Do not add a second embedding implementation or a parallel
@@ -60,7 +60,7 @@ Migration Plan, not here; the labeled evaluation artifact is task 4.4.
       `prompt` is a stable digest of the full normalized query, using the
       same normalization as `_answer_cache_key`; `response` is the serialized
       `CachedAskEnvelope`. Supply vectors explicitly from
-      `src/app/ai/embeddings.py` (single path, client constructed once, query-side task type
+      `apps/api/src/app/ai/embeddings.py` (single path, client constructed once, query-side task type
       for BOTH store and lookup); a thin vectorizer delegate guards the path and never
       chooses a model or embeds independently. Inject the process's tuned async Redis client
       into the stock cache (0.32 has no async-client constructor arg; do not open a second
@@ -186,14 +186,14 @@ Migration Plan, not here; the labeled evaluation artifact is task 4.4.
 ## 5. Acceptance gate
 
 - [ ] 5.1 Run the format and lint gates
-      verify: `uv run ruff format src/ tests/ && uv run ruff check src/ tests/` — clean, exit 0
+      verify: `uv run ruff format apps/api/src/ tests/ && uv run ruff check apps/api/src/ tests/` — clean, exit 0
 - [ ] 5.2 Run the type gate
-      verify: `uv run ty check src/` — clean, exit 0
+      verify: `uv run ty check apps/api/src/` — clean, exit 0
 - [ ] 5.3 Run the default/unit test suite (the repo's default addopts exclude `integration`
       and `requires_db`)
       verify: `uv run pytest -q` — all pass, exit 0
 - [ ] 5.4 Run the structural rules scan
-      verify: `ast-grep scan src/` — no new violations
+      verify: `ast-grep scan apps/api/src/` — no new violations
 - [ ] 5.5 Validate the change's spec deltas strictly
       verify: `openspec validate add-semantic-answer-cache --type change --strict` — all deltas pass, exit 0
 - [ ] 5.6 Run the gated real-Redis semantic-cache integration tests in a Search-capable

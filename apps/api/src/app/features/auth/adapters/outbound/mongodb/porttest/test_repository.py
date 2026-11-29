@@ -47,8 +47,9 @@ async def test_create_finds_by_email_and_id_case_insensitively() -> None:
 
     by_email = await store.find_by_email("ADA@example.com")
     assert isinstance(by_email, Success)
-    assert by_email.unwrap() is not None
-    assert by_email.unwrap().id == account.id
+    by_email_account = by_email.unwrap()
+    assert by_email_account is not None
+    assert by_email_account.id == account.id
 
     by_id = await store.find_by_id(account.id)
     assert isinstance(by_id, Success)
@@ -97,15 +98,19 @@ async def test_verification_token_flow_sets_finds_and_clears_on_verify() -> None
 
     found = await store.find_by_verification_token_hash(token_hash)
     assert isinstance(found, Success)
-    assert found.unwrap().id == account.id
+    found_account = found.unwrap()
+    assert found_account is not None
+    assert found_account.id == account.id
 
     verified = await store.mark_email_verified(account.id)
     assert isinstance(verified, Success)
 
     refreshed = await store.find_by_id(account.id)
     assert isinstance(refreshed, Success)
-    assert refreshed.unwrap().is_verified is True
-    assert refreshed.unwrap().verification_token_hash is None
+    refreshed_account = refreshed.unwrap()
+    assert refreshed_account is not None
+    assert refreshed_account.is_verified is True
+    assert refreshed_account.verification_token_hash is None
 
     stale = await store.find_by_verification_token_hash(token_hash)
     assert isinstance(stale, Success)
@@ -122,7 +127,9 @@ async def test_password_hash_is_replaced_in_place() -> None:
 
     refreshed = await store.find_by_id(account.id)
     assert isinstance(refreshed, Success)
-    assert refreshed.unwrap().password_hash == "$argon2id$rehashed"
+    refreshed_account = refreshed.unwrap()
+    assert refreshed_account is not None
+    assert refreshed_account.password_hash == "$argon2id$rehashed"
 
     missing = await store.replace_password_hash("507f1f77bcf86cd799439099", "x")
     assert isinstance(missing, Failure)
@@ -142,7 +149,9 @@ async def test_reset_token_flow_consumes_atomically() -> None:
 
     found = await store.find_by_reset_token_hash(token_hash)
     assert isinstance(found, Success)
-    assert found.unwrap().id == account.id
+    found_account = found.unwrap()
+    assert found_account is not None
+    assert found_account.id == account.id
 
     wrong_hash = await store.consume_reset_token_and_replace_password(
         account.id, "not-the-hash", "$argon2id$new"
@@ -157,8 +166,10 @@ async def test_reset_token_flow_consumes_atomically() -> None:
 
     refreshed = await store.find_by_id(account.id)
     assert isinstance(refreshed, Success)
-    assert refreshed.unwrap().password_hash == "$argon2id$new"
-    assert refreshed.unwrap().reset_token_hash is None
+    refreshed_account = refreshed.unwrap()
+    assert refreshed_account is not None
+    assert refreshed_account.password_hash == "$argon2id$new"
+    assert refreshed_account.reset_token_hash is None
 
     reused = await store.find_by_reset_token_hash(token_hash)
     assert isinstance(reused, Success)
@@ -189,13 +200,17 @@ async def test_profile_and_avatar_updates_persist() -> None:
     assert isinstance(avatar, Success)
     refreshed = await store.find_by_id(account.id)
     assert isinstance(refreshed, Success)
-    assert refreshed.unwrap().avatar_url == "https://cdn.example.test/ada.png"
+    refreshed_account = refreshed.unwrap()
+    assert refreshed_account is not None
+    assert refreshed_account.avatar_url == "https://cdn.example.test/ada.png"
 
     cleared = await store.set_avatar_url(account.id, None)
     assert isinstance(cleared, Success)
     refreshed = await store.find_by_id(account.id)
     assert isinstance(refreshed, Success)
-    assert refreshed.unwrap().avatar_url is None
+    refreshed_account = refreshed.unwrap()
+    assert refreshed_account is not None
+    assert refreshed_account.avatar_url is None
 
 
 @pytest.mark.asyncio
@@ -210,7 +225,10 @@ async def test_oauth_lifecycle_link_find_idempotent_conflicts_and_unlink() -> No
     assert isinstance(linked, Success)
 
     found = await store.find_by_oauth_identity("google", "google-sub-1")
-    assert isinstance(found, Success) and found.unwrap().id == ada.id
+    assert isinstance(found, Success)
+    found_account = found.unwrap()
+    assert found_account is not None
+    assert found_account.id == ada.id
 
     # Repeating the exact provider/user-id pair is idempotent.
     repeat = await store.link_oauth_account(ada.id, "google", "google-sub-1", "ada@google.test")
@@ -258,8 +276,10 @@ async def test_tenant_binding_revision_monotonic_cas() -> None:
 
     refreshed = await store.find_by_id(account.id)
     assert isinstance(refreshed, Success)
-    assert refreshed.unwrap().tenant_id == "tenant-1"
-    assert refreshed.unwrap().tenant_role_revision == 2
+    refreshed_account = refreshed.unwrap()
+    assert refreshed_account is not None
+    assert refreshed_account.tenant_id == "tenant-1"
+    assert refreshed_account.tenant_role_revision == 2
 
     stale = await store.set_tenant_binding(
         account.id,
@@ -279,7 +299,9 @@ async def test_tenant_binding_revision_monotonic_cas() -> None:
     assert isinstance(newer, Success)
     refreshed = await store.find_by_id(account.id)
     assert isinstance(refreshed, Success)
-    assert refreshed.unwrap().legal_roles == (LegalRole.REVIEWER,)
+    refreshed_account = refreshed.unwrap()
+    assert refreshed_account is not None
+    assert refreshed_account.legal_roles == (LegalRole.REVIEWER,)
 
 
 @pytest.mark.asyncio
@@ -303,5 +325,7 @@ async def test_tenant_switch_is_always_accepted_even_at_lower_revision() -> None
     assert isinstance(switch, Success)
     refreshed = await store.find_by_id(account.id)
     assert isinstance(refreshed, Success)
-    assert refreshed.unwrap().tenant_id == "tenant-2"
-    assert refreshed.unwrap().tenant_role_revision == 1
+    refreshed_account = refreshed.unwrap()
+    assert refreshed_account is not None
+    assert refreshed_account.tenant_id == "tenant-2"
+    assert refreshed_account.tenant_role_revision == 1

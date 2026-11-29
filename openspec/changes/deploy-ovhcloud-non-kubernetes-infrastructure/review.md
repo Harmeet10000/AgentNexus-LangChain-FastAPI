@@ -29,7 +29,7 @@ This is a cross-cutting infrastructure, security-boundary, runtime-packaging and
 - [x] Shared clients remain lifespan/app-state owned, but browser creation is removed from the API lifespan and retained in the crawler worker capability where it belongs.
 - [x] All new I/O paths are required to remain async or external deployment jobs; dependency injection and public envelopes are unchanged.
 - [x] Secret handling retains `SecretStr`/placeholder validation, makes requirements feature-aware, and keeps plaintext out of Terraform state, images, plans and ordinary outputs.
-- [x] Apply tasks must run `uv run ruff format src/ tests/`, `uv run ruff check src/ tests/`, `uv run ty check src/`, `uv run pytest`, and `ast-grep scan src/`, plus infrastructure-specific validation.
+- [x] Apply tasks must run `uv run ruff format apps/api/src/ tests/`, `uv run ruff check apps/api/src/ tests/`, `uv run ty check apps/api/src/`, `uv run pytest`, and `ast-grep scan apps/api/src/`, plus infrastructure-specific validation.
 - [x] The design is coherent with ADR-001 through ADR-009 and creates no repository-level ADR tree.
 
 ## Risk

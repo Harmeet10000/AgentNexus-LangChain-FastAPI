@@ -80,7 +80,7 @@ def _export_cognee_subprocess_env(
     os.environ[_ACCESS_CONTROL_ENV_KEY] = (
         "true" if settings.COGNEE_ACCESS_CONTROL_ENABLED else "false"
     )
-    os.environ.setdefault("DB_PROVIDER", "postgres")
+    os.environ["DB_PROVIDER"] = "postgres"
     os.environ["DB_HOST"] = database_fields.host
     os.environ["DB_PORT"] = str(database_fields.port)
     os.environ["DB_USERNAME"] = database_fields.username

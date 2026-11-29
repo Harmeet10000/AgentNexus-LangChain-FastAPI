@@ -7,7 +7,7 @@ This guide assumes the job has a clear owning capability and that its side effec
 
 ## 1. Add the stable wire name
 
-Add a `Final` string in `src/app/shared/jobs/names.py`. Keep names stable once published because the name is the broker contract and appears in outbox rows:
+Add a `Final` string in `apps/api/src/app/shared/jobs/names.py`. Keep names stable once published because the name is the broker contract and appears in outbox rows:
 
 ```python
 from typing import Final
@@ -19,7 +19,7 @@ Do not reuse a name for a new payload shape. Introduce a new wire name when the 
 
 ## 2. Define the payload
 
-Add a frozen, extra-forbid Pydantic model in `src/app/shared/jobs/payloads.py`:
+Add a frozen, extra-forbid Pydantic model in `apps/api/src/app/shared/jobs/payloads.py`:
 
 ```python
 class ReportRefreshPayload(CeleryTaskPayload):
@@ -31,7 +31,7 @@ The model must be JSON-compatible. The producer and the worker both validate it:
 
 ## 3. Add the immutable catalog definition
 
-Import the name and payload model in `src/app/shared/jobs/catalog.py`, then add a `JobDefinition` entry to `_CATALOG`:
+Import the name and payload model in `apps/api/src/app/shared/jobs/catalog.py`, then add a `JobDefinition` entry to `_CATALOG`:
 
 ```python
 REPORT_REFRESH: _job(
@@ -47,7 +47,7 @@ Choose `JobQueue.INGESTION` or `JobQueue.CRAWLER` when the work belongs to those
 
 ## 4. Implement the canonical worker adapter
 
-Create or extend the declaring module under `src/app/worker/jobs/`. Import the lazy worker app and `ResilientTask` from the current paths, then use an explicit stable name:
+Create or extend the declaring module under `apps/api/src/app/worker/jobs/`. Import the lazy worker app and `ResilientTask` from the current paths, then use an explicit stable name:
 
 ```python
 from app.shared.jobs.names import REPORT_REFRESH
@@ -74,7 +74,7 @@ For transient infrastructure failures, add the task's `autoretry_for` and time-l
 
 The queue comes from the catalog definition and the route is derived by `app.shared.jobs.topology.task_routes()`. Do not pass `queue=`, `routing_key=`, or `exchange=` to a dispatch call. A default-queue job is loaded by the default role; ingestion and crawler jobs are loaded only by their respective role profiles.
 
-If the job is periodic, add one entry to `src/app/worker/celery/schedules.py` using the same wire-name constant and payload shape:
+If the job is periodic, add one entry to `apps/api/src/app/worker/celery/schedules.py` using the same wire-name constant and payload shape:
 
 ```python
 "report-refresh-hourly": {
@@ -115,6 +115,6 @@ uv run worker-completeness \
 make celery-command
 ```
 
-Also run the relevant task tests and the repository's normal `uv run pytest`, `uv run ruff check src/`, and `uv run ty check src/`. The completeness report catches invalid scheduled names, declaring-module drift, unbound task names, route mismatches, and scheduled entries that refer to undeclared jobs. It cannot infer that a catalog job was intended to be periodic and omitted from Beat, so that intent must be reviewed explicitly.
+Also run the relevant task tests and the repository's normal `uv run pytest`, `uv run ruff check apps/api/src/`, and `uv run ty check apps/api/src/`. The completeness report catches invalid scheduled names, declaring-module drift, unbound task names, route mismatches, and scheduled entries that refer to undeclared jobs. It cannot infer that a catalog job was intended to be periodic and omitted from Beat, so that intent must be reviewed explicitly.
 
 The registration map in `app.worker.celery.registration` (`TASK_DECLARING_MODULES` and `TASK_MODULES`) is derived from the catalog. Update the name, payload, catalog, task module, and optional schedule; never manually edit those derived maps.

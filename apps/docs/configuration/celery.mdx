@@ -3,7 +3,7 @@ title: "Celery configuration reference"
 description: "Queues, exchanges, worker profiles, delivery semantics, retries, Beat, commands, and completeness checks."
 ---
 
-The authoritative configuration is split intentionally: values live in `src/app/config/settings.py`; broker topology and routes in `src/app/connections/celery_producer.py` and `src/app/shared/jobs/topology.py`; worker process shape in `src/app/worker/celery/profiles.py`; CLI entry points in `src/app/worker/celery/cli.py`.
+The authoritative configuration is split intentionally: values live in `apps/api/src/app/config/settings.py`; broker topology and routes in `apps/api/src/app/connections/celery_producer.py` and `apps/api/src/app/shared/jobs/topology.py`; worker process shape in `apps/api/src/app/worker/celery/profiles.py`; CLI entry points in `apps/api/src/app/worker/celery/cli.py`.
 
 ## Broker and result backend
 
@@ -87,7 +87,7 @@ Task-specific overrides are visible in the canonical job module. For example, do
 
 ## Beat persistence and singleton operation
 
-`uv run beat` uses `CELERY_BEAT_SCHEDULE_FILE` (default `celerybeat-schedule`) and the schedule in `src/app/worker/celery/schedules.py`. The schedule includes billing, credits, agent-memory consolidation, and the periodic transcript sweep. In Compose, mount a persistent volume and set the path to `/var/lib/celery/celerybeat-schedule`.
+`uv run beat` uses `CELERY_BEAT_SCHEDULE_FILE` (default `celerybeat-schedule`) and the schedule in `apps/api/src/app/worker/celery/schedules.py`. The schedule includes billing, credits, agent-memory consolidation, and the periodic transcript sweep. In Compose, mount a persistent volume and set the path to `/var/lib/celery/celerybeat-schedule`.
 
 Run exactly one Beat instance for a schedule. This is an operational singleton requirement: the application does not implement leader election, fencing, or distributed duplicate suppression. A second Beat process can publish the same periodic task twice.
 

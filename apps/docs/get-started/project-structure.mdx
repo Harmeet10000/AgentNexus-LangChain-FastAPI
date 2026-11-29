@@ -58,7 +58,7 @@ description: "Tour of the repository layout and what each directory owns."
 
 ## The feature module convention
 
-Everything user-facing lives in `src/app/features/<name>/` with the same internal shape:
+Everything user-facing lives in `apps/api/src/app/features/<name>/` with the same internal shape:
 
 | File | Responsibility |
 | --- | --- |
@@ -71,16 +71,16 @@ Everything user-facing lives in `src/app/features/<name>/` with the same interna
 | `gateway.py` / `events.py` | Outgoing integrations / emitted domain events (reserved until needed) |
 | `exceptions.py` | Closed per-feature error union |
 
-Adding a feature means adding a directory with this shape and registering its router in `src/app/api/` — nothing else.
+Adding a feature means adding a directory with this shape and registering its router in `apps/api/src/app/api/` — nothing else.
 
 ## Where the important machinery lives
 
 | Concern | Location | Read more |
 | --- | --- | --- |
-| Agent orchestration graphs | `src/app/features/agent_saul/graph/` | [LangGraph orchestration](/architecture/langgraph-orchestration) |
-| Retrieval & fusion | `src/app/features/documents/retrieval_graph/` + shared `src/app/retrieval/` | [RAG pipeline](/architecture/rag-pipeline) |
-| Knowledge-graph memory | `src/app/shared/rag/graphiti/`, Cognee settings | [Graph memory](/architecture/graph-memory) |
-| Reliable side effects | `src/app/events/` (outbox model, writer, relay) | [Outbox pattern](/architecture/outbox-pattern) |
-| Background jobs | `src/app/shared/jobs/` contracts + `src/app/worker/celery/` runtime + `src/app/worker/jobs/` adapters | [Celery runtime](/architecture/celery-runtime), [JobBus](/architecture/job-bus) |
-| Error handling model | `src/app/kernel/errors.py`, `src/app/utils/exceptions.py`, `src/app/shared/result/` | [Error & Result pattern](/architecture/error-and-result-pattern) |
-| Auth, RBAC, guard | `src/app/features/auth/`, `src/app/middleware/` | [Security architecture](/architecture/security-architecture) |
+| Agent orchestration graphs | `apps/api/src/app/features/agent_saul/graph/` | [LangGraph orchestration](/architecture/langgraph-orchestration) |
+| Retrieval & fusion | `apps/api/src/app/features/documents/retrieval_graph/` + shared `apps/api/src/app/retrieval/` | [RAG pipeline](/architecture/rag-pipeline) |
+| Knowledge-graph memory | `apps/api/src/app/shared/rag/graphiti/`, Cognee settings | [Graph memory](/architecture/graph-memory) |
+| Reliable side effects | `apps/api/src/app/events/` (outbox model, writer, relay) | [Outbox pattern](/architecture/outbox-pattern) |
+| Background jobs | `apps/api/src/app/shared/jobs/` contracts + `apps/api/src/app/worker/celery/` runtime + `apps/api/src/app/worker/jobs/` adapters | [Celery runtime](/architecture/celery-runtime), [JobBus](/architecture/job-bus) |
+| Error handling model | `apps/api/src/app/kernel/errors.py`, `apps/api/src/app/utils/exceptions.py`, `apps/api/src/app/shared/result/` | [Error & Result pattern](/architecture/error-and-result-pattern) |
+| Auth, RBAC, guard | `apps/api/src/app/features/auth/`, `apps/api/src/app/middleware/` | [Security architecture](/architecture/security-architecture) |

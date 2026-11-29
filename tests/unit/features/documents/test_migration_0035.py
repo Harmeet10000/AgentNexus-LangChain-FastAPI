@@ -6,7 +6,7 @@ from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _MIGRATION = (
-    _REPO_ROOT / "src/alembic/versions/0035_descending_chunk_instrument_year_index.py"
+    _REPO_ROOT / "apps/api/src/alembic/versions/0035_descending_chunk_instrument_year_index.py"
 ).read_text(encoding="utf-8")
 
 

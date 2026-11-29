@@ -16,7 +16,7 @@ The infrastructure builds upon the `legal_retrieval_v2` golden set (105 cases, 2
 ## Architecture
 
 ```
-src/app/ai/evaluation/
+apps/api/src/app/ai/evaluation/
 ├── schema.py              # Core data models (GoldenQuery, GoldenSet, etc.)
 ├── runner.py              # Evaluation orchestration and execution
 ├── metrics.py             # Metric computation (precision, recall, coverage)
@@ -962,9 +962,9 @@ Located in `tests/evals/property/`:
 ### Internal Documentation
 
 - **Adjudication Runbook**: `evals/ADJUDICATION-RUNBOOK.md`
-- **Golden Set Schema**: `src/app/ai/evaluation/schema.py`
-- **Evaluation Runner**: `src/app/ai/evaluation/runner.py`
-- **Metrics Module**: `src/app/ai/evaluation/metrics.py`
+- **Golden Set Schema**: `apps/api/src/app/ai/evaluation/schema.py`
+- **Evaluation Runner**: `apps/api/src/app/ai/evaluation/runner.py`
+- **Metrics Module**: `apps/api/src/app/ai/evaluation/metrics.py`
 
 ### Golden Sets and Corpora
 

@@ -19,7 +19,7 @@
 - [ ] Layering fits: thin routers, service-layer orchestration, persistence-only repos; no HTTP concerns in repos
 - [ ] Client state via app.state + lifespan; deps via Annotated Depends; async-only I/O
 - [ ] Secrets behind SecretStr (.get_secret_value, never str()/repr)
-- [ ] Tasks run real gates: `uv run ruff format src/ tests/ && uv run ruff check src/ tests/`, `uv run ty check src/`
+- [ ] Tasks run real gates: `uv run ruff format apps/api/src/ tests/ && uv run ruff check apps/api/src/ tests/`, `uv run ty check apps/api/src/`
 - [ ] Coherent with the decisions recorded in this change's `adr.md`, including any explicitly referenced decisions from earlier changes
 
 ## Risk

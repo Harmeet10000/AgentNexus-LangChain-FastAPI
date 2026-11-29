@@ -27,7 +27,7 @@ from app.kernel.errors import ErrorKind
 from app.platform.http.result.render import render_result
 from app.utils import UnauthorizedException
 
-_AUTH_REPOSITORY = Path("src/app/features/auth/adapters/outbound/mongodb/account_repository.py")
+_AUTH_REPOSITORY = Path("apps/api/src/app/features/auth/adapters/outbound/mongodb/account_repository.py")
 
 
 def test_feature_classification_is_constant_and_not_serialized() -> None:

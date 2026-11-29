@@ -37,7 +37,7 @@ Every variable and default is catalogued in [Environment variables](/configurati
 ## 3. Run migrations
 
 ```bash
-uv run alembic upgrade head
+uv run alembic -c apps/api/alembic.ini upgrade head
 ```
 
 ## 4. Start the API

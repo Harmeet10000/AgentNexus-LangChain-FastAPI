@@ -40,6 +40,8 @@ _SUBGRAPH_CYPHER = """
 MATCH path = (seed)-[r*1..{depth}]-(connected)
 WHERE seed.uuid IN $seed_uuids
   AND connected.group_id IN $group_ids
+  AND all(n IN nodes(path) WHERE coalesce(n._document_deletion_inactive, false) = false)
+  AND all(edge IN relationships(path) WHERE coalesce(edge._document_deletion_inactive, false) = false)
 UNWIND nodes(path) AS n
 WITH DISTINCT n, path
 UNWIND relationships(path) AS rel
@@ -194,6 +196,7 @@ async def get_obligation_chain(
     MATCH (n)
     WHERE toLower(n.name) CONTAINS toLower($entity_name)
       AND n.group_id IN $group_ids
+      AND coalesce(n._document_deletion_inactive, false) = false
     RETURN n.uuid AS uuid LIMIT 5
     """
     try:
@@ -223,10 +226,18 @@ async def detect_conflicts(
         List of conflict dictionaries with from_name, to_name, conflict_type.
     """
     cypher = """
-    MATCH (a)-[:OWES]->(b)-[:OWES]->(a) WHERE a.group_id IN $group_ids
+    MATCH (a)-[r1:OWES]->(b)-[r2:OWES]->(a)
+    WHERE a.group_id IN $group_ids
+      AND coalesce(a._document_deletion_inactive, false) = false
+      AND coalesce(b._document_deletion_inactive, false) = false
+      AND coalesce(r1._document_deletion_inactive, false) = false
+      AND coalesce(r2._document_deletion_inactive, false) = false
     RETURN a.name AS from_name, b.name AS to_name, 'circular_obligation' AS conflict_type
     UNION
-    MATCH (c1)-[:OVERRIDDEN_BY*2..]->(c3) WHERE c1.group_id IN $group_ids
+    MATCH path=(c1)-[:OVERRIDDEN_BY*2..]->(c3)
+    WHERE c1.group_id IN $group_ids
+      AND all(n IN nodes(path) WHERE coalesce(n._document_deletion_inactive, false) = false)
+      AND all(r IN relationships(path) WHERE coalesce(r._document_deletion_inactive, false) = false)
     RETURN c1.name AS from_name, c3.name AS to_name, 'override_chain' AS conflict_type
     LIMIT 20
     """

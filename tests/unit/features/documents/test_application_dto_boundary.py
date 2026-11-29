@@ -9,9 +9,9 @@ import app.features.documents.adapters.inbound.http.dto as api_dto
 import app.features.documents.application.dto as application_dto
 import app.features.documents.application.ingestion.dto as application_ingestion_dto
 
-_APP_ROOT = Path(__file__).parents[4] / "src/app/features/documents/application"
-_API_DTO = Path(__file__).parents[4] / "src/app/features/documents/adapters/inbound/http/dto.py"
-_ROUTER = Path(__file__).parents[4] / "src/app/features/documents/adapters/inbound/http/router.py"
+_APP_ROOT = Path(__file__).parents[4] / "apps/api/src/app/features/documents/application"
+_API_DTO = Path(__file__).parents[4] / "apps/api/src/app/features/documents/adapters/inbound/http/dto.py"
+_ROUTER = Path(__file__).parents[4] / "apps/api/src/app/features/documents/adapters/inbound/http/router.py"
 _LEGACY_DTO_NAMES = {
     "SearchMetadataFilter",
     "UnifiedSearchRequest",

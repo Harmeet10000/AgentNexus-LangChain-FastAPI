@@ -18,7 +18,7 @@ from sqlalchemy.dialects import postgresql
 from app.utils.sql_binds import uuid_any, uuid_param
 
 _REPO_SOURCE = Path(
-    "src/app/features/documents/adapters/outbound/postgres/document_repository.py"
+    "apps/api/src/app/features/documents/adapters/outbound/postgres/document_repository.py"
 ).read_text(encoding="utf-8")
 
 

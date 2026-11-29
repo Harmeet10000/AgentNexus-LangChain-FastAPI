@@ -24,8 +24,8 @@ from app.features.billing.subscriptions.lifecycle import SubscriptionCharged, Su
 
 
 def test_worker_lifecycle_paths_do_not_bypass_coordinator_with_status_writes() -> None:
-    jobs_source = Path("src/app/features/billing/jobs.py").read_text(encoding="utf-8")
-    dunning_source = Path("src/app/features/billing/dunning/service.py").read_text(encoding="utf-8")
+    jobs_source = Path("apps/api/src/app/features/billing/jobs.py").read_text(encoding="utf-8")
+    dunning_source = Path("apps/api/src/app/features/billing/dunning/service.py").read_text(encoding="utf-8")
 
     assert "RazorpayClient" not in jobs_source
     assert "RazorpayClient" not in dunning_source

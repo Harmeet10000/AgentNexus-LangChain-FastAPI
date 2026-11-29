@@ -163,7 +163,7 @@ class SearchChunk(Base):
     # No text-search vector column: the lexical leg is pg_textsearch's bm25 access method
     # directly on ``content`` (see search_repository.bm25_search). A full-text vector
     # would double-count the lexical signal in the three-branch fusion — the
-    # same reason the no-full-text-vector gate bans it under src/app.
+    # same reason the no-full-text-vector gate bans it under apps/api/src/app.
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(tz=UTC),

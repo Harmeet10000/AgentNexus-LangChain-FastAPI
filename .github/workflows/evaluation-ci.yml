@@ -186,7 +186,7 @@ jobs:
       # provider is intentionally out of scope for this job; CI proves the
       # set loads cleanly and meets the declared coverage contract. State-level
       # comparison vs a real ingestion system is wired behind the provider
-      # seam in src/app/ai/evaluation/ingestion.py, not mocked here.
+      # seam in apps/api/src/app/ai/evaluation/ingestion.py, not mocked here.
       - name: Validate ingestion_v1 golden set
         run: |
           test -f evals/golden/ingestion_v1.jsonl || {

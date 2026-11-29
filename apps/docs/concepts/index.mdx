@@ -29,6 +29,6 @@ Context windows are budgets, not landfills. System prompt, bootstrap files, retr
 
 ## Where these show up in code
 
-- The LangGraph layer under `src/app/shared/langgraph_layer/` implements checkpointing and node strategy.
-- `src/app/features/agent_saul/` is the orchestrator: planner → ingestion → retrieval → reconciliation → synthesis → finalization.
+- The LangGraph layer under `apps/api/src/app/shared/langgraph_layer/` implements checkpointing and node strategy.
+- `apps/api/src/app/features/agent_saul/` is the orchestrator: planner → ingestion → retrieval → reconciliation → synthesis → finalization.
 - [API Reference](/api-reference/overview) shows how runs are started and sessions are managed over HTTP + WebSocket.

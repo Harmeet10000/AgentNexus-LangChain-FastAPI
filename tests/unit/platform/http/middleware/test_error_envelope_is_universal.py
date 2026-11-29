@@ -1,7 +1,7 @@
 """The project's error envelope is the API's actual contract, on every error path.
 
-`src/app/utils/response_type.py` defines one response shape — ``{success, statusCode, request,
-message, data, error}`` — and `src/app/middleware/global_exception_handler.py` has four branches that
+`apps/api/src/app/utils/response_type.py` defines one response shape — ``{success, statusCode, request,
+message, data, error}`` — and `apps/api/src/app/middleware/global_exception_handler.py` has four branches that
 build it. Until `register_exception_handlers` existed, three of those four branches were unreachable
 and the fourth could not emit a body, so the shape was documentation rather than contract. These tests
 exist so that can never quietly become true again.

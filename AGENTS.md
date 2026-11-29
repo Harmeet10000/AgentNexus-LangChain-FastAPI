@@ -4,7 +4,7 @@
 
 **Stop rule:** two discovery calls, then answer or state the narrowed question.
 
-After modifying code, the index refreshes via hooks (`codegraph sync` per edit and at turn end). Verify with `uv run ruff check --fix src/`, `uv run ty check src/`, `uv run pytest`, `ast-grep scan src/`.
+After modifying code, the index refreshes via hooks (`codegraph sync` per edit and at turn end). Verify with `uv run ruff check --fix apps/api/src/`, `uv run ty check apps/api/src/`, `uv run pytest`, `ast-grep scan apps/api/src/`.
 
 ## Response Priority & Tone
 

@@ -123,7 +123,7 @@ def test_root_route_uses_the_shared_resolver() -> None:
     import ast
     from pathlib import Path
 
-    source = Path("src/app/main.py").read_text(encoding="utf-8")
+    source = Path("apps/api/src/app/main.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
 
     root_body: list[ast.stmt] | None = None

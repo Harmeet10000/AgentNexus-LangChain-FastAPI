@@ -135,7 +135,7 @@ def test_model_and_migration_keep_pending_defaults_in_lockstep() -> None:
     assert operation_state.default.arg == "pending"
     migration = (
         Path(__file__).parents[4]
-        / "src/alembic/versions/0023_subscription_convergence_persistence.py"
+        / "apps/api/src/alembic/versions/0023_subscription_convergence_persistence.py"
     )
     text = migration.read_text(encoding="utf-8")
     assert "server_default=sa.text(\"'pending'\")" in text

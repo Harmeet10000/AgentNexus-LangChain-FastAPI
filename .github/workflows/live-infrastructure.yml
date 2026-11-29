@@ -54,7 +54,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.UV_CACHE_DIR }}
-          key: ${{ runner.os }}-uv-live-${{ hashFiles('pyproject.toml', 'uv.lock') }}
+          key: ${{ runner.os }}-uv-live-${{ hashFiles('pyproject.toml', 'apps/api/pyproject.toml', 'uv.lock') }}
           restore-keys: |
             ${{ runner.os }}-uv-live-
             ${{ runner.os }}-uv-
@@ -147,7 +147,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.UV_CACHE_DIR }}
-          key: ${{ runner.os }}-uv-live-${{ hashFiles('pyproject.toml', 'uv.lock') }}
+          key: ${{ runner.os }}-uv-live-${{ hashFiles('pyproject.toml', 'apps/api/pyproject.toml', 'uv.lock') }}
           restore-keys: |
             ${{ runner.os }}-uv-live-
             ${{ runner.os }}-uv-

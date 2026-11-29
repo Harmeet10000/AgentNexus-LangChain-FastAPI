@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from app.features.agent_saul.adapters.outbound.postgres.models import ChatSession
 
 _REPO_SOURCE = Path(
-    "src/app/features/agent_saul/adapters/outbound/postgres/transcript_repository.py"
+    "apps/api/src/app/features/agent_saul/adapters/outbound/postgres/transcript_repository.py"
 ).read_text(encoding="utf-8")
 
 

@@ -7,7 +7,7 @@ PostgreSQL owns the tenant, membership, legal roles, role revision, and
 Run the Alembic upgrade before the application rollout:
 
 ```sh
-uv run alembic upgrade head
+uv run alembic -c apps/api/alembic.ini upgrade head
 ```
 
 Preview the Mongo-to-SQL backfill, then apply it in resumable batches (the

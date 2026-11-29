@@ -7,7 +7,7 @@ build_agent_registry() in factory.py so agents get their tools at compile
 time — never at node execution time. (An earlier class of the same name
 collided with an unrelated, since-deleted tool registry and was retired.)
 
-Lifespan wiring (in src/app/lifecycle/graphs.py):
+Lifespan wiring (in apps/api/src/app/lifecycle/graphs.py):
     from app.features.documents.application.tools.bundle import AgentToolBundle, build_tool_bundle
     from app.platform.resilience.idempotency import IdempotencyGuard
 

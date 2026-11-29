@@ -18,9 +18,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
 COPY --from=ghcr.io/astral-sh/uv:latest@sha256:2bb3ebca0a796a155094a27773d290c4b074572e6107f171d88d086682fd2500 /uv /bin/uv
 
 COPY pyproject.toml uv.lock ./
+COPY apps/api/pyproject.toml ./apps/api/pyproject.toml
 
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-install-project && \
+    uv sync --frozen --no-install-workspace && \
     test -d .venv || (echo "ERROR: .venv not created"; exit 1)
 
 # --- Development Stage ---
@@ -40,15 +41,16 @@ COPY --from=ghcr.io/astral-sh/uv:latest@sha256:2bb3ebca0a796a155094a27773d290c4b
 COPY --from=builder /app/.venv /app/.venv
 
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONPATH="/app/src" \
+    PYTHONPATH="/app/apps/api/src" \
     GIT_SHA=$GIT_SHA \
     BUILD_DATE=$BUILD_DATE \
     APP_VERSION=$APP_VERSION
 
 COPY pyproject.toml uv.lock ./
-COPY src ./src
+COPY apps/api/pyproject.toml ./apps/api/pyproject.toml
+COPY apps/api/src ./apps/api/src
 COPY .env.development* ./
 
 EXPOSE 5000
 
-CMD ["uv", "run", "uvicorn", "src.app.main:app", "--reload", "--reload-dir", "src", "--host", "0.0.0.0", "--port", "5000", "--no-access-log"]
+CMD ["uv", "run", "uvicorn", "app.main:app", "--reload", "--reload-dir", "apps/api/src", "--host", "0.0.0.0", "--port", "5000", "--no-access-log"]

@@ -22,7 +22,7 @@ from app.features.profile.domain.entities.profile import Profile
 from app.features.profile.domain.errors import ProfileAuthenticationError
 from app.features.profile.module import MODULE
 
-_PROFILE_ROOT = Path(__file__).parents[4] / "src/app/features/profile"
+_PROFILE_ROOT = Path(__file__).parents[4] / "apps/api/src/app/features/profile"
 
 
 def _profile(*, avatar_url: str | None = None) -> Profile:

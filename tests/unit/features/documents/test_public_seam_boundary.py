@@ -13,7 +13,7 @@ from app.features.documents.application.tools.authorization import (
     trusted_tool_context,
 )
 
-_ROOT = Path(__file__).parents[4] / "src/app/features"
+_ROOT = Path(__file__).parents[4] / "apps/api/src/app/features"
 _GRAPH_IMPORT_NAMES: dict[str, set[str]] = {
     "agent_saul/graph/nodes.py": {"ToolRuntimeContext"},
     "agent_saul/graph/factory.py": {"ToolRuntimeContext"},

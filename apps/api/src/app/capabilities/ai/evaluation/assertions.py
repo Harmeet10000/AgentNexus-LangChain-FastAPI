@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 ASSERTIONS_VERSION = "metric_assertions_v1"
 
 # Zero-tolerance security metrics: any observed event fails the build. These
-# correspond to the degradation-counter surfaces (src/app/observability/
+# correspond to the degradation-counter surfaces (apps/api/src/app/observability/
 # degradation.py) and the red-team suites (evals/reports/redteam_phase8.json):
 # an unauthorized read or a poisoning event is never a tuning question.
 ZERO_TOLERANCE_METRICS: frozenset[str] = frozenset(

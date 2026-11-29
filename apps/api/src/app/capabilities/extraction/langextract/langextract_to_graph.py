@@ -1,4 +1,4 @@
-# src/app/extraction/langextract/langextract_to_graph.py
+# apps/api/src/app/extraction/langextract/langextract_to_graph.py
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol, cast

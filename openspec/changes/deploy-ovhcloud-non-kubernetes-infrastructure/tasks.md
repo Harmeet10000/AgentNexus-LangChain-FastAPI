@@ -229,7 +229,7 @@ The AsyncAPI artifact records no new async interface; all Celery, Beat and WebSo
 
 - [ ] 13.1 Run application formatting, lint, typing, unit/integration tests and structural rules after all behavior changes.
       Implements: all requirements and scenarios affected by application startup, settings, health, workers and artifact behavior
-      verify: `uv run ruff format src/ tests/ && uv run ruff check src/ tests/ && uv run ty check src/ && uv run pytest && ast-grep scan src/` — every command exits 0
+      verify: `uv run ruff format apps/api/src/ tests/ && uv run ruff check apps/api/src/ tests/ && uv run ty check apps/api/src/ && uv run pytest && ast-grep scan apps/api/src/` — every command exits 0
 - [ ] 13.2 Run infrastructure formatting, validation, lint, security/policy, Ansible, Compose, image and documentation checks in a clean CI-equivalent environment.
       Implements: all ovhcloud-infrastructure-deployment requirements and scenarios
       verify: `infra/ovhcloud/scripts/ci-check` — every Terraform/OpenTofu, Ansible, Compose, shell, image, secret, policy and docs gate exits 0

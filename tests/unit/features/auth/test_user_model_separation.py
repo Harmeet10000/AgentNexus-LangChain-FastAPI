@@ -10,7 +10,7 @@ from app.features.auth.domain.entities.user import User
 
 def test_domain_user_is_not_a_beanie_document() -> None:
     assert not issubclass(User, Document)
-    source = Path("src/app/features/auth/domain/entities/user.py").read_text(encoding="utf-8")
+    source = Path("apps/api/src/app/features/auth/domain/entities/user.py").read_text(encoding="utf-8")
     assert "from beanie" not in source
     assert "from pymongo" not in source
 

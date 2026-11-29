@@ -227,12 +227,20 @@ class FindSubscriptionByCorrelationOperation(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     correlation_id: str
+    # Reconciliation may identify a lost create response by the local UUID
+    # stored in Razorpay's notes rather than by the billing operation key.
+    subscription_id: str | None = None
+    provider_subscription_id: str | None = None
 
     kind: ClassVar[ProviderOperationKind] = ProviderOperationKind.FIND_SUBSCRIPTION_BY_CORRELATION
 
     @override
     def model_post_init(self, __context: object) -> None:
         _require_text(self.correlation_id, field_name="correlation_id")
+        if self.subscription_id is not None:
+            _require_text(self.subscription_id, field_name="subscription_id")
+        if self.provider_subscription_id is not None:
+            _require_text(self.provider_subscription_id, field_name="provider_subscription_id")
 
 
 class ListPaymentsOperation(BaseModel):

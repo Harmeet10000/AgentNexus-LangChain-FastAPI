@@ -4,7 +4,7 @@
 TBD - created by archiving change mcp-split-enhance. Update Purpose after archive.
 ## Requirements
 ### Requirement: MCPTestClient helper
-The system SHALL provide a `MCPTestClient` class in `src/app/mcp/testing.py` that wraps a FastMCP server for in-process testing without starting a real HTTP or stdio transport.
+The system SHALL provide a `MCPTestClient` class in `apps/api/src/app/mcp/testing.py` that wraps a FastMCP server for in-process testing without starting a real HTTP or stdio transport.
 
 #### Scenario: TestClient calls tool
 - **WHEN** a test creates `MCPTestClient(server)` and calls `await client.call_tool("health_check")`

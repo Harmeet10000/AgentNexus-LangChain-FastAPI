@@ -171,13 +171,13 @@ async def test_a_transfer_tool_returns_a_routing_payload() -> None:
 def test_saul_agents_have_zero_empty_tool_lists() -> None:
     from pathlib import Path
 
-    source = Path("src/app/features/agent_saul/graph/factory.py").read_text(encoding="utf-8")
+    source = Path("apps/api/src/app/features/agent_saul/graph/factory.py").read_text(encoding="utf-8")
     assert "tools=[]" not in source, "agents must bind their tools explicitly"
 
 
 def test_saul_factory_installs_the_retry_middleware() -> None:
     from pathlib import Path
 
-    source = Path("src/app/features/agent_saul/graph/factory.py").read_text(encoding="utf-8")
+    source = Path("apps/api/src/app/features/agent_saul/graph/factory.py").read_text(encoding="utf-8")
     assert "ToolRetryMiddleware" in source
     assert "handle_tool_errors" not in source

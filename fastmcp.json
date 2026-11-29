@@ -2,7 +2,7 @@
   "$schema": "https://gofastmcp.com/public/schemas/fastmcp.json/v1.json",
   "source": {
     "type": "filesystem",
-    "path": "src/app/mcp/server/factory.py",
+    "path": "apps/api/src/app/mcp/server/factory.py",
     "entrypoint": "get_mcp_server"
   },
   "environment": {

@@ -8,7 +8,7 @@ compares the key set a caller actually places in an invocation's initial state
 against the graph state's annotated keys, per compiled graph, from one registry.
 
 The registry is deliberately exhaustive rather than convenient:
-``test_every_compile_site_is_registered`` scans ``src/app`` for ``.compile()``
+``test_every_compile_site_is_registered`` scans ``apps/api/src/app`` for ``.compile()``
 call sites and fails when one is missing from this file, so a new compiled graph
 is a visible gap instead of an untested edge.
 """
@@ -103,7 +103,7 @@ class GraphStateContract(NamedTuple):
 GRAPH_STATE_CONTRACTS: tuple[GraphStateContract, ...] = (
     GraphStateContract(
         name="documents.ingestion",
-        module_path="src/app/features/documents/application/ingestion/workflow.py",
+        module_path="apps/api/src/app/features/documents/application/ingestion/workflow.py",
         state=DocumentIngestionState,
         initial_state_keys=frozenset(
             {
@@ -121,7 +121,7 @@ GRAPH_STATE_CONTRACTS: tuple[GraphStateContract, ...] = (
     ),
     GraphStateContract(
         name="documents.retrieval",
-        module_path="src/app/features/documents/application/retrieval/graph/graph.py",
+        module_path="apps/api/src/app/features/documents/application/retrieval/graph/graph.py",
         state=RetrievalState,
         initial_state_keys=frozenset(
             {
@@ -142,31 +142,31 @@ GRAPH_STATE_CONTRACTS: tuple[GraphStateContract, ...] = (
     ),
     GraphStateContract(
         name="open_deep_search.agent",
-        module_path="src/app/capabilities/ai/langgraph/open_deep_search/graph.py",
+        module_path="apps/api/src/app/capabilities/ai/langgraph/open_deep_search/graph.py",
         state=AgentState,
         initial_state_keys=frozenset({"messages"}),
     ),
     GraphStateContract(
         name="open_deep_search.supervisor",
-        module_path="src/app/capabilities/ai/langgraph/open_deep_search/graph.py",
+        module_path="apps/api/src/app/capabilities/ai/langgraph/open_deep_search/graph.py",
         state=SupervisorState,
         initial_state_keys=frozenset({"supervisor_messages", "research_brief"}),
     ),
     GraphStateContract(
         name="open_deep_search.researcher",
-        module_path="src/app/capabilities/ai/langgraph/open_deep_search/graph.py",
+        module_path="apps/api/src/app/capabilities/ai/langgraph/open_deep_search/graph.py",
         state=ResearcherState,
         initial_state_keys=frozenset({"researcher_messages", "research_topic"}),
     ),
     GraphStateContract(
         name="agent_saul.graph",
-        module_path="src/app/features/agent_saul/graph/graph.py",
+        module_path="apps/api/src/app/features/agent_saul/graph/graph.py",
         state=LegalAgentState,
         initial_state_keys=_SAUL_INITIAL_STATE_KEYS,
     ),
     GraphStateContract(
         name="agent_saul.deep_research_subgraph",
-        module_path="src/app/features/agent_saul/graph/deep_research.py",
+        module_path="apps/api/src/app/features/agent_saul/graph/deep_research.py",
         state=DeepResearchState,
         # The wrapper constructs the initial state; these are exactly its keys.
         initial_state_keys=frozenset(
@@ -197,7 +197,7 @@ GRAPH_STATE_CONTRACTS: tuple[GraphStateContract, ...] = (
     ),
     GraphStateContract(
         name="agent_saul.reconcile_read_graph",
-        module_path="src/app/features/agent_saul/application/reconcile.py",
+        module_path="apps/api/src/app/features/agent_saul/application/reconcile.py",
         state=LegalAgentState,
         initial_state_keys=_SAUL_INITIAL_STATE_KEYS,
     ),
@@ -228,7 +228,7 @@ def test_initial_state_is_a_subset_of_the_declared_channels(
 
 
 def test_every_compile_site_is_registered() -> None:
-    """Every compiled graph in ``src/app`` joins the registry, by count and path."""
+    """Every compiled graph in ``apps/api/src/app`` joins the registry, by count and path."""
     compile_sites: dict[str, int] = {}
     for module in _SRC_ROOT.rglob("*.py"):
         count = 0

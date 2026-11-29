@@ -4,7 +4,7 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).parents[4]
-CRAWLER = ROOT / "src/app/features/crawler"
+CRAWLER = ROOT / "apps/api/src/app/features/crawler"
 
 
 def _imports(path: Path) -> set[str]:

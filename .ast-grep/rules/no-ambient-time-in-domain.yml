@@ -9,5 +9,5 @@ note: |
 rule:
   pattern: datetime.now($$$ARGS)
 files:
-  - src/app/features/**/domain/**
+  - apps/api/src/app/features/**/domain/**
   - .ast-grep/fixtures/no-ambient-time-in-domain/**

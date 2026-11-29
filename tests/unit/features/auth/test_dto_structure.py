@@ -3,7 +3,7 @@
 import ast
 from pathlib import Path
 
-AUTH_ROOT = Path(__file__).parents[4] / "src/app/features/auth"
+AUTH_ROOT = Path(__file__).parents[4] / "apps/api/src/app/features/auth"
 MOVED_MODELS = {
     "LoginRequest",
     "RegisterRequest",

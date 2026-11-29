@@ -1,4 +1,4 @@
-# src/app/api/versions.py
+# apps/api/src/app/api/versions.py
 
 from fastapi import APIRouter
 

@@ -7,7 +7,7 @@ gates (`ruff`, `ty`, `lint-imports`, `pytest`).
 
 ## Model
 
-Modular monolith. `src/app/` is one deployable composed of feature slices
+Modular monolith. `apps/api/src/app/` is one deployable composed of feature slices
 under `features/` plus shared runtime (`shared/`, `kernel/`, `resilience/`,
 `retrieval/`, `connections/`, `security/`, `observability/`, `utils/`) and
 composition roots (`api/`, `lifecycle/`, `worker/`, `middleware/`, `mcp/`).
@@ -287,5 +287,5 @@ stay flat until they need the split.
 8. Mirror the layout in `tests/unit/features/<slice>/` (api → `api/`,
    use cases → `application/`, pure domain → `domain/`); a test spanning
    layers lives at the highest layer it exercises.
-9. Gates: `uv run ruff check src/ tests/`, `uv run ty check src/`,
+9. Gates: `uv run ruff check apps/api/src/ tests/`, `uv run ty check apps/api/src/`,
    `uv run lint-imports`, `uv run pytest tests/unit -q`.

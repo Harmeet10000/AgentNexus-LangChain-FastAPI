@@ -13,22 +13,22 @@ context: |
   Beanie (Mongo/motor), Neo4j, Redis, Celery, loguru.
 
   Conventions (authoritative: .opencode/instructions/):
-  - Features live in src/app/features/<name>/ (api/application/domain/adapters
+  - Features live in apps/api/src/app/features/<name>/ (api/application/domain/adapters
     slices); thin routers, service orchestrates, repositories persist only.
-    Shared clients initialize in src/app/lifecycle/lifespan.py and are read
+    Shared clients initialize in apps/api/src/app/lifecycle/lifespan.py and are read
     from app.state; dependencies compose via typing.Annotated Depends.
   - All I/O async; bounded fan-out via asyncio.gather.
-  - Errors: per-feature typed union in src/app/features/<name>/errors.py
+  - Errors: per-feature typed union in apps/api/src/app/features/<name>/errors.py
     (Code StrEnum, flat FeatureError siblings, closed union + assert_never).
-    Spine now lives in src/app/kernel/ (errors.py: ErrorKind 7 members,
+    Spine now lives in apps/api/src/app/kernel/ (errors.py: ErrorKind 7 members,
     kind/code/retryable as ClassVar; result.py: STATUS_BY_KIND, http_response,
     http_error, render_result). Unwrap with isinstance(result, Failure) then
     log_expected_failure + render_result; never match/case on Success/Failure.
-  - Envelope: APIResponse from src/app/api/envelope.py; uniform
+  - Envelope: APIResponse from apps/api/src/app/api/envelope.py; uniform
     success/statusCode/error/request shape.
   - Secrets: Pydantic SecretStr; .get_secret_value(), never str().
-  - Gates: uv run ruff format src/ tests/, ruff check src/ tests/, uv run
-    ty check src/ — clean before merge; ast-grep scan src/ + pytest for
+  - Gates: uv run ruff format apps/api/src/ tests/, ruff check apps/api/src/ tests/, uv run
+    ty check apps/api/src/ — clean before merge; ast-grep scan apps/api/src/ + pytest for
     behavior changes.
 
 # Per-artifact rules
@@ -92,7 +92,7 @@ operations:
   apply:
     guidance:
       - Run the gates from context (ruff format/check, ty check) and
-        ast-grep scan src/; verify each rule's fixture pair (ADR-005).
+        ast-grep scan apps/api/src/; verify each rule's fixture pair (ADR-005).
       - Check tasks off in tasks.md as they complete.
   archive:
     guidance:

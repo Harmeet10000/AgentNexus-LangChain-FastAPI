@@ -222,7 +222,7 @@ def test_signal_ingestion_pipeline_e2e():
 
 ### Adding New Fixtures
 
-1. **Golden Sets**: Add new `.jsonl` files following the golden set schema in `src/app/ai/evaluation/schema.py`
+1. **Golden Sets**: Add new `.jsonl` files following the golden set schema in `apps/api/src/app/ai/evaluation/schema.py`
 2. **Tickets**: Add new `.json` files following the `SupportTicket` TypedDict structure
 3. **Research Outputs**: Add new `.json` files with required fields: `operation_id`, `initial_query`, `report_sections`, `retrieved_documents`, `process_metrics`
 
@@ -249,7 +249,7 @@ validated_rows = adapter.validate_python(rows)
 
 ## References
 
-- **Golden Set Schema**: `src/app/ai/evaluation/schema.py`
+- **Golden Set Schema**: `apps/api/src/app/ai/evaluation/schema.py`
 - **Requirements**: `.kiro/specs/evaluation-infrastructure-extension/requirements.md`
 - **Design**: `.kiro/specs/evaluation-infrastructure-extension/design.md`
 - **Tasks**: `.kiro/specs/evaluation-infrastructure-extension/tasks.md`

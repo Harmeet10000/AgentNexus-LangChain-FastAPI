@@ -76,9 +76,9 @@ If `ENVIRONMENT=production`, startup fails while any secret still holds its docu
 PostgreSQL schema changes are managed by Alembic:
 
 ```bash
-uv run alembic upgrade head        # apply all pending
-uv run alembic current             # show applied revision
-uv run alembic history --verbose   # full revision history
+uv run alembic -c apps/api/alembic.ini upgrade head        # apply all pending
+uv run alembic -c apps/api/alembic.ini current             # show applied revision
+uv run alembic -c apps/api/alembic.ini history --verbose   # full revision history
 ```
 
 MongoDB collections are created lazily by Beanie; Neo4j constraints are ensured at Graphiti setup time.
@@ -106,7 +106,7 @@ print(httpx.get("http://localhost:5000/api/v1/health/self").json())
 Then confirm tooling works inside the repo:
 
 ```bash
-uv run ruff check src/
-uv run ty check src/
+uv run ruff check apps/api/src/
+uv run ty check apps/api/src/
 uv run pytest -x
 ```

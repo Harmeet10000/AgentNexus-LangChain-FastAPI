@@ -396,7 +396,7 @@ class Settings(BaseSettings):
 
     # --- Agent Memory (cognee) ---
     # Schema the memory library owns inside the application database; excluded
-    # from alembic autogenerate by src/alembic/env.py's include_object filter.
+    # from alembic autogenerate by apps/api/src/alembic/env.py's include_object filter.
     COGNEE_DB_SCHEMA: str = Field(
         default="cognee_memory",
         min_length=1,

@@ -37,10 +37,10 @@ _MOVED_NAMES = {
     "IngestionDocumentState",
     "IngestionStateResponse",
 }
-_APP_ROOT = Path(__file__).parents[4] / "src/app/features/documents/application"
-_API_DTO = Path(__file__).parents[4] / "src/app/features/documents/api/http/dto.py"
+_APP_ROOT = Path(__file__).parents[4] / "apps/api/src/app/features/documents/application"
+_API_DTO = Path(__file__).parents[4] / "apps/api/src/app/features/documents/api/http/dto.py"
 _SOUL_DEEP_RESEARCH = (
-    Path(__file__).parents[4] / "src/app/features/agent_saul/graph/deep_research.py"
+    Path(__file__).parents[4] / "apps/api/src/app/features/agent_saul/graph/deep_research.py"
 )
 
 

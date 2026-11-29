@@ -450,12 +450,12 @@ artifacts:
         (ADDED / MODIFIED / REMOVED / RENAMED) against the current main spec?
       - **Standards**: Does the plan respect this repo's layering (thin FastAPI
         routers, service layer owning orchestration, repositories persistence
-        only, feature-sliced under src/app/features/; shared clients read from
+        only, feature-sliced under apps/api/src/app/features/; shared clients read from
         app.state, initialized in lifespan)? Are incremental tooling changes
         reviewed refactoring-RFC-style? Do secrets stay behind Pydantic
         SecretStr (never str() on a SecretStr)? Do tasks run the real gates -
-        `uv run ruff format src/ tests/ && uv run ruff check src/ tests/`,
-        `uv run ty check src/`, `uv run pytest`, `ast-grep scan src/` -
+        `uv run ruff format apps/api/src/ tests/ && uv run ruff check apps/api/src/ tests/`,
+        `uv run ty check apps/api/src/`, `uv run pytest`, `ast-grep scan apps/api/src/` -
         instead of assuming green?
       - **Risk**: Security, performance, data integrity, breaking changes and
         migration - surface anything a reviewer would flag before code is written.

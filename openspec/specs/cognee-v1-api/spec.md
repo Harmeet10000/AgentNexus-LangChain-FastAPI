@@ -46,5 +46,5 @@ The system SHALL use `cognee.recall()` to query stored memories, replacing the d
 The system SHALL NOT use `# type: ignore` comments on cognee API calls. The Cognee 1.0 API provides proper type stubs.
 
 #### Scenario: Type checker passes
-- **WHEN** `uv run ty check src/app/shared/langchain_layer/agents/memory/cognee_client.py` is run
+- **WHEN** `uv run ty check apps/api/src/app/shared/langchain_layer/agents/memory/cognee_client.py` is run
 - **THEN** no type errors are reported on `cognee.remember()`, `cognee.improve()`, or `cognee.recall()` calls

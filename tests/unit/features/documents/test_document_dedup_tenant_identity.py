@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _MIGRATION_SOURCE = (
-    _REPO_ROOT / "src/alembic/versions/0029_tenant_ownership_and_legal_memberships.py"
+    _REPO_ROOT / "apps/api/src/alembic/versions/0029_tenant_ownership_and_legal_memberships.py"
 ).read_text(encoding="utf-8")
 
 _TENANT = "tenant-acme"

@@ -86,7 +86,7 @@ from app.features.profile.domain.errors import (
 from app.kernel.errors import ErrorKind, FeatureError
 from app.platform.http.result.render import http_status_for_kind
 
-_FEATURES_ROOT = Path(__file__).parents[2] / "src/app/features"
+_FEATURES_ROOT = Path(__file__).parents[2] / "apps/api/src/app/features"
 _ERROR_UNIONS = (
     AgentSaulError,
     AuthError,

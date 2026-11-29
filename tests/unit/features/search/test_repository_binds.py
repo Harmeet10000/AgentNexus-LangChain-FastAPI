@@ -26,7 +26,7 @@ from app.utils.sql_binds import uuid_any, uuid_param
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _REPO_SOURCE = (
-    _REPO_ROOT / "src/app/features/search/adapters/outbound/postgres/search_repository.py"
+    _REPO_ROOT / "apps/api/src/app/features/search/adapters/outbound/postgres/search_repository.py"
 ).read_text(encoding="utf-8")
 
 _DOCUMENT_TENANT = "tenant-1"

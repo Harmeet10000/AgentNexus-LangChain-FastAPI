@@ -67,13 +67,46 @@ def section_text_for_heading_path(
     )
     if not collected:
         return None
-    text = "\n\n".join(collected)
-    while text and count_tokens(text) > max_tokens:
-        boundary = text.rfind("\n\n", 0, int(len(text) * 0.8))
-        if boundary <= 0:
+    return _truncate_to_token_budget(
+        "\n\n".join(collected), count_tokens=count_tokens, max_tokens=max_tokens
+    )
+
+
+def _truncate_to_token_budget(
+    text: str,
+    *,
+    count_tokens: CountTokens,
+    max_tokens: int,
+) -> str | None:
+    """Keep a token-safe prefix, preferring complete section paragraphs."""
+    if not text or max_tokens <= 0:
+        return None
+    if count_tokens(text) <= max_tokens:
+        return text
+
+    paragraphs = text.split("\n\n")
+    prefix: list[str] = []
+    for paragraph in paragraphs:
+        candidate = "\n\n".join((*prefix, paragraph))
+        if count_tokens(candidate) > max_tokens:
             break
-        text = text[:boundary]
-    return text or None
+        prefix.append(paragraph)
+
+    complete = "\n\n".join(prefix)
+    if complete:
+        return complete
+
+    # A single oversized paragraph still needs a genuinely token-safe result;
+    # returning it unchanged would violate the section cap.  Token counters
+    # are monotonic for prefixes, so binary search finds the longest safe one.
+    low, high = 0, len(paragraphs[0])
+    while low < high:
+        midpoint = (low + high + 1) // 2
+        if count_tokens(paragraphs[0][:midpoint]) <= max_tokens:
+            low = midpoint
+        else:
+            high = midpoint - 1
+    return paragraphs[0][:low] or None
 
 
 def hydrate_sections_for_chunks(

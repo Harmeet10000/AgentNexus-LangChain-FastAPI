@@ -1,6 +1,6 @@
 # FastMCP Guide
 
-This project includes a production-oriented FastMCP integration under `src/app/shared/mcp`.
+This project includes a production-oriented FastMCP integration under `apps/api/src/app/shared/mcp`.
 
 The implementation is designed around two deployment modes from the same codebase:
 - local `stdio` for developer-tool style clients
@@ -13,8 +13,8 @@ It also includes an internal MCP client manager for approved third-party MCP ser
 ### 1. MCP server foundation
 
 The MCP server lives in:
-- `src/app/shared/mcp/registry.py`
-- `src/app/shared/mcp/server.py`
+- `apps/api/src/app/shared/mcp/registry.py`
+- `apps/api/src/app/shared/mcp/server.py`
 
 What it provides:
 - `get_mcp_server()` to build a cached FastMCP server
@@ -36,7 +36,7 @@ These tools are read-only and meant to be safe defaults for production bootstrap
 
 ### 2. Remote HTTP integration
 
-The MCP server is mounted from `src/app/main.py`.
+The MCP server is mounted from `apps/api/src/app/main.py`.
 
 Important behavior:
 - MCP is mounted only when `MCP_ENABLE_HTTP=true`
@@ -48,7 +48,7 @@ This matters because FastMCP’s HTTP app has its own session/runtime initializa
 
 ### 3. MCP security and protection
 
-The HTTP MCP middleware lives in `src/app/shared/mcp/security.py`.
+The HTTP MCP middleware lives in `apps/api/src/app/shared/mcp/security.py`.
 
 Current protections:
 - JWT bearer authentication for remote HTTP requests
@@ -63,9 +63,9 @@ Auth policy:
 
 ### 4. MCP metrics
 
-MCP metrics live in `src/app/shared/mcp/metrics.py`.
+MCP metrics live in `apps/api/src/app/shared/mcp/metrics.py`.
 
-They reuse the project’s existing Prometheus registry from `src/app/middleware/server_middleware.py`, so `/metrics` includes:
+They reuse the project’s existing Prometheus registry from `apps/api/src/app/middleware/server_middleware.py`, so `/metrics` includes:
 - inbound MCP request counts
 - inbound MCP request durations
 - MCP tool invocation counts
@@ -77,8 +77,8 @@ They reuse the project’s existing Prometheus registry from `src/app/middleware
 ### 5. Internal MCP client manager
 
 The internal client layer lives in:
-- `src/app/shared/mcp/client.py`
-- `src/app/shared/mcp/models.py`
+- `apps/api/src/app/shared/mcp/client.py`
+- `apps/api/src/app/shared/mcp/models.py`
 
 What it does:
 - loads approved upstream server configs from settings
@@ -137,7 +137,7 @@ The application lifespan closes the internal MCP client manager during shutdown:
 
 ## Settings Added
 
-The MCP implementation is controlled from `src/app/config/settings.py`.
+The MCP implementation is controlled from `apps/api/src/app/config/settings.py`.
 
 Important server settings:
 - `MCP_ENABLE_STDIO`
@@ -266,7 +266,7 @@ This is intentional. The current code establishes a safe production baseline fir
 
 If you extend this MCP layer, do it in this order:
 
-1. Add domain-specific curated tools under `src/app/shared/mcp/registry.py` or split tool registration into small feature modules.
+1. Add domain-specific curated tools under `apps/api/src/app/shared/mcp/registry.py` or split tool registration into small feature modules.
 2. Add request metadata propagation into outbound client calls if your upstream servers need user or trace context.
 3. Add stronger policy around upstream auth sources if multiple server types are introduced.
 4. Add resources/prompts only when a real MCP client needs them.
@@ -274,28 +274,28 @@ If you extend this MCP layer, do it in this order:
 
 ## Useful File Map
 
-- `src/app/shared/mcp/registry.py`
+- `apps/api/src/app/shared/mcp/registry.py`
   Main MCP server factory, tool registration, and HTTP app creation.
 
-- `src/app/shared/mcp/security.py`
+- `apps/api/src/app/shared/mcp/security.py`
   HTTP auth, rate limit, and MCP request observability middleware.
 
-- `src/app/shared/mcp/client.py`
+- `apps/api/src/app/shared/mcp/client.py`
   Internal manager for approved upstream MCP servers.
 
-- `src/app/shared/mcp/models.py`
+- `apps/api/src/app/shared/mcp/models.py`
   MCP config and response models.
 
-- `src/app/shared/mcp/metrics.py`
+- `apps/api/src/app/shared/mcp/metrics.py`
   MCP-specific metrics registered into the shared Prometheus registry.
 
-- `src/app/shared/mcp/server.py`
+- `apps/api/src/app/shared/mcp/server.py`
   Standalone entrypoint for stdio/CLI use.
 
-- `src/app/main.py`
+- `apps/api/src/app/main.py`
   FastAPI mounting point for remote HTTP MCP.
 
-- `src/app/lifecycle/lifespan.py`
+- `apps/api/src/app/lifecycle/lifespan.py`
   Shared resource lifecycle and upstream MCP client shutdown.
 
 ## Operational Notes

@@ -46,7 +46,7 @@ Source coverage and OCR confidence thresholds default to disabled
 enforcement thresholds are enabled only after variance is understood".  The
 metrics are still measured and persisted on every document.  Tightening them is
 a one-line, versioned change in
-`src/app/features/documents/domain/fidelity.py`.
+`apps/api/src/app/features/documents/domain/fidelity.py`.
 
 ## Deliberate scope boundary
 
@@ -242,7 +242,7 @@ The following thresholds are enforced:
 ## File Structure
 
 ```
-src/app/ai/evaluation/
+apps/api/src/app/ai/evaluation/
 ├── ingestion.py          # Ingestion state validation
 ├── coverage_report.py    # Coverage audit report generation
 ├── golden_set_validator.py  # Pre-commit validation

@@ -76,7 +76,7 @@ _DIRECT_DISPATCH = re.compile(r"\.send_task\(|\.delay\(|apply_async\(")
 # The single validating transport. Everything else must route through JobBus.
 _DIRECT_DISPATCH_ALLOWLIST = frozenset(
     {
-        "src/app/platform/broker/celery_producer.py",
+        "apps/api/src/app/platform/broker/celery_producer.py",
     }
 )
 

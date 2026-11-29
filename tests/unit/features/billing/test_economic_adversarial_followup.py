@@ -59,7 +59,7 @@ def test_billing_models_are_registered_before_metadata_is_inspected() -> None:
 
 def test_credit_ledger_migration_keeps_projection_and_application_invariants() -> None:
     migration = (
-        Path(__file__).parents[4] / "src/alembic/versions/0025_credit_ledger_authority.py"
+        Path(__file__).parents[4] / "apps/api/src/alembic/versions/0025_credit_ledger_authority.py"
     ).read_text(encoding="utf-8")
     assert 'revision: str = "0025"' in migration
     assert 'down_revision: str | tuple[str, ...] | None = "0024"' in migration

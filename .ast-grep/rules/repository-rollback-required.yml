@@ -16,5 +16,5 @@ rule:
   not:
     regex: rollback
 files:
-  - src/app/features/**/repository.py
+  - apps/api/src/app/features/**/repository.py
   - .ast-grep/fixtures/repository-rollback-required/**

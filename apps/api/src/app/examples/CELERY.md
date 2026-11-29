@@ -13,18 +13,18 @@ The canonical Celery documentation lives in the docs site:
 
 | Concern | Source of truth |
 | --- | --- |
-| Stable names, payloads, immutable definitions | `src/app/shared/jobs/names.py`, `payloads.py`, `catalog.py` |
-| Producer contract and receipts | `src/app/shared/jobs/bus.py` |
-| In-memory contract tests | `src/app/shared/jobs/in_memory.py` |
-| Exchanges and catalog-derived routes | `src/app/shared/jobs/topology.py` |
-| Producer-only Celery adapter | `src/app/connections/celery_producer.py` |
-| Transactional outbox adapter and relay | `src/app/events/writer.py`, `src/app/events/relay.py` |
-| Worker composition, role profiles, CLI | `src/app/worker/celery/app.py`, `profiles.py`, `cli.py` |
-| Task base, retries, idempotency | `src/app/worker/celery/task.py` |
-| Canonical task declarations | `src/app/worker/jobs/` |
-| Derived module map and completeness | `src/app/worker/celery/registration.py`, `completeness.py` |
-| Beat entries | `src/app/worker/celery/schedules.py` |
-| Environment defaults | `src/app/config/settings.py` |
+| Stable names, payloads, immutable definitions | `apps/api/src/app/shared/jobs/names.py`, `payloads.py`, `catalog.py` |
+| Producer contract and receipts | `apps/api/src/app/shared/jobs/bus.py` |
+| In-memory contract tests | `apps/api/src/app/shared/jobs/in_memory.py` |
+| Exchanges and catalog-derived routes | `apps/api/src/app/shared/jobs/topology.py` |
+| Producer-only Celery adapter | `apps/api/src/app/connections/celery_producer.py` |
+| Transactional outbox adapter and relay | `apps/api/src/app/events/writer.py`, `apps/api/src/app/events/relay.py` |
+| Worker composition, role profiles, CLI | `apps/api/src/app/worker/celery/app.py`, `profiles.py`, `cli.py` |
+| Task base, retries, idempotency | `apps/api/src/app/worker/celery/task.py` |
+| Canonical task declarations | `apps/api/src/app/worker/jobs/` |
+| Derived module map and completeness | `apps/api/src/app/worker/celery/registration.py`, `completeness.py` |
+| Beat entries | `apps/api/src/app/worker/celery/schedules.py` |
+| Environment defaults | `apps/api/src/app/config/settings.py` |
 
 ## Operational warning
 

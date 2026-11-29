@@ -64,12 +64,12 @@ runs on the Redis Cloud database already in the stack.
 
 ## Impact
 
-- **Code**: `src/app/utils/cache/` (new semantic cache adapter beside the existing
-  Result-native Redis ops), `src/app/features/documents/retrieval/graph/nodes.py` (ask-plan
-  lookup on miss; dual write on fresh answer), `src/app/ai/embeddings.py` (bridged as the
+- **Code**: `apps/api/src/app/utils/cache/` (new semantic cache adapter beside the existing
+  Result-native Redis ops), `apps/api/src/app/features/documents/retrieval/graph/nodes.py` (ask-plan
+  lookup on miss; dual write on fresh answer), `apps/api/src/app/ai/embeddings.py` (bridged as the
   cache vectorizer and exports the public embedding-contract revision — no embedding behavior
-  change), `src/app/config/settings.py` (mode, RedisVL-only backend, threshold, TTL, preview and
-  query bounds, lookup and store deadlines), `src/app/lifecycle/lifespan.py` (inspect/create/validate index;
+  change), `apps/api/src/app/config/settings.py` (mode, RedisVL-only backend, threshold, TTL, preview and
+  query bounds, lookup and store deadlines), `apps/api/src/app/lifecycle/lifespan.py` (inspect/create/validate index;
   backend construction and disable flag).
 - **APIs**: no breaking endpoint change; one additive optional provenance field on the ask
   response (`exact` / `semantic` / absent-on-miss).

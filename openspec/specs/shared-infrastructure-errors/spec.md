@@ -4,7 +4,7 @@
 
 Extends the error contract to the non-feature directories that carry the machinery
 every feature's errors travel through — `connections/`, `lifecycle/`, `middleware/`,
-`shared/`, `utils/`, plus `app/api/`, `app/config/`, `app/examples/`, `src/database/`
+`shared/`, `utils/`, plus `app/api/`, `app/config/`, `app/examples/`, `apps/api/src/database/`
 and `src/tasks/` — so that the request-scoped session, the global dispatcher, the
 shared third-party wrappers, the cache layer, the startup degradation boundary, the
 task bodies, the framework-contract raises and the code the project offers as an
@@ -14,7 +14,7 @@ exemplar each have a stated rule rather than being covered only by implication.
 
 ### Requirement: A shared module that wraps a third-party service SHALL own an error union, not raise an APIException
 
-A module under `src/app/shared/` that catches a third-party library's exception on
+A module under `apps/api/src/app/shared/` that catches a third-party library's exception on
 behalf of callers SHALL classify it into a typed error and return `Failure`, on the
 same terms a feature repository does. It SHALL NOT convert a caught library
 exception into a raised `APIException`.
@@ -26,7 +26,7 @@ types and its own closed union, exactly as `feature-error-contract` requires of 
 feature. It SHALL NOT import a feature's error types, and no feature SHALL import
 its codes.
 
-This is measured, not hypothetical. `src/app/shared/services/` is four modules —
+This is measured, not hypothetical. `apps/api/src/app/shared/services/` is four modules —
 `storage.py` (boto3), `tavily.py` (httpx), `mailer.py`, `rate_limiter.py` — with
 **31 raises** of `APIException` subclasses (`ServiceUnavailableException` ×16,
 `ValidationException` ×9, `ExternalServiceException` ×6) and **20 catches, every
@@ -92,7 +92,7 @@ The cache helpers catch `Exception` and *escalate*, converting it into a raise t
 becomes a 500. Catching broadly to keep serving is the endorsed pattern; catching
 broadly to relabel is not.
 
-Measured: `src/app/utils/cache/redis_func.py` raises `DatabaseException` at **27
+Measured: `apps/api/src/app/utils/cache/redis_func.py` raises `DatabaseException` at **27
 sites** through a `_build_database_exception()` helper at line 36, each paired with
 one of **27 `except Exception as exc`** handlers. `DatabaseException` carries
 `ErrorCode.DATABASE_ERROR` and `HTTP_500_INTERNAL_SERVER_ERROR`, so a Redis outage
@@ -135,7 +135,7 @@ intended to compensate for a repository that did not roll back.
 
 The dependency is the counterparty to `repository-transaction-safety` and explains
 why that capability places rollback in the repository. Measured at
-`src/app/connections/postgres.py:241`:
+`apps/api/src/app/connections/postgres.py:241`:
 
 ```python
 async with session_local() as session:
@@ -338,7 +338,7 @@ Three instances exist and they are the whole population:
 | Site | Raises | Contract |
 |---|---|---|
 | `app/config/settings.py:473` | `ValueError` | a Pydantic v2 validator signals failure with `ValueError`; Pydantic wraps it into `ValidationError`. Returning a `Result` would make the field validate successfully |
-| `src/database/__init__.py:37` | `AttributeError` | PEP 562 module `__getattr__` must raise `AttributeError` for an unknown name, or `hasattr` and `from … import` break |
+| `apps/api/src/database/__init__.py:37` | `AttributeError` | PEP 562 module `__getattr__` must raise `AttributeError` for an unknown name, or `hasattr` and `from … import` break |
 | `app/api/strict_envelope.py:26` | `ValueError` | envelope shape assertion inside a validator, same Pydantic contract |
 
 `src/tasks/pageindex_tasks.py:30` raises `NotImplementedError` for an unimplemented
@@ -356,7 +356,7 @@ converts.
 - **THEN** it raises `ValueError` and no gate reports it, because Pydantic converts that raise into the model's `ValidationError`
 
 #### Scenario: A module __getattr__ keeps raising AttributeError
-- **WHEN** `src/database/__init__.py` is asked for a name it does not export
+- **WHEN** `apps/api/src/database/__init__.py` is asked for a name it does not export
 - **THEN** it raises `AttributeError`, because returning a `Result` would make `hasattr` report the attribute as present
 
 #### Scenario: An unimplemented task body is not an unclassified raise
@@ -447,7 +447,7 @@ deleted, not exempted, because an example's purpose is to be copied. The directo
 SHALL NOT hold a lint exemption for an error-handling rule.
 
 **The exemption is not implicit — it is written down.** `pyproject.toml`'s
-`[tool.ruff.lint.per-file-ignores]` gives `src/app/examples/*.py` a **25-rule** block,
+`[tool.ruff.lint.per-file-ignores]` gives `apps/api/src/app/examples/*.py` a **25-rule** block,
 of which **8 are the error-handling rules this change is about**:
 
 | Ignored rule | What it permits |
@@ -461,7 +461,7 @@ of which **8 are the error-handling rules this change is about**:
 | `TRY400` | `logger.error` in an `except` where `.exception()` belongs |
 | `S112` | `try`/`except`/`continue` — swallowing in a loop |
 
-This is why `uv run ruff check src/app/examples/` reports **"All checks passed!"** while
+This is why `uv run ruff check apps/api/src/app/examples/` reports **"All checks passed!"** while
 `ast-grep scan` reports **4 `error`-level `no-raw-httpexception` violations** in the
 same directory: ruff was told to look away, and ast-grep has no per-path ignore
 configured, so it is the only gate still reporting. A green ruff run over this
@@ -493,11 +493,11 @@ over-firing: 9 handlers catch `(OpenAIError, GoogleAPIError)` by name and 3 catc
 no behavioural change, and a gate that flags it is wrong.
 
 #### Scenario: An example is held to the production gates
-- **WHEN** `ast-grep scan src/` and `uv run ruff check src/` are run over a completed change
+- **WHEN** `ast-grep scan apps/api/src/` and `uv run ruff check apps/api/src/` are run over a completed change
 - **THEN** both report zero violations under `app/examples/`, and neither carries a path exclusion for an error-handling rule in that directory
 
 #### Scenario: The error-handling ignores are removed from the ignore list
-- **WHEN** the `per-file-ignores` entry for `src/app/examples/*.py` is edited
+- **WHEN** the `per-file-ignores` entry for `apps/api/src/app/examples/*.py` is edited
 - **THEN** `BLE001`, `E722`, `B904`, `TRY201`, `TRY300`, `TRY301`, `TRY400` and `S112` are absent from it, and the findings that appear as a result are fixed rather than re-suppressed
 
 #### Scenario: A green lint run over an exempted directory is not evidence
@@ -556,13 +556,13 @@ The database seeder runner SHALL record which seeder failed and SHALL NOT report
 successful seed when one of its steps raised. Its broad catch SHALL name the reason it
 continues, on the same terms as a task body.
 
-`src/database/seeders/run_seeders.py:81` holds the directory's only handler, an
+`apps/api/src/database/seeders/run_seeders.py:81` holds the directory's only handler, an
 `except Exception as exc:` in the seeder loop. Its role is operator-facing script, so
 it owes no envelope — `result-layer-boundaries` classifies scripts that way — but it
 does owe an accurate exit status, because it is run by hand and by the CI migration
 step, and a seeder that fails silently produces a database that looks seeded.
 
-`src/database/base.py` and `src/database/schemas/` are ORM models and declare no error
+`apps/api/src/database/base.py` and `apps/api/src/database/schemas/` are ORM models and declare no error
 handling; they need no rule.
 
 #### Scenario: A failing seeder is named and the run does not report success
@@ -570,5 +570,5 @@ handling; they need no rule.
 - **THEN** the failure is logged with the seeder's identity, and the runner's exit status reports failure rather than success
 
 #### Scenario: The ORM schema modules need no rule
-- **WHEN** a reviewer opens `src/database/base.py` or a module under `src/database/schemas/`
+- **WHEN** a reviewer opens `apps/api/src/database/base.py` or a module under `apps/api/src/database/schemas/`
 - **THEN** no row and no requirement applies, because they declare tables and handle no errors

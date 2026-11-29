@@ -15,7 +15,7 @@ Two deliberate deviations from the original task sketch, both measured:
   construction, which is what API documentation needs.
 
 The app serves its schema at ``/swagger.json`` under production hardening —
-see ``src/app/main.py``.
+see ``apps/api/src/app/main.py``.
 
 This is a standalone operator script: asserts and prints are its interface.
 """

@@ -106,7 +106,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.UV_CACHE_DIR }}
-          key: ${{ runner.os }}-uv-${{ hashFiles('pyproject.toml', 'uv.lock') }}
+          key: ${{ runner.os }}-uv-${{ hashFiles('pyproject.toml', 'apps/api/pyproject.toml', 'uv.lock') }}
           restore-keys: |
             ${{ runner.os }}-uv-
 
@@ -117,13 +117,13 @@ jobs:
         run: make celery-completeness
 
       - name: Lint code with ruff
-        run: uv run ruff check src/ tests/
+        run: uv run ruff check apps/api/src/ tests/
 
       - name: Enforce import boundaries
         run: uv run lint-imports
 
       - name: Format check with ruff
-        run: uv run ruff format --check src/ tests/
+        run: uv run ruff format --check apps/api/src/ tests/
 
       - name: Validate evaluation gold-set provenance
         run: uv run python -m app.ai.evaluation.validate evals/golden/legal_retrieval_v1.jsonl
@@ -168,7 +168,7 @@ jobs:
         run: uv run pytest evals/ingestion -q
 
       - name: Type check with ty
-        run: uv run ty check src/
+        run: uv run ty check apps/api/src/
 
       - name: Create .env.development file
         run: |
@@ -221,7 +221,7 @@ jobs:
           PY
 
       - name: Run migrations
-        run: uv run alembic upgrade head
+        run: uv run alembic -c apps/api/alembic.ini upgrade head
 
       - name: Reconcile personal tenants before production-readiness checks
         run: uv run python tools/operations/migrate_personal_tenants.py --reconcile --limit 250
@@ -231,11 +231,11 @@ jobs:
 
       - name: Check migration chain (single head, no model drift)
         run: |
-          uv run alembic heads
-          uv run alembic check
+          uv run alembic -c apps/api/alembic.ini heads
+          uv run alembic -c apps/api/alembic.ini check
 
       - name: Run unit tests with coverage
-        run: uv run pytest tests/ -v --tb=short --cov=src --cov-report=lcov --cov-report=term-missing --cov-report=html
+        run: uv run pytest tests/ -v --tb=short --cov=app --cov=database --cov-report=lcov --cov-report=term-missing --cov-report=html
         env:
           ENVIRONMENT: test
 

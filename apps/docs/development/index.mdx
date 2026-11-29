@@ -10,7 +10,7 @@ uv sync --extra dev                       # install/refresh dependencies
 uv run uvicorn app.main:app --reload --reload-dir src --port 5000   # API
 uv run pytest -x                          # tests
 uv run ruff check --fix && uv run ruff format   # lint + format
-uv run alembic revision --autogenerate -m "Add table"   # migration
+uv run alembic -c apps/api/alembic.ini revision --autogenerate -m "Add table"   # migration
 ```
 
 ## Quality gates
@@ -27,7 +27,7 @@ Run all three locally; CI expects clean output.
 
 - **Layering**: routers stay thin; business logic in services; persistence in repositories. No HTTP concerns below the router.
 - **Async-first**: all I/O is async; blocking calls are bridged deliberately.
-- **Errors**: raise typed exceptions from `src/app/utils/exceptions.py`; every response uses the shared envelope.
+- **Errors**: raise typed exceptions from `apps/api/src/app/utils/exceptions.py`; every response uses the shared envelope.
 - **Secrets**: settings fields that hold secrets are `SecretStr`; never log them.
 - **Migrations**: generate with alembic autogenerate, review the diff, never edit applied revisions.
 

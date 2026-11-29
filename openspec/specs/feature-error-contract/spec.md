@@ -32,11 +32,11 @@ value outside that enum is a type error before it is a runtime value.
 
 #### Scenario: A code cannot be written as a string at all
 - **WHEN** a concrete error type assigns `code: ClassVar[SubscriptionCode] = "DUPLICATE_SUBSCRIPTION"` as a string literal, even though that string is the correct value of an existing enum member
-- **THEN** `uv run ty check src/` reports `invalid-assignment`, because a `str` literal is not assignable to the enum type — so a code cannot be spelled by hand whether it is right or wrong, and the enum member must be referenced
+- **THEN** `uv run ty check apps/api/src/` reports `invalid-assignment`, because a `str` literal is not assignable to the enum type — so a code cannot be spelled by hand whether it is right or wrong, and the enum member must be referenced
 
 #### Scenario: A code from another feature's enum is a type error
 - **WHEN** a concrete error type assigns a member of a different feature's code enum
-- **THEN** `uv run ty check src/` reports `invalid-assignment`, so codes cannot leak between features even by accident
+- **THEN** `uv run ty check apps/api/src/` reports `invalid-assignment`, so codes cannot leak between features even by accident
 
 #### Scenario: An error instance is immutable
 - **WHEN** code assigns to any field of a constructed error instance
@@ -48,7 +48,7 @@ value outside that enum is a type error before it is a runtime value.
 
 ### Requirement: Each feature SHALL own a closed error union in its own errors.py
 
-Every feature SHALL declare `src/app/features/<name>/errors.py` containing a
+Every feature SHALL declare `apps/api/src/app/features/<name>/errors.py` containing a
 `<Feature>Code` StrEnum, its concrete error types, a closed union
 `type <Feature>Error = A | B | C` naming every one of them, and
 `type <Feature>Result[T] = Result[T, <Feature>Error]`.
@@ -108,16 +108,16 @@ on the union and SHALL close the match with `case _ as unreachable:
 assert_never(unreachable)`.
 
 Adding a member to a feature's union without adding its arm to an existing
-exhaustive match SHALL fail `uv run ty check src/`. This is the property the
+exhaustive match SHALL fail `uv run ty check apps/api/src/`. This is the property the
 whole design exists to buy, and it SHALL be verified rather than assumed.
 
 #### Scenario: An exhaustive match type-checks
 - **WHEN** a match covers every member of the feature's error union and closes with `assert_never`
-- **THEN** `uv run ty check src/` reports no diagnostic for that match
+- **THEN** `uv run ty check apps/api/src/` reports no diagnostic for that match
 
 #### Scenario: A missing arm is caught by the type checker
 - **WHEN** a member of the feature's error union has no arm in a match closed by `assert_never`
-- **THEN** `uv run ty check src/` reports `type-assertion-failure`, naming the uncovered member as the inferred type of the `assert_never` argument
+- **THEN** `uv run ty check apps/api/src/` reports `type-assertion-failure`, naming the uncovered member as the inferred type of the `assert_never` argument
 
 #### Scenario: Adding a new error type breaks every stale match
 - **WHEN** a new error type is added to a feature's union

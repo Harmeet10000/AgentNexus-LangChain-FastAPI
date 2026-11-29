@@ -241,17 +241,17 @@ If any pre-traffic gate fails, destroy or repair the test candidate without chan
 |---|---|---|
 | `deploy/docker/prod.Dockerfile` and image workflow | API, every worker role, Beat, migration jobs | startup, browser availability, document parsing, release identity, health checks |
 | `docker-compose.prod.yml` | local/prod operators and deployment documentation | all declared roles, volumes, networks, secrets and stop behavior |
-| `src/app/server.py` / `app.main` | API container command | Uvicorn worker count, WebSocket settings, graceful shutdown and load-balancer health |
-| `src/app/lifecycle/lifespan.py:lifespan` | FastAPI application factory | PostgreSQL hard startup; MongoDB, Redis, Neo4j, graph, object storage and producer state; removal of API-owned browser startup |
-| `src/app/worker/celery/profiles.py:profile_for_role` | CLI argument construction, worker app, completeness checks and tests | exact queue, concurrency, process pool, task modules and recycle budgets per worker |
-| `src/app/worker/celery/app.py:create_worker_celery_app` | worker CLI and Beat CLI | one-role-per-process registration, queue completeness, Beat schedule ownership |
-| `src/app/worker/celery/schedules.py:BEAT_SCHEDULE` | Beat composition and completeness checks | billing, credit, auth, transcript, memory and document timers |
-| `src/app/worker/capabilities/documents.py` | ingestion task adapters | PostgreSQL, Redis, Neo4j/Graphiti lifecycle and shutdown order |
-| `src/app/worker/capabilities/crawler.py` | crawler task adapter and worker signals | egress preflight, proxy environment, browser creation and fail-closed availability |
+| `apps/api/src/app/server.py` / `app.main` | API container command | Uvicorn worker count, WebSocket settings, graceful shutdown and load-balancer health |
+| `apps/api/src/app/lifecycle/lifespan.py:lifespan` | FastAPI application factory | PostgreSQL hard startup; MongoDB, Redis, Neo4j, graph, object storage and producer state; removal of API-owned browser startup |
+| `apps/api/src/app/worker/celery/profiles.py:profile_for_role` | CLI argument construction, worker app, completeness checks and tests | exact queue, concurrency, process pool, task modules and recycle budgets per worker |
+| `apps/api/src/app/worker/celery/app.py:create_worker_celery_app` | worker CLI and Beat CLI | one-role-per-process registration, queue completeness, Beat schedule ownership |
+| `apps/api/src/app/worker/celery/schedules.py:BEAT_SCHEDULE` | Beat composition and completeness checks | billing, credit, auth, transcript, memory and document timers |
+| `apps/api/src/app/worker/capabilities/documents.py` | ingestion task adapters | PostgreSQL, Redis, Neo4j/Graphiti lifecycle and shutdown order |
+| `apps/api/src/app/worker/capabilities/crawler.py` | crawler task adapter and worker signals | egress preflight, proxy environment, browser creation and fail-closed availability |
 | crawler proxy/relay assets under `deploy/docker/crawler-egress/` | crawler production Compose and evidence tests | connection-time policy, Redis fixed-upstream mTLS and metrics |
 | Alembic migrations | one-shot migration job and fresh-environment tests | extension/access-method availability and all relational/vector/search schema |
-| `src/app/features/health/health_check.py` and health router | load balancer, acceptance and operator probes | dependency truth, APOC/GDS visibility and release gating |
-| `src/app/config/settings.py` | API, workers, Beat and probes | connection endpoints, pool budgets, task limits, image behavior, secrets and OTLP defaults |
+| `apps/api/src/app/features/health/health_check.py` and health router | load balancer, acceptance and operator probes | dependency truth, APOC/GDS visibility and release gating |
+| `apps/api/src/app/config/settings.py` | API, workers, Beat and probes | connection endpoints, pool budgets, task limits, image behavior, secrets and OTLP defaults |
 | `infra/gcp/` | legacy GCP scripts and possible external state | no OVH module; disposition only after active-use audit |
 
 ## PostgreSQL schema bootstrap
