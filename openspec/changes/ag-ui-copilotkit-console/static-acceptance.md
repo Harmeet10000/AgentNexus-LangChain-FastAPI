@@ -1546,3 +1546,129 @@ Cleanup: the owned Preview tab was closed; the throwaway loopback HTTP server,
 Orca and Firefox processes were stopped; probe files and the empty
 speech-dispatcher config directory were removed. The pre-existing Vite listener
 and unrelated dirty work were untouched.
+
+## Task 6.17 completion: interrupt-resume root cause and full desktop walkthrough (2026-11-30)
+
+The prior blocker was real, but not a console/API resume-authorization defect.
+It was a checkpoint write-order defect in the owned Agent Saul service plus a
+strict-payload leak in the console's review fieldset. Both are fixed; every
+remaining 6.17 criterion was then observed in the browser.
+
+### Root cause — budget bookkeeping consumed the pending interrupt
+
+Traced with an in-memory graph, then confirmed against the live Postgres
+checkpointer and the guarded server. When a node calls `interrupt()`, LangGraph
+stores the pending interrupt in the checkpoint's `__interrupt__` **pending
+write**. `_emit_hitl_prompt` immediately called `_persist_budget_pause`, which
+used `CompiledStateGraph.aupdate_state({"budget_ledger": paused})`.
+`aupdate_state` applies a value *as if a node ran*: it creates a new checkpoint,
+resolves the pending task and drops the `__interrupt__` write. The interrupt id
+already shown to the reviewer then no longer exists in the checkpoint. The next
+reconnect read `aget_state(...).tasks == []`, so `_gate_and_reconcile` emitted
+terminal `NOT_PAUSED` ("Thread has no pending interrupt to resume"). Confirming
+facts from the guarded run before the fix: raw checkpoint `tasks: []`,
+`budget_ledger.suspended=True`, `active_started_at=None`, `plan_approved=False`.
+`as_node`, `task_id` and re-applying the saved write to the new checkpoint were
+all measured and do not preserve the task; the only correct path is a write to
+the existing checkpoint.
+
+This is a production defect, not a fixture artifact: `build_saul_graph` compiles
+a plain `StateGraph` with the same checkpointer and the same `aupdate_state`
+API. The earlier guarded rollout acceptance resumed an `active` in-process run
+after cancellation (no HITL interrupt to drop), so it never exercised this
+boundary. The strict contract from a01e5b90 and task 6.9 is unchanged: resume
+still carries only the bounded interrupt answer, `to_command()` still discards
+client state, and fresh live authorization plus checkpoint identity are still
+validated before any `Command(resume=...)`.
+
+### Fix (two minimal changes)
+
+- `apps/api/src/app/features/agent_saul/application/service.py`: added
+  `_write_checkpoint_channels`, which deep-copies the current checkpoint,
+  replaces only the requested channel, bumps that channel's version, writes it
+  back with `checkpointer.aput`, and restores the saved `pending_writes`
+  verbatim. `_persist_budget_pause` and `_persist_budget_resume` now use it
+  instead of `aupdate_state`. Measured on `AsyncPostgresSaver`: interrupt id
+  unchanged, `next=('gateway',)`, step unchanged, ledger paused, and resume
+  advanced to `human_review` with a fresh interrupt.
+- `apps/console/src/DecisionGate.tsx`: the "Approve review" payload spread the
+  UI-only `reason_max_length` into each override. The server's
+  `AgentReviewOverride` uses `extra="forbid"`, so the first browser override
+  was refused with `reason_max_length is not allowed.` The UI-only field is now
+  stripped with the other presentation fields before submission.
+
+### Runtime ownership for this pass
+
+One generated namespace `agui_accept_20261129_b06b33b3964a9033`, one private
+mode-0600 manifest at `/tmp/opencode/agui617-a1/manifest.json`, one guarded
+server on `127.0.0.1:5231` with `AGENT_CONSOLE_ENABLED=true` and
+`LIVE_BASE_URL=http://127.0.0.1:5231`, and one owned Preview tab opened with
+`reuseExistingTab=false`. Authentication used `/__acceptance/session`, whose
+bridge calls `ensure_test_session()` and sets only an HttpOnly, Secure,
+SameSite=Lax cookie; no credential, cookie value or principal field was read
+into the page, a log, a traceback or this record. The shared Vite listener on
+5173 was untouched.
+
+### Observed by criterion (desktop; evidence from this pass plus the recorded earlier pass)
+
+- **start/stream/plan gate:** `Ctrl+Enter` in the review brief started a scoped
+  run; the plan gate showed `Reviewer decision: plan approval`, plan id/version
+  and the editable step.
+- **plan edit:** step 1 description edited, a second step added with its own
+  description, feedback entered, `Modify and approve` submitted; the server
+  accepted it and streamed the analysis turn. Move-up was disabled at the top
+  and move-down became enabled after the add.
+- **review gate and override:** the run reached
+  `Reviewer decision: human review required` with finding
+  `risk:acceptance-risk-1`, original label `high`, opaque evidence handle, and
+  allowed outcomes `low/medium/high/critical`. Override label `low`, reason
+  code `browser-acceptance-override`, a comment and decision feedback were
+  submitted; the gate closed, the progress rail reported `Run complete`, and no
+  validation error remained.
+- **reload at a live interrupt:** reloading while the plan gate was displayed
+  produced a clean workspace — no gate, no selected document, empty query and
+  empty history — while `agent-console-presentation-v1` still held only
+  `{theme, reducedMotion, sidebarWidth}`.
+- **offline/reconnecting:** with 30 history rows loaded, a controlled one-shot
+  rejection of the `/api/v2/agent-saul/sessions?` fetch produced
+  `More sessions could not be loaded. Retry when the service is online.` and a
+  `Retry history` button. Restoring the fetch and clicking retry produced
+  `Reconnecting to session history…` then `Session history loaded.` A normal
+  `Load more sessions` then reported `More sessions loaded.` and removed the
+  loader (58 rows in this pass: 47 seeded plus this pass's run sessions).
+- **SafeMarkdown adversarial rendering:** the assistant region's DOM contained
+  no `<img>` element (the `<img src=x onerror=alert(1)>` token was inert text,
+  so no fetch), zero anchors with a `javascript:` href (the unsafe Markdown
+  link stayed literal text), and exactly one safe anchor
+  `href="https://example.invalid/evidence" target="_blank"
+  rel="noopener noreferrer"`.
+- **keyboard-only, cancel/resume handoff, tenant switch, terminal wording,
+  30→47 pagination and preferences:** observed in the earlier pass recorded
+  above and unchanged by these fixes.
+
+### Verification gates for this pass
+
+- New focused regression tests: 3 passed —
+  `uv run pytest tests/unit/features/agent_saul/application/test_budget_checkpoint_preserves_interrupt.py -q`.
+  They pin stable native interrupt identity, unchanged checkpoint step, correct
+  paused/active ledger, successful resume, and fail-closed lease behaviour.
+- `uv run pytest tests/unit/operations/test_agui_browser_fixtures.py tests/unit/operations/test_agui_browser_server.py -q` → 10 passed.
+- `uv run ruff check` and `uv run ruff format --check` on the changed backend
+  sources/tests → clean; `uv run ty check` on the changed backend files → clean.
+- Console from `apps/console/`: `bun check --threads 4`, `bun run lint`,
+  `bun fmt --check`, `bun run build` → all passed.
+- `openspec validate ag-ui-copilotkit-console --type change --strict` → valid;
+  `git diff --check` on the changed artifacts → passed.
+- `uv run pytest tests/unit/features/agent_saul -q` → 427 passed, 2 failures in
+  `test_ws_projection_golden.py`. Those two were reproduced with the original
+  committed `service.py` and are pre-existing unrelated working-tree state; no
+  golden fixture was edited in this pass.
+
+### Cleanup for this pass
+
+The owned Preview tab was closed; the guarded server on 5231 was stopped and
+its process and listener verified gone. Fixture cleanup deleted only
+manifest-owned rows: 3 documents, 3 chunks, 56 sessions, 124 messages,
+2 memberships and 1 tenant, 25 checkpoint threads, and zero remaining Redis
+keys; the manifest was removed. The pre-existing Vite listener on 5173 and all
+unrelated dirty checkout work were untouched.

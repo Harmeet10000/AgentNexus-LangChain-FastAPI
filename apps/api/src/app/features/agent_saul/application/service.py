@@ -7,6 +7,7 @@ import contextlib
 import sys
 import time
 from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, assert_never, cast
@@ -1208,6 +1209,36 @@ class AgentSaulService:
         self._log.bind(thread_id=thread_id, code=code).warning("saul_thread_refused")
         await self._send_error(node=None, code=code, message=message, retryable=True)
 
+    async def _write_checkpoint_channels(
+        self, *, config: RunnableConfig, values: dict[str, Any]
+    ) -> bool:
+        """Replace scalar channels in the current checkpoint without advancing it.
+
+        ``CompiledStateGraph.aupdate_state`` applies a value as if a node ran, so
+        it consumes the pending ``__interrupt__`` write and makes the thread
+        unresumable. Budget bookkeeping must keep that write and its stable
+        native id, so write the current checkpoint with only the requested
+        channels replaced and restore its pending writes verbatim.
+        """
+        checkpointer = getattr(self._graph, "checkpointer", None)
+        if checkpointer is None:
+            return True
+        saved = await checkpointer.aget_tuple(config)
+        if saved is None:
+            return True
+        checkpoint = deepcopy(dict(saved.checkpoint))
+        current_values = dict(checkpoint.get("channel_values") or {})
+        current_values.update(values)
+        checkpoint["channel_values"] = current_values
+        versions = dict(checkpoint.get("channel_versions") or {})
+        for channel in values:
+            versions[channel] = checkpointer.get_next_version(versions.get(channel), None)
+        checkpoint["channel_versions"] = versions
+        await checkpointer.aput(saved.config, checkpoint, dict(saved.metadata or {}), versions)
+        for task_id, channel, channel_value in saved.pending_writes or []:
+            await checkpointer.aput_writes(saved.config, [(channel, channel_value)], task_id)
+        return True
+
     async def _persist_budget_pause(
         self, *, config: RunnableConfig, state_snapshot: object, thread_id: str
     ) -> bool:
@@ -1219,16 +1250,15 @@ class AgentSaulService:
         try:
             ledger = raw if isinstance(raw, BudgetLedger) else BudgetLedger.model_validate(raw)
             paused = ledger.pause()
-            updater = getattr(self._graph, "aupdate_state", None)
-            if paused == ledger or not callable(updater):
+            if paused == ledger:
                 return True
-            await updater(config, {"budget_ledger": paused})
+            return await self._write_checkpoint_channels(
+                config=config, values={"budget_ledger": paused}
+            )
         except Exception as exc:  # noqa: BLE001 — pause must fail closed
             exc.add_note(f"thread_id={thread_id}, operation=budget_pause")
             self._log.bind(thread_id=thread_id).exception("saul_budget_pause_persist_failed")
             return False
-        else:
-            return True
 
     async def _persist_budget_resume(
         self,
@@ -1246,12 +1276,14 @@ class AgentSaulService:
         try:
             ledger = raw if isinstance(raw, BudgetLedger) else BudgetLedger.model_validate(raw)
             resumed = ledger.resume()
-            updater = getattr(self._graph, "aupdate_state", None)
-            if resumed == ledger or not callable(updater):
+            if resumed == ledger:
                 return True
             if lease_checker is not None and not lease_checker():
                 return False
-            await updater(config, {"budget_ledger": resumed})
+            if not await self._write_checkpoint_channels(
+                config=config, values={"budget_ledger": resumed}
+            ):
+                return False
             if lease_checker is not None and not lease_checker():
                 return False
         except Exception as exc:  # noqa: BLE001 — resume must fail closed

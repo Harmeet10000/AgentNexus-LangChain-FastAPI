@@ -584,6 +584,7 @@ export function DecisionGate({
                         allowed_override_outcomes: _outcomes,
                         category: _category,
                         support_status: _supportStatus,
+                        reason_max_length: _reasonMaxLength,
                         ...finding
                       }) => finding,
                     ),
