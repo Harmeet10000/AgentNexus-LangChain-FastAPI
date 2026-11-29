@@ -102,7 +102,7 @@ def test_make_dev_and_prod_deployments_select_the_same_roles() -> None:
 
 def test_production_commands_have_installed_project_entrypoints() -> None:
     """The production image installs pyproject scripts before bare commands run."""
-    dockerfile = (_REPO_ROOT / "docker/prod.Dockerfile").read_text(encoding="utf-8")
+    dockerfile = (_REPO_ROOT / "deploy/docker/prod.Dockerfile").read_text(encoding="utf-8")
     pyproject = (_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert "COPY pyproject.toml uv.lock ./" in dockerfile
     assert "COPY src ./src" in dockerfile

@@ -120,10 +120,10 @@ def test_permitted_and_denied_fixtures_differ_by_address_policy() -> None:
 
 
 def test_the_permitted_range_exists_only_in_the_test_policy() -> None:
-    production = (ROOT / "docker" / "crawler-egress" / "smokescreen.production.yaml").read_text(
+    production = (ROOT / "deploy" / "docker" / "crawler-egress" / "smokescreen.production.yaml").read_text(
         encoding="utf-8"
     )
-    test_policy = (ROOT / "docker" / "crawler-egress" / "smokescreen.test.yaml").read_text(
+    test_policy = (ROOT / "deploy" / "docker" / "crawler-egress" / "smokescreen.test.yaml").read_text(
         encoding="utf-8"
     )
 
@@ -148,7 +148,7 @@ def test_fixtures_are_pinned_and_carry_no_credentials(name: str) -> None:
 
 def test_private_fixture_records_every_received_request(tmp_path: Path) -> None:
     """Prove the zero-hit oracle changes when the private server is reached."""
-    namespace = runpy.run_path(str(ROOT / "docker/crawler-egress/fixtures/fixture_server.py"))
+    namespace = runpy.run_path(str(ROOT / "deploy/docker/crawler-egress/fixtures/fixture_server.py"))
     handler = namespace["_FixtureHandler"]
     handler.do_GET.__globals__["HITS_LOG"] = str(tmp_path / "private-hits.log")
     server = namespace["_FixtureServer"](("127.0.0.1", 0), handler)
@@ -176,11 +176,11 @@ def test_connection_policy_runner_installs_a_real_browser() -> None:
     assert isinstance(runner, dict)
     build = runner["build"]
     assert isinstance(build, dict)
-    assert build["dockerfile"] == "docker/crawler-egress/evidence.Dockerfile"
+    assert build["dockerfile"] == "deploy/docker/crawler-egress/evidence.Dockerfile"
 
     dockerfile = (ROOT / str(build["dockerfile"])).read_text(encoding="utf-8")
     runner = (
-        ROOT / "docker" / "crawler-egress" / "fixtures" / "connection_policy_test.py"
+        ROOT / "deploy" / "docker" / "crawler-egress" / "fixtures" / "connection_policy_test.py"
     ).read_text(encoding="utf-8")
     assert "FROM python:3.12-slim@sha256:" in dockerfile
     assert "uv sync --frozen" in dockerfile
@@ -192,7 +192,7 @@ def test_connection_policy_runner_installs_a_real_browser() -> None:
 def test_subresource_case_uses_browser_navigation() -> None:
     """The subresource proof must use Chromium, not replay the asset with HTTP."""
     namespace = runpy.run_path(
-        str(ROOT / "docker/crawler-egress/fixtures/connection_policy_test.py")
+        str(ROOT / "deploy/docker/crawler-egress/fixtures/connection_policy_test.py")
     )
     page_url = "http://public.fixture.internal:8080/subresource-page"
     private_url = "http://private.fixture.internal:8080/private"

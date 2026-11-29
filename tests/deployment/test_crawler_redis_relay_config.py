@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).parents[2]
-RELAY_CONFIG = ROOT / "docker" / "crawler-egress" / "haproxy.redis.cfg"
+RELAY_CONFIG = ROOT / "deploy" / "docker" / "crawler-egress" / "haproxy.redis.cfg"
 HAPROXY_IMAGE = (
     "haproxy:3.4.7-alpine@sha256:b9fe316f718d5015c5cfebd8ca019591f3e44656f61d93cb8b59a1028961e530"
 )

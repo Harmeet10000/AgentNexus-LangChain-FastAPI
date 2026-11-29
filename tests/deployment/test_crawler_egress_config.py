@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).parents[2]
-EGRESS_DIR = ROOT / "docker" / "crawler-egress"
+EGRESS_DIR = ROOT / "deploy" / "docker" / "crawler-egress"
 
 
 def _yaml(name: str) -> dict[str, object]:
