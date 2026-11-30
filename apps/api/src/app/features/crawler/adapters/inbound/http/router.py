@@ -1,7 +1,6 @@
 """Crawler feature API endpoints."""
 
 import asyncio
-import ipaddress
 from typing import Annotated, Any
 from uuid import uuid4
 
@@ -35,6 +34,7 @@ from app.features.crawler.domain.errors import (
     CrawlerResultNotReadyError,
 )
 from app.platform.config import get_settings
+from app.platform.http.client_ip import resolve_client_ip
 from app.platform.http.result.render import APIResponse, http_response, render_result
 from app.platform.messaging import JobBus
 from app.platform.messaging.catalog import JOB_CATALOG
@@ -65,32 +65,8 @@ def get_client_identifier(request: Request) -> str:
     """Use the configured trusted-proxy chain for ownership and rate limiting."""
     forwarded = request.headers.get("X-Forwarded-For")
     trusted_proxies = get_settings().FASTAPI_GUARD_TRUSTED_PROXIES
-    client_host = request.client.host if request.client else "unknown"
-    if forwarded and _is_trusted_proxy(client_host, trusted_proxies):
-        for candidate in reversed([part.strip() for part in forwarded.split(",") if part.strip()]):
-            if _is_trusted_proxy(candidate, trusted_proxies):
-                continue
-            try:
-                ipaddress.ip_address(candidate)
-            except ValueError:
-                continue
-            return candidate
-    return client_host
-
-
-def _is_trusted_proxy(host: str, trusted_proxies: list[str]) -> bool:
-    try:
-        address: ipaddress.IPv4Address | ipaddress.IPv6Address = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    for configured in trusted_proxies:
-        try:
-            if address in ipaddress.ip_network(configured, strict=False):
-                return True
-        except ValueError:
-            if host == configured:
-                return True
-    return False
+    direct_peer = request.client.host if request.client else "unknown"
+    return resolve_client_ip(direct_peer, forwarded, trusted_proxies)
 
 
 async def _owner_job(

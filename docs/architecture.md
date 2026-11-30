@@ -143,6 +143,32 @@ deployment: Cloud Run managed ingress is the only route to the container, and
 the app port is not independently exposed. Any proxy trust change still needs
 live HTTPS and WebSocket proof through the deployed edge.
 
+### Forwarded-header trust for rate limits and crawler ownership
+
+App-level client identity (the Redis rate limiter's per-IP key and crawler job
+ownership) uses `FASTAPI_GUARD_TRUSTED_PROXIES`, a JSON array of IP literals or
+CIDRs that is empty by default. It is deliberately separate from
+`UVICORN_FORWARDED_ALLOW_IPS`: Uvicorn's list decides whether it rewrites the
+ASGI socket peer from forwarded headers; the app-level list decides whether
+the application parses `X-Forwarded-For` at all. A peer trusted only by Uvicorn
+keeps the already-rewritten client as its identity, which is the safe outcome.
+
+When the direct peer is **not** in `FASTAPI_GUARD_TRUSTED_PROXIES`, the header is
+ignored entirely and the direct peer is the identity — a client cannot forge
+another user's quota bucket by sending `X-Forwarded-For`. When the peer **is**
+trusted, the chain is read from the right (the hop nearest this server, which is
+the proxy we actually observed) towards the left, skipping configured proxies
+and entries that are not valid IPs; the first remaining IP is the client. A
+chain made only of trusted or malformed entries falls back to the direct peer.
+The leftmost entry is never trusted just because it is leftmost.
+
+Deployment: direct development needs no entry. A Caddy deployment sets
+`FASTAPI_GUARD_TRUSTED_PROXIES` to the backend-visible Caddy peer address or a
+tightly scoped subnet, and that proxy must strip any client-supplied
+`X-Forwarded-For` before appending its own hop. Cloud Run relies on managed
+ingress and keeps the app-level list empty. Never use a broad range here: every
+address in the list is allowed to assert a client IP.
+
 ## Deployment configuration and database bootstrap
 
 Repository-owned runtime deployment assets live under `deploy/`: the root
