@@ -1,0 +1,34 @@
+{
+  "capture": "LangGraph astream_events v2 from gateway then finalization using FakeListChatModel('OOK'). Unused event fields were trimmed and run IDs replaced consistently.",
+  "final_report": {
+    "document_id": "document-fixture",
+    "summary": "Recorded completion",
+    "risk_findings": [],
+    "compliance_findings": [],
+    "human_overrides": [],
+    "suggested_actions": [],
+    "citations": [
+      {"claim": "Recorded completion", "source": "fixture", "confidence": 1.0}
+    ]
+  },
+  "events": [
+    {"event":"on_chain_start","name":"gateway","metadata":{"langgraph_step":1,"langgraph_node":"gateway"},"data":{},"run_id":"gateway-run"},
+    {"event":"on_chain_end","name":"gateway","metadata":{"langgraph_step":1,"langgraph_node":"gateway"},"data":{"output":{"status":"initialized"}},"run_id":"gateway-run"},
+    {"event":"on_chain_start","name":"finalization","metadata":{"langgraph_step":2,"langgraph_node":"finalization"},"data":{},"run_id":"finalization-run"},
+    {"event":"on_chat_model_start","name":"FakeListChatModel","metadata":{"langgraph_step":2,"langgraph_node":"finalization"},"data":{},"run_id":"chat-run"},
+    {"event":"on_chat_model_stream","name":"FakeListChatModel","metadata":{"langgraph_step":2,"langgraph_node":"finalization"},"data":{"chunk":{"content":"O","id":"lc_run--chat-run"}},"run_id":"chat-run"},
+    {"event":"on_chat_model_stream","name":"FakeListChatModel","metadata":{"langgraph_step":2,"langgraph_node":"finalization"},"data":{"chunk":{"content":"O","id":"lc_run--chat-run"}},"run_id":"chat-run"},
+    {"event":"on_chat_model_stream","name":"FakeListChatModel","metadata":{"langgraph_step":2,"langgraph_node":"finalization"},"data":{"chunk":{"content":"K","id":"lc_run--chat-run"}},"run_id":"chat-run"},
+    {"event":"on_chat_model_end","name":"FakeListChatModel","metadata":{"langgraph_step":2,"langgraph_node":"finalization"},"data":{},"run_id":"chat-run"},
+    {"event":"on_chain_end","name":"finalization","metadata":{"langgraph_step":2,"langgraph_node":"finalization"},"data":{"output":{"status":"completed","answer":"OOK"}},"run_id":"finalization-run"}
+  ],
+  "frames": [
+    {"type":"node_start","node":"gateway","step":1,"status":"initialized"},
+    {"type":"node_end","node":"gateway","step":1,"output_keys":["status"]},
+    {"type":"node_start","node":"finalization","step":2,"status":"finalizing"},
+    {"type":"token","node":"finalization","token":"O"},
+    {"type":"token","node":"finalization","token":"O"},
+    {"type":"token","node":"finalization","token":"K"},
+    {"type":"node_end","node":"finalization","step":2,"output_keys":["status","answer"]}
+  ]
+}
