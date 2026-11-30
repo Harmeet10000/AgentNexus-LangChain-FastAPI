@@ -87,8 +87,6 @@ dependencies = [
     "authlib>=1.6.9",
     "bcrypt>=5.0.0",
     "itsdangerous>=2.2.0",
-    "passlib[bcrypt]>=1.7.4",
-    "python-jose[cryptography]>=3.5.0",
     # --- LOGGING ---
     "loguru==0.7.3",
     # --- UTILITIES ---
@@ -100,7 +98,6 @@ dependencies = [
     "tenacity>=9.1.2",
     # --- API FEATURES ---
     "fastapi-guard>=4.4.0",
-    "fastapi-limiter>=0.2.0",
     "fastapi-pagination==0.12.1",
     # --- MONITORING ---
     "opentelemetry-api>=1.39.1",
@@ -124,7 +121,6 @@ dependencies = [
     "botocore>=1.42.68",
     "charset-normalizer>=3.0.0",
     "fpdf2>=2.8.7",
-    "gepa>=0.1.1",
     "pendulum>=3.2.0",
     # `binary` ships the libpq wrapper: without it `import psycopg` raises ImportError on this
     # machine (no psycopg_c, no system libpq). `pool` is imported directly by the LangGraph
