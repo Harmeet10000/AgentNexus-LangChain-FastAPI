@@ -32,7 +32,7 @@ async def create_outbox_relay(
         resolved_publisher = cast("DirectPublicationAdapter | JobBus", publisher)
     else:
         # Keep the legacy raw-Celery call shape at this composition seam only.
-        from app.platform.broker.celery_producer import (  # noqa: PLC0415
+        from app.platform.broker.celery_producer import (  # noqa: PLC0415 — only the legacy raw-Celery path needs producer settings and signal registration
             DirectPublicationAdapter as CeleryDirectPublicationAdapter,
         )
 

@@ -13,10 +13,11 @@ Implements multiple RAG strategies:
 import asyncio
 import os
 import sys
+from operator import itemgetter
 
 from dotenv import load_dotenv
 from google.api_core.exceptions import GoogleAPIError
-from openai import OpenAIError
+from openai import AsyncOpenAI, OpenAIError
 
 from app.capabilities.ai.embeddings import EmbeddingTaskType, embed_text
 from app.platform.observability.logging import logger
@@ -60,8 +61,6 @@ async def expand_query_variations(ctx: RunContext[None], query: str) -> List[str
     Returns:
         List of query variations including the original
     """
-    from openai import AsyncOpenAI
-
     client = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
     expansion_prompt = f"""Generate 3 different variations of this search query.
@@ -150,8 +149,6 @@ async def search_with_multi_query(ctx: RunContext[None], query: str, limit: int 
             chunk_id = row["chunk_id"]
             if chunk_id not in seen or row["similarity"] > seen[chunk_id]["similarity"]:
                 seen[chunk_id] = row
-
-        from operator import itemgetter
 
         unique_results = sorted(seen.values(), key=itemgetter("similarity"), reverse=True)[:limit]
 
@@ -359,8 +356,6 @@ async def search_with_self_reflection(ctx: RunContext[None], query: str, limit: 
     try:
         if not db_pool:
             await initialize_db()
-
-        from openai import AsyncOpenAI
 
         client = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 

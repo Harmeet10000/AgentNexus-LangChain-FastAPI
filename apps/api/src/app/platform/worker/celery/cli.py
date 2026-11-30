@@ -79,7 +79,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     except ValueError as exc:
         parser.error(str(exc))
     # Import/composition happens only after argparse has selected the role.
-    from app.platform.worker.celery.app import create_worker_celery_app  # noqa: PLC0415
+    from app.platform.worker.celery.app import (  # noqa: PLC0415 — defer worker composition until the CLI has selected and validated its process role
+        create_worker_celery_app,
+    )
 
     create_worker_celery_app(args.role).worker_main(list(command))
 
@@ -97,7 +99,9 @@ def beat(argv: Sequence[str] | None = None) -> None:
     ):
         message = "beat owns --schedule/-s; configure CELERY_BEAT_SCHEDULE_FILE instead"
         raise ValueError(message)
-    from app.platform.worker.celery.app import create_worker_celery_app  # noqa: PLC0415
+    from app.platform.worker.celery.app import (  # noqa: PLC0415 — defer worker composition until the CLI has selected and validated its process role
+        create_worker_celery_app,
+    )
 
     create_worker_celery_app(beat=True).start(
         ["beat", "--schedule", settings.CELERY_BEAT_SCHEDULE_FILE, *args]

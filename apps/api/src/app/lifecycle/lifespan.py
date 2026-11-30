@@ -230,7 +230,9 @@ async def _setup_graphiti_state(app: FastAPI, settings: Any) -> None:
 
 async def _setup_crawl4ai_state(app: FastAPI, _settings: Any) -> None:
     """Initialise the Crawl4AI browser."""
-    from app.features.crawler.application.processor import get_processor
+    from app.features.crawler.application.processor import (  # noqa: PLC0415 — deferred DI binding breaks the feature↔lifecycle import cycle
+        get_processor,
+    )
 
     app.state.crawl4ai_crawler = await create_crawl4ai_crawler()
     app.state.crawler_processor = await get_processor()
@@ -244,7 +246,7 @@ async def _setup_object_storage_state(app: FastAPI, settings: Any) -> None:
 
 def _setup_rate_limit_identity_state(app: FastAPI) -> None:
     """Bind Auth's token adapter to the platform rate-limit identity port."""
-    from app.features.auth.adapters.outbound.security.tokens import (
+    from app.features.auth.adapters.outbound.security.tokens import (  # noqa: PLC0415 — deferred DI binding breaks the feature↔lifecycle import cycle
         resolve_rate_limit_identity,
     )
 
@@ -258,13 +260,15 @@ def _setup_profile_auth_state(app: FastAPI) -> None:
     is the only place that binds auth's persistence, security, and HTTP
     transport adapters for that slice.
     """
-    from app.features.auth.adapters.inbound.http.dependencies import (
+    from app.features.auth.adapters.inbound.http.dependencies import (  # noqa: PLC0415 — deferred DI binding breaks the feature↔lifecycle import cycle
         resolve_profile_principal,
     )
-    from app.features.auth.adapters.outbound.mongodb.user_store import (
+    from app.features.auth.adapters.outbound.mongodb.user_store import (  # noqa: PLC0415 — deferred DI binding breaks the feature↔lifecycle import cycle
         BeanieAuthAccountStore,
     )
-    from app.features.auth.adapters.outbound.security.passwords import Argon2PasswordHasher
+    from app.features.auth.adapters.outbound.security.passwords import (  # noqa: PLC0415 — deferred DI binding breaks the feature↔lifecycle import cycle
+        Argon2PasswordHasher,
+    )
 
     redis_client = getattr(app.state, "redis", None)
     app.state.profile_auth = SimpleNamespace(
@@ -337,7 +341,9 @@ async def _setup_celery_state(app: FastAPI, _settings: Any) -> None:
         # publication continues through an in-memory JobBus so every producer
         # path keeps a single entrypoint; the real adapter stays on app.state
         # for the outbox relay, which keeps retrying recoverable events.
-        from app.platform.messaging.in_memory import InMemoryJobBus
+        from app.platform.messaging.in_memory import (  # noqa: PLC0415 — deferred DI binding breaks the feature↔lifecycle import cycle
+            InMemoryJobBus,
+        )
 
         app.state.job_bus = InMemoryJobBus()
         logger.bind(component="job_bus", mode="in_memory").info(
@@ -358,7 +364,9 @@ async def _setup_outbox_relay_state(app: FastAPI, _settings: Any) -> None:
 
 async def _setup_checkpointer_state(app: FastAPI, _settings: Any) -> None:
     """Provision the process-owned LangGraph checkpointer pool."""
-    from app.platform.db.postgres import get_database_url
+    from app.platform.db.postgres import (  # noqa: PLC0415 — deferred DI binding breaks the feature↔lifecycle import cycle
+        get_database_url,
+    )
 
     app.state.langgraph_checkpointer = await provide_langgraph_checkpointer(
         get_database_url(flavour="plain")

@@ -24,36 +24,46 @@ async def build_profile_application(request: Any) -> ProfileApplication:
     state = request.app.state  # type: ignore[attr-defined]
     db = getattr(state, "db", None)
     if db is None:
-        from app.utils import ServiceUnavailableException  # noqa: PLC0415
+        from app.utils import (  # noqa: PLC0415 — descriptor discovery must avoid the HTTP exception stack
+            ServiceUnavailableException,
+        )
 
         message = "User database is unavailable"
         raise ServiceUnavailableException(message)
 
     redis = getattr(state, "redis", None)
     if redis is None:
-        from app.utils import ServiceUnavailableException  # noqa: PLC0415
+        from app.utils import (  # noqa: PLC0415 — descriptor discovery must avoid the HTTP exception stack
+            ServiceUnavailableException,
+        )
 
         message = "Session store is unavailable"
         raise ServiceUnavailableException(message)
 
-    from app.features.profile.adapters.outbound.auth.credentials import (  # noqa: PLC0415
+    from app.features.profile.adapters.outbound.auth.credentials import (  # noqa: PLC0415 — bind auth adapters only when composing the HTTP application
         AuthCredentialGateway,
     )
-    from app.features.profile.adapters.outbound.mongodb.repository import (  # noqa: PLC0415
+    from app.features.profile.adapters.outbound.mongodb.repository import (  # noqa: PLC0415 — descriptor discovery must avoid MongoDB adapters
         MongoProfileRepository,
     )
-    from app.features.profile.application.commands.update_profile import (  # noqa: PLC0415
+    from app.features.profile.application.commands.update_profile import (  # noqa: PLC0415 — compose the update handler only for profile HTTP requests
         UpdateProfileCommandHandler,
     )
-    from app.features.profile.application.queries.get_profile import (  # noqa: PLC0415
+    from app.features.profile.application.queries.get_profile import (  # noqa: PLC0415 — compose the query handler only for profile HTTP requests
         GetProfileQueryHandler,
     )
-    from app.platform.observability.logging import logger  # noqa: PLC0415
-    from app.utils.storage import uri_to_location  # noqa: PLC0415
+    from app.platform.observability.logging import (  # noqa: PLC0415 — descriptor discovery must avoid process logging initialization
+        logger,
+    )
+    from app.utils.storage import (  # noqa: PLC0415 — descriptor discovery must avoid the storage service import graph
+        uri_to_location,
+    )
 
     auth = getattr(state, "profile_auth", None)
     if auth is None:
-        from app.utils import ServiceUnavailableException  # noqa: PLC0415
+        from app.utils import (  # noqa: PLC0415 — descriptor discovery must avoid the HTTP exception stack
+            ServiceUnavailableException,
+        )
 
         message = "Auth collaborators are unavailable"
         raise ServiceUnavailableException(message)
@@ -98,7 +108,9 @@ async def build_profile_application(request: Any) -> ProfileApplication:
 
 def build_router() -> tuple[object, ...]:
     """Build only the HTTP surface when an API composition root asks for it."""
-    from app.features.profile.adapters.inbound.http.router import router  # noqa: PLC0415
+    from app.features.profile.adapters.inbound.http.router import (  # noqa: PLC0415 — only the API process loads the FastAPI profile routers
+        router,
+    )
 
     return (router,)
 

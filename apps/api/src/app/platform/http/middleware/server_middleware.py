@@ -280,7 +280,7 @@ def build_fastapi_guard_config(settings: "Settings") -> SecurityConfig:
 
 def get_metrics() -> tuple[bytes, str]:
     """Get Prometheus metrics via OTel PrometheusMetricReader."""
-    from app.platform.observability.integrations import (
+    from app.platform.observability.integrations import (  # noqa: PLC0415 — deferred observability import breaks the middleware↔observability cycle
         get_prometheus_metrics,
     )
 

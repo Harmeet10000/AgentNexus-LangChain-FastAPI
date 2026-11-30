@@ -15,7 +15,9 @@ _otel_logger_provider = None
 
 def get_otel_diagnostics() -> tuple[dict[str, str], ...]:
     """Return startup instrumentation status for health/debug tooling."""
-    from .instrument import get_instrumentation_diagnostics
+    from .instrument import (  # noqa: PLC0415 — deferred import: OTel backends are optional and setup is conditional
+        get_instrumentation_diagnostics,
+    )
 
     return get_instrumentation_diagnostics()
 
@@ -41,7 +43,9 @@ def setup_otel(service_name: str | None = None) -> None:
 
     resource = _build_resource(service_name)
 
-    from .tracer import _setup_tracer_provider
+    from .tracer import (  # noqa: PLC0415 — deferred import: OTel backends are optional and setup is conditional
+        _setup_tracer_provider,
+    )
 
     _otel_tracer_provider = _setup_tracer_provider(
         resource,
@@ -50,7 +54,9 @@ def setup_otel(service_name: str | None = None) -> None:
         endpoint=policy.endpoint,
     )
 
-    from .metrics import _setup_meter_provider
+    from .metrics import (  # noqa: PLC0415 — deferred import: OTel backends are optional and setup is conditional
+        _setup_meter_provider,
+    )
 
     _otel_meter_provider = _setup_meter_provider(
         resource,
@@ -58,7 +64,7 @@ def setup_otel(service_name: str | None = None) -> None:
         endpoint=policy.endpoint,
     )
 
-    from .logs import (
+    from .logs import (  # noqa: PLC0415 — deferred import: OTel backends are optional and setup is conditional
         _patch_loguru_sink,
         _setup_logger_provider,
     )
@@ -73,7 +79,7 @@ def setup_otel(service_name: str | None = None) -> None:
             _patch_loguru_sink(logger_provider)
             _otel_logger_provider = logger_provider
 
-    from .instrument import (
+    from .instrument import (  # noqa: PLC0415 — deferred import: OTel backends are optional and setup is conditional
         _setup_auto_instrumentation,
         reset_instrumentation_diagnostics,
     )
@@ -88,7 +94,9 @@ def shutdown_otel() -> None:
     global _otel_initialized, _otel_tracer_provider, _otel_meter_provider, _otel_logger_provider  # noqa: PLW0603 — intentional module-level state for OTEL providers
 
     if _otel_logger_provider is not None:
-        from .logs import _remove_loguru_sink
+        from .logs import (  # noqa: PLC0415 — deferred import: OTel backends are optional and setup is conditional
+            _remove_loguru_sink,
+        )
 
         _remove_loguru_sink()
 

@@ -1723,7 +1723,7 @@ class AuthService:
         ``with_outbox`` deliberately only stages SQL and notification work; the
         transaction context below owns commit/rollback.
         """
-        from app.platform.outbox import (
+        from app.platform.outbox import (  # noqa: PLC0415 — deferred outbox wiring avoids the auth↔outbox import cycle
             with_outbox,
         )
 
@@ -1739,12 +1739,12 @@ class AuthService:
                         payload=payload,
                     )
             else:
-                from sqlalchemy.ext.asyncio import (
+                from sqlalchemy.ext.asyncio import (  # noqa: PLC0415 — deferred outbox wiring avoids the auth↔outbox import cycle
                     AsyncSession,
                     create_async_engine,
                 )
 
-                from app.platform.db.postgres import (
+                from app.platform.db.postgres import (  # noqa: PLC0415 — deferred outbox wiring avoids the auth↔outbox import cycle
                     get_database_url,
                 )
 

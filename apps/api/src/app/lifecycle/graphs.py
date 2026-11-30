@@ -18,11 +18,17 @@ from sqlalchemy import (
 
 from app.capabilities.ai.llm import build_chat_model
 from app.capabilities.ai.memory import AgentMemoryService
+from app.capabilities.retrieval.graphiti.client import BoundGraphitiService
 from app.features.agent_saul.graph.graph import build_saul_graph
 from app.features.documents.adapters.outbound.postgres.legal_corpus import (
     PostgresLegalCorpusReader,
 )
 from app.features.documents.adapters.outbound.postgres.models import UnifiedChunk
+from app.features.documents.adapters.outbound.postgres.retrieval_repository import (
+    PostgresDocumentGraphRetrievalRepositoryProvider,
+)
+from app.features.documents.application.ingestion import workflow
+from app.features.documents.application.retrieval.graph.engine import RetrievalEngine
 from app.features.documents.application.tools.bundle import build_tool_bundle
 from app.features.documents.application.tools.portfolio import (
     RelationshipEdgeVerdict,
@@ -51,7 +57,6 @@ if TYPE_CHECKING:
     from app.capabilities.extraction.langextract.service import AsyncExtractionService
     from app.capabilities.retrieval.graphiti.client import BoundGraphitiService as GraphitiService
     from app.features.documents.application.evidence.service import EvidenceService
-    from app.features.documents.application.retrieval.graph.engine import RetrievalEngine
     from app.features.documents.application.tools.portfolio import RelationshipEdgeProbe
     from app.platform.config.settings import Settings
     from app.utils.storage import StorageService
@@ -82,13 +87,6 @@ def provide_retrieval_engine(
     startup policy registry; the ask endpoints and the qna node then fail
     closed with a typed unavailability.
     """
-    from app.features.documents.adapters.outbound.postgres.retrieval_repository import (  # noqa: PLC0415
-        PostgresDocumentGraphRetrievalRepositoryProvider,
-    )
-    from app.features.documents.application.retrieval.graph.engine import (  # noqa: PLC0415
-        RetrievalEngine,
-    )
-
     return RetrievalEngine(
         repository_provider=PostgresDocumentGraphRetrievalRepositoryProvider(session_factory),
         redis=redis,
@@ -125,16 +123,12 @@ def provide_document_ingestion_graph(
     The graph resolves embeddings through the shared embedding layer.  Do not
     add an ``embedding_fn`` argument from older revisions.
     """
-    from app.features.documents.application.ingestion.workflow import (  # noqa: PLC0415
-        build_document_ingestion_graph,
-    )
-
     llm: BaseChatModel = build_chat_model(
         model_name=settings.GEMINI_FLASH_MODEL,
         temperature=0.1,
         implementation="generic",
     )
-    return build_document_ingestion_graph(
+    return workflow.build_document_ingestion_graph(
         object_store=object_store,
         graphiti=graphiti,
         ingest_document_fn=ingest_document_fn,
@@ -350,6 +344,4 @@ async def traversal_gate_probe(
 
 def graphiti_service(graphiti: Graphiti) -> GraphitiService:
     """Bind a raw Graphiti client to the application's canonical operations."""
-    from app.capabilities.retrieval.graphiti.client import BoundGraphitiService  # noqa: PLC0415
-
     return BoundGraphitiService(graphiti)

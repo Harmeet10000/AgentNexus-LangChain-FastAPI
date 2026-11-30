@@ -5,6 +5,7 @@ Must be imported before any LangChain/LangGraph objects are created.
 
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import TYPE_CHECKING, override
 from uuid import UUID  # noqa: TC003 — UUID used at runtime in callback metadata
@@ -95,8 +96,6 @@ class AsyncStreamingCallbackHandler(AsyncCallbackHandler):
     """
 
     def __init__(self) -> None:
-        import asyncio
-
         self._queue: asyncio.Queue[str | None] = asyncio.Queue()
 
     @override

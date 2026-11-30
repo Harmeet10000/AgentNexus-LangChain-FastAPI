@@ -22,6 +22,7 @@ from celery.signals import (
 from opentelemetry import context as otel_context
 from opentelemetry import metrics, propagate
 
+from app.platform import observability
 from app.platform.config import get_settings
 from app.platform.observability.logging import execution_path, logger, setup_logging
 
@@ -36,16 +37,12 @@ def initialize_celery_observability(**_: Any) -> None:
     settings = get_settings()
     setup_logging()
     if settings.OTEL_ENABLED:
-        from app.platform.observability import setup_otel  # noqa: PLC0415
-
-        setup_otel(service_name=settings.OTEL_SERVICE_NAME)
+        observability.setup_otel(service_name=settings.OTEL_SERVICE_NAME)
 
 
 def shutdown_celery_observability(**_: Any) -> None:
     """Flush worker telemetry when Celery is shutting down."""
-    from app.platform.observability import shutdown_otel  # noqa: PLC0415
-
-    shutdown_otel()
+    observability.shutdown_otel()
 
 
 @celery_setup_logging.connect

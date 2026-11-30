@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from langchain_core.runnables import RunnablePassthrough
+
 if TYPE_CHECKING:
     from typing import Any
 
@@ -18,7 +20,4 @@ def build_guardrail_chain(
 
     This is a placeholder — replace with actual implementation when available.
     """
-    # Import here to avoid circular imports
-    from langchain_core.runnables import RunnablePassthrough
-
     return RunnablePassthrough()

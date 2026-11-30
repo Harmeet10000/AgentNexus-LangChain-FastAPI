@@ -97,6 +97,8 @@ async def get_crawler(
     Callers outside a FastAPI lifespan may omit ``browser`` and receive the
     isolated per-operation fallback.
     """
-    from app.features.crawler.adapters.outbound.crawl4ai.crawler import WebCrawler
+    from app.features.crawler.adapters.outbound.crawl4ai.crawler import (  # noqa: PLC0415 — deferred adapter import breaks the crawler adapter cycle
+        WebCrawler,
+    )
 
     return WebCrawler(redis_client=redis_client, browser=browser)
