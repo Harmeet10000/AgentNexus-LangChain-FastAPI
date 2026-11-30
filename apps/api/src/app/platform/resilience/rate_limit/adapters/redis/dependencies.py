@@ -2,7 +2,9 @@
 
 Identity policy: per-user from validated access-token claims
 (keyed ``user:<subject>``), per-IP otherwise, so the limiter works
-unchanged on unauthenticated endpoints.
+unchanged on unauthenticated endpoints. The per-IP identity honours
+forwarding headers only from configured trusted proxies and otherwise
+uses the socket peer.
 """
 
 from __future__ import annotations
@@ -11,6 +13,8 @@ from typing import TYPE_CHECKING
 
 from fastapi import Request
 
+from app.platform.config import get_settings
+from app.platform.http.client_ip import resolve_client_ip
 from app.platform.resilience.rate_limit.adapters.redis.throttle import RateLimitService
 
 if TYPE_CHECKING:
@@ -64,7 +68,10 @@ def get_rate_limiter(
 
     Identity is per-user when the request carries a valid access token
     (keyed ``user:<subject>``) and per-IP otherwise, so the limiter works
-    unchanged on unauthenticated endpoints.
+    unchanged on unauthenticated endpoints. The fallback IP is derived through
+    :func:`resolve_client_ip`: forwarding headers are consulted only when the
+    direct peer is a configured trusted proxy, otherwise the socket peer is
+    used so a spoofed header cannot move a request into another quota bucket.
 
     Args:
         burst: Maximum burst capacity before requests are throttled.
@@ -76,9 +83,12 @@ def get_rate_limiter(
     async def rate_limit_dependency(request: Request) -> None:
         redis_client = request.app.state.redis
         forwarded_for = request.headers.get("X-Forwarded-For")
-        client_ip = request.client.host if request.client else "unknown"
-        if forwarded_for:
-            client_ip = forwarded_for.split(",")[0].strip() or client_ip
+        direct_peer = request.client.host if request.client else "unknown"
+        client_ip = resolve_client_ip(
+            direct_peer,
+            forwarded_for,
+            get_settings().FASTAPI_GUARD_TRUSTED_PROXIES,
+        )
 
         identifier = _resolve_user_identifier(request) or client_ip
         if scope is not None:

@@ -11,6 +11,8 @@ from types import SimpleNamespace
 
 import pytest
 from fakeredis.aioredis import FakeRedis
+from starlette.requests import Request
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 import app.platform.resilience.rate_limit.adapters.redis.dependencies as rate_limit_deps
 from app.features.auth.adapters.inbound.http.router import (
@@ -67,6 +69,14 @@ def capture_identifiers(monkeypatch):
     return seen
 
 
+def _trust_proxies(monkeypatch, proxies) -> None:
+    monkeypatch.setattr(
+        rate_limit_deps,
+        "get_settings",
+        lambda: SimpleNamespace(FASTAPI_GUARD_TRUSTED_PROXIES=proxies),
+    )
+
+
 def _access_claims(sub="user-123") -> TokenClaims:
     return TokenClaims(
         sub=sub,
@@ -120,15 +130,145 @@ async def test_unauthenticated_request_falls_back_to_ip(capture_identifiers) -> 
     assert capture_identifiers == ["203.0.113.7"]
 
 
-async def test_forwarded_header_selects_client_ip(capture_identifiers) -> None:
+async def test_forwarded_header_from_untrusted_peer_is_ignored(capture_identifiers) -> None:
+    """A spoofed leftmost entry cannot change the quota identity."""
     limiter = get_rate_limiter()
     await limiter(
         _StubRequest(
+            client_host="203.0.113.7",
             headers={"X-Forwarded-For": "198.51.100.9, 203.0.113.7"},
         )
     )
 
+    assert capture_identifiers == ["203.0.113.7"]
+
+
+async def test_uvicorn_rewrite_and_app_trust_are_independent_boundaries(
+    capture_identifiers, monkeypatch
+) -> None:
+    """Uvicorn may rewrite the peer before the app-level trust check runs."""
+    _trust_proxies(monkeypatch, [])
+
+    async def endpoint(scope, receive, send) -> None:
+        await get_rate_limiter()(Request(scope))
+
+    async def receive() -> dict:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(_message: dict) -> None:
+        return None
+
+    base_scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": "/",
+        "raw_path": b"/",
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"x-forwarded-for", b"198.51.100.9, 203.0.113.7")],
+        "client": ("203.0.113.7", 54321),
+        "server": ("testserver", 80),
+        "app": SimpleNamespace(
+            state=SimpleNamespace(
+                redis=object(),
+                rate_limit_identity_resolver=resolve_rate_limit_identity,
+            )
+        ),
+    }
+
+    async def run(trusted_hosts: object) -> None:
+        middleware = ProxyHeadersMiddleware(endpoint, trusted_hosts=trusted_hosts)
+        await middleware(dict(base_scope, state={}), receive, send)
+
+    await run([])
+    await run(["*"])
+
+    assert capture_identifiers == ["203.0.113.7", "198.51.100.9"]
+
+
+async def test_forwarded_header_from_trusted_peer_selects_client(
+    capture_identifiers, monkeypatch
+) -> None:
+    _trust_proxies(monkeypatch, ["203.0.113.0/24"])
+    limiter = get_rate_limiter()
+    await limiter(
+        _StubRequest(
+            client_host="203.0.113.7",
+            headers={"X-Forwarded-For": "198.51.100.9"},
+        )
+    )
+
     assert capture_identifiers == ["198.51.100.9"]
+
+
+async def test_multi_hop_chain_walks_past_trusted_proxies(capture_identifiers, monkeypatch) -> None:
+    """The leftmost entry may itself be a proxy; pick the first untrusted hop."""
+    _trust_proxies(monkeypatch, ["10.0.0.1", "10.0.0.2"])
+    limiter = get_rate_limiter()
+    await limiter(
+        _StubRequest(
+            client_host="10.0.0.1",
+            headers={"X-Forwarded-For": "10.0.0.2, 198.51.100.9, 10.0.0.1"},
+        )
+    )
+
+    assert capture_identifiers == ["198.51.100.9"]
+
+
+async def test_malformed_forwarded_entry_is_skipped(capture_identifiers, monkeypatch) -> None:
+    _trust_proxies(monkeypatch, ["203.0.113.7"])
+    limiter = get_rate_limiter()
+    await limiter(
+        _StubRequest(
+            client_host="203.0.113.7",
+            headers={"X-Forwarded-For": "not-an-ip, 10.0.0.1"},
+        )
+    )
+
+    assert capture_identifiers == ["10.0.0.1"]
+
+
+async def test_malformed_hop_between_proxy_and_client_is_skipped(
+    capture_identifiers, monkeypatch
+) -> None:
+    _trust_proxies(monkeypatch, ["203.0.113.7"])
+    limiter = get_rate_limiter()
+    await limiter(
+        _StubRequest(
+            client_host="203.0.113.7",
+            headers={"X-Forwarded-For": "198.51.100.9, not-an-ip"},
+        )
+    )
+
+    assert capture_identifiers == ["198.51.100.9"]
+
+
+async def test_malformed_forwarded_chain_falls_back_to_peer(
+    capture_identifiers, monkeypatch
+) -> None:
+    _trust_proxies(monkeypatch, ["203.0.113.7"])
+    limiter = get_rate_limiter()
+    await limiter(
+        _StubRequest(
+            client_host="203.0.113.7",
+            headers={"X-Forwarded-For": "not-an-ip, also-bad"},
+        )
+    )
+
+    assert capture_identifiers == ["203.0.113.7"]
+
+
+async def test_trusted_peer_without_forwarded_header_uses_peer(
+    capture_identifiers, monkeypatch
+) -> None:
+    _trust_proxies(monkeypatch, ["203.0.113.7"])
+    limiter = get_rate_limiter()
+    await limiter(_StubRequest(client_host="203.0.113.7"))
+
+    assert capture_identifiers == ["203.0.113.7"]
 
 
 async def test_invalid_token_falls_back_to_ip_without_raising(
