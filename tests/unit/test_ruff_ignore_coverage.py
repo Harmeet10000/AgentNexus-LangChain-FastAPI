@@ -8,6 +8,7 @@ silently in Ruff and hides the fact that the file it was written for is gone.
 from __future__ import annotations
 
 import re
+import tokenize
 import tomllib
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -20,6 +21,10 @@ _DOCUMENTED_FUTURE_PATTERNS = {
 
 
 _FILE_NOQA = re.compile(r"^\s*#\s*(?:ruff|flake8):\s*noqa\b(?:\s*:(.*))?", re.IGNORECASE)
+_INLINE_NOQA = re.compile(
+    r"^#\s*noqa\b(?:\s*:\s*([A-Z]+[0-9]+(?:[ ,]+[A-Z]+[0-9]+)*))?(?:\s*—\s*(.*))?",
+    re.IGNORECASE,
+)
 
 
 def test_every_per_file_ignore_matches_or_is_documented() -> None:
@@ -88,3 +93,26 @@ def test_no_blanket_plc0415_ignore_for_source_files() -> None:
         )
     ]
     assert not blanket_directives, f"file-wide PLC0415 noqa directives: {blanket_directives}"
+
+
+def test_inline_plc0415_ignores_document_the_reason() -> None:
+    """Every local exception must name the constraint that requires it."""
+    source_root = Path(__file__).resolve().parents[2] / "apps/api/src"
+    undocumented = []
+    for path in sorted(source_root.rglob("*.py")):
+        with tokenize.open(path) as source:
+            for token in tokenize.generate_tokens(source.readline):
+                if token.type != tokenize.COMMENT or not (
+                    match := _INLINE_NOQA.match(token.string)
+                ):
+                    continue
+                codes = match[1]
+                if codes is not None and "PLC0415" not in re.split(r"[,\s]+", codes.upper()):
+                    continue
+                if codes is None or not (match[2] or "").strip():
+                    undocumented.append(f"{path.relative_to(source_root)}:{token.start[0]}")
+
+    assert not undocumented, (
+        "Use '# noqa: PLC0415 — <specific import-cycle or initialization reason>' at "
+        f"each deferred import: {undocumented}"
+    )

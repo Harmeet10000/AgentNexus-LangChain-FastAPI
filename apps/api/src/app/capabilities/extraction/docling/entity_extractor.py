@@ -49,7 +49,9 @@ async def extract_with_graphiti(
 
     try:
         # Importing either symbol initializes Graphiti, which can fail before extraction.
-        from graphiti_core.errors import GraphitiError  # noqa: PLC0415
+        from graphiti_core.errors import (  # noqa: PLC0415 — catch ImportError from initializing Graphiti's package and use fallback extraction
+            GraphitiError,
+        )
 
         try:
             return await _do_extract_graph_entities(
@@ -80,7 +82,9 @@ async def _do_extract_graph_entities(
     neo4j_password: str | None,
 ) -> ExtractionResult:
     # Keep the optional client import inside the caller's fallback boundary.
-    from graphiti_core import Graphiti  # noqa: PLC0415
+    from graphiti_core import (  # noqa: PLC0415 — catch client import failures in extract_with_graphiti and use fallback extraction
+        Graphiti,
+    )
 
     client = Graphiti(
         uri=neo4j_uri,

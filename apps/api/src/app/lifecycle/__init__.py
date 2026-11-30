@@ -19,7 +19,9 @@ if TYPE_CHECKING:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Delegate to the application lifespan without importing it eagerly."""
-    from .lifespan import lifespan as lifespan_impl  # noqa: PLC0415
+    from .lifespan import (  # noqa: PLC0415 — package discovery must not load application startup wiring
+        lifespan as lifespan_impl,
+    )
 
     async with lifespan_impl(app):
         yield
@@ -27,7 +29,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def setup_signal_handlers() -> None:
     """Delegate signal setup without loading logging during package import."""
-    from .signals import setup_signal_handlers as setup_impl  # noqa: PLC0415
+    from .signals import (  # noqa: PLC0415 — load logging only when the process installs signal handlers
+        setup_signal_handlers as setup_impl,
+    )
 
     setup_impl()
 

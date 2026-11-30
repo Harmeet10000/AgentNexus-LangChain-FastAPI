@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.platform.messaging.names import DOCUMENTS_DELETION_EXPIRY, DOCUMENTS_STUCK_SWEEP
 from app.platform.module import Module
 
 if TYPE_CHECKING:
@@ -20,7 +21,9 @@ if TYPE_CHECKING:
 
 def build_routes() -> Sequence[Any]:
     """Bind document-owned HTTP routes only in an API process."""
-    from .adapters.inbound.http.router import router  # noqa: PLC0415
+    from .adapters.inbound.http.router import (  # noqa: PLC0415 — only the API process loads these FastAPI routes
+        router,
+    )
 
     return (router,)
 
@@ -35,13 +38,13 @@ def build_evidence_service(
     graphiti: Any | None = None,
 ) -> EvidenceService:
     """Compose the evidence application service from concrete adapters."""
-    from .adapters.outbound.audit import (  # noqa: PLC0415
+    from .adapters.outbound.audit import (  # noqa: PLC0415 — descriptor discovery must avoid Postgres audit adapters
         PostgresDocumentAccessAuditRecorder,
     )
-    from .adapters.outbound.postgres.evidence_repository import (  # noqa: PLC0415
+    from .adapters.outbound.postgres.evidence_repository import (  # noqa: PLC0415 — descriptor discovery must avoid the SQLAlchemy evidence repository
         SessionFactoryEvidenceRepository,
     )
-    from .application.evidence.service import (  # noqa: PLC0415
+    from .application.evidence.service import (  # noqa: PLC0415 — load the evidence use case when the process wires the evidence repository
         DEFAULT_HANDLE_TTL_SECONDS,
         EvidenceService,
         InMemoryEvidenceHandleStore,
@@ -75,7 +78,7 @@ def build_evidence_service(
 
 def build_ingestion_consumers() -> Sequence[Any]:
     """Bind ingestion-queue consumers only inside an ingestion worker."""
-    from .adapters.inbound.worker.ingestion_tasks import (  # noqa: PLC0415
+    from .adapters.inbound.worker.ingestion_tasks import (  # noqa: PLC0415 — only the matching worker loads and registers these Celery tasks
         ingest_document,
         ingest_document_terminal,
     )
@@ -85,7 +88,7 @@ def build_ingestion_consumers() -> Sequence[Any]:
 
 def build_maintenance_consumers() -> Sequence[Any]:
     """Bind the default-queue document observer only inside a worker."""
-    from .adapters.inbound.worker.maintenance_tasks import (  # noqa: PLC0415
+    from .adapters.inbound.worker.maintenance_tasks import (  # noqa: PLC0415 — only the matching worker loads and registers these Celery tasks
         sweep_expired_document_deletions,
         sweep_stuck_documents,
     )
@@ -95,11 +98,8 @@ def build_maintenance_consumers() -> Sequence[Any]:
 
 def build_schedules() -> Mapping[str, Any]:
     """Build document maintenance schedules."""
-    from celery.schedules import crontab  # noqa: PLC0415
-
-    from app.platform.messaging.names import (  # noqa: PLC0415
-        DOCUMENTS_DELETION_EXPIRY,
-        DOCUMENTS_STUCK_SWEEP,
+    from celery.schedules import (  # noqa: PLC0415 — only the scheduler process loads Celery's schedule implementation
+        crontab,
     )
 
     return {

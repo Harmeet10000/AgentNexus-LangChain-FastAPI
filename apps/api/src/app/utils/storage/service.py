@@ -57,7 +57,9 @@ class StorageService(BaseModel):  # noqa: PLR0904 — one method per S3 operatio
         if client is None:
             # Imported here so ``app.utils.storage`` never imports the transport
             # adapter at module import time.
-            from app.platform.blob.object_storage import get_object_store  # noqa: PLC0415
+            from app.platform.blob.object_storage import (  # noqa: PLC0415 — load the transport only when the storage service needs to create a client
+                get_object_store,
+            )
 
             client = get_object_store(settings)
         service = cls(
