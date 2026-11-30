@@ -138,7 +138,7 @@ unrelated shared development data.
   persistence succeeds but optional contextual enrichment fails. Warnings are
   quality signals and do not delete usable retrieval data.
 - The durable decisions and measurements are under `evals/` and
-  `tests/performance/todo.md`.
+  [the performance baselines](docs/code-maintainability/performance-baselines.md).
 
 ### Repository and release reorganization
 

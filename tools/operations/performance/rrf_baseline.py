@@ -13,12 +13,16 @@ import time
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING
+
+from filelock import FileLock
 
 from app.capabilities.retrieval.fusion import RankedResultRow, reciprocal_rank_fusion
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
+    from typing import Literal
 
 ROOT = Path(__file__).resolve().parents[3]
 HARNESS_PATH = Path(__file__).resolve()
@@ -64,9 +68,17 @@ class Stats:
 
 
 @dataclass(frozen=True)
+class RepeatSample:
+    first: Literal["fusion", "reference"]
+    fusion_ns: float
+    reference_ns: float
+
+
+@dataclass(frozen=True)
 class Measurement:
     fusion: Stats
     reference: Stats
+    samples: tuple[RepeatSample, ...] = ()
 
     @property
     def ratio(self) -> float:
@@ -175,30 +187,35 @@ def measure(
         ranked_legs = legs
     fusion_op = fusion if fusion is not None else _fusion_op
     reference_op = reference if reference is not None else reference_rank
-    fusion_samples: list[float] = []
-    reference_samples: list[float] = []
-    for _ in range(workload.repeats):
-        fusion_samples.append(
+    samples: list[RepeatSample] = []
+    for repeat in range(workload.repeats):
+        fusion_first = repeat % 2 == 0
+        first_op, second_op = (
+            (fusion_op, reference_op) if fusion_first else (reference_op, fusion_op)
+        )
+        first_ns, second_ns = (
             _sample(
                 clock,
-                operation=fusion_op,
+                operation=operation,
                 legs=ranked_legs,
                 k=workload.k,
                 limit=workload.limit,
                 iterations=workload.iterations,
             )
+            for operation in (first_op, second_op)
         )
-        reference_samples.append(
-            _sample(
-                clock,
-                operation=reference_op,
-                legs=ranked_legs,
-                k=workload.k,
-                limit=workload.limit,
-                iterations=workload.iterations,
+        samples.append(
+            RepeatSample(
+                first="fusion" if fusion_first else "reference",
+                fusion_ns=first_ns if fusion_first else second_ns,
+                reference_ns=second_ns if fusion_first else first_ns,
             )
         )
-    return Measurement(fusion=_stats(fusion_samples), reference=_stats(reference_samples))
+    return Measurement(
+        fusion=_stats([sample.fusion_ns for sample in samples]),
+        reference=_stats([sample.reference_ns for sample in samples]),
+        samples=tuple(samples),
+    )
 
 
 def _git_commit() -> str:
@@ -229,6 +246,19 @@ def capture_environment(
     )
 
 
+def _require_positive_finite(value: float, label: str) -> None:
+    if not math.isfinite(value) or value <= 0:
+        message = f"{label} must be finite and positive"
+        raise ValueError(message)
+
+
+def _budget_ratio_limit(measurement: Measurement, multiplier: float) -> float:
+    _require_positive_finite(multiplier, "budget multiplier")
+    ratio_limit = measurement.ratio * multiplier
+    _require_positive_finite(ratio_limit, "budget ratio limit")
+    return ratio_limit
+
+
 def make_baseline(
     measurement: Measurement,
     *,
@@ -236,9 +266,7 @@ def make_baseline(
     workload: Workload = DEFAULT_WORKLOAD,
     multiplier: float = BUDGET_MULTIPLIER,
 ) -> Baseline:
-    if multiplier <= 0:
-        message = "budget multiplier must be positive"
-        raise ValueError(message)
+    ratio_limit = _budget_ratio_limit(measurement, multiplier)
     return Baseline(
         schema_version=SCHEMA_VERSION,
         operation=OPERATION,
@@ -247,7 +275,7 @@ def make_baseline(
         measurement=measurement,
         budget=Budget(
             multiplier=multiplier,
-            ratio_limit=measurement.ratio * multiplier,
+            ratio_limit=ratio_limit,
         ),
     )
 
@@ -258,11 +286,18 @@ def record_baseline(
     output: Path = BASELINE_PATH,
     multiplier: float = BUDGET_MULTIPLIER,
 ) -> Baseline:
-    baseline = make_baseline(measure(clock), multiplier=multiplier)
+    _require_positive_finite(multiplier, "budget multiplier")
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(
-        json.dumps(asdict(baseline), indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    with FileLock(output.with_name(f".{output.name}.lock")):
+        environment = capture_environment()
+        baseline = make_baseline(measure(clock), environment=environment, multiplier=multiplier)
+        contents = json.dumps(asdict(baseline), indent=2, sort_keys=True, allow_nan=False)
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=output.parent, delete_on_close=False
+        ) as temporary:
+            temporary.write(contents + "\n")
+            temporary.close()
+            Path(temporary.name).replace(output)
     return baseline
 
 
@@ -277,6 +312,7 @@ def load_baseline(path: Path = BASELINE_PATH) -> Baseline:
         measurement=Measurement(
             fusion=Stats(**measurement["fusion"]),
             reference=Stats(**measurement["reference"]),
+            samples=tuple(RepeatSample(**sample) for sample in measurement.get("samples", ())),
         ),
         budget=Budget(**data["budget"]),
     )
@@ -289,10 +325,13 @@ def check_regression(
     multiplier: float | None = None,
 ) -> RegressionResult:
     factor = baseline.budget.multiplier if multiplier is None else multiplier
+    ratio_limit = _budget_ratio_limit(baseline.measurement, factor)
+    measured_ratio = measurement.ratio
+    _require_positive_finite(measured_ratio, "measured ratio")
     return RegressionResult(
-        passed=measurement.ratio <= baseline.measurement.ratio * factor,
-        measured_ratio=measurement.ratio,
-        ratio_limit=baseline.measurement.ratio * factor,
+        passed=measured_ratio <= ratio_limit,
+        measured_ratio=measured_ratio,
+        ratio_limit=ratio_limit,
     )
 
 
@@ -302,22 +341,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     mode.add_argument("--record", action="store_true", help="write a fresh baseline")
     mode.add_argument("--check", action="store_true", help="check against the baseline")
     parser.add_argument("--budget-multiplier", type=float, default=None)
-    parser.add_argument("--output", type=Path, default=BASELINE_PATH)
+    parser.add_argument("--output", type=Path, default=BASELINE_PATH, help="baseline JSON path")
     args = parser.parse_args(argv)
 
-    if args.record:
-        if args.budget_multiplier is not None and args.budget_multiplier <= 0:
-            parser.error("budget multiplier must be positive")
-        baseline = record_baseline(
-            output=args.output,
-            **({"multiplier": args.budget_multiplier} if args.budget_multiplier else {}),
-        )
-        print(json.dumps(asdict(baseline), indent=2, sort_keys=True))
-        return 0
+    multiplier = args.budget_multiplier
+    try:
+        if multiplier is not None:
+            _require_positive_finite(multiplier, "budget multiplier")
+        if args.record:
+            baseline = record_baseline(
+                output=args.output,
+                multiplier=BUDGET_MULTIPLIER if multiplier is None else multiplier,
+            )
+            print(json.dumps(asdict(baseline), indent=2, sort_keys=True, allow_nan=False))
+            return 0
 
-    baseline = load_baseline()
-    measurement = measure(time.perf_counter_ns, workload=baseline.workload)
-    result = check_regression(measurement, baseline, multiplier=args.budget_multiplier)
+        baseline = load_baseline(args.output)
+        if multiplier is None:
+            multiplier = baseline.budget.multiplier
+        _budget_ratio_limit(baseline.measurement, multiplier)
+        measurement = measure(time.perf_counter_ns, workload=baseline.workload)
+        result = check_regression(measurement, baseline, multiplier=multiplier)
+    except ValueError as error:
+        parser.error(str(error))
+
     print(
         f"ratio={result.measured_ratio:.3f} "
         f"limit={result.ratio_limit:.3f} "

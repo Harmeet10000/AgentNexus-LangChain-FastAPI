@@ -12,7 +12,7 @@ These were captured with `EXPLAIN (ANALYZE, BUFFERS)` against a scratch corpus (
 | `trigram_search` | 6,207.32 ms | 6,675 hits | Bitmap index scan returned 44,556 candidates; 43,956 were removed at recheck across 6,375 heap blocks. At the recorded `similarity >= 0.1` threshold the trigram index is barely selective for phrase queries. This is the dominant latency in the hybrid stack. |
 | `bm25_search__default_cost` | 22.06 ms | 25,979 hits | `Index Scan chunks_bm25_idx` + `Incremental Sort`. |
 | `bm25_search__sort_off` | 21.57 ms | 25,979 hits | Same statement with `SET LOCAL enable_sort = off`. The plan is identical and the delta is about 2%; the planner already chooses incremental sort because of `ORDER BY` + `LIMIT`. Do not adopt the session GUC. |
-| `legal_rrf_search` | 0.375 ms | 12 hits | Fusion over an already candidate-filtered CTE is negligible. Candidate generation, not RRF, is where the time goes. |
+| `legal_rrf_search` | 0.375 ms | 12 hits | The `candidate_chunks` CTE returned zero rows. A nonempty run is needed to measure fusion cost. |
 
 The actionable consequence is that a database-backed benchmark is still owed for trigram candidate generation; it needs Postgres plus extensions and therefore cannot be part of a service-free gate. The stable, service-free proxy chosen here is the fusion core, because it is shared by every retrieval surface (document queries, the search service, the legal corpus and the evaluation harness).
 
@@ -23,7 +23,7 @@ These were mixed into the old notes alongside material that was already implemen
 - `pg_textsearch` BM25 IDF is corpus-wide. Score thresholds are not comparable as the corpus grows, even though ordinal RRF ranks stay stable. Keep relevance thresholds in configuration, never hard-coded in application paths.
 - Use explicit `to_bm25query(:text, 'chunks_bm25_idx')` in raw SQLAlchemy queries. Implicit `<@>` detection is unreliable when the planner cannot see the index at parse time.
 - `work_mem` is charged per sort node per query, not per connection. Worst-case RAM is `work_mem × connections × concurrent sort nodes`; keep the global value conservative and raise it with `SET LOCAL` only inside the query that needs it.
-- Shared `boto3` clients are not safe across concurrent `asyncify` calls; use one client per thread or keep access sequential.
+- An already-created `boto3` client is generally safe to share across threads. Treat client metadata as read-only and review custom Botocore event hooks for thread safety before sharing a client. [Boto3 threading guidance](https://docs.aws.amazon.com/boto3/latest/guide/clients.html#multithreading-or-multiprocessing-with-clients).
 - MongoDB TTL indexes amortize cleanup in the storage engine; a Celery sweep competes for writes and can fall behind.
 - `fastapi-limiter` is a fixed-window counter (`INCR` + `EXPIRE`), not a sliding window. Bursts can straddle a window boundary; this matters for auth endpoints.
 - Strict structured-output schemas raise time to first token because the provider warms a grammar-constrained state machine. Treat `strict=True` as a latency decision, not a free correctness flag.
@@ -37,7 +37,7 @@ Not adopted: the old note that a Redis-backed circuit breaker should fail **open
 
 `app.capabilities.retrieval.fusion.reciprocal_rank_fusion` — the single hybrid-search fusion implementation. It is pure, synchronous, deterministic, and imports no settings or clients, so the benchmark needs no Postgres, Redis, Neo4j or provider keys.
 
-A companion **reference** function performs the same accumulation, sort and truncation with a plain dict and no Pydantic construction. The gate compares the ratio of the two, which cancels CPU frequency and machine-speed differences; absolute timings are recorded for diagnosis but are not asserted.
+A companion **reference** function performs the same accumulation, sort and truncation with a plain dict and no Pydantic construction. The gate uses the ratio to reduce machine effects shared by both timings. Fusion constructs Pydantic result models, so hardware or interpreter changes can still shift the ratio. Absolute timings are recorded for diagnosis.
 
 ### Environment (recorded, not invented)
 
@@ -49,7 +49,7 @@ A companion **reference** function performs the same accumulation, sort and trun
 
 ### Method and exact commands
 
-Inputs are built **before** the timed region (Pydantic row construction is 10–50x the fusion arithmetic and would swamp the signal). Each run performs 9 repeats of 400 iterations, timed with `time.perf_counter_ns`, for fusion and for the reference. Per-op samples are reduced to min, median and p95; the min is used for the gate.
+Inputs are built **before** the timed region (Pydantic row construction is 10–50x the fusion arithmetic and would swamp the signal). Each run performs 9 repeats of 400 iterations, timed with `time.perf_counter_ns`, for fusion and for the reference. The run alternates which operation goes first to reduce timing effects tied to execution order. The JSON keeps the order and both per-op timings for each repeat. The report includes the minimum, median, and p95, and the gate uses the minimum.
 
 ```bash
 uv run python -m tools.operations.performance.rrf_baseline --record  # write a fresh baseline JSON
@@ -69,11 +69,11 @@ The baseline is committed at [tests/performance/baseline/rrf_fusion.json](../../
 
 Recorded ratio (fusion min / reference min): **1.6282**. Budget multiplier: **4.0**, so the enforced limit is **6.5127**.
 
-Why this budget is defensible: scheduler noise and GC pauses only *add* time, so the minimum over 9 repeats is the least-biased estimator; the reference ratio removes differences between this machine and a CI runner; and 4x headroom absorbs interpreter and allocator variance while still failing the known regression class — moving Pydantic result construction or input validation into the inner loop produces a 10–50x jump. Median and p95 are recorded as diagnostic context, not gated, because they are the noisy tail. A ratio at or below the limit passes; anything above it fails.
+Why this budget is defensible: scheduler and GC pauses add elapsed time, so the minimum is less sensitive to those pauses; the reference ratio reduces shared timing differences between this machine and a CI runner; and 4x headroom absorbs interpreter and allocator variance while still failing the deliberate slowdown in the regression test. Median and p95 are recorded as diagnostic context, not gated, because they are the noisy tail. A ratio at or below the limit passes; anything above it fails.
 
 ### Refresh and proof
 
-To refresh, re-run `--record` on a clean tree, commit the new JSON **and** the numbers in this document in the same change, then explain the change. Lowering the multiplier to make a failing gate pass is not a refresh.
+To refresh, re-run `--record` on a clean tree, commit the new JSON **and** the numbers in this document in the same change, then explain the change. Raising the multiplier to make a failing gate pass is not a refresh.
 
 The gate is proven to fail deliberately in two ways, neither requiring a committed sabotage:
 

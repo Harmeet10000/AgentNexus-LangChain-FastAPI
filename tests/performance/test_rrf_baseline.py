@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess  # noqa: S404 — invokes the local interpreter only
 import sys
 import time
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
+import yaml
 from tools.operations.performance import rrf_baseline as bench
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,6 +49,28 @@ def test_injected_clock_yields_deterministic_statistics() -> None:
     assert measurement.fusion.p95_ns == pytest.approx(250.0)
     assert measurement.reference.min_ns == pytest.approx(250.0)
     assert measurement.ratio == pytest.approx(1.0)
+
+
+def test_measurement_alternates_order_and_retains_raw_samples() -> None:
+    ticks = iter([0, 10, 20, 40, 50, 80, 90, 130])
+    calls: list[str] = []
+
+    def fusion(*args: object, **kwargs: object) -> None:
+        calls.append("fusion")
+
+    def reference(*args: object, **kwargs: object) -> None:
+        calls.append("reference")
+
+    workload = bench.Workload(legs=2, rows_per_leg=8, k=60, limit=5, repeats=2, iterations=1)
+    measurement = bench.measure(
+        lambda: next(ticks), workload=workload, fusion=fusion, reference=reference
+    )
+
+    assert calls == ["fusion", "reference", "reference", "fusion"]
+    assert measurement.samples == (
+        bench.RepeatSample(first="fusion", fusion_ns=10.0, reference_ns=20.0),
+        bench.RepeatSample(first="reference", fusion_ns=40.0, reference_ns=30.0),
+    )
 
 
 def test_budget_is_derived_from_the_recorded_ratio() -> None:
@@ -111,6 +136,107 @@ def test_cli_check_exits_nonzero_with_a_sabotaged_budget() -> None:
     assert "REGRESSION" in result.stdout
 
 
+@pytest.mark.parametrize("mode", ["--record", "--check"])
+@pytest.mark.parametrize("multiplier", ["nan", "inf", "-inf", "0"])
+def test_cli_rejects_invalid_budgets_before_measurement(
+    mode: str,
+    multiplier: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def measure(*args: object, **kwargs: object) -> bench.Measurement:
+        pytest.fail("invalid budget reached measurement")
+
+    monkeypatch.setattr(bench, "measure", measure)
+    output = tmp_path / "baseline.json"
+    with pytest.raises(SystemExit) as error:
+        bench.main([mode, "--output", str(output), f"--budget-multiplier={multiplier}"])
+
+    assert error.value.code == 2
+    assert "budget multiplier must be finite and positive" in capsys.readouterr().err
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("multiplier", [float("nan"), float("inf"), -1.0, 0.0])
+def test_callable_gates_reject_invalid_budgets(multiplier: float) -> None:
+    baseline = bench.load_baseline()
+
+    with pytest.raises(ValueError, match="budget multiplier must be finite and positive"):
+        bench.make_baseline(baseline.measurement, multiplier=multiplier)
+    with pytest.raises(ValueError, match="budget multiplier must be finite and positive"):
+        bench.check_regression(baseline.measurement, baseline, multiplier=multiplier)
+
+
+def test_finite_multiplier_cannot_overflow_ratio_limit() -> None:
+    baseline = bench.load_baseline()
+    with pytest.raises(ValueError, match="budget ratio limit must be finite and positive"):
+        bench.check_regression(baseline.measurement, baseline, multiplier=sys.float_info.max)
+
+
+def test_check_uses_the_requested_baseline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    baseline = bench.load_baseline()
+    workload = replace(baseline.workload, iterations=7)
+    custom = bench.make_baseline(baseline.measurement, workload=workload, multiplier=0.5)
+    output = tmp_path / "custom.json"
+    output.write_text(json.dumps(asdict(custom)), encoding="utf-8")
+
+    def measure(_clock: object, *, workload: bench.Workload) -> bench.Measurement:
+        assert workload == custom.workload
+        return custom.measurement
+
+    monkeypatch.setattr(bench, "measure", measure)
+
+    assert bench.main(["--check", "--output", str(output)]) == 1
+    assert "REGRESSION" in capsys.readouterr().out
+
+
+def test_record_captures_commit_before_measurement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    previous = bench.load_baseline()
+    head = "measured-commit"
+    output = tmp_path / "baseline.json"
+
+    def measure(_clock: object) -> bench.Measurement:
+        nonlocal head
+        head = "later-commit"
+        return previous.measurement
+
+    monkeypatch.setattr(bench, "_git_commit", lambda: head)
+    monkeypatch.setattr(bench, "measure", measure)
+
+    baseline = bench.record_baseline(output=output)
+    assert baseline.environment.commit == "measured-commit"
+    assert bench.load_baseline(output) == baseline
+
+
+def test_failed_record_preserves_the_previous_baseline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    previous = bench.load_baseline()
+    output = tmp_path / "baseline.json"
+    output.write_text(json.dumps(asdict(previous)), encoding="utf-8")
+
+    def fail_to_replace(source: Path, destination: Path) -> Path:
+        assert destination == output
+        assert bench.load_baseline(destination) == previous
+        assert bench.load_baseline(source).budget.multiplier == pytest.approx(2.0)
+        message = "simulated interruption before publication"
+        raise OSError(message)
+
+    monkeypatch.setattr(bench, "measure", lambda _clock: previous.measurement)
+    monkeypatch.setattr(Path, "replace", fail_to_replace)
+
+    with pytest.raises(OSError, match="simulated interruption"):
+        bench.record_baseline(output=output, multiplier=2.0)
+
+    assert bench.load_baseline(output) == previous
+    assert list(tmp_path.iterdir()) == [output]
+
+
 def test_live_measurement_stays_within_the_recorded_budget() -> None:
     baseline = bench.load_baseline()
     measurement = bench.measure(time.perf_counter_ns, workload=baseline.workload)
@@ -123,11 +249,17 @@ def test_live_measurement_stays_within_the_recorded_budget() -> None:
 
 def test_gate_is_wired_into_local_and_ci_paths() -> None:
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
-    workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
+    workflow = yaml.safe_load((ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["test"]["steps"]
 
     assert _active_recipe(makefile, "perf-gate") == ["uv run pytest tests/performance/ -q"]
     assert "$(MAKE) perf-gate" in _active_recipe(makefile, "selfcheck")
-    assert "make perf-gate" in workflow
+    assert any(
+        step.get("run") == "make perf-gate"
+        and "if" not in step
+        and step.get("continue-on-error", False) is False
+        for step in steps
+    )
 
 
 def test_scratch_notes_are_retired_after_migration() -> None:
