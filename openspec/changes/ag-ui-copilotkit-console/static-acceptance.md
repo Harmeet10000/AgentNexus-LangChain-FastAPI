@@ -1973,3 +1973,88 @@ focus/enabled state was never observed. The post-run fix serializes the state
 with `JSON.stringify` and parses it in Python, with a focused unit test; it was
 not re-validated by another matrix because the run budget was one attempt.
 Task 6.11 stays unchecked and no archive action was taken.
+
+## Independent 6.11 final re-check (2026-11-30)
+
+An independent test agent ran **exactly one** private-session normative 6.11 matrix with the existing harness
+(`tools/operations/live_measurement/agui_a11y_walkthrough.py --attempts 1 --keep`), after rebuilding the real console
+from the working tree (`bun --bun vite build`, 5 content-hashed chunks). No source, harness, token, criterion, or
+threshold was altered. The only runners were the script's `plan`, `review`, `reject`, and `error` segments; the
+non-gating `DEFERRED_CRITERIA` never entered the verdict. This closes the serialization defect recorded above: the
+matrix produced criterion evidence and a fail-closed verdict rather than a focus-verification timeout.
+
+**Verdict: PASS.** `evidence.json` reports `failures: []` and `orca_attached: true`; all four segments reported
+`error: null`. Independently re-running the fail-closed predicate confirmed every token of all 10 scoped `CRITERIA`
+occurs in a real `SPEECH PRESENTER: Adjusted text:` line and zero non-speech lines were admitted. `plan_decision_controls`
+proved all three approve/reject/modify controls spoken (the non-colour-only requirement), `plan_step_editors` spoke each
+step's label/action/description, both pending and server-accepted decision utterances were spoken, the `review_override_*`
+criteria spoke both approve and reject accessible names, and `decision_submission_error` spoke the refused-resume
+`role=alert` verbatim. No token was weakened, deleted, or credited from an incidental full-log match.
+
+**Commits under test** (all verified ancestors of HEAD): target-mapping `8b404d63` (HEAD), harness timestamp
+re-attribution `af132994`, production decision-error announcement `cb17a627`, pending-announcement fix `3cd4d6fd`, and
+private AT-SPI session infrastructure `8ebaa0e6`. The harness script, harness server, harness unit test, both
+`DecisionGate` files, and both ledgers were clean in the working tree before the run; only the two ledgers are changed
+by this re-check.
+
+**Session / noise counts.** Official Firefox 161.0 (Mozilla-tarball SHA256 verified, non-confined,
+`MOZ_ENABLE_WAYLAND=0`) driven by real WebDriver BiDi keyboard events, Orca attached 4/4 segments. Private session:
+X display `:90`, private `dbus-daemon --session`, private `at-spi-bus-launcher --a11y=1 --screen-reader=1`; GNOME
+animations forced `false` for the run and restored to `true` afterwards. Total captured `SPEECH PRESENTER` lines were
+31 (plan), 28 (review), 21 (reject), 17 (error) = 97; of these, 31 carry normative action provenance and 3 are
+non-gating deferred lines (`decision_submission_copy`, `status_pending_progress`, `status_completed` — each 1; all other
+deferred criteria 0). The current harness does not emit AT-SPI event-drop counters, so isolation is evidenced by the
+private stack, 4/4 attachment, zero segment errors, and the bounded logs above rather than by a host-event count.
+
+**Clock invariant.** All 31 provenance records satisfy `assert_clock_axis`: trigger epochs lie within the current wall
+clock (run window 1796012666.978–1796013095.593, i.e. 2026-11-30 04:24:26.978–04:31:35.593 UTC) and every utterance
+epoch is within 24 h of its reference; there were zero clock-axis violations. Windows are reconstructed as disjoint by
+`set_animations`/`speak_focused` sequencing — each `ActionWindow` closes at the next action's `trigger_at` — and every
+utterance falls inside `[trigger_at, boundary_at)`: zero window/attribution violations. 24 of 31 records were recovered
+from the closed log by `finalize_action_attribution` (`late_reattributed: true`), attributing Orca's delayed flush by
+original utterance time rather than by log offset; 7 were live-attributed.
+
+Exact action→speech provenance (segment, action, focus/enabled from `focus_verified`, trigger→utterance epoch,
+closed-log flag, and the real speech line):
+
+| Criterion | Segment | Action | focus/enabled | trigger→utterance (epoch s) | closed-log | Real Orca speech line |
+|---|---|---|---|---|---|---|
+| plan_decision_controls | plan | `verified_focus+orca_speech` | True/True | 1796012740.361→1796012740.580 | False | SPEECH PRESENTER: Adjusted text: 'Reject with feedback' |
+| plan_decision_controls | plan | `verified_focus+orca_speech` | True/True | 1796012715.913→1796012716.075 | True | SPEECH PRESENTER: Adjusted text: 'Approve plan' |
+| plan_decision_controls | plan | `verified_focus+orca_speech` | True/True | 1796012740.808→1796012740.914 | True | SPEECH PRESENTER: Adjusted text: 'Modify and approve' |
+| plan_decision_controls | plan | `verified_focus+orca_speech` | True/None | 1796012794.572→1796012794.652 | True | SPEECH PRESENTER: Adjusted text: 'The server accepted the decision; waiting for the run outcome.' |
+| plan_decision_controls | error | `verified_focus+orca_speech` | True/True | 1796013071.201→1796013071.418 | True | SPEECH PRESENTER: Adjusted text: 'Approve plan' |
+| plan_step_editors | plan | `verified_focus+orca_speech` | True/True | 1796012715.583→1796012715.665 | False | SPEECH PRESENTER: Adjusted text: 'Description' |
+| plan_step_editors | plan | `verified_focus+orca_speech` | True/None | 1796012666.978→1796012667.158 | True | SPEECH PRESENTER: Adjusted text: 'Plan step 1' |
+| plan_step_editors | plan | `verified_focus+orca_speech` | True/True | 1796012691.312→1796012691.401 | True | SPEECH PRESENTER: Adjusted text: 'Action' |
+| plan_edit_approve_outcome | plan | `verified_focus+orca_speech` | True/None | 1796012765.178→1796012765.293 | False | SPEECH PRESENTER: Adjusted text: 'Decision pending server confirmation…' |
+| plan_edit_approve_outcome | plan | `verified_focus+orca_speech` | True/None | 1796012765.457→1796012765.565 | False | SPEECH PRESENTER: Adjusted text: 'Sending your decision. The session stays pending until the server resumes it.' |
+| plan_edit_approve_outcome | plan | `verified_focus+orca_speech` | True/None | 1796012794.572→1796012794.652 | True | SPEECH PRESENTER: Adjusted text: 'The server accepted the decision; waiting for the run outcome.' |
+| plan_reject_outcome | reject | `verified_focus+orca_speech` | True/True | 1796013009.724→1796013009.933 | True | SPEECH PRESENTER: Adjusted text: 'Feedback (required to reject)' |
+| plan_reject_outcome | reject | `verified_focus+orca_speech` | True/True | 1796013034.123→1796013034.263 | True | SPEECH PRESENTER: Adjusted text: 'Reject with feedback' |
+| review_override_controls | review | `verified_focus+orca_speech` | True/True | 1796012826.444→1796012826.653 | True | SPEECH PRESENTER: Adjusted text: 'Override label' |
+| review_override_controls | review | `verified_focus+orca_speech` | True/True | 1796012851.091→1796012851.197 | True | SPEECH PRESENTER: Adjusted text: 'Reason code' |
+| review_override_controls | review | `verified_focus+orca_speech` | True/True | 1796012875.418→1796012875.524 | True | SPEECH PRESENTER: Adjusted text: 'Decision feedback' |
+| review_override_controls | review | `verified_focus+orca_speech` | True/True | 1796012899.761→1796012899.888 | True | SPEECH PRESENTER: Adjusted text: 'Reject review' |
+| review_override_controls | review | `verified_focus+orca_speech` | True/True | 1796012924.047→1796012924.151 | True | SPEECH PRESENTER: Adjusted text: 'Approve review' |
+| review_override_outcome | review | `verified_focus+orca_speech` | True/None | 1796012953.545→1796012953.651 | True | SPEECH PRESENTER: Adjusted text: 'Run complete' |
+| review_override_outcome | review | `verified_focus+orca_speech` | True/None | 1796012977.912→1796012978.004 | True | SPEECH PRESENTER: Adjusted text: 'The server accepted the decision; waiting for the run outcome.' |
+| status_pending | plan | `verified_focus+orca_speech` | True/None | 1796012765.178→1796012765.293 | False | SPEECH PRESENTER: Adjusted text: 'Decision pending server confirmation…' |
+| status_pending | plan | `verified_focus+orca_speech` | True/None | 1796012765.457→1796012765.565 | False | SPEECH PRESENTER: Adjusted text: 'Sending your decision. The session stays pending until the server resumes it.' |
+| status_pending | plan | `verified_focus+orca_speech` | True/None | 1796012794.572→1796012794.652 | True | SPEECH PRESENTER: Adjusted text: 'The server accepted the decision; waiting for the run outcome.' |
+| decision_submission_error | error | `verified_decision_alert_focus+orca_speech` | True/None | 1796013095.593→1796013095.895 | True | SPEECH PRESENTER: Adjusted text: 'HTTP 409: {"success":false,"error":{"message":"Decision submission was refused by the server.","code":"DECISION_REFUSED"}}' |
+| focus_transitions | plan | `verified_focus+orca_speech` | True/True | 1796012740.361→1796012740.580 | False | SPEECH PRESENTER: Adjusted text: 'Reject with feedback' |
+| focus_transitions | plan | `verified_focus+orca_speech` | True/None | 1796012666.978→1796012667.158 | True | SPEECH PRESENTER: Adjusted text: 'Plan step 1' |
+| focus_transitions | plan | `verified_focus+orca_speech` | True/True | 1796012715.913→1796012716.075 | True | SPEECH PRESENTER: Adjusted text: 'Approve plan' |
+| focus_transitions | plan | `verified_focus+orca_speech` | True/True | 1796012740.808→1796012740.914 | True | SPEECH PRESENTER: Adjusted text: 'Modify and approve' |
+| focus_transitions | review | `verified_focus+orca_speech` | True/True | 1796012899.761→1796012899.888 | True | SPEECH PRESENTER: Adjusted text: 'Reject review' |
+| focus_transitions | review | `verified_focus+orca_speech` | True/True | 1796012924.047→1796012924.151 | True | SPEECH PRESENTER: Adjusted text: 'Approve review' |
+| focus_transitions | reject | `verified_focus+orca_speech` | True/True | 1796013034.123→1796013034.263 | True | SPEECH PRESENTER: Adjusted text: 'Reject with feedback' |
+
+**Cleanup.** The harness terminated its contract server, private AT-SPI launcher, private D-Bus daemon, and private
+Xvfb in its `finally` block and restored GNOME animations to their prior `true` value. Post-run checks found no owned
+Firefox/Orca/Xvfb/private-DBus/private-AT-SPI processes and no `X90` socket; the only remaining dbus/at-spi processes
+are host-session ones started 2026-11-29 19:39, before this run. The temporary work directory
+(`/tmp/opencode/agui-a11y-6111-recheck`, including the verified Firefox tarball, four Orca debug logs, and
+`evidence.json`) is removed after this record is written; only the two ledger files are committed. No other task,
+archive, or file was modified.
