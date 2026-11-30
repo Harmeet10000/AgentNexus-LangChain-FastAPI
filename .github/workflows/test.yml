@@ -241,6 +241,13 @@ jobs:
         env:
           ENVIRONMENT: test
 
+      - name: Run end-to-end critical journeys
+        # Hermetic: real ASGI app composition with narrow doubles at external
+        # edges. No live services or secrets beyond the CI environment above.
+        run: make test-e2e
+        env:
+          ENVIRONMENT: test
+
       - name: Run integration tests
         run: uv run pytest tests/ -m integration -v --tb=short
         env:
