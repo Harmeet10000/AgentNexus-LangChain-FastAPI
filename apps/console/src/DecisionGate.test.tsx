@@ -112,3 +112,95 @@ test("pending announcement persists outside the busy controls subtree", async ()
   );
   view.unmount();
 });
+
+test("decision errors update one persistent alert without moving focus", async () => {
+  let rejectSubmit!: (reason?: unknown) => void;
+  let firstSubmission!: Promise<void>;
+  let submitCalls = 0;
+  const interrupt = {
+    id: "interrupt-error",
+    reason: "plan_approval",
+    message: "Approve this plan",
+    responseSchema: {},
+  } as Interrupt;
+  const view = mount(
+    createElement(DecisionGate, {
+      interrupt,
+      busy: false,
+      onSubmit: () => {
+        submitCalls += 1;
+        if (submitCalls === 1) {
+          firstSubmission = new Promise<void>((_resolve, reject) => {
+            rejectSubmit = reject;
+          });
+          return firstSubmission;
+        }
+        return Promise.resolve();
+      },
+    }),
+  );
+
+  const alert = view.container.querySelector('[role="alert"]');
+  assert(alert, "the persistent decision alert exists initially");
+  assert(textContent(alert) === "", "the decision alert starts empty");
+  assert(
+    !alert.closest('[aria-busy="true"]'),
+    "the decision alert is outside every busy controls subtree",
+  );
+  assert(
+    view.container.querySelectorAll('[aria-live="assertive"]').length === 1,
+    "only one assertive live channel is mounted",
+  );
+
+  const approve = Array.from(
+    view.container.querySelectorAll<HTMLButtonElement>("button"),
+  ).find((button) => textContent(button) === "Approve plan");
+  assert(approve, "the approval control exists");
+  approve.focus();
+  act(() => {
+    approve.click();
+  });
+  assert(submitCalls > 0, "the first submission starts once");
+  assert(approve.disabled, "decision controls remain disabled while pending");
+
+  await act(async () => {
+    rejectSubmit(new Error("Decision submission was refused by the server."));
+    await firstSubmission.catch(() => undefined);
+  });
+  assert(
+    textContent(alert) === "Decision submission was refused by the server.",
+    "the persistent alert receives the decision error",
+  );
+  assert(
+    view.container.querySelectorAll('[aria-live="assertive"]').length === 1,
+    "the error does not add a duplicate assertive live channel",
+  );
+  const visibleError = Array.from(
+    view.container.querySelectorAll('p[aria-live="off"]'),
+  ).find(
+    (paragraph) =>
+      textContent(paragraph) ===
+      "Decision submission was refused by the server.",
+  );
+  assert(visibleError, "the visible decision error remains rendered");
+  assert(
+    visibleError.getAttribute("aria-live") === "off",
+    "the visible error copy is excluded from the live channel",
+  );
+  assert(
+    document.activeElement === approve,
+    "announcing the decision error leaves keyboard focus unchanged",
+  );
+
+  act(() => {
+    approve.click();
+  });
+  assert(submitCalls > 1, "the next submission is still available");
+  assert(
+    textContent(alert) === "",
+    "the alert clears when the next submission starts",
+  );
+  await act(async () => {});
+  assert(textContent(alert) === "", "the alert remains clear after success");
+  view.unmount();
+});

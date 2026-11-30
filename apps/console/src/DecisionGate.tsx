@@ -644,12 +644,9 @@ export function DecisionGate({
         </p>
       )}
 
+      <LiveAnnouncement message={error} urgency="assertive" />
       {error && (
-        <p
-          role="alert"
-          aria-atomic="true"
-          className="mt-3 text-sm font-medium text-red-800"
-        >
+        <p aria-live="off" className="mt-3 text-sm font-medium text-red-800">
           {error}
         </p>
       )}
