@@ -269,6 +269,61 @@ async def test_collect_speech_returns_on_quiet_output_and_on_deadline() -> None:
     assert len(partial) == 1
 
 
+def test_segment_evidence_is_conjoined_not_replaced() -> None:
+    evidence = {
+        "orca_attached": True,
+        "criteria": {criterion: {"speech": []} for criterion in CRITERIA},
+    }
+    first = {
+        "plan_decision_controls": {"speech": ["SPEECH PRESENTER: Adjusted text: 'Approve plan'"]}
+    }
+    second = {
+        "plan_decision_controls": {
+            "speech": [
+                "SPEECH PRESENTER: Adjusted text: 'Reject with feedback'",
+                "SPEECH PRESENTER: Adjusted text: 'Modify and approve'",
+            ]
+        }
+    }
+    walkthrough.merge_segment_evidence(evidence, first, [])
+    assert any(
+        "Reject with feedback" in failure for failure in walkthrough.evaluate_evidence(evidence)
+    )
+    walkthrough.merge_segment_evidence(evidence, second, [])
+    assert not [f for f in walkthrough.evaluate_evidence(evidence) if "plan_decision_controls" in f]
+
+
+async def test_collect_speech_does_not_settle_before_expected_token() -> None:
+    calls = 0
+
+    def read() -> list[str]:
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            return [
+                "SPEECH PRESENTER: Adjusted text: 'Approve plan'",
+                "SPEECH PRESENTER: Adjusted text: 'Decision pending server confirmation'",
+            ]
+        return ["SPEECH PRESENTER: Adjusted text: 'Approve plan'"]
+
+    lines = await walkthrough.collect_speech(
+        read,
+        tokens=("Decision pending server confirmation",),
+        wait_seconds=1.0,
+        quiet_seconds=0.01,
+        poll_seconds=0.01,
+    )
+    assert len(lines) == 2
+
+
+def test_private_display_selection_uses_unused_socket(monkeypatch: pytest.MonkeyPatch) -> None:
+    def exists(path: Path) -> bool:
+        return str(path).endswith("X90")
+
+    monkeypatch.setattr(walkthrough.Path, "exists", exists)  # type: ignore[arg-type]
+    assert walkthrough.free_display() == ":91"
+
+
 def test_animation_helpers_tolerate_missing_gsettings(monkeypatch: pytest.MonkeyPatch) -> None:
     def fail(*_args: object, **_kwargs: object) -> object:
         message = "gsettings is unavailable"

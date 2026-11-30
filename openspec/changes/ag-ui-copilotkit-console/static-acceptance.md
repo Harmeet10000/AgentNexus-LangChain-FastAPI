@@ -1892,3 +1892,37 @@ configured token must occur in a real `SPEECH PRESENTER: Adjusted text:`
 utterance. Unblock signal: an Orca/AT-SPI session in which these four
 live-region and focused-control announcements are reliably vocalized while
 Firefox holds web-document focus, followed by one fresh decisive run.
+
+### Private AT-SPI session feasibility and decisive matrix (2026-11-30)
+
+A tiny real probe under a private Xvfb display, private `dbus-daemon` session,
+and private `at-spi-bus-launcher`/AT-SPI registry confirmed the isolation seam:
+verified non-confined Firefox 161 registered as an AT application, Orca
+attached, a real BiDi `Tab` put keyboard focus on the probe button, real
+`Enter` changed the live region, and its text was spoken as
+`SPEECH PRESENTER: Adjusted text: 'Decision pending server confirmation'`.
+The probe log had 2 `state-changed:showing` events, 0 drops, and zero GNOME
+Shell or Remote Desktop events. The walkthrough now runs all seven segments in
+one such private session and restores the desktop state afterwards.
+
+One decisive seven-segment matrix was run against the rebuilt console at
+`3cd4d6fd`. All segments attached Orca (`orca_attached: true`) and private
+session counts stayed bounded: 10–18 `state-changed:showing`, 18–115 drops,
+and zero GNOME Shell or Remote Desktop events per segment (versus 8k+ showing
+and 27k drops on the host session). The corrected all-token predicate still
+failed:
+
+- `status_pending`: spoken evidence lacked `Preparing review`.
+- `status_streaming`: no `SPEECH PRESENTER` evidence for `Analysis in progress`.
+- `status_offline`: no `SPEECH PRESENTER` evidence for `offline`.
+- `terminal_explanation`: no `SPEECH PRESENTER` evidence for `will not be retried automatically` or `FINAL_REPORT_MISSING`.
+
+None of these tokens appears in any segment's speech log. The DOM states were
+reached: the progress pane switched through its statuses, the terminal alert
+was present and focused, and the offline segment drove `Retry history` while
+still offline to reach the `historyStatus` wording containing `offline`. The
+failure is Orca speech routing for those specific status/live-region changes,
+not DOM/AT exposure and not a weakened predicate. The previously blocked
+utterances (`AGUI A11Y Workspace`, `Decision pending server confirmation…`,
+`Reject review`, `Run complete`) were spoken in this run. Task 6.11 stays
+unchecked; no token was removed and no archive action was taken.

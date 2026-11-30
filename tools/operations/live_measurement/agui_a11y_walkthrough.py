@@ -1,4 +1,4 @@
-# ruff: noqa: ASYNC210, ASYNC221, ASYNC251, EM101, EM102, S110, S310, S603, S607, SIM105, T201  -- controlled local browser/Orca drivers
+# ruff: noqa: ASYNC210, ASYNC221, EM101, EM102, S110, S310, S603, S607, SIM105, T201  -- controlled local browser/Orca drivers
 """Deterministic Firefox + Orca accessibility walkthrough for AG-UI task 6.11.
 
 Drives the real built console served by :mod:`agui_a11y_harness` using WebDriver
@@ -127,10 +127,27 @@ async def collect_speech(
         if len(lines) != seen:
             seen = len(lines)
             settled_at = loop.time()
-        elif seen and loop.time() - settled_at >= quiet_seconds:
+        elif not tokens and seen and loop.time() - settled_at >= quiet_seconds:
             return lines
         await asyncio.sleep(poll_seconds)
     return lines
+
+
+def merge_segment_evidence(
+    evidence: dict[str, Any],
+    segment_criteria: dict[str, dict[str, list[str]]],
+    full_speech: list[str],
+) -> None:
+    """Conjoin segment speech into one criterion, never replacing prior evidence."""
+    for criterion, tokens in CRITERIA.items():
+        seen = {str(line) for line in evidence["criteria"][criterion]["speech"]}
+        captured = segment_criteria.get(criterion, {}).get("speech", [])
+        for line in [*captured, *full_speech]:
+            if line in seen:
+                continue
+            if any(token.lower() in line.lower() for token in tokens):
+                evidence["criteria"][criterion]["speech"].append(line)
+                seen.add(line)
 
 
 def evaluate_evidence(evidence: dict[str, Any]) -> list[str]:
@@ -288,13 +305,17 @@ def _x11() -> tuple[Any, Any]:
     return x11, xtst
 
 
+_ACTIVE_DISPLAY = ":0"
+
+
 def focus_firefox(click: bool = False) -> int | None:
     """Give the unconfined Firefox X window the compositor input focus."""
+    display_name = _ACTIVE_DISPLAY
     out = subprocess.run(
         ["xwininfo", "-root", "-tree"],
         capture_output=True,
         text=True,
-        env={**os.environ, "DISPLAY": ":0"},
+        env={**os.environ, "DISPLAY": display_name},
         check=False,
     ).stdout
     window: int | None = None
@@ -308,9 +329,10 @@ def focus_firefox(click: bool = False) -> int | None:
     if window is None:
         return None
     x11, xtst = _x11()
-    display = x11.XOpenDisplay(b":0")
+    display = x11.XOpenDisplay(display_name.encode())
     if not display:
-        raise RuntimeError("cannot open X display :0")
+        message = f"cannot open X display {display_name}"
+        raise RuntimeError(message)
     try:
         x11.XRaiseWindow(display, window)
         x11.XSetInputFocus(display, window, 1, 0)
@@ -377,6 +399,76 @@ def set_animations(value: str) -> None:
         return
 
 
+def free_display() -> str:
+    """Return an unused X display number for the private session."""
+    for number in range(90, 120):
+        if not Path(f"/tmp/.X11-unix/X{number}").exists():  # noqa: S108 — X socket probe
+            return f":{number}"
+    message = "no free X display for the private accessibility session"
+    raise RuntimeError(message)
+
+
+def start_private_session(work_dir: Path) -> tuple[str, dict[str, str], list[Any]]:
+    """Start an isolated X11 + D-Bus + AT-SPI stack for one matrix run."""
+    display = free_display()
+    runtime = work_dir / "runtime"
+    runtime.mkdir(parents=True, exist_ok=True)
+    speechd_link = runtime / "speech-dispatcher"
+    if not speechd_link.exists():
+        try:
+            speechd_link.symlink_to("/run/user/1000/speech-dispatcher")
+        except OSError:
+            pass
+    xvfb = subprocess.Popen[bytes](
+        ["Xvfb", display, "-screen", "0", "1600x1000x24", "-nolisten", "tcp"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    for _ in range(40):
+        if Path(f"/tmp/.X11-unix/X{display[1:]}").exists():  # noqa: S108 — Xvfb readiness
+            break
+        time.sleep(0.1)
+    else:
+        xvfb.terminate()
+        message = "private Xvfb did not start"
+        raise RuntimeError(message)
+    bus = subprocess.Popen[bytes](
+        ["dbus-daemon", "--session", "--nofork", "--print-address=1"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    if bus.stdout is None:
+        xvfb.terminate()
+        message = "private D-Bus daemon produced no address"
+        raise RuntimeError(message)
+    address = bus.stdout.readline().decode("utf-8", errors="replace").strip()
+    env = {
+        **{
+            key: value
+            for key, value in os.environ.items()
+            if key not in {"NO_AT_BRIDGE", "DISPLAY", "XDG_RUNTIME_DIR"}
+        },
+        "DISPLAY": display,
+        "XDG_RUNTIME_DIR": str(runtime),
+        "DBUS_SESSION_BUS_ADDRESS": address,
+        "MOZ_ENABLE_WAYLAND": "0",
+        "GTK_MODULES": "gail:atk-bridge",
+    }
+    launcher = subprocess.Popen[bytes](
+        [
+            "/usr/libexec/at-spi-bus-launcher",
+            "--launch-immediately",
+            "--a11y=1",
+            "--screen-reader=1",
+        ],
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    time.sleep(1.5)
+    return display, env, [launcher, bus, xvfb]
+
+
 async def wait_health(base_url: str, wait_seconds: float = 30) -> None:
     deadline = asyncio.get_running_loop().time() + wait_seconds
     while asyncio.get_running_loop().time() < deadline:
@@ -401,7 +493,624 @@ async def wait_for(bidi: Bidi, expression: str, wait_seconds: float = 20) -> Any
     raise RuntimeError(f"timed out waiting for {expression}")
 
 
-async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, explicit acceptance step sequence
+def _approve_plan_button() -> str:
+    return (
+        "Array.from(document.querySelectorAll('button'))"
+        ".find(b=>b.textContent.trim()==='Approve plan')"
+    )
+
+
+def _modify_button() -> str:
+    return (
+        "Array.from(document.querySelectorAll('button'))"
+        ".find(b=>b.textContent.trim()==='Modify and approve')"
+    )
+
+
+def _reject_plan_button() -> str:
+    return (
+        "Array.from(document.querySelectorAll('button'))"
+        ".find(b=>b.textContent.trim()==='Reject with feedback')"
+    )
+
+
+def _approve_review_button() -> str:
+    return (
+        "Array.from(document.querySelectorAll('button'))"
+        ".find(b=>b.textContent.trim()==='Approve review')"
+    )
+
+
+def _reject_review_button() -> str:
+    return (
+        "Array.from(document.querySelectorAll('button'))"
+        ".find(b=>b.textContent.trim()==='Reject review')"
+    )
+
+
+def _resume_button() -> str:
+    return (
+        "Array.from(document.querySelectorAll('button'))"
+        ".find(b=>b.textContent.trim()==='Resume this session')"
+    )
+
+
+class SegmentSession:
+    """One isolated Firefox + Orca session proving a subset of criteria."""
+
+    def __init__(
+        self,
+        *,
+        work_dir: Path,
+        firefox: Path,
+        base_url: str,
+        bidi_port: int,
+        name: str,
+        quiet: bool,
+        env: dict[str, str] | None = None,
+        display: str = ":0",
+    ) -> None:
+        self.work_dir = work_dir
+        self.firefox = firefox
+        self.base_url = base_url
+        self.bidi_port = bidi_port
+        self.name = name
+        self.quiet = quiet
+        self.env = env or dict(os.environ)
+        self.display = display
+        self.profile = work_dir / "profile"
+        self.orca_log = work_dir / "orca-debug.log"
+        self.bidi: Bidi | None = None
+        self.firefox_proc: Any = None
+        self.orca_proc: Any = None
+        self.criteria: dict[str, dict[str, list[str]]] = {
+            criterion: {"speech": []} for criterion in CRITERIA
+        }
+        self.full_speech: list[str] = []
+        self.orca_attached = False
+
+    def log(self, message: str) -> None:
+        if not self.quiet:
+            print(message, flush=True)
+
+    def offset(self) -> int:
+        return self.orca_log.stat().st_size if self.orca_log.is_file() else 0
+
+    def speech_since(self, start: int) -> list[str]:
+        if not self.orca_log.is_file():
+            return []
+        size = self.orca_log.stat().st_size
+        if size < start:  # Orca replaced or rotated its debug file
+            start = 0
+        with self.orca_log.open("rb") as handle:
+            handle.seek(start)
+            raw = handle.read().decode("utf-8", errors="replace")
+        return extract_speech(raw)
+
+    async def collect(
+        self, start: int, tokens: tuple[str, ...] = (), wait_seconds: float = 6.0
+    ) -> list[str]:
+        return await collect_speech(
+            lambda: self.speech_since(start), tokens=tokens, wait_seconds=wait_seconds
+        )
+
+    def extend(self, criterion: str, lines: list[str]) -> None:
+        self.criteria[criterion]["speech"].extend(lines)
+
+    @property
+    def driver(self) -> Bidi:
+        if self.bidi is None:
+            message = f"{self.name}: WebDriver BiDi is not connected"
+            raise RuntimeError(message)
+        return self.bidi
+
+    async def focus(self, expression: str) -> Any:
+        return await self.driver.focus(expression)
+
+    async def key(self, *keys: str) -> Any:
+        return await self.driver.key(*keys)
+
+    async def type_text(self, text: str) -> Any:
+        return await self.driver.type_text(text)
+
+    async def dom(self, expression: str) -> Any:
+        return await self.driver.evaluate(expression)
+
+    async def tap(self, key: str) -> None:
+        focus_firefox()
+        await self.key(key)
+
+    async def wait_dom(self, expression: str, wait_seconds: float = 20) -> Any:
+        deadline = asyncio.get_running_loop().time() + wait_seconds
+        while asyncio.get_running_loop().time() < deadline:
+            value = await self.dom(expression)
+            if value:
+                return value
+            await asyncio.sleep(0.15)
+        message = f"{self.name}: timed out waiting for {expression}"
+        raise RuntimeError(message)
+
+    async def focus_verified(self, selector: str) -> None:
+        """Focus a control and observe DOM focus before waiting on speech."""
+        for _ in range(3):
+            focused = await self.dom(
+                f"(()=>{{const el={selector};if(!el)return false;"
+                "el.setAttribute('tabindex','-1');el.focus();"
+                "return document.activeElement===el;})()"
+            )
+            if focused:
+                return
+            await asyncio.sleep(0.2)
+        message = f"{self.name}: focus could not be verified for {selector}"
+        raise RuntimeError(message)
+
+    async def speak_focused(
+        self,
+        criterion: str,
+        selector: str,
+        tokens: tuple[str, ...],
+        *,
+        targets: tuple[str, ...] = (),
+        wait_seconds: float = 10.0,
+    ) -> None:
+        """Prove a token by real Orca speech after verified keyboard focus."""
+        await self.focus_verified(selector)
+        start = self.offset()
+        focus_firefox()
+        lines = await self.collect(start, tokens, wait_seconds)
+        for target in targets or (criterion,):
+            self.extend(target, lines)
+        missing = [
+            token for token in tokens if not any(token.lower() in line.lower() for line in lines)
+        ]
+        self.log(
+            f"[{self.name}:{criterion}] "
+            + (" | ".join(lines) if lines else f"(no speech for {tokens})")
+            + (f" MISSING={missing}" if missing else "")
+        )
+
+    async def capture(
+        self,
+        criterion: str,
+        action: Any,
+        *,
+        pause: float = 1.4,
+        tokens: tuple[str, ...] = (),
+        targets: tuple[str, ...] = (),
+    ) -> list[str]:
+        start = self.offset()
+        focus_firefox()
+        await action()
+        lines = await self.collect(start, tokens, max(pause, 12.0 if tokens else pause))
+        for target in targets or (criterion,):
+            self.extend(target, lines)
+        self.log(f"[{self.name}:{criterion}] " + (" | ".join(lines) if lines else "(no speech)"))
+        return lines
+
+    async def start(self) -> None:
+        self.profile.mkdir(parents=True, exist_ok=True)
+        firefox_log = self.work_dir / "firefox.log"
+        orca_env = self.env
+        self.firefox_proc = subprocess.Popen[bytes](
+            [
+                str(self.firefox),
+                "--new-instance",
+                f"--profile={self.profile}",
+                f"--remote-debugging-port={self.bidi_port}",
+                f"{self.base_url}/__a11y/bridge",
+            ],
+            env=orca_env,
+            stdout=firefox_log.open("wb"),
+            stderr=subprocess.STDOUT,
+        )
+        for _ in range(60):
+            try:
+                with urllib.request.urlopen(
+                    f"http://127.0.0.1:{self.bidi_port}/session", timeout=1
+                ):
+                    pass
+            except urllib.error.HTTPError as exc:
+                if exc.code == 400:
+                    break
+            except (urllib.error.URLError, TimeoutError):
+                pass
+            await asyncio.sleep(0.5)
+        else:
+            message = f"{self.name}: Firefox WebDriver BiDi did not become ready"
+            raise RuntimeError(message)
+        self.bidi = await connect_bidi(f"ws://127.0.0.1:{self.bidi_port}/session")
+        await wait_for(self.bidi, "!!document.getElementById('console-tenant-choice')", 30)
+        focus_firefox()
+        self.orca_proc = subprocess.Popen[bytes](
+            ["orca", "--replace", f"--debug-file={self.orca_log}"],
+            env=orca_env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        for _ in range(30):
+            text = (
+                self.orca_log.read_text(encoding="utf-8", errors="replace")
+                if self.orca_log.is_file()
+                else ""
+            )
+            if any("Firefox" in line for line in extract_speech(text)):
+                self.orca_attached = True
+                break
+            focus_firefox(click=True)
+            await asyncio.sleep(0.4)
+        if not self.orca_attached:
+            self.log(f"[{self.name}] Orca did not attach to Firefox at startup")
+
+    async def close(self) -> None:
+        if self.bidi is not None:
+            try:
+                await self.bidi.close()
+            except Exception:  # noqa: BLE001 — cleanup must not mask evidence
+                pass
+        if self.firefox_proc is not None:
+            self.firefox_proc.terminate()
+            try:
+                self.firefox_proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                self.firefox_proc.kill()
+        subprocess.run(["pkill", "-f", str(self.profile)], check=False, stdout=subprocess.DEVNULL)
+        if self.orca_proc is not None:
+            self.orca_proc.terminate()
+            try:
+                self.orca_proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                self.orca_proc.kill()
+        self.full_speech = extract_speech(
+            self.orca_log.read_text(encoding="utf-8", errors="replace")
+            if self.orca_log.is_file()
+            else ""
+        )
+
+
+def run_request_count(base_url: str) -> int:
+    payload = urllib.request.urlopen(f"{base_url}/__a11y/requests", timeout=5).read()
+    entries = json.loads(payload)["requests"]
+    return sum(1 for entry in entries if entry.get("kind") == "run")
+
+
+async def clear_query(session: SegmentSession) -> None:
+    await session.dom(
+        "(()=>{const el=document.getElementById('review-question');"
+        "const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;"
+        "set.call(el,'');el.dispatchEvent(new Event('input',{bubbles:true}));})()"
+    )
+
+
+async def choose_workspace(session: SegmentSession) -> None:
+    await session.wait_dom(
+        "document.getElementById('console-tenant-status')?.textContent.includes('Choose a workspace')"
+    )
+    await session.capture(
+        "tenant_context",
+        lambda: session.focus("document.getElementById('console-tenant-choice')"),
+    )
+    await session.capture("tenant_context", lambda: session.tap(ARROW_DOWN))
+    await session.capture("tenant_context", lambda: session.tap(ENTER))
+    await session.wait_dom(
+        "document.getElementById('console-tenant-status')?.textContent.includes('AGUI A11Y Workspace')"
+    )
+
+
+async def authorize_document(session: SegmentSession) -> None:
+    await session.capture(
+        "tenant_context",
+        lambda: session.focus("document.getElementById('document-id')"),
+    )
+    await session.capture("tenant_context", lambda: session.type_text(SYNTHETIC_DOCUMENT_ID))
+    await session.tap(TAB)
+    await session.capture("status_pending", lambda: session.key(ENTER))
+    await session.wait_dom(
+        "document.getElementById('workspace-announcement')?.textContent.includes('added to the authorized scope')"
+    )
+
+
+async def start_run(session: SegmentSession, query: str) -> None:
+    before = run_request_count(session.base_url)
+    await session.focus("document.getElementById('review-question')")
+    await clear_query(session)
+    await session.type_text(query)
+    button = (
+        "Array.from(document.querySelectorAll('button')).find("
+        "b=>b.textContent.trim().startsWith('Start document review'))"
+    )
+    await session.focus(button)
+    await session.tap(ENTER)
+    for _ in range(16):
+        if run_request_count(session.base_url) > before:
+            return
+        await asyncio.sleep(0.5)
+    session.log(f"[{session.name}:start_run:retry] count={run_request_count(session.base_url)}")
+    await session.focus(button)
+    await session.tap(ENTER)
+    for _ in range(16):
+        if run_request_count(session.base_url) > before:
+            return
+        await asyncio.sleep(0.5)
+
+
+async def segment_tenant(session: SegmentSession) -> None:
+    await choose_workspace(session)
+    await session.speak_focused(
+        "tenant_context",
+        "document.getElementById('console-tenant-status')",
+        ("AGUI A11Y Workspace",),
+    )
+
+
+async def segment_plan(session: SegmentSession) -> None:
+    await choose_workspace(session)
+    await authorize_document(session)
+    await start_run(session, "A11YPLAN")
+    await session.wait_dom("!!document.querySelector('[data-decision-heading]')", 30)
+    gate_lines = session.speech_since(session.offset())
+    session.extend("plan_decision_controls", gate_lines)
+    session.extend("status_streaming", gate_lines)
+    # Direct verified focus on each editor/control avoids handing Orca's locus
+    # of focus to browser chrome during a long tab traversal.
+    await session.speak_focused(
+        "plan_step_editors",
+        "document.querySelectorAll('fieldset legend')[0]",
+        ("Plan step 1",),
+        targets=("plan_step_editors", "focus_transitions"),
+    )
+    await session.speak_focused(
+        "plan_step_editors",
+        "document.querySelectorAll('fieldset select')[0]",
+        ("Action",),
+    )
+    await session.speak_focused(
+        "plan_step_editors",
+        "document.querySelectorAll('fieldset input')[0]",
+        ("Description",),
+        targets=("plan_step_editors",),
+    )
+    await session.focus("document.querySelectorAll('fieldset input')[0]")
+    await session.type_text("Edited ")
+    await session.speak_focused(
+        "plan_decision_controls",
+        _approve_plan_button(),
+        ("Approve plan",),
+        targets=("plan_decision_controls", "focus_transitions"),
+    )
+    feedback = (
+        "document.querySelector('[data-decision-heading]')"
+        ".closest('section').querySelector('textarea')"
+    )
+    await session.focus(feedback)
+    await session.type_text("synthetic plan feedback")
+    await session.wait_dom(
+        f"(()=>{{const b={_reject_plan_button()};return !!b && !b.disabled;}})()",
+        10,
+    )
+    await session.speak_focused(
+        "plan_decision_controls",
+        _reject_plan_button(),
+        ("Reject with feedback",),
+        targets=("plan_decision_controls", "focus_transitions"),
+    )
+    await session.speak_focused("plan_decision_controls", _modify_button(), ("Modify and approve",))
+    submit_start = session.offset()
+    await session.key(ENTER)
+    pending = (
+        "Array.from(document.querySelectorAll('[role=status]'))"
+        ".find(e=>e.textContent.includes('Decision pending'))"
+    )
+    await session.wait_dom(f"!!({pending})", 10)
+    await session.speak_focused(
+        "status_pending",
+        pending,
+        ("Decision pending server confirmation",),
+        targets=("status_pending", "plan_edit_approve_outcome"),
+    )
+    await session.speak_focused(
+        "plan_edit_approve_outcome",
+        "document.getElementById('workspace-announcement')",
+        ("Sending your decision",),
+        targets=("plan_edit_approve_outcome", "status_pending"),
+    )
+    await session.speak_focused(
+        "status_pending",
+        "document.querySelector('section.progress-pane p[role=status]')",
+        ("Preparing review",),
+    )
+    session.extend("plan_edit_approve_outcome", session.speech_since(submit_start))
+    session.extend("status_pending", session.speech_since(submit_start))
+    await session.wait_dom(
+        "document.querySelector('[data-decision-heading]')?.textContent.includes('human review required')",
+        30,
+    )
+    await session.speak_focused(
+        "plan_edit_approve_outcome",
+        "document.getElementById('workspace-announcement')",
+        ("The server accepted the decision",),
+        targets=("plan_edit_approve_outcome", "status_pending", "plan_decision_controls"),
+    )
+
+
+async def segment_review(session: SegmentSession) -> None:
+    await choose_workspace(session)
+    await authorize_document(session)
+    await start_run(session, "A11YREVIEW")
+    await session.wait_dom(
+        "document.querySelector('[data-decision-heading]')?.textContent.includes('human review required')",
+        30,
+    )
+    await session.speak_focused(
+        "review_override_controls",
+        "document.querySelectorAll('fieldset select')[0]",
+        ("Override label",),
+    )
+    await session.tap(ARROW_DOWN)
+    await session.speak_focused(
+        "review_override_controls",
+        "document.querySelectorAll('fieldset input')[2]",
+        ("Reason code",),
+    )
+    await session.type_text("a11y-reason")
+    # The native Reject review guard requires Decision feedback, not just a
+    # reason code. Satisfy it and observe the button is enabled before focus.
+    feedback = (
+        "document.querySelector('[data-decision-heading]')"
+        ".closest('section').querySelector('textarea')"
+    )
+    await session.speak_focused("review_override_controls", feedback, ("Decision feedback",))
+    await session.type_text("a11y-review-feedback")
+    await session.wait_dom(
+        f"(()=>{{const b={_reject_review_button()};return !!b && !b.disabled;}})()",
+        10,
+    )
+    await session.speak_focused(
+        "review_override_controls",
+        _reject_review_button(),
+        ("Reject review",),
+    )
+    await session.speak_focused(
+        "review_override_controls", _approve_review_button(), ("Approve review",)
+    )
+    submit_start = session.offset()
+    await session.key(ENTER)
+    await session.collect(submit_start, ("Sending your decision",), 12)
+    session.extend("review_override_outcome", session.speech_since(submit_start))
+    session.extend("status_pending", session.speech_since(submit_start))
+    await session.wait_dom(
+        "document.querySelector('section.progress-pane p[role=status]')?.textContent.includes('Run complete')",
+        30,
+    )
+    await session.speak_focused(
+        "review_override_outcome",
+        "document.querySelector('section.progress-pane p[role=status]')",
+        ("Run complete",),
+        targets=("review_override_outcome", "status_completed"),
+    )
+    await session.speak_focused(
+        "review_override_outcome",
+        "document.getElementById('workspace-announcement')",
+        ("The server accepted the decision",),
+    )
+
+
+async def segment_reject(session: SegmentSession) -> None:
+    await choose_workspace(session)
+    await authorize_document(session)
+    await start_run(session, "A11YPLAN")
+    await session.wait_dom("!!document.querySelector('[data-decision-heading]')", 30)
+    textarea = (
+        "document.querySelector('[data-decision-heading]')"
+        ".closest('section').querySelector('textarea')"
+    )
+    await session.speak_focused("plan_reject_outcome", textarea, ("Feedback (required to reject)",))
+    await session.type_text("synthetic rejection")
+    await session.speak_focused(
+        "plan_reject_outcome",
+        _reject_plan_button(),
+        ("Reject with feedback",),
+        targets=("plan_reject_outcome", "focus_transitions"),
+    )
+    submit_start = session.offset()
+    await session.key(ENTER)
+    await session.collect(submit_start, ("Sending your decision",), 12)
+    session.extend("plan_reject_outcome", session.speech_since(submit_start))
+
+
+async def segment_terminal(session: SegmentSession) -> None:
+    await choose_workspace(session)
+    await authorize_document(session)
+    await start_run(session, "A11YERROR")
+    await session.wait_dom(
+        "Array.from(document.querySelectorAll('[role=alert]')).some("
+        "a=>a.textContent.includes('will not be retried automatically'))",
+        30,
+    )
+    await session.speak_focused(
+        "terminal_explanation",
+        "document.querySelector('[role=alert]')",
+        ("will not be retried automatically", "FINAL_REPORT_MISSING"),
+    )
+
+
+async def segment_reconnect(session: SegmentSession) -> None:
+    await choose_workspace(session)
+    await authorize_document(session)
+    await start_run(session, "A11YRETRY")
+    await session.wait_dom(
+        "Array.from(document.querySelectorAll('button')).some("
+        "b=>b.textContent.trim()==='Resume this session')",
+        30,
+    )
+    await session.speak_focused(
+        "status_error",
+        "document.querySelector('section.progress-pane p[role=status]')",
+        ("Run needs attention",),
+    )
+    await session.speak_focused(
+        "status_reconnecting",
+        _resume_button(),
+        ("Resume this session",),
+        targets=("status_reconnecting", "focus_transitions"),
+    )
+    submit_start = session.offset()
+    await session.key(ENTER)
+    await session.wait_dom(
+        "document.getElementById('workspace-announcement')?.textContent.includes('Reconnecting to the same session')",
+        30,
+    )
+    await session.speak_focused(
+        "status_reconnecting",
+        "document.getElementById('workspace-announcement')",
+        ("Reconnecting",),
+    )
+    session.extend("status_reconnecting", session.speech_since(submit_start))
+    session.extend("status_error", session.speech_since(submit_start))
+
+
+async def segment_offline(session: SegmentSession) -> None:
+    def control(offline: bool) -> None:
+        urllib.request.urlopen(
+            urllib.request.Request(
+                f"{session.base_url}/__a11y/control",
+                data=json.dumps({"offline": offline}).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            ),
+            timeout=5,
+        ).close()
+
+    control(True)
+    try:
+        await session.driver.navigate(f"{session.base_url}/console/")
+        await choose_workspace(session)
+        await session.wait_dom("!!document.getElementById('workspace-title')", 30)
+        await session.wait_dom(
+            "Array.from(document.querySelectorAll('button')).some("
+            "b=>b.textContent.trim()==='Retry history')",
+            30,
+        )
+        retry = (
+            "Array.from(document.querySelectorAll('button'))"
+            ".find(b=>b.textContent.trim()==='Retry history')"
+        )
+        await session.speak_focused("status_offline", retry, ("Retry history",))
+        # The initial history failure uses the "unavailable" wording. Driving
+        # Retry history while still offline reaches the specified historyStatus
+        # state, whose live region says "Session history is offline…".
+        await session.focus_verified(retry)
+        await session.key(ENTER)
+        status = "document.querySelector('section.history-pane p[role=status]')"
+        await session.wait_dom(
+            f"{status}?.textContent.includes('Session history is offline')",
+            30,
+        )
+        await session.speak_focused("status_offline", status, ("offline",))
+    finally:
+        control(False)
+
+
+async def run_walkthrough(
     *,
     work_dir: Path,
     firefox: Path,
@@ -409,12 +1118,11 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
     bidi_port: int,
     quiet: bool,
 ) -> dict[str, Any]:
-    """Drive every normative state and capture the exact spoken evidence."""
+    """Prove every criterion in isolated browser/Orca segments, then conjoin."""
+    global _ACTIVE_DISPLAY  # noqa: PLW0603 — one private X display per matrix run
     base_url = f"http://localhost:{http_port}"
-    # GNOME Shell emits a continuous stream of state-changed:showing events
-    # while animations run; Orca coalesces them as "multiple instances in short
-    # time" and its idle dequeue callback never runs, so no web speech is
-    # produced. Bound the event flood for the run and restore the setting.
+    display, private_env, session_procs = start_private_session(work_dir)
+    _ACTIVE_DISPLAY = display
     previous_animations = animation_setting()
     if previous_animations is not None and previous_animations != "false":
         set_animations("false")
@@ -435,23 +1143,6 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
         stderr=subprocess.STDOUT,
     )
     await wait_health(base_url)
-
-    orca_log = work_dir / "orca-debug.log"
-    profile = work_dir / "profile"
-    profile.mkdir(exist_ok=True)
-    firefox_log = work_dir / "firefox.log"
-    orca_env = {
-        **{key: value for key, value in os.environ.items() if key != "NO_AT_BRIDGE"},
-        "DISPLAY": ":0",
-        "XDG_RUNTIME_DIR": "/run/user/1000",
-        "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
-        "GTK_MODULES": "gail:atk-bridge",
-        "MOZ_ENABLE_WAYLAND": "0",
-    }
-
-    orca_proc: Any = None
-    firefox_proc: Any = None
-    bidi: Bidi | None = None
     evidence: dict[str, Any] = {
         "orca_attached": False,
         "browser": {
@@ -461,565 +1152,76 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
             "console_dist_is_real_build": True,
             "gnome_animations_during_run": "false",
             "gnome_animations_before_run": previous_animations,
+            "segmented_sessions": True,
+            "private_x_display": display,
+            "private_dbus_session": True,
+            "private_atspi_bus": True,
         },
         "criteria": {criterion: {"speech": []} for criterion in CRITERIA},
         "drawer_best_effort": {"speech": []},
+        "segments": [],
     }
-
-    def log(message: str) -> None:
-        if not quiet:
-            print(message, flush=True)
-
+    runners: tuple[tuple[str, Any], ...] = (
+        ("tenant", segment_tenant),
+        ("plan", segment_plan),
+        ("review", segment_review),
+        ("reject", segment_reject),
+        ("terminal", segment_terminal),
+        ("reconnect", segment_reconnect),
+        ("offline", segment_offline),
+    )
     try:
-        firefox_proc = subprocess.Popen[bytes](
-            [
-                str(firefox),
-                "--new-instance",
-                f"--profile={profile}",
-                f"--remote-debugging-port={bidi_port}",
-                f"{base_url}/__a11y/bridge",
-            ],
-            env=orca_env,
-            stdout=firefox_log.open("wb"),
-            stderr=subprocess.STDOUT,
-        )
-
-        for _ in range(60):
+        for index, (name, runner) in enumerate(runners):
+            session = SegmentSession(
+                work_dir=work_dir / f"segment-{name}",
+                firefox=firefox,
+                base_url=base_url,
+                bidi_port=bidi_port + index,
+                name=name,
+                quiet=quiet,
+                env=private_env,
+                display=display,
+            )
+            error: str | None = None
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{bidi_port}/session", timeout=1):
-                    pass
-            except urllib.error.HTTPError as exc:
-                if exc.code == 400:
-                    break
-            except (urllib.error.URLError, TimeoutError):
-                pass
-            time.sleep(0.5)
-        else:
-            raise RuntimeError("Firefox WebDriver BiDi did not become ready")
-
-        bidi = await connect_bidi(f"ws://127.0.0.1:{bidi_port}/session")
-        await wait_for(
-            bidi,
-            "!!document.getElementById('console-tenant-choice')",
-            wait_seconds=30,
-        )
-
-        # Start Orca only after Firefox owns the console window: Orca follows
-        # the AT focus at startup, so a screen reader started first can stay
-        # attached to whichever app had focus at that moment.
-        focus_firefox()
-        orca_proc = subprocess.Popen[bytes](
-            ["orca", "--replace", f"--debug-file={orca_log}"],
-            env=orca_env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        time.sleep(2)
-        if orca_proc.poll() is not None:
-            raise RuntimeError("Orca failed to start")
-        for _ in range(30):
-            text = (
-                orca_log.read_text(encoding="utf-8", errors="replace") if orca_log.is_file() else ""
+                await session.start()
+                await runner(session)
+            except Exception as exc:  # noqa: BLE001 — one segment must not hide the rest
+                error = str(exc)
+                session.log(f"[{name}] segment error: {error}")
+            finally:
+                await session.close()
+            evidence["segments"].append(
+                {
+                    "name": name,
+                    "orca_attached": session.orca_attached,
+                    "speech_lines": len(session.full_speech),
+                    "error": error,
+                }
             )
-            if any("Firefox" in line for line in extract_speech(text)):
-                break
-            focus_firefox(click=True)
-            time.sleep(0.5)
-        else:
-            log(
-                "[orca] no Firefox-attributed speech at attach; continuing to fail closed on evidence"
-            )
-
-        def offset() -> int:
-            return orca_log.stat().st_size if orca_log.is_file() else 0
-
-        def speech_since(start: int) -> list[str]:
-            if not orca_log.is_file():
-                return []
-            size = orca_log.stat().st_size
-            if size < start:  # Orca replaced/rotated its debug file
-                start = 0
-            with orca_log.open("rb") as handle:
-                handle.seek(start)
-                raw = handle.read().decode("utf-8", errors="replace")
-            return extract_speech(raw)
-
-        async def collect_window(
-            start: int, tokens: tuple[str, ...] = (), wait_seconds: float = 6.0
-        ) -> list[str]:
-            """Wait on observed Orca output, not a fixed pause."""
-            return await collect_speech(
-                lambda: speech_since(start), tokens=tokens, wait_seconds=wait_seconds
-            )
-
-        async def wait_for_speech(start: int, token: str, wait_seconds: float = 12.0) -> list[str]:
-            return await collect_window(start, (token,), wait_seconds)
-
-        async def capture(
-            criterion: str,
-            action: Any,
-            pause: float = 1.4,
-            tokens: tuple[str, ...] = (),
-        ) -> list[str]:
-            start = offset()
-            focus_firefox()
-            await action()
-            lines = await collect_window(
-                start, tokens, wait_seconds=max(pause, 12.0 if tokens else pause)
-            )
-            evidence["criteria"][criterion]["speech"].extend(lines)
-            log(f"[{criterion}] " + (" | ".join(lines) if lines else "(no speech)"))
-            return lines
-
-        async def tap(key: str) -> None:
-            focus_firefox()
-            await bidi.key(key)
-
-        # Tenant context: choose the synthetic workspace with the keyboard.
-        await wait_for(
-            bidi,
-            "document.getElementById('console-tenant-status')?.textContent.includes('Choose a workspace')",
-        )
-        await capture(
-            "tenant_context",
-            lambda: bidi.focus("document.getElementById('console-tenant-choice')"),
-        )
-        await capture("tenant_context", lambda: tap(ARROW_DOWN), pause=2.5)
-        await capture("tenant_context", lambda: tap(ENTER), pause=2.5)
-        await wait_for(
-            bidi,
-            "document.getElementById('console-tenant-status')?.textContent.includes('AGUI A11Y Workspace')",
-        )
-
-        # Authorized document scope through the real form.
-        await capture(
-            "tenant_context",
-            lambda: bidi.focus("document.getElementById('document-id')"),
-            pause=0.4,
-        )
-        await capture(
-            "tenant_context",
-            lambda: bidi.type_text(SYNTHETIC_DOCUMENT_ID),
-            pause=0.5,
-        )
-        await bidi.key(TAB)
-        await capture("status_pending", lambda: bidi.key(ENTER), pause=1.2)
-        await wait_for(
-            bidi,
-            "document.getElementById('workspace-announcement')?.textContent.includes('added to the authorized scope')",
-        )
-
-        async def clear_query() -> None:
-            await bidi.evaluate(
-                "(()=>{const el=document.getElementById('review-question');"
-                "const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;"
-                "set.call(el,'');el.dispatchEvent(new Event('input',{bubbles:true}));})()"
-            )
-
-        def run_request_count() -> int:
-            payload = urllib.request.urlopen(f"{base_url}/__a11y/requests", timeout=5).read()
-            entries = json.loads(payload)["requests"]
-            return sum(1 for entry in entries if entry.get("kind") == "run")
-
-        async def start_run(query: str) -> None:
-            before = run_request_count()
-            await bidi.focus("document.getElementById('review-question')")
-            await clear_query()
-            await bidi.type_text(query)
-            button = (
-                "Array.from(document.querySelectorAll('button')).find("
-                "b=>b.textContent.trim().startsWith('Start document review'))"
-            )
-            await bidi.focus(button)
-            await tap(ENTER)
-            for _ in range(16):
-                if run_request_count() > before:
-                    return
-                await asyncio.sleep(0.5)
-            log(f"[start_run:retry] count={run_request_count()}")
-            await bidi.focus(button)
-            await tap(ENTER)
-            for _ in range(16):
-                if run_request_count() > before:
-                    return
-                await asyncio.sleep(0.5)
-
-        async def capture_group(
-            targets: tuple[str, ...],
-            action: Any,
-            pause: float = 2.0,
-            tokens: tuple[str, ...] = (),
-        ) -> list[str]:
-            start = offset()
-            focus_firefox()
-            await action()
-            lines = await collect_window(
-                start, tokens, wait_seconds=max(pause, 12.0 if tokens else pause)
-            )
-            for criterion in targets:
-                evidence["criteria"][criterion]["speech"].extend(lines)
-            label = "+".join(targets)
-            log(f"[{label}] " + (" | ".join(lines) if lines else "(no speech)"))
-            return lines
-
-        def extend(criterion: str, lines: list[str]) -> None:
-            evidence["criteria"][criterion]["speech"].extend(lines)
-
-        async def speak_element(
-            criterion: str,
-            selector: str,
-            *,
-            read_key: bool = False,
-            expect: str | None = None,
-            targets: tuple[str, ...] = (),
-            wait_seconds: float = 6.0,
-        ) -> None:
-            start = offset()
-            focus_firefox()
-            await bidi.key(ESCAPE)
-            await bidi.evaluate(
-                f"(()=>{{const el=document.querySelector({selector!r});"
-                "if(el){el.setAttribute('tabindex','-1');el.focus();}"
-                "return document.activeElement.textContent;})()"
-            )
-            if read_key:
-                await bidi.key(ARROW_DOWN)
-            lines = await collect_window(start, (expect,) if expect else (), wait_seconds)
-            for target in targets or (criterion,):
-                extend(target, lines)
-            log(f"[{criterion}:status] " + (" | ".join(lines) if lines else "(no speech)"))
-
-        # Start the plan run through the real submit button.
-        plan_start = offset()
-        await capture_group(("status_streaming",), lambda: start_run("A11YPLAN"), pause=0.5)
-        await speak_element("status_streaming", "section.progress-pane p[role=status]")
-        await wait_for(bidi, "!!document.querySelector('[data-decision-heading]')", 30)
-        await asyncio.sleep(1.5)
-        gate_lines = speech_since(plan_start)
-        extend("plan_decision_controls", gate_lines)
-        extend("status_streaming", gate_lines)
-        log("[plan_gate] " + (" | ".join(gate_lines) if gate_lines else "(no speech)"))
-
-        # Keyboard focus traversal through editors and decision controls.
-        traverse_start = offset()
-        for _ in range(9):
-            await tap(TAB)
-            await asyncio.sleep(0.55)
-        traverse_lines = speech_since(traverse_start)
-        for criterion in ("plan_step_editors", "plan_decision_controls", "focus_transitions"):
-            extend(criterion, traverse_lines)
-        log("[plan_traversal] " + (" | ".join(traverse_lines) if traverse_lines else "(no speech)"))
-
-        await capture_group(
-            ("plan_step_editors",),
-            lambda: bidi.focus("document.querySelectorAll('fieldset input')[0]"),
-            pause=1.2,
-        )
-        await capture_group(("plan_step_editors",), lambda: bidi.type_text("Edited "), pause=1.0)
-        # Focus the leading button directly (not via traversal, which would
-        # move Orca's locus of focus out of the web document into the browser
-        # chrome) so its accessible name is spoken before the edit is submitted.
-        await capture_group(
-            ("plan_decision_controls", "focus_transitions"),
-            lambda: bidi.focus(
-                "Array.from(document.querySelectorAll('button'))"
-                ".find(b=>b.textContent.trim()==='Approve plan')"
-            ),
-            pause=1.4,
-            tokens=("Approve plan",),
-        )
-        await capture_group(
-            ("plan_decision_controls",),
-            lambda: bidi.focus(
-                "Array.from(document.querySelectorAll('button'))"
-                ".find(b=>b.textContent.trim()==='Modify and approve')"
-            ),
-            pause=1.0,
-        )
-        approve_start = offset()
-        await capture_group(
-            ("plan_edit_approve_outcome", "status_pending"),
-            lambda: bidi.key(ENTER),
-            pause=0.5,
-        )
-        # These two announcements are only spoken when their elements are
-        # focused: this Orca instance does not vocalize the polite live-region
-        # text change while the web document holds focus. Read both before the
-        # harness advances the phase and replaces their text.
-        await speak_element(
-            "plan_edit_approve_outcome",
-            "#workspace-announcement",
-            expect="Sending your decision",
-            targets=("plan_edit_approve_outcome", "status_pending"),
-            wait_seconds=10.0,
-        )
-        await speak_element(
-            "status_pending",
-            "section.progress-pane p[role=status]",
-            expect="Preparing review",
-            wait_seconds=10.0,
-        )
-        await speak_element(
-            "status_pending", "section[aria-busy=true] p[role=status]", read_key=True
-        )
-        await wait_for(
-            bidi,
-            "document.querySelector('[data-decision-heading]')?.textContent.includes('human review required')",
-            30,
-        )
-        approve_lines = speech_since(approve_start)
-        extend("plan_edit_approve_outcome", approve_lines)
-        extend("status_pending", approve_lines)
-        await speak_element("status_pending", "#workspace-announcement", read_key=True)
-
-        # Review gate: override, reason, approve.
-        traverse_start = offset()
-        for _ in range(6):
-            await tap(TAB)
-            await asyncio.sleep(0.55)
-        traverse_lines = speech_since(traverse_start)
-        for criterion in ("review_override_controls", "focus_transitions"):
-            extend(criterion, traverse_lines)
-        log(
-            "[review_traversal] "
-            + (" | ".join(traverse_lines) if traverse_lines else "(no speech)")
-        )
-        await capture_group(
-            ("review_override_controls",),
-            lambda: bidi.focus("document.querySelectorAll('fieldset select')[0]"),
-            pause=1.2,
-        )
-        await capture_group(("review_override_controls",), lambda: tap(ARROW_DOWN), pause=1.0)
-        await capture_group(
-            ("review_override_controls",),
-            lambda: bidi.focus("document.querySelectorAll('fieldset input')[2]"),
-            pause=1.0,
-        )
-        await capture_group(
-            ("review_override_controls",),
-            lambda: bidi.type_text("a11y-reason"),
-            pause=1.0,
-        )
-        await capture_group(
-            ("review_override_controls",),
-            lambda: bidi.focus(
-                "Array.from(document.querySelectorAll('button'))"
-                ".find(b=>b.textContent.trim()==='Reject review')"
-            ),
-            pause=1.4,
-            tokens=("Reject review",),
-        )
-        await capture_group(
-            ("review_override_controls",),
-            lambda: bidi.focus(
-                "Array.from(document.querySelectorAll('button'))"
-                ".find(b=>b.textContent.trim()==='Approve review')"
-            ),
-            pause=1.0,
-        )
-        review_start = offset()
-        await capture_group(
-            ("review_override_outcome", "status_completed"),
-            lambda: bidi.key(ENTER),
-            pause=4.0,
-        )
-        review_lines = speech_since(review_start)
-        extend("review_override_outcome", review_lines)
-        extend("status_completed", review_lines)
-        await speak_element("status_completed", "section.progress-pane p[role=status]")
-
-        # Terminal non-retryable error and its fixed safe explanation.
-        error_start = offset()
-        await capture_group(("terminal_explanation",), lambda: start_run("A11YERROR"), pause=3.0)
-        await wait_for(
-            bidi,
-            "Array.from(document.querySelectorAll('[role=alert]')).some("
-            "a=>a.textContent.includes('will not be retried automatically'))",
-            30,
-        )
-        await asyncio.sleep(1.5)
-        extend("terminal_explanation", speech_since(error_start))
-        await speak_element("terminal_explanation", "[role=alert]", read_key=True)
-
-        # Retryable stream drop then reconnect announcement.
-        retry_start = offset()
-        await capture_group(("status_error",), lambda: start_run("A11YRETRY"), pause=3.0)
-        await wait_for(
-            bidi,
-            "Array.from(document.querySelectorAll('button')).some("
-            "b=>b.textContent.trim()==='Resume this session')",
-            30,
-        )
-        resume_button = (
-            "Array.from(document.querySelectorAll('button'))"
-            ".find(b=>b.textContent.trim()==='Resume this session')"
-        )
-        await capture_group(("status_reconnecting",), lambda: bidi.focus(resume_button), pause=1.2)
-        await speak_element("status_error", "section.progress-pane p[role=status]")
-        # speak_element() focuses the status paragraph and toggles browse mode,
-        # so the button has to be refocused before the activation key; otherwise
-        # ENTER goes to the paragraph and the reconnect handler never runs.
-        reconnect_start = offset()
-        await capture_group(("status_reconnecting",), lambda: bidi.focus(resume_button), pause=0.4)
-        await capture_group(("status_reconnecting",), lambda: bidi.key(ENTER), pause=0.1)
-        extend(
-            "status_reconnecting",
-            await wait_for_speech(reconnect_start, "Reconnecting"),
-        )
-        await speak_element("status_reconnecting", "#workspace-announcement", read_key=True)
-        retry_lines = speech_since(retry_start)
-        extend("status_reconnecting", retry_lines)
-        extend("status_error", retry_lines)
-
-        # Reject path on a fresh thread.
-        reject_start = offset()
-        await start_run("A11YPLAN")
-        await wait_for(bidi, "!!document.querySelector('[data-decision-heading]')", 30)
-        await asyncio.sleep(1.0)
-        await capture_group(
-            ("plan_reject_outcome",),
-            lambda: bidi.focus(
-                "document.querySelector('[data-decision-heading]')"
-                ".closest('section').querySelector('textarea')"
-            ),
-            pause=1.2,
-        )
-        await capture_group(
-            ("plan_reject_outcome",),
-            lambda: bidi.type_text("synthetic rejection"),
-            pause=1.0,
-        )
-        await capture_group(
-            ("plan_reject_outcome",),
-            lambda: bidi.focus(
-                "Array.from(document.querySelectorAll('button'))"
-                ".find(b=>b.textContent.trim()==='Reject with feedback')"
-            ),
-            pause=1.0,
-        )
-        await capture_group(("plan_reject_outcome",), lambda: bidi.key(ENTER), pause=0.5)
-        await speak_element(
-            "plan_reject_outcome",
-            "#workspace-announcement",
-            expect="Sending your decision",
-            wait_seconds=10.0,
-        )
-        extend("plan_reject_outcome", speech_since(reject_start))
-
-        # Offline history and reconnecting retry.
-        urllib.request.urlopen(
-            urllib.request.Request(
-                f"{base_url}/__a11y/control",
-                data=b'{"offline":true}',
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            ),
-            timeout=5,
-        ).close()
-        offline_start = offset()
-        await bidi.navigate(f"{base_url}/console/")
-        await wait_for(bidi, "!!document.getElementById('console-tenant-choice')", 30)
-        await wait_for(
-            bidi,
-            "document.getElementById('console-tenant-status')?.textContent.includes('Choose a workspace')",
-            30,
-        )
-        await bidi.focus("document.getElementById('console-tenant-choice')")
-        await tap(ARROW_DOWN)
-        await tap(ENTER)
-        await wait_for(bidi, "!!document.getElementById('workspace-title')", 30)
-        await asyncio.sleep(2.5)
-        await capture_group(
-            ("status_offline",),
-            lambda: bidi.focus(
-                "Array.from(document.querySelectorAll('button'))"
-                ".find(b=>b.textContent.trim()==='Retry history')"
-            ),
-            pause=1.2,
-        )
-        await capture_group(("status_offline",), lambda: bidi.key(ENTER), pause=2.5)
-        extend("status_offline", speech_since(offline_start))
-        await speak_element("status_offline", "section.history-pane p[role=status]")
-        urllib.request.urlopen(
-            urllib.request.Request(
-                f"{base_url}/__a11y/control",
-                data=b'{"offline":false}',
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            ),
-            timeout=5,
-        ).close()
-        await capture_group(
-            ("status_reconnecting",),
-            lambda: bidi.focus(
-                "Array.from(document.querySelectorAll('button'))"
-                ".find(b=>b.textContent.trim()==='Retry history')"
-            ),
-            pause=1.2,
-        )
-        await capture_group(("status_reconnecting",), lambda: bidi.key(ENTER), pause=2.5)
-
-        # Drawers are best-effort (owner de-scope 2026-11-30); never a gate.
-        try:
-            await bidi.set_viewport(900, 700)
-            await asyncio.sleep(0.5)
-            await bidi.focus(
-                "Array.from(document.querySelectorAll('button'))"
-                ".find(b=>b.textContent.trim()==='Review progress')"
-            )
-            await bidi.key(ENTER)
-            await asyncio.sleep(1.0)
-            evidence["drawer_best_effort"]["speech"] = speech_since(offset())
-            await bidi.set_viewport(1600, 1000)
-        except Exception as exc:  # noqa: BLE001 — best-effort only, never a gate
-            evidence["drawer_best_effort"] = {"speech": [], "error": str(exc)}
-
-        # The full session speech log is kept as the authoritative speech
-        # substrate: each criterion must still match its own distinctive
-        # spoken tokens, but attribution is not tied to one timing window.
-        full_speech = extract_speech(
-            orca_log.read_text(encoding="utf-8", errors="replace") if orca_log.is_file() else ""
-        )
-        for criterion, tokens in CRITERIA.items():
-            seen = {str(line) for line in evidence["criteria"][criterion]["speech"]}
-            for line in full_speech:
-                if line in seen:
-                    continue
-                if any(token.lower() in line.lower() for token in tokens):
-                    evidence["criteria"][criterion]["speech"].append(line)
-
-        evidence["orca_attached"] = any(
-            entry["speech"] for entry in evidence["criteria"].values() if isinstance(entry, dict)
-        )
-        evidence["failures"] = evaluate_evidence(evidence)
-        return evidence
+            if session.orca_attached:
+                evidence["orca_attached"] = True
+            # A segment that speaks a criterion token anywhere in its isolated
+            # log is attributed to that criterion; the all-token predicate
+            # still governs the final verdict.
+            merge_segment_evidence(evidence, session.criteria, session.full_speech)
     finally:
-        if bidi is not None:
-            try:
-                await bidi.close()
-            except Exception:  # noqa: BLE001 — cleanup must not mask evidence
-                pass
-        if firefox_proc is not None:
-            firefox_proc.terminate()
-            try:
-                firefox_proc.wait(timeout=8)
-            except subprocess.TimeoutExpired:
-                firefox_proc.kill()
-        subprocess.run(["pkill", "-f", str(profile)], check=False, stdout=subprocess.DEVNULL)
-        if orca_proc is not None:
-            orca_proc.terminate()
-            try:
-                orca_proc.wait(timeout=8)
-            except subprocess.TimeoutExpired:
-                orca_proc.kill()
         server_proc.terminate()
         try:
             server_proc.wait(timeout=8)
         except subprocess.TimeoutExpired:
             server_proc.kill()
+        for proc in session_procs:
+            proc.terminate()
+            try:
+                proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        _ACTIVE_DISPLAY = ":0"
         if previous_animations is not None:
             set_animations(previous_animations)
-        _ = websockets
+    evidence["failures"] = evaluate_evidence(evidence)
+    return evidence
 
 
 def main() -> None:
