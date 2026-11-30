@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import httpx
@@ -374,6 +375,76 @@ async def test_focus_verified_reads_json_serialized_bidi_state(tmp_path: Path) -
 
     session.dom = dom  # type: ignore[method-assign]
     assert await session.focus_verified("selector") == {"focused": True, "enabled": True}
+
+
+def _window(
+    *,
+    trigger_at: float,
+    boundary_at: float,
+    tokens: tuple[str, ...],
+    selector: str = "button",
+) -> walkthrough.ActionWindow:
+    return walkthrough.ActionWindow(
+        segment="plan",
+        selector=selector,
+        action="verified_focus+orca_speech",
+        tokens=tokens,
+        trigger_at=trigger_at,
+        trigger_offset=0,
+        boundary_at=boundary_at,
+        enabled=True,
+        focused=True,
+    )
+
+
+def test_speech_events_carry_timestamp_and_exact_line() -> None:
+    events = walkthrough.extract_speech_events(
+        "09:10:10.138575 - SPEECH PRESENTER: Adjusted text: 'Reject with feedback'\n\n"
+        "noise SPEECH PRESENTER: Adjusted text: 'Approve plan'\n"
+    )
+    assert len(events) == 1
+    assert events[0].at == pytest.approx(9 * 3600 + 10 * 60 + 10.138575)
+    assert events[0].line == "SPEECH PRESENTER: Adjusted text: 'Reject with feedback'"
+
+
+def test_delayed_speech_is_credited_to_its_triggering_action() -> None:
+    window = _window(trigger_at=100.0, boundary_at=math.inf, tokens=("Approve plan",))
+    late = walkthrough.SpeechEvent(118.5, 900, "SPEECH PRESENTER: Adjusted text: 'Approve plan'")
+    assert walkthrough.attribute_speech([late], [window])[0] == [late]
+
+
+def test_speech_cannot_leak_across_actions_or_precede_a_trigger() -> None:
+    first = _window(
+        trigger_at=100.0,
+        boundary_at=110.0,
+        tokens=("Approve plan",),
+        selector="approve",
+    )
+    second = _window(
+        trigger_at=110.0,
+        boundary_at=math.inf,
+        tokens=("Reject with feedback",),
+        selector="reject",
+    )
+    events = [
+        walkthrough.SpeechEvent(99.0, 10, "SPEECH PRESENTER: Adjusted text: 'Approve plan'"),
+        walkthrough.SpeechEvent(105.0, 20, "SPEECH PRESENTER: Adjusted text: 'Approve plan'"),
+        walkthrough.SpeechEvent(112.0, 30, "SPEECH PRESENTER: Adjusted text: 'Approve plan'"),
+        walkthrough.SpeechEvent(
+            115.0, 40, "SPEECH PRESENTER: Adjusted text: 'Reject with feedback'"
+        ),
+    ]
+    attributed = walkthrough.attribute_speech(events, [first, second])
+    assert attributed[0] == [events[1]]
+    assert attributed[1] == [events[3]]
+
+
+async def test_action_speech_wait_times_out_without_matching_token() -> None:
+    window = _window(trigger_at=100.0, boundary_at=math.inf, tokens=("Reject review",))
+    result = await walkthrough.wait_for_action_speech(
+        list, window, wait_seconds=0.1, poll_seconds=0.01
+    )
+    assert result == []
 
 
 def test_normative_evidence_never_credits_incidental_full_log_match() -> None:

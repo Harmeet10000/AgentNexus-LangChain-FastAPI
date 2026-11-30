@@ -17,6 +17,7 @@ import ctypes
 import ctypes.util
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -27,7 +28,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import websockets
 
@@ -67,6 +68,15 @@ ARROW_DOWN = "\ue015"
 ARROW_UP = "\ue013"
 
 SPEECH_RE = re.compile(r"SPEECH PRESENTER: Adjusted text: '(.*)'")
+TIMED_SPEECH_RE = re.compile(
+    r"^(\d{2}):(\d{2}):(\d{2}\.\d+)\s+-\s+(SPEECH PRESENTER: Adjusted text: '.*')$",
+    re.MULTILINE,
+)
+# Orca's debug file flushes speech 10-20 s after the utterance is generated on
+# this host. A 24 s bound (20 s observed upper latency plus 20% headroom) lets
+# a delayed line reach its causal action without becoming an arbitrary sleep.
+CAPTURE_WAIT_SECONDS = 24.0
+CAPTURE_POLL_SECONDS = 0.15
 
 # Task 6.11 / spec "Accessible approval controls" (agent-console-frontend):
 # keyboard-operable approval/rejection/modification, decision-specific pending
@@ -77,10 +87,9 @@ CRITERIA: dict[str, tuple[str, ...]] = {
     "plan_step_editors": ("Plan step 1", "Description", "Action"),
     "plan_edit_approve_outcome": (
         "Decision pending server confirmation",
-        "Sending your decision",
         "The server accepted the decision",
     ),
-    "plan_reject_outcome": ("Reject with feedback", "Sending your decision"),
+    "plan_reject_outcome": ("Reject with feedback",),
     "review_override_controls": (
         "Override label",
         "Reason code",
@@ -89,7 +98,7 @@ CRITERIA: dict[str, tuple[str, ...]] = {
         "Reject review",
     ),
     "review_override_outcome": ("The server accepted the decision",),
-    "status_pending": ("Decision pending server confirmation", "Sending your decision"),
+    "status_pending": ("Decision pending server confirmation",),
     "decision_submission_error": (DECISION_SUBMISSION_ERROR_MESSAGE,),
     "focus_transitions": (
         "Approve plan",
@@ -104,6 +113,7 @@ CRITERIA: dict[str, tuple[str, ...]] = {
 # owned by another task/spec requirement. These matrices are recorded as
 # non-gating evidence and never affect evaluate_evidence().
 DEFERRED_CRITERIA: dict[str, tuple[str, ...]] = {
+    "decision_submission_copy": ("Sending your decision",),
     "status_streaming": ("Analysis in progress",),
     "status_pending_progress": ("Preparing review",),
     "status_offline": ("offline",),
@@ -115,6 +125,7 @@ DEFERRED_CRITERIA: dict[str, tuple[str, ...]] = {
     "focus_transitions_extra": ("Resume this session", "Copy answer as plain text"),
 }
 DEFERRED_OWNERS: dict[str, str] = {
+    "decision_submission_copy": "6.5 / 6.6 / 6.17 — transient decision-submission UX copy, not a separate 6.11 state",
     "status_streaming": "6.2 / 6.4 / 6.17 — spec 'Streaming turn presentation / Progress visible'",
     "status_pending_progress": "6.1 / 6.16 — spec 'Document-scoped session start / Start authorized document' and 'Responsive workspace' loading state",
     "status_offline": "6.9 / 6.16 — spec 'Authentication, degradation and reconnect'",
@@ -131,6 +142,82 @@ DRAWER_CRITERION = "history_progress_drawers"
 def extract_speech(log_text: str) -> list[str]:
     """Return the exact Orca speech-presenter utterances from a debug log."""
     return [f"SPEECH PRESENTER: Adjusted text: '{match}'" for match in SPEECH_RE.findall(log_text)]
+
+
+class SpeechEvent(NamedTuple):
+    """A timed Orca utterance as recorded in its debug log."""
+
+    at: float
+    offset: int
+    line: str
+
+
+class ActionWindow(NamedTuple):
+    """The causal speech interval opened by one keyboard/BiDi action."""
+
+    segment: str
+    selector: str
+    action: str
+    tokens: tuple[str, ...]
+    trigger_at: float
+    trigger_offset: int
+    boundary_at: float
+    enabled: bool | None
+    focused: bool
+
+
+def extract_speech_events(log_text: str) -> list[SpeechEvent]:
+    """Parse timed presenter lines so flush delay cannot move an utterance."""
+    events: list[SpeechEvent] = []
+    for match in TIMED_SPEECH_RE.finditer(log_text):
+        hour, minute, second = match.group(1, 2, 3)
+        events.append(
+            SpeechEvent(
+                at=int(hour) * 3600 + int(minute) * 60 + float(second),
+                offset=match.start(),
+                line=match.group(4),
+            )
+        )
+    return events
+
+
+def now_seconds() -> float:
+    """Local wall-clock seconds since midnight, matching Orca's log clock."""
+    local = time.localtime()
+    return local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec + (time.time() % 1)
+
+
+def attribute_speech(
+    events: list[SpeechEvent], windows: list[ActionWindow]
+) -> dict[int, list[SpeechEvent]]:
+    """Assign each utterance to at most one action by its causal timestamp."""
+    attributed: dict[int, list[SpeechEvent]] = {index: [] for index in range(len(windows))}
+    for event in events:
+        for index, window in enumerate(windows):
+            if not window.trigger_at <= event.at < window.boundary_at:
+                continue
+            if any(token.lower() in event.line.lower() for token in window.tokens):
+                attributed[index].append(event)
+                break
+    return attributed
+
+
+async def wait_for_action_speech(
+    read: Callable[[], list[SpeechEvent]],
+    window: ActionWindow,
+    *,
+    wait_seconds: float = CAPTURE_WAIT_SECONDS,
+    poll_seconds: float = CAPTURE_POLL_SECONDS,
+) -> list[SpeechEvent]:
+    """Wait on the action's semantic speech, bounded by observed flush latency."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + wait_seconds
+    while loop.time() < deadline:
+        matched = attribute_speech(read(), [window])[0]
+        if matched:
+            return matched
+        await asyncio.sleep(poll_seconds)
+    return []
 
 
 async def collect_speech(
@@ -604,6 +691,7 @@ class SegmentSession:
             criterion: {"speech": [], "provenance": []} for criterion in CRITERIA
         }
         self.full_speech: list[str] = []
+        self.action_windows: list[ActionWindow] = []
         self.orca_attached = False
 
     def log(self, message: str) -> None:
@@ -623,6 +711,11 @@ class SegmentSession:
             handle.seek(start)
             raw = handle.read().decode("utf-8", errors="replace")
         return extract_speech(raw)
+
+    def speech_events(self) -> list[SpeechEvent]:
+        if not self.orca_log.is_file():
+            return []
+        return extract_speech_events(self.orca_log.read_text(encoding="utf-8", errors="replace"))
 
     async def collect(
         self, start: int, tokens: tuple[str, ...] = (), wait_seconds: float = 6.0
@@ -695,20 +788,35 @@ class SegmentSession:
         tokens: tuple[str, ...],
         *,
         targets: tuple[str, ...] = (),
-        wait_seconds: float = 10.0,
+        wait_seconds: float = CAPTURE_WAIT_SECONDS,
         action: str = "verified_focus+orca_speech",
     ) -> None:
-        """Prove a token by real Orca speech after verified DOM focus."""
+        """Prove a token by causally attributed Orca speech after focus."""
         state = await self.focus_verified(selector)
-        start = self.offset()
+        trigger_at = now_seconds()
+        trigger_offset = self.offset()
+        if self.action_windows:
+            previous = self.action_windows[-1]
+            self.action_windows[-1] = previous._replace(boundary_at=trigger_at)
+        window = ActionWindow(
+            segment=self.name,
+            selector=selector,
+            action=action,
+            tokens=tokens,
+            trigger_at=trigger_at,
+            trigger_offset=trigger_offset,
+            boundary_at=math.inf,
+            enabled=state["enabled"],
+            focused=state["focused"],
+        )
+        self.action_windows.append(window)
         focus_firefox()
-        lines = await self.collect(start, tokens, wait_seconds)
-        matched = [line for line in lines if any(token.lower() in line.lower() for token in tokens)]
+        events = await wait_for_action_speech(self.speech_events, window, wait_seconds=wait_seconds)
         for target in targets or (criterion,):
             if target not in self.criteria:
                 continue
-            for line in matched:
-                self.criteria[target]["speech"].append(line)
+            for event in events:
+                self.criteria[target]["speech"].append(event.line)
                 self.criteria[target]["provenance"].append(
                     {
                         "segment": self.name,
@@ -716,15 +824,25 @@ class SegmentSession:
                         "action": action,
                         "enabled": state["enabled"],
                         "focused": state["focused"],
-                        "line": line,
+                        "trigger_at": trigger_at,
+                        "trigger_offset": trigger_offset,
+                        "line_at": event.at,
+                        "line_offset": event.offset,
+                        "line": event.line,
                     }
                 )
         missing = [
-            token for token in tokens if not any(token.lower() in line.lower() for line in lines)
+            token
+            for token in tokens
+            if not any(token.lower() in event.line.lower() for event in events)
         ]
         self.log(
             f"[{self.name}:{criterion}] "
-            + (" | ".join(lines) if lines else f"(no speech for {tokens})")
+            + (
+                " | ".join(event.line for event in events)
+                if events
+                else f"(no speech for {tokens})"
+            )
             + (f" MISSING={missing}" if missing else "")
         )
 
@@ -1021,9 +1139,13 @@ async def segment_review(session: SegmentSession) -> None:
     await session.speak_focused(
         "review_override_controls", _approve_review_button(), ("Approve review",)
     )
-    submit_start = session.offset()
     await session.key(ENTER)
-    await session.collect(submit_start, ("Sending your decision",), 12)
+    await session.speak_focused(
+        "decision_submission_copy",
+        "document.getElementById('workspace-announcement')",
+        ("Sending your decision",),
+        action="decision_submit+orca_speech",
+    )
     await session.wait_dom(
         "document.querySelector('section.progress-pane p[role=status]')?.textContent.includes('Run complete')",
         30,
@@ -1058,9 +1180,13 @@ async def segment_reject(session: SegmentSession) -> None:
         ("Reject with feedback",),
         targets=("plan_reject_outcome", "focus_transitions"),
     )
-    submit_start = session.offset()
     await session.key(ENTER)
-    await session.collect(submit_start, ("Sending your decision",), 12)
+    await session.speak_focused(
+        "decision_submission_copy",
+        "document.getElementById('workspace-announcement')",
+        ("Sending your decision",),
+        action="decision_submit+orca_speech",
+    )
 
 
 async def segment_error(session: SegmentSession) -> None:
