@@ -7,7 +7,9 @@ silently in Ruff and hides the fact that the file it was written for is gone.
 
 from __future__ import annotations
 
+import re
 import tomllib
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 # Intentionally-future patterns: kept despite matching nothing today, each
@@ -15,6 +17,9 @@ from pathlib import Path
 _DOCUMENTED_FUTURE_PATTERNS = {
     "**/generated/**.py": "generated code has no annotations by policy",
 }
+
+
+_FILE_NOQA = re.compile(r"^\s*#\s*(?:ruff|flake8):\s*noqa\b(?:\s*:(.*))?", re.IGNORECASE)
 
 
 def test_every_per_file_ignore_matches_or_is_documented() -> None:
@@ -42,21 +47,44 @@ def test_no_blanket_plc0415_ignore_for_source_files() -> None:
     pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
     with pyproject.open("rb") as handle:
         config = tomllib.load(handle)
-    ignores = config["tool"]["ruff"]["lint"]["per-file-ignores"]
+    lint = config["tool"]["ruff"]["lint"]
+    ignores = (
+        *lint.get("per-file-ignores", {}).items(),
+        *lint.get("extend-per-file-ignores", {}).items(),
+    )
+    root = pyproject.parent
+    source_root = root / "apps/api/src"
+    source_files = sorted(source_root.rglob("*.py"))
 
-    blanket = [
-        pattern
-        for pattern, rules in ignores.items()
-        if pattern.startswith("apps/api/src/") and "PLC0415" in rules
-    ]
+    blanket = []
+    for pattern, rules in ignores:
+        if not any("PLC0415".startswith(rule) or rule == "ALL" for rule in rules):
+            continue
+
+        negated = pattern.startswith("!")
+        glob = pattern.removeprefix("!")
+        matches = set(root.glob(glob))
+        # Ruff also lets wildcards span separators and checks basename globs.
+        if any(
+            (
+                path in matches
+                or fnmatchcase(str(path.relative_to(root)), glob)
+                or fnmatchcase(path.name, glob)
+            )
+            != negated
+            for path in source_files
+        ):
+            blanket.append(pattern)
+
     assert not blanket, f"source-wide PLC0415 per-file-ignores: {blanket}"
 
-    source_root = pyproject.parent / "apps/api/src"
     blanket_directives = [
         str(path.relative_to(source_root))
-        for path in source_root.rglob("*.py")
+        for path in source_files
         if any(
-            "PLC0415" in line for line in path.read_text().splitlines() if "# ruff: noqa" in line
+            match[1] is None or "PLC0415" in match[1].upper()
+            for line in path.read_text().splitlines()
+            if (match := _FILE_NOQA.match(line))
         )
     ]
     assert not blanket_directives, f"file-wide PLC0415 noqa directives: {blanket_directives}"

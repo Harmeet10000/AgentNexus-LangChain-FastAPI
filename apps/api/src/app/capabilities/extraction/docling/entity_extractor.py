@@ -12,9 +12,6 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from graphiti_core import Graphiti
-from graphiti_core.errors import GraphitiError
-
 from app.platform.config import get_settings
 from app.platform.observability.logging import logger
 
@@ -51,23 +48,26 @@ async def extract_with_graphiti(
     neo4j_password = neo4j_password or settings.NEO4J_PASSWORD.get_secret_value()
 
     try:
-        return await _do_extract_graph_entities(
-            text,
-            document_id,
-            start_time,
-            neo4j_uri=neo4j_uri,
-            neo4j_user=neo4j_user,
-            neo4j_password=neo4j_password,
-        )
+        # Importing either symbol initializes Graphiti, which can fail before extraction.
+        from graphiti_core.errors import GraphitiError  # noqa: PLC0415
+
+        try:
+            return await _do_extract_graph_entities(
+                text,
+                document_id,
+                start_time,
+                neo4j_uri=neo4j_uri,
+                neo4j_user=neo4j_user,
+                neo4j_password=neo4j_password,
+            )
+        except GraphitiError as e:
+            e.add_note(f"document_id={document_id}, operation=extract_entities")
+            logger.bind(document_id=document_id, operation="extract_entities").exception(
+                "Graphiti extraction failed"
+            )
     except ImportError:
         logger.warning("graphiti_graph not available, using fallback extraction")
-        return await extract_with_fallback(text, document_id, start_time)
-    except GraphitiError as e:
-        e.add_note(f"document_id={document_id}, operation=extract_entities")
-        logger.bind(document_id=document_id, operation="extract_entities").exception(
-            "Graphiti extraction failed"
-        )
-        return await extract_with_fallback(text, document_id, start_time)
+    return await extract_with_fallback(text, document_id, start_time)
 
 
 async def _do_extract_graph_entities(
@@ -79,6 +79,9 @@ async def _do_extract_graph_entities(
     neo4j_user: str | None,
     neo4j_password: str | None,
 ) -> ExtractionResult:
+    # Keep the optional client import inside the caller's fallback boundary.
+    from graphiti_core import Graphiti  # noqa: PLC0415
+
     client = Graphiti(
         uri=neo4j_uri,
         user=neo4j_user,
