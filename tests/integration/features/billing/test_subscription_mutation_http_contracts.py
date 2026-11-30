@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from uuid import uuid4
@@ -74,9 +74,9 @@ pytestmark = pytest.mark.integration
 USER_ID = "user-http-contract"
 PLAN_A = uuid4()
 PLAN_B = uuid4()
-PERIOD_START = datetime(2026, 10, 1, tzinfo=UTC)
-PERIOD_END = datetime(2026, 11, 1, tzinfo=UTC)
-CREATED_AT = datetime(2026, 10, 1, tzinfo=UTC)
+PERIOD_START = datetime.now(tz=UTC) - timedelta(days=10)
+PERIOD_END = datetime.now(tz=UTC) + timedelta(days=20)
+CREATED_AT = PERIOD_START
 
 
 @dataclass
@@ -115,6 +115,18 @@ class _InMemoryCreditService:
         return Success(None)
 
 
+class _AllowingRedis:
+    """Minimal Redis script surface for the route's real rate-limit dependency."""
+
+    @staticmethod
+    def register_script(_script: str) -> Any:
+        async def allow(*, keys: list[str], args: list[object]) -> list[int]:
+            del keys, args
+            return [1, 0]
+
+        return allow
+
+
 class _UnknownAfterPaymentLinkProvider(InMemoryBillingProvider):
     """Persist a payment link, then report an ambiguous provider outcome once."""
 
@@ -130,7 +142,12 @@ class _UnknownAfterPaymentLinkProvider(InMemoryBillingProvider):
             self._unknown_payment_link = False
             result = await super().execute(operation)
             assert isinstance(result, Success)
-            return Failure(ProviderOutcomeUnknownError(operation.kind, operation.correlation_id))
+            return Failure(
+                ProviderOutcomeUnknownError(
+                    operation=operation.kind,
+                    correlation_id=operation.correlation_id,
+                )
+            )
         return await super().execute(operation)
 
 
@@ -167,7 +184,7 @@ class _MutationService:
                 id=str(subscription_id),
                 user_id=USER_ID,
                 plan_id=str(PLAN_A),
-                state=ActiveState(PERIOD_START, PERIOD_END),
+                state=ActiveState(period_start=PERIOD_START, period_end=PERIOD_END),
                 version=4,
                 remote_sync=RemoteSyncState.SYNCED,
                 observed_plan_id=str(PLAN_A),
@@ -270,8 +287,10 @@ class _MutationService:
         self.calls.append(("create", key))
         result = await self.coordinator.apply(
             CreateSubscription(
-                CommandMetadata(request_id=key, expected_version=self._record().snapshot.version),
-                dto.plan_id,
+                metadata=CommandMetadata(
+                    request_id=key, expected_version=self._record().snapshot.version
+                ),
+                plan_id=dto.plan_id,
             ),
             key,
             subscription_id=str(self._state.id),
@@ -293,7 +312,9 @@ class _MutationService:
         self.calls.append(("cancel", key))
         result = await self.coordinator.apply(
             CancelSubscription(
-                CommandMetadata(request_id=key, expected_version=self._record().snapshot.version),
+                metadata=CommandMetadata(
+                    request_id=key, expected_version=self._record().snapshot.version
+                ),
                 cancel_at_period_end=dto.cancel_at_period_end,
             ),
             key,
@@ -305,7 +326,11 @@ class _MutationService:
         if not dto.cancel_at_period_end:
             refund_key = f"{key}:refund:payment-http"
             refund = await self.coordinator.execute_provider_operation(
-                CreateRefundOperation("pay_http", 500, f"{subscription_id}:refund"),
+                CreateRefundOperation(
+                    payment_id="pay_http",
+                    amount=500,
+                    correlation_id=f"{subscription_id}:refund",
+                ),
                 subscription_id=subscription_id,
                 idempotency_key=refund_key,
             )
@@ -325,7 +350,9 @@ class _MutationService:
         self.calls.append(("pause", key))
         result = await self.coordinator.apply(
             PauseSubscription(
-                CommandMetadata(request_id=key, expected_version=self._record().snapshot.version),
+                metadata=CommandMetadata(
+                    request_id=key, expected_version=self._record().snapshot.version
+                ),
                 duration_days=dto.pause_duration_days,
             ),
             key,
@@ -341,7 +368,9 @@ class _MutationService:
         self.calls.append(("resume", key))
         result = await self.coordinator.apply(
             ResumeSubscription(
-                CommandMetadata(request_id=key, expected_version=self._record().snapshot.version)
+                metadata=CommandMetadata(
+                    request_id=key, expected_version=self._record().snapshot.version
+                )
             ),
             key,
             subscription_id=subscription_id,
@@ -390,6 +419,7 @@ class _MutationService:
 
 def _app(service: _MutationService) -> FastAPI:
     app = FastAPI()
+    app.state.redis = _AllowingRedis()
     app.add_middleware(RequestStateLoggingMiddleware)
     app.include_router(subscriptions_router, prefix="/api/v2")
     user = SimpleNamespace(id=USER_ID, is_active=True, is_verified=True)

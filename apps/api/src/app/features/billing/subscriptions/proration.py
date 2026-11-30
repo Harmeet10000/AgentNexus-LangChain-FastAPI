@@ -11,7 +11,7 @@ from returns.result import Failure, Success
 from app.features.billing.money import split_tax_inclusive
 
 from .dto import ProrationCalculation, ProrationDirection
-from .exceptions import SubscriptionValidationError
+from .exceptions import SubscriptionInvalidTransitionError, SubscriptionValidationError
 from .models import SubscriptionStatus
 
 if TYPE_CHECKING:
@@ -114,13 +114,16 @@ def calculate_plan_change_proration(
     if subscription.status != SubscriptionStatus.ACTIVE:
         msg = "Proration is only valid for active subscriptions"
         return Failure(
-            SubscriptionValidationError(
+            SubscriptionInvalidTransitionError(
                 message=msg,
                 details={
                     "subscription_id": str(subscription.id),
                     "status": subscription.status,
                 },
                 source="proration",
+                subscription_id=str(subscription.id),
+                current=subscription.status,
+                target=SubscriptionStatus.ACTIVE.value,
             )
         )
     if subscription.current_period_start is None or subscription.current_period_end is None:

@@ -9,6 +9,7 @@ from returns.result import Failure, Success
 from app.features.auth.adapters.inbound.http.dependencies import require_role
 from app.features.auth.public import UserRole
 from app.platform.http.result.render import APIResponse, render_result
+from app.platform.http.result.sugar import match_result
 from app.platform.observability.logging import logger
 
 from .dependencies import WebhookServiceDep
@@ -85,18 +86,21 @@ async def replay_webhook(
     event_id: str, service: WebhookServiceDep, response: Response
 ) -> APIResponse[dict[str, object]]:
     result = await service.replay(event_id)
-    if isinstance(result, Failure):
-        return render_result(Failure(result.failure()), response, message="Webhook event replayed")
-    event = result.unwrap()
-    return render_result(
-        Success(
-            {
-                "event_id": str(event.id),
-                "event_type": event.event_type,
-                "status": event.status,
-                "retry_count": event.retry_count,
-            }
+    return match_result(
+        result,
+        on_success=lambda event: render_result(
+            Success(
+                {
+                    "event_id": str(event.id),
+                    "event_type": event.event_type,
+                    "status": event.status,
+                    "retry_count": event.retry_count,
+                }
+            ),
+            response,
+            message="Webhook event replayed",
         ),
-        response,
-        message="Webhook event replayed",
+        on_failure=lambda error: render_result(
+            Failure(error), response, message="Webhook event replayed"
+        ),
     )

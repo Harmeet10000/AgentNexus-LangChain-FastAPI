@@ -473,13 +473,24 @@ class RazorpayBillingProvider(BillingProvider):
             return _subscription_state(payload, operation.kind, operation.correlation_id)
 
         if isinstance(operation, FindSubscriptionByCorrelationOperation):
-            payloads = await self._client.list_subscriptions(params={"count": 100})
-            matches = [
-                payload
-                for payload in payloads
-                if isinstance(payload.get("notes"), dict)
-                and payload["notes"].get("billing_operation_id") == operation.correlation_id
-            ]
+            matches: list[dict[str, Any]] = []
+            page_size = 100
+            for page in range(5):
+                payloads = await self._client.list_subscriptions(
+                    params={"count": page_size, "skip": page * page_size}
+                )
+                for payload in payloads:
+                    notes = payload.get("notes")
+                    if operation.subscription_id is not None and isinstance(notes, dict):
+                        if notes.get("subscription_id") == operation.subscription_id:
+                            matches.append(payload)
+                    elif (
+                        isinstance(notes, dict)
+                        and notes.get("billing_operation_id") == operation.correlation_id
+                    ):
+                        matches.append(payload)
+                if len(payloads) < page_size:
+                    break
             if len(matches) != 1:
                 return Failure(
                     ProviderManualReviewRequiredError(

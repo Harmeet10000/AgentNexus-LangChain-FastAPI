@@ -6,11 +6,16 @@ from typing import TypeAliasType, cast, get_args
 import pytest
 
 from app.features.agent_saul.domain.errors import (
+    AgentSaulConsoleNotFoundError,
+    AgentSaulConsoleOriginError,
     AgentSaulDocumentIngestionFailedError,
     AgentSaulDocumentNotFoundError,
     AgentSaulDocumentNotReadyError,
     AgentSaulError,
     AgentSaulInfrastructureError,
+    AgentSaulRunAlreadyActiveError,
+    AgentSaulRunResumeUnavailableError,
+    AgentSaulRunThreadNotFoundError,
     AgentSaulValidationError,
 )
 from app.features.auth.domain.errors import (
@@ -68,9 +73,11 @@ from app.features.documents.domain.errors import (
     DocumentDatabaseError,
     DocumentEmbeddingWidthError,
     DocumentError,
+    DocumentFeedbackAuthorizationError,
     DocumentGraphWriteError,
     DocumentIngestionCheckpointError,
     DocumentNotFoundError,
+    DocumentRecoveryUnavailableError,
     DocumentStatusNotFoundError,
     DocumentStorageError,
     DocumentValidationError,
@@ -103,6 +110,11 @@ _EXPECTED_MEMBERS: dict[TypeAliasType, frozenset[type[FeatureError]]] = {
         {
             AgentSaulValidationError,
             AgentSaulInfrastructureError,
+            AgentSaulConsoleOriginError,
+            AgentSaulConsoleNotFoundError,
+            AgentSaulRunAlreadyActiveError,
+            AgentSaulRunThreadNotFoundError,
+            AgentSaulRunResumeUnavailableError,
             AgentSaulDocumentNotFoundError,
             AgentSaulDocumentNotReadyError,
             AgentSaulDocumentIngestionFailedError,
@@ -164,6 +176,8 @@ _EXPECTED_MEMBERS: dict[TypeAliasType, frozenset[type[FeatureError]]] = {
             DocumentGraphWriteError,
             DocumentIngestionCheckpointError,
             DeletionPolicyNotApprovedError,
+            DocumentFeedbackAuthorizationError,
+            DocumentRecoveryUnavailableError,
         }
     ),
     ProfileError: frozenset(

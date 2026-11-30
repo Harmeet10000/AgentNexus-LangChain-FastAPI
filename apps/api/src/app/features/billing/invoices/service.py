@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, assert_never
 
 from returns.result import Failure, Success
 from sqlalchemy.exc import SQLAlchemyError
@@ -102,14 +102,22 @@ def _invoice_to_response(invoice: Invoice, *, pdf_url: str | None = None) -> Inv
 
 
 def _translate_collaborator_error(error: FeatureError) -> InvoiceError:
-    if error.kind == ErrorKind.NOT_FOUND:
-        translated = InvoiceNotFoundError(message=error.message, details=error.details)
-    elif error.kind == ErrorKind.CONFLICT:
-        translated = InvoiceConflictError(message=error.message, details=error.details)
-    elif error.kind == ErrorKind.VALIDATION:
-        translated = InvoiceValidationError(message=error.message, details=error.details)
-    else:
-        translated = InvoiceCollaboratorError(message=error.message, details=error.details)
+    match error.kind:
+        case ErrorKind.NOT_FOUND:
+            translated = InvoiceNotFoundError(message=error.message, details=error.details)
+        case ErrorKind.CONFLICT:
+            translated = InvoiceConflictError(message=error.message, details=error.details)
+        case ErrorKind.VALIDATION:
+            translated = InvoiceValidationError(message=error.message, details=error.details)
+        case (
+            ErrorKind.AUTHENTICATION
+            | ErrorKind.AUTHORIZATION
+            | ErrorKind.INFRASTRUCTURE
+            | ErrorKind.EXTERNAL_SERVICE
+        ):
+            translated = InvoiceCollaboratorError(message=error.message, details=error.details)
+        case _ as never:
+            assert_never(never)
     return translated
 
 

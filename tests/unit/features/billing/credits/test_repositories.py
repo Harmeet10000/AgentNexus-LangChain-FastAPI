@@ -15,11 +15,11 @@ _PKG = "app.features"
 if _PKG not in sys.modules:
     _project_root = Path(__file__).resolve().parents[5]
     _pkg_mod = types.ModuleType(_PKG)
-    _pkg_mod.__path__ = [str(_project_root / "src" / "app" / "features")]
+    _pkg_mod.__path__ = [str(_project_root / "apps/api/src/app" / "features")]
     _pkg_mod.__package__ = _PKG
     sys.modules[_PKG] = _pkg_mod
 
-_SRC_ROOT = Path(__file__).resolve().parents[5] / "src"
+_SRC_ROOT = Path(__file__).resolve().parents[5] / "apps/api/src"
 
 
 def _install_stub(module_name: str) -> None:

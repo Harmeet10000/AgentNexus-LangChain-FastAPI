@@ -398,6 +398,110 @@ class SubscriptionRepository:
             )
 
     @trace_layer("repository")
+    async def list_needing_provider_reconciliation(
+        self, *, limit: int = 100, since: datetime | None = None
+    ) -> SubscriptionResult[list[Subscription]]:
+        """Return bounded, still-recoverable rows missing provider facts."""
+        try:
+            conditions = [
+                Subscription.deleted_at.is_(None),
+                Subscription.status == SubscriptionStatus.CREATED,
+                or_(
+                    Subscription.razorpay_subscription_id.is_(None),
+                    ~Subscription.metadata_.has_key("payment_url"),  # type: ignore[attr-defined]
+                    Subscription.metadata_["payment_url"].astext.is_(None),  # type: ignore[index]
+                    Subscription.metadata_["payment_url"].astext.in_([None, ""]),  # type: ignore[index]
+                ),
+            ]
+            if since is not None:
+                conditions.append(Subscription.created_at >= since)
+            statement: Select[tuple[Subscription]] = (
+                select(Subscription)
+                .where(*conditions)
+                .order_by(Subscription.created_at.desc())
+                .limit(max(1, min(limit, 100)))
+            )
+            result = await self.session.execute(statement)
+            return Success(list(result.scalars().all()))
+        except SQLAlchemyError as exc:
+            add_database_error_note(exc, table="subscriptions")
+            await self.session.rollback()
+            return Failure(
+                SubscriptionTransientInfrastructureError(
+                    message="Database error while listing subscriptions for reconciliation",
+                    details={"error": str(exc)},
+                    source="subscription_repository",
+                    operation="list_needing_provider_reconciliation",
+                )
+            )
+
+    @trace_layer("repository")
+    async def bind_provider_observation(
+        self,
+        subscription: Subscription,
+        *,
+        expected_version: int,
+        provider_subscription_id: str,
+        payment_url: str | None,
+    ) -> SubscriptionResult[Subscription]:
+        """Bind a verified provider observation without overwriting a race winner."""
+        metadata = dict(subscription.metadata_ or {})
+        has_new_payment_url = bool(payment_url) and not metadata.get("payment_url")
+        if has_new_payment_url:
+            metadata["payment_url"] = payment_url
+        has_new_provider_id = subscription.razorpay_subscription_id is None
+        if not has_new_provider_id and not has_new_payment_url:
+            return Success(subscription)
+        try:
+            statement = (
+                update(Subscription)
+                .where(
+                    Subscription.id == subscription.id,
+                    Subscription.deleted_at.is_(None),
+                    Subscription.status == SubscriptionStatus.CREATED,
+                    Subscription.version == expected_version,
+                    or_(
+                        Subscription.razorpay_subscription_id.is_(None),
+                        Subscription.razorpay_subscription_id == provider_subscription_id,
+                    ),
+                )
+                .values(
+                    razorpay_subscription_id=provider_subscription_id,
+                    metadata_=metadata,
+                    remote_sync=RemoteSyncState.SYNCED.value,
+                    version=Subscription.version + 1,
+                    updated_at=datetime.now(tz=UTC),
+                )
+                .returning(Subscription)
+            )
+            updated = (await self.session.execute(statement)).scalar_one_or_none()
+            if updated is None:
+                return Failure(
+                    SubscriptionVersionConflictError(
+                        message="Subscription changed while binding provider observation",
+                        details={"subscription_id": str(subscription.id)},
+                        source="subscription_repository",
+                        subscription_id=str(subscription.id),
+                        expected_version=expected_version,
+                    )
+                )
+            await self.session.commit()
+            return Success(updated)
+        except SQLAlchemyError as exc:
+            add_database_error_note(
+                exc, table="subscriptions", operation="bind_provider_observation"
+            )
+            await self.session.rollback()
+            return Failure(
+                SubscriptionTransientInfrastructureError(
+                    message="Database error while binding provider observation",
+                    details={"subscription_id": str(subscription.id), "error": str(exc)},
+                    source="subscription_repository",
+                    operation="bind_provider_observation",
+                )
+            )
+
+    @trace_layer("repository")
     async def update_with_lock(
         self,
         subscription: Subscription,

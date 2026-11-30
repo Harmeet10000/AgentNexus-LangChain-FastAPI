@@ -8,7 +8,6 @@ must not be truncated, and every spend must be compare-and-set guarded.
 
 from __future__ import annotations
 
-import inspect
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
