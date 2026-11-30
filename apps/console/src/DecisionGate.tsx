@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Interrupt } from "@ag-ui/core";
 import type { DecisionPayload, PlanStepPayload } from "./client";
+import { LiveAnnouncement } from "./LiveAnnouncement";
 
 type Step = PlanStepPayload;
 type OverrideLabel =
@@ -233,7 +234,6 @@ export function DecisionGate({
     <section
       aria-labelledby={`decision-title-${interrupt.id}`}
       className="mt-4 rounded-xl border border-amber/40 bg-[#fffaf0] p-4"
-      aria-busy={disabled}
     >
       <h3
         id={`decision-title-${interrupt.id}`}
@@ -250,7 +250,7 @@ export function DecisionGate({
       </p>
 
       {reason === "plan_approval" && (
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-3" aria-busy={disabled}>
           <h4 className="text-sm font-semibold">Proposed steps</h4>
           {context?.planId && (
             <p className="text-xs text-muted">
@@ -434,7 +434,7 @@ export function DecisionGate({
       )}
 
       {reason === "human_review_required" && (
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-3" aria-busy={disabled}>
           <p className="text-sm text-muted">
             Review metadata and opaque evidence handles come from the server;
             evidence content is not copied into this decision.
@@ -613,7 +613,7 @@ export function DecisionGate({
       )}
 
       {reason === "clarification_needed" && (
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-3" aria-busy={disabled}>
           <label className="block text-sm font-medium">
             Your answer
             <textarea
@@ -654,15 +654,13 @@ export function DecisionGate({
         </p>
       )}
       {disabled && (
-        <p
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          className="mt-3 text-sm"
-        >
+        <p aria-live="off" className="mt-3 text-sm">
           Decision pending server confirmation…
         </p>
       )}
+      <LiveAnnouncement
+        message={disabled ? "Decision pending server confirmation…" : ""}
+      />
     </section>
   );
 }
