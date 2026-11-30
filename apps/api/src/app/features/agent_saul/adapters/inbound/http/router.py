@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from returns.result import Failure, Success
 
-from app.features.agent_saul.adapters.inbound.agui.dependencies import admit_console_origin
+from app.features.agent_saul.adapters.inbound.agui.dependencies import admit_console_read
 from app.features.agent_saul.adapters.inbound.http.dependencies import (
     DocumentContentSourceDep,
     TranscriptExporterDep,
@@ -244,7 +244,7 @@ async def create_session(  # noqa: PLR0917 — FastAPI dependency injection boun
 
 @router.get(
     "/sessions",
-    dependencies=[Depends(admit_console_origin)],
+    dependencies=[Depends(admit_console_read)],
     response_model=None,
     include_in_schema=get_settings().AGENT_CONSOLE_ENABLED,
 )
@@ -328,7 +328,7 @@ async def list_agent_sessions(  # noqa: PLR0917 — FastAPI query/dependency bou
 
 @router.get(
     "/sessions/{session_id}/export",
-    dependencies=[Depends(admit_console_origin)],
+    dependencies=[Depends(admit_console_read)],
     response_model=None,
     include_in_schema=get_settings().AGENT_CONSOLE_ENABLED,
 )
@@ -374,7 +374,7 @@ async def export_session_transcript(
 
 @router.get(
     "/sessions/{session_id}/transcript",
-    dependencies=[Depends(admit_console_origin)],
+    dependencies=[Depends(admit_console_read)],
     response_model=None,
     include_in_schema=get_settings().AGENT_CONSOLE_ENABLED,
 )

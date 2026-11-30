@@ -59,6 +59,7 @@ class _ProjectionCall:
     usage: Mapping[str, int] | None
     usage_metadata: Mapping[str, Mapping[str, Any]] | None
     prior_checkpoint_id: str | None
+    interrupt_reason: str | None
 
 
 class _CaptureRepository(PostgresTranscriptRepository):
@@ -98,6 +99,7 @@ class _CaptureRepository(PostgresTranscriptRepository):
         usage: Mapping[str, int] | None = None,
         usage_metadata: Mapping[str, Mapping[str, Any]] | None = None,
         prior_checkpoint_id: str | None,
+        interrupt_reason: str | None = None,
     ) -> TranscriptResult[ApplyOutcome]:
         self.calls.append(
             _ProjectionCall(
@@ -107,6 +109,7 @@ class _CaptureRepository(PostgresTranscriptRepository):
                 usage=usage,
                 usage_metadata=usage_metadata,
                 prior_checkpoint_id=prior_checkpoint_id,
+                interrupt_reason=interrupt_reason,
             )
         )
         if projection.is_no_op:

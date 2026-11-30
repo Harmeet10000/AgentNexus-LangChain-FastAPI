@@ -16,6 +16,7 @@ import {
   preflightSession,
   readTranscript,
   readinessLabel,
+  setActiveTenantId,
   type AuthorizedDocument,
   type SessionSummary,
   type TranscriptRow,
@@ -25,6 +26,7 @@ import { useRunConsole } from "./RunProvider";
 import { DecisionGate } from "./DecisionGate";
 import { SafeMarkdown } from "./SafeMarkdown";
 import type { DecisionPayload } from "./client";
+import { useTenantIdentity } from "./TenantSelector";
 import { LiveAnnouncement, TerminalRunError } from "./LiveAnnouncement";
 
 export default function App() {
@@ -40,6 +42,11 @@ export default function App() {
     errorCode,
     retryable,
   } = useRunConsole();
+  const {
+    tenantId,
+    loading: tenantOptionsLoading,
+    error: tenantOptionsError,
+  } = useTenantIdentity();
   const [documentId, setDocumentId] = useState("");
   const [documents, setDocuments] = useState<AuthorizedDocument[]>([]);
   const [query, setQuery] = useState("");
@@ -82,6 +89,8 @@ export default function App() {
   const identityEpoch = useRef<string | null>(null);
   const identityGeneration = useRef(0);
   const bootstrapGeneration = useRef(0);
+  const previousTenantId = useRef<string | null>(null);
+  const pendingTenantTransition = useRef(false);
 
   useEffect(() => {
     const preferenceKey = "agent-console-presentation-v1";
@@ -249,17 +258,25 @@ export default function App() {
       try {
         const bootstrap = await loadConsoleBootstrap();
         if (requestGeneration !== bootstrapGeneration.current) return;
+        let identityChanged = false;
         if (
           identityEpoch.current &&
           identityEpoch.current !== bootstrap.identity_epoch
         ) {
-          clearIdentityState(
-            "Your authenticated context changed. Loading authorized console state…",
-          );
+          clearIdentityState("");
+          identityChanged = true;
         }
         identityEpoch.current = bootstrap.identity_epoch;
         setBootstrapError("");
         setBootstrapReady(true);
+        if (
+          hideUntilResolved ||
+          identityChanged ||
+          pendingTenantTransition.current
+        ) {
+          pendingTenantTransition.current = false;
+          setMessage("");
+        }
       } catch (error) {
         if (requestGeneration !== bootstrapGeneration.current) return;
         if (error instanceof ApiRequestError && error.status === 401) return;
@@ -285,12 +302,41 @@ export default function App() {
         );
       }
     };
-    const tenantIdentityChanged = () => void refreshBootstrap(true);
+    const tenantIdentityChanged = (event: Event) => {
+      const requestedTenantId = (event as CustomEvent<{ tenantId?: string }>)
+        .detail?.tenantId;
+      if (requestedTenantId) {
+        pendingTenantTransition.current = true;
+        bootstrapGeneration.current += 1;
+        clearIdentityState(
+          "Authorized workspace changed. Refreshing tenant-scoped console state…",
+        );
+        setBootstrapReady(false);
+        setBootstrapError("");
+        return;
+      }
+      void refreshBootstrap(true);
+    };
     window.addEventListener("auth:logout", logoutIdentity);
     window.addEventListener("tenant:changed", tenantIdentityChanged);
     window.addEventListener("auth:expired", expireIdentity);
     window.addEventListener("auth:forbidden", forbiddenIdentity);
-    void refreshBootstrap(false);
+    if (!tenantId) {
+      setActiveTenantId(null);
+      setBootstrapReady(false);
+      return () => {
+        window.removeEventListener("auth:logout", logoutIdentity);
+        window.removeEventListener("tenant:changed", tenantIdentityChanged);
+        window.removeEventListener("auth:expired", expireIdentity);
+        window.removeEventListener("auth:forbidden", forbiddenIdentity);
+      };
+    }
+    setActiveTenantId(tenantId);
+    const switchingTenant =
+      previousTenantId.current !== null &&
+      previousTenantId.current !== tenantId;
+    previousTenantId.current = tenantId;
+    void refreshBootstrap(switchingTenant);
     const interval = window.setInterval(
       () => void refreshBootstrap(false),
       30_000,
@@ -302,7 +348,7 @@ export default function App() {
       window.removeEventListener("auth:expired", expireIdentity);
       window.removeEventListener("auth:forbidden", forbiddenIdentity);
     };
-  }, [clearTransient]);
+  }, [clearTransient, tenantId]);
 
   useEffect(() => {
     if (followLatest.current) {
@@ -623,21 +669,26 @@ export default function App() {
     <main className="grid min-h-screen place-items-center bg-paper px-5 text-ink">
       <section
         aria-live="polite"
-        aria-busy="true"
+        aria-busy={tenantOptionsLoading || !tenantId}
         className="max-w-md rounded-2xl border border-line bg-white p-6 shadow-panel"
       >
         <h1 className="font-display text-xl">
           Preparing your review workspace
         </h1>
         <p
-          role={bootstrapError ? "alert" : "status"}
+          role={bootstrapError || tenantOptionsError ? "alert" : "status"}
           className="mt-3 text-sm leading-6 text-muted"
         >
-          {bootstrapError ||
+          {tenantOptionsError ||
+            bootstrapError ||
             message ||
-            "Confirming your authenticated workspace…"}
+            (tenantOptionsLoading
+              ? "Loading your authorized workspaces…"
+              : tenantId
+                ? "Confirming your authenticated workspace…"
+                : "Choose an authorized workspace to continue.")}
         </p>
-        {bootstrapError && (
+        {(bootstrapError || tenantOptionsError) && (
           <button
             type="button"
             className="mt-4 min-h-10 rounded-lg border border-line px-3 text-sm font-semibold"

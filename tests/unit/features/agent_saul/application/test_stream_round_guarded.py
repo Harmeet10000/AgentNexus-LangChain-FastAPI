@@ -3,7 +3,7 @@
 Pins the two failure modes the reviewer caught in the first cut:
 a cancelled lease-waiter is NOT a loss signal (healthy rounds keep
 streaming), and a guard that exits abnormally stops its in-flight stream
-before run_session cleanup releases the lock.
+before run scope cleanup releases the lock.
 """
 
 from __future__ import annotations
@@ -62,17 +62,14 @@ def _service(graph: Any, sent: list[Any]) -> AgentSaulService:
     """Minimal instance carrying only the state the race guard touches."""
 
     class _Transport:
-        async def send_event(self, event: SessionEvent) -> None:
+        async def emit(self, event: SessionEvent) -> None:
             sent.append(event.model_dump())
 
     log = _FakeLog()
     service = object.__new__(AgentSaulService)
     service._graph = graph  # type: ignore[attr-defined] — race-guard unit harness
     service._log = log  # type: ignore[attr-defined]
-    service._transport = _Transport()  # type: ignore[attr-defined]
-    service._map_event_to_frame = staticmethod(  # type: ignore[method-assign]
-        lambda **_kwargs: None
-    )
+    service._sink = _Transport()  # type: ignore[attr-defined]
     return service
 
 

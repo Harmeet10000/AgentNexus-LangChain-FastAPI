@@ -175,6 +175,89 @@ async def test_empty_export_reads_one_empty_page() -> None:
     assert repository.read_calls == [(500, (None, None, None))]
 
 
+async def test_json_page_uses_full_cursor_and_preserves_redaction() -> None:
+    first = _message(1, content=None, redacted=True)
+    second = _message(2, ordinal=1, content="next")
+    prepared, repository = _prepared(
+        {
+            (None, None, None): Success((first, second)),
+            (1, 0, 1): Success((second,)),
+        }
+    )
+
+    rows, has_more = (await prepared.page(limit=1)).unwrap()
+    assert [row.row_id for row in rows] == [1]
+    assert rows[0].content is None
+    assert rows[0].redacted is True
+    assert has_more is True
+
+    next_rows, next_has_more = (
+        await prepared.page(limit=1, after_turn_seq=1, after_ordinal=0, after_id=1)
+    ).unwrap()
+    assert [row.row_id for row in next_rows] == [2]
+    assert next_has_more is False
+    assert repository.read_calls == [
+        (2, (None, None, None)),
+        (2, (1, 0, 1)),
+    ]
+
+
+async def test_json_page_rows_match_ndjson_export_rows_and_order() -> None:
+    first = _message(1, ordinal=0)
+    second = _message(2, ordinal=1)
+    rows_result = Success((first, second))
+    prepared, _repository = _prepared({(None, None, None): rows_result})
+
+    page_rows, has_more = (await prepared.page(limit=10)).unwrap()
+    export_rows = await _events(prepared)
+
+    assert has_more is False
+    assert [row.model_dump() for row in page_rows] == [
+        row.model_dump() for row in export_rows if isinstance(row, TranscriptExportRow)
+    ]
+
+
+async def test_json_pages_do_not_duplicate_or_skip_rows_when_rows_are_appended() -> None:
+    first = _message(1, ordinal=0)
+    second = _message(2, ordinal=1)
+    appended = _message(3, ordinal=2)
+    prepared, repository = _prepared(
+        {
+            (None, None, None): Success((first, second)),
+            (1, 0, 1): Success((second, appended)),
+            (1, 1, 2): Success((appended,)),
+        }
+    )
+
+    first_page, first_more = (await prepared.page(limit=1)).unwrap()
+    second_page, second_more = (
+        await prepared.page(
+            limit=1,
+            after_turn_seq=first_page[-1].turn_seq,
+            after_ordinal=first_page[-1].ordinal,
+            after_id=first_page[-1].row_id,
+        )
+    ).unwrap()
+    third_page, third_more = (
+        await prepared.page(
+            limit=1,
+            after_turn_seq=second_page[-1].turn_seq,
+            after_ordinal=second_page[-1].ordinal,
+            after_id=second_page[-1].row_id,
+        )
+    ).unwrap()
+
+    assert first_more is True
+    assert second_more is True
+    assert third_more is False
+    assert [row.row_id for row in (*first_page, *second_page, *third_page)] == [1, 2, 3]
+    assert repository.read_calls == [
+        (2, (None, None, None)),
+        (2, (1, 0, 1)),
+        (2, (1, 1, 2)),
+    ]
+
+
 async def test_partial_page_terminates_without_an_extra_read() -> None:
     row = _message(1)
     prepared, repository = _prepared({(None, None, None): Success((row,))})

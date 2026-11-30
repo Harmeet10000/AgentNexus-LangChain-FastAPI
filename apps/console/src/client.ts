@@ -1,4 +1,5 @@
 import { HttpAgent } from "@ag-ui/client";
+import { getActiveTenantId } from "./api";
 
 export const AGUI_RUN_ENDPOINT = "/api/v2/agent-saul/agui/runs";
 
@@ -78,8 +79,13 @@ export function createRunAgent(): HttpAgent {
     url: new URL(AGUI_RUN_ENDPOINT, window.location.origin).href,
     headers: { "X-Agent-Console": "1" },
     fetch: async (url, requestInit) => {
+      const translated = translateResumePayload(requestInit);
+      const headers = new Headers(translated.headers);
+      const tenantId = getActiveTenantId();
+      if (tenantId) headers.set("X-Tenant-Id", tenantId);
       const response = await fetch(url, {
-        ...translateResumePayload(requestInit),
+        ...translated,
+        headers,
         credentials: "include",
       });
       if (response.status === 401)

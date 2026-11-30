@@ -70,6 +70,16 @@ class TenantMembershipRepository:
         )
         return list(result.all())
 
+    async def list_tenant_choices_for_user(self, user_id: str) -> list[tuple[str, str]]:
+        """Return tenant ids and display names for the user's SQL memberships."""
+        result = await self._session.execute(
+            select(Tenant.id, Tenant.display_name)
+            .join(TenantMembership, TenantMembership.tenant_id == Tenant.id)
+            .where(TenantMembership.user_id == user_id)
+            .order_by(Tenant.display_name, Tenant.id)
+        )
+        return [(str(tenant_id), str(display_name)) for tenant_id, display_name in result.all()]
+
     async def ensure_tenant(self, tenant_id: str, *, display_name: str) -> Tenant:
         tenant = await self.get_tenant(tenant_id)
         if tenant is not None:
@@ -182,6 +192,27 @@ class TenantMembershipService:
     ) -> None:
         self._session_factory = session_factory
         self._account_store = account_store
+
+    async def list_tenant_choices_for_user(
+        self, *, user_id: str
+    ) -> AuthResult[tuple[tuple[str, str], ...]]:
+        """List only tenant contexts backed by the principal's SQL membership."""
+        try:
+            async with self._session_factory() as session:
+                tenant_choices = await TenantMembershipRepository(
+                    session
+                ).list_tenant_choices_for_user(user_id)
+        except SQLAlchemyError as exc:
+            exc.add_note(f"user_id={user_id}, operation=list_tenant_choices_for_user")
+            logger.bind(user_id=user_id).exception("tenant_choice_list_failed")
+            return Failure(
+                AuthInfrastructureError(
+                    message="Tenant choice list failed",
+                    details={"operation": "list_tenant_choices_for_user"},
+                    source="tenant_membership_service",
+                )
+            )
+        return Success(tuple(tenant_choices))
 
     async def get_live_authorization(
         self,

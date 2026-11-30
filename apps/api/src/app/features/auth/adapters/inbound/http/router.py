@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import RedirectResponse, Response
-from returns.result import Failure
+from returns.result import Failure, Success
 
 from app.features.auth.adapters.outbound.mongodb.account_repository import (
     RedisRefreshTokenRepository,
@@ -45,7 +45,9 @@ from app.platform.resilience.rate_limit import get_rate_limiter
 from .dependencies import (
     AuthServiceDep,
     CurrentClaims,
+    CurrentUser,
     CurrentVerifiedUser,
+    TenantMembershipServiceDep,
     get_account_store,
 )
 from .dto import (
@@ -62,6 +64,44 @@ from .dto import (
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 _ACCESS_TOKEN_COOKIE = "access_token"
+
+
+@router.get("/tenants")
+async def list_tenant_choices(
+    account: CurrentUser,
+    service: TenantMembershipServiceDep,
+    response: Response,
+) -> APIResponse[object]:
+    """List this principal's tenant choices for the console selector."""
+    result = await service.list_tenant_choices_for_user(user_id=account.id)
+    if isinstance(result, Failure):
+        return render_result(result, response, message="Tenant choices unavailable")
+    tenants = [
+        {"tenantId": tenant_id, "displayName": display_name}
+        for tenant_id, display_name in result.unwrap()
+    ]
+    return render_result(Success({"tenants": tenants}), response, message="Tenant choices loaded")
+
+
+def _delete_access_token_cookie(response: Response) -> None:
+    response.delete_cookie(
+        _ACCESS_TOKEN_COOKIE,
+        path="/",
+        secure=True,
+        httponly=True,
+        samesite="lax",
+    )
+
+
+def _defer_access_token_cookie_deletion(request: Request) -> None:
+    """Carry the deletion header through the global exception response."""
+    cookie_response = Response()
+    _delete_access_token_cookie(cookie_response)
+    request.state.deferred_response_headers = [
+        ("set-cookie", cookie_response.headers["set-cookie"])
+    ]
+
+
 # Per-endpoint-class scopes keep each quota independent per IP: without a
 # scope, register consumption depletes the shared bucket and login gets
 # throttled before its own limit is touched.
@@ -175,12 +215,15 @@ async def login(
 @router.post("/logout", response_model=APIResponse[None])
 async def logout(
     body: LogoutRequest,
+    request: Request,
     response: Response,
     service: AuthServiceDep,
 ) -> APIResponse[None]:
+    # Clear before decoding/revocation: expired or malformed refresh tokens
+    # still must not leave a browser's access-token cookie usable.
+    _delete_access_token_cookie(response)
+    _defer_access_token_cookie_deletion(request)
     result = await service.logout(body.refresh_token)
-    if not isinstance(result, Failure):
-        response.delete_cookie(_ACCESS_TOKEN_COOKIE)
     return render_result(result, response, message="Logged out successfully")
 
 

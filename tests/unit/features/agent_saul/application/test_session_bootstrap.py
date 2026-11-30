@@ -9,6 +9,8 @@ import pytest
 from returns.result import Failure, Success
 
 import app.features.agent_saul.application.service as service_module
+from app.features.agent_saul.application.dto import StartSessionCommand
+from app.features.agent_saul.application.runtime import SaulThreadContext
 from app.features.agent_saul.application.service import AgentSaulService
 from app.features.agent_saul.application.transcript.errors import TranscriptInfrastructureError
 from app.features.agent_saul.application.transcript.recorder import TurnRecorder
@@ -20,10 +22,15 @@ if TYPE_CHECKING:
 
 pytestmark = pytest.mark.unit
 
+_START = StartSessionCommand(allowed_doc_ids=["doc"], user_query="Review this document")
+
 
 class _Log:
     def bind(self, **_kwargs: Any) -> _Log:
         return self
+
+    def info(self, *_args: Any, **_kwargs: Any) -> None:
+        return None
 
     def warning(self, *_args: Any, **_kwargs: Any) -> None:
         return None
@@ -33,7 +40,14 @@ class _BootstrapRepo:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str]] = []
 
-    async def ensure_session(self, *, session_id: str, user_id: str) -> Success[bool]:
+    async def ensure_session(
+        self,
+        *,
+        session_id: str,
+        user_id: str,
+        tenant_id: str | None = None,
+        document_scope: tuple[str, ...] = (),
+    ) -> Success[bool]:
         self.calls.append((session_id, user_id))
         return Success(True)
 
@@ -94,11 +108,14 @@ class _HarnessService(AgentSaulService):
         self.events = events
         self.gate_result = gate_result
         self.frames: list[dict[str, Any]] = []
+        self._context = SaulThreadContext(thread_id="thread-1", user_id="user-1")
+        self._correlation_id = self._context.correlation_id
+        self._terminal_logged = False
         self._redis = object()  # type: ignore[assignment]
         self._transcript_repository_factory = object  # type: ignore[assignment]
         self._graph = object()  # type: ignore[assignment]
         self._log = _Log()  # type: ignore[assignment]
-        self._transport = _CaptureTransport(self.frames)  # type: ignore[assignment]
+        self._sink = _CaptureTransport(self.frames)  # type: ignore[assignment]
 
     @staticmethod
     def _build_config(_thread_id: str) -> dict[str, Any]:
@@ -108,9 +125,9 @@ class _HarnessService(AgentSaulService):
         self.events.extend(("owner_checked", "reconciled"))
         return self.gate_result
 
-    async def _session_first_input(self, **_kwargs: Any) -> tuple[dict[str, Any], bool]:
+    async def _start_input(self, _command: StartSessionCommand, **_kwargs: Any) -> dict[str, Any]:
         self.events.append("input_prepared")
-        return {}, False
+        return {}
 
     async def _stream_round_guarded(self, **_kwargs: Any) -> bool:
         self.events.append("astream_entered")
@@ -121,7 +138,7 @@ class _CaptureTransport:
     def __init__(self, frames: list[dict[str, Any]]) -> None:
         self._frames = frames
 
-    async def send_event(self, event: SessionEvent) -> None:
+    async def emit(self, event: SessionEvent) -> None:
         self._frames.append(event.model_dump())
 
 
@@ -149,7 +166,7 @@ async def test_run_bootstraps_before_input_side_effects_and_stream(
     _patch_runtime(monkeypatch, lock=lock, recorder=recorder)
     service = _HarnessService(events)
 
-    await service.run_session(start=None, thread_id="thread-1", user_id="user-1")
+    await service.start_run(_START)
 
     assert events == [
         "lock_acquired",
@@ -179,7 +196,7 @@ async def test_bootstrap_failure_prevents_input_stream_and_abort_projection(
     _patch_runtime(monkeypatch, lock=lock, recorder=recorder)
     service = _HarnessService(events)
 
-    await service.run_session(start=None, thread_id="thread-1", user_id="user-1")
+    await service.start_run(_START)
 
     assert events == [
         "lock_acquired",
@@ -200,7 +217,7 @@ async def test_owner_gate_refusal_skips_bootstrap_stream_and_abort_projection(
     _patch_runtime(monkeypatch, lock=lock, recorder=recorder)
     service = _HarnessService(events, gate_result=False)
 
-    await service.run_session(start=None, thread_id="thread-1", user_id="user-1")
+    await service.start_run(_START)
 
     assert events == [
         "lock_acquired",

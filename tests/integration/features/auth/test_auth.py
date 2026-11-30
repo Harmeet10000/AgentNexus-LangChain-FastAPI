@@ -16,9 +16,14 @@ from fakeredis.aioredis import FakeRedis
 from returns.result import Failure, Success
 from tests.unit.features.auth.provisioning_fakes import FakeTenantSQLStore
 
-from app.features.auth.adapters.outbound.mongodb.account_repository import RefreshTokenRepository
+from app.features.auth.adapters.outbound.mongodb.account_repository import (
+    RedisRefreshTokenRepository,
+)
 from app.features.auth.adapters.outbound.mongodb.user_store import (
     InMemoryAuthAccountStore,
+)
+from app.features.auth.adapters.outbound.postgres.personal_tenant_store import (
+    build_personal_tenant_store,
 )
 from app.features.auth.adapters.outbound.security.passwords import Argon2PasswordHasher
 from app.features.auth.application.dto.authentication import (
@@ -138,8 +143,8 @@ def account_store() -> InMemoryAuthAccountStore:
 
 
 @pytest.fixture
-def refresh_token_repo(redis) -> RefreshTokenRepository:
-    return RefreshTokenRepository(redis)
+def refresh_token_repo(redis) -> RedisRefreshTokenRepository:
+    return RedisRefreshTokenRepository(redis)
 
 
 @pytest.fixture
@@ -151,8 +156,15 @@ def provisioning_sql() -> FakeTenantSQLStore:
 def auth_service(
     account_store, refresh_token_repo, provisioning_sql, auth_service_factory
 ) -> AuthService:
-    provisioner = PersonalTenantProvisioner(provisioning_sql.factory, account_store)
-    return auth_service_factory(account_store, refresh_token_repo, provisioner=provisioner)
+    provisioner = PersonalTenantProvisioner(
+        provisioning_sql.factory, build_personal_tenant_store, account_store
+    )
+    return auth_service_factory(
+        account_store,
+        refresh_token_repo,
+        provisioner=provisioner,
+        password_hasher=Argon2PasswordHasher(),
+    )
 
 
 # ─── Test Classes ───────────────────────────────────────────────────────────────

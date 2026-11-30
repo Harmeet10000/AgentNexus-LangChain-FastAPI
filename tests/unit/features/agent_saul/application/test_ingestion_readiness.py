@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
@@ -61,7 +62,13 @@ async def test_completed_document_is_admissible() -> None:
     assert source.checked == [_DOC_A]
 
 
-async def test_completed_with_warnings_is_admissible_and_keeps_warning_details() -> None:
+async def test_completed_with_warnings_is_admissible_and_keeps_warning_details(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "app.features.agent_saul.application.service.get_settings",
+        lambda: SimpleNamespace(DOCUMENTS_PHASE3_INGESTION_ENABLED=True),
+    )
     source = _ReadinessSource(
         {
             _DOC_A: DocumentReadiness(

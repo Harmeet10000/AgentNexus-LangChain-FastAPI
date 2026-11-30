@@ -64,10 +64,12 @@ class _SessionFactory:
 
 def _session(session_id: str, checkpoint_ts: datetime) -> ChatSession:
     return ChatSession(
+        id=1,
         session_id=session_id,
         user_id="user-1",
         schema_version=1,
         status="active",
+        attention_required=False,
         turn_count=0,
         last_checkpoint_id=f"cp-{session_id}",
         last_checkpoint_ts=checkpoint_ts,

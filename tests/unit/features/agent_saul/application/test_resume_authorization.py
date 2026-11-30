@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from langgraph.types import StateSnapshot
-from returns.result import Success
+from returns.result import Failure, Success
 
 from app.features.agent_saul.adapters.inbound.http.dto import WSResumeMessage
 from app.features.agent_saul.application.ports.document_source import (
@@ -110,7 +110,7 @@ class _CaptureTransport:
     def __init__(self) -> None:
         self.sent: list[dict[str, Any]] = []
 
-    async def send_event(self, event: SessionEvent) -> None:
+    async def emit(self, event: SessionEvent) -> None:
         self.sent.append(event.model_dump())
 
 
@@ -118,12 +118,13 @@ def _snapshot(
     *,
     interrupt_type: str = "human_review_required",
     created_at: datetime | None = None,
+    tenant_id: str = "tenant-1",
 ) -> StateSnapshot:
     return StateSnapshot(
         values={
             "schema_version": STATE_SCHEMA_VERSION,
             "user_id": "user-1",
-            "tenant_id": "tenant-1",
+            "tenant_id": tenant_id,
             "doc_id": "doc-1",
             "allowed_doc_ids": ["doc-1"],
         },
@@ -145,6 +146,18 @@ class _StaticGraph:
         return self.snapshot
 
 
+async def test_agui_resume_preflight_refuses_a_checkpoint_from_another_tenant() -> None:
+    snapshot = _snapshot(tenant_id="foreign-tenant")
+    service = _service()
+    service._graph = _StaticGraph(snapshot)
+    service._document_source = _DocumentSource()
+
+    result = await service.prepare_resume()
+
+    assert isinstance(result, Failure)
+    assert result.failure().code.value == "RUN_THREAD_NOT_FOUND"
+
+
 def _service(
     *,
     context: SaulThreadContext | None = None,
@@ -153,7 +166,7 @@ def _service(
     service = AgentSaulService.__new__(AgentSaulService)
     service._context = context if context is not None else _context()
     service._live_authorization_reader = live_authorization_reader
-    service._transport = _CaptureTransport()
+    service._sink = _CaptureTransport()
     service._correlation_id = "correlation-test"
     service._log = logger.bind(correlation_id="correlation-test")
     return service
@@ -195,7 +208,7 @@ async def test_reviewer_revoked_during_pause_fails_closed() -> None:
     command = await _apply(service)
 
     assert command is None
-    sent = service._transport.sent
+    sent = service._sink.sent
     assert sent, "a refusal frame must reach the wire"
     assert sent[-1]["code"] == "REVIEWER_ROLE_REQUIRED"
     assert sent[-1]["retryable"] is False
@@ -215,7 +228,7 @@ async def test_role_revision_change_during_pause_forces_reauth() -> None:
     command = await _apply(service)
 
     assert command is None
-    sent = service._transport.sent
+    sent = service._sink.sent
     assert sent, "a refusal frame must reach the wire"
     assert sent[-1]["code"] == "AUTHORIZATION_CHANGED"
 
@@ -260,7 +273,7 @@ async def test_nonreviewer_cannot_borrow_approval_from_the_client_field() -> Non
     command = await _apply(service, reviewer_role="reviewer")
 
     assert command is None
-    sent = service._transport.sent
+    sent = service._sink.sent
     assert sent, "a refusal frame must reach the wire"
     assert sent[-1]["code"] == "REVIEWER_ROLE_REQUIRED"
 
@@ -276,7 +289,7 @@ async def test_corpus_admin_cannot_approve_solely_by_being_admin() -> None:
     command = await _apply(service)
 
     assert command is None
-    sent = service._transport.sent
+    sent = service._sink.sent
     assert sent, "a refusal frame must reach the wire"
     assert sent[-1]["code"] == "REVIEWER_ROLE_REQUIRED"
 
@@ -293,7 +306,7 @@ async def test_tenant_without_self_review_refuses_owner_self_approval() -> None:
     command = await _apply(service)
 
     assert command is None
-    sent = service._transport.sent
+    sent = service._sink.sent
     assert sent, "a refusal frame must reach the wire"
     assert sent[-1]["code"] == "SELF_REVIEW_DISABLED"
 
@@ -313,7 +326,7 @@ async def test_resume_past_24h_pause_window_is_expired_not_resumable() -> None:
     command = await _apply(service)
 
     assert command is None
-    sent = service._transport.sent
+    sent = service._sink.sent
     assert sent, "an expiry refusal frame must reach the wire"
     assert sent[-1]["code"] == "SESSION_PAUSE_EXPIRED"
     assert sent[-1]["retryable"] is False
