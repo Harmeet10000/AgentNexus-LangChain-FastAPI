@@ -1,0 +1,29 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "provider_calls": 2,
+  "document_class": "contracts",
+  "source": "existing synthetic termination fixture",
+  "scope": "Production retrieval graph and hydration, fixture repository, stubbed planning/grading/embedding, live Gemini final generation. This paired probe is one fixture and does not replace the per-class baseline.",
+  "arms": {
+    "clause_only": {
+      "section_supplied": false,
+      "matched_clause_citations": [
+        [
+          "chunk-1",
+          "termination"
+        ]
+      ],
+      "exact_notice_period_recalled": false
+    },
+    "with_section": {
+      "section_supplied": true,
+      "matched_clause_citations": [
+        [
+          "chunk-1",
+          "termination"
+        ]
+      ],
+      "exact_notice_period_recalled": true
+    }
+  }
+}

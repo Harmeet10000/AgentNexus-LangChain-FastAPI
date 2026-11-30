@@ -1,0 +1,104 @@
+{
+  "golden_set_version": "legal_retrieval_v2",
+  "row_count": 46,
+  "cutoff": 10,
+  "overlay_description": "Live Gemini-generated preambles over a bounded fixture subset. Both arms use the same fixture universe and lexical branches.",
+  "overall": {
+    "document_kind": "all",
+    "queries": 46,
+    "baseline_recall_at_k": 0.782608695652174,
+    "with_context_recall_at_k": 0.8043478260869565,
+    "delta_recall_at_k": 0.021739130434782594,
+    "baseline_ndcg_at_k": 0.5754995826640733,
+    "with_context_ndcg_at_k": 0.6134731372686948,
+    "delta_ndcg_at_k": 0.037973554604621484,
+    "baseline_reciprocal_rank": 0.5251811594202899,
+    "with_context_reciprocal_rank": 0.5645186335403727,
+    "delta_reciprocal_rank": 0.039337474120082816
+  },
+  "per_class": [
+    {
+      "document_kind": "contracts",
+      "queries": 33,
+      "baseline_recall_at_k": 0.7272727272727273,
+      "with_context_recall_at_k": 0.7878787878787878,
+      "delta_recall_at_k": 0.06060606060606055,
+      "baseline_ndcg_at_k": 0.4683393406588295,
+      "with_context_ndcg_at_k": 0.5441789335520316,
+      "delta_ndcg_at_k": 0.07583959289320213,
+      "baseline_reciprocal_rank": 0.4078282828282829,
+      "with_context_reciprocal_rank": 0.4838744588744589,
+      "delta_reciprocal_rank": 0.07604617604617603
+    },
+    {
+      "document_kind": "judgments",
+      "queries": 4,
+      "baseline_recall_at_k": 1.0,
+      "with_context_recall_at_k": 0.5,
+      "delta_recall_at_k": -0.5,
+      "baseline_ndcg_at_k": 0.8467132018086354,
+      "with_context_ndcg_at_k": 0.5,
+      "delta_ndcg_at_k": -0.3467132018086354,
+      "baseline_reciprocal_rank": 0.8,
+      "with_context_reciprocal_rank": 0.5,
+      "delta_reciprocal_rank": -0.30000000000000004
+    },
+    {
+      "document_kind": "statutes",
+      "queries": 9,
+      "baseline_recall_at_k": 0.8888888888888888,
+      "with_context_recall_at_k": 1.0,
+      "delta_recall_at_k": 0.11111111111111116,
+      "baseline_ndcg_at_k": 0.847881083730162,
+      "with_context_ndcg_at_k": 0.9179843896825461,
+      "delta_ndcg_at_k": 0.07010330595238412,
+      "baseline_reciprocal_rank": 0.8333333333333334,
+      "with_context_reciprocal_rank": 0.8888888888888888,
+      "delta_reciprocal_rank": 0.05555555555555547
+    }
+  ],
+  "decision": "Keep default off. This pilot covers only eligible golden rows from the successfully contextualized sources and measures lexical ranking. Full-corpus and served-path adoption evidence remains open.",
+  "commit": null,
+  "model": "gemini-3.1-flash-lite",
+  "provider_calls": 6,
+  "provider_response_codes": [
+    200,
+    200,
+    200,
+    200,
+    200,
+    200
+  ],
+  "sources": {
+    "SYN-01": {
+      "chunks": 26,
+      "contextualized": 26,
+      "warnings": []
+    },
+    "SYN-02": {
+      "chunks": 39,
+      "contextualized": 39,
+      "warnings": []
+    },
+    "SYN-03": {
+      "chunks": 13,
+      "contextualized": 13,
+      "warnings": []
+    },
+    "SYN-04": {
+      "chunks": 15,
+      "contextualized": 15,
+      "warnings": []
+    },
+    "SYN-05": {
+      "chunks": 1,
+      "contextualized": 1,
+      "warnings": []
+    },
+    "SRC-12": {
+      "chunks": 42,
+      "contextualized": 42,
+      "warnings": []
+    }
+  }
+}

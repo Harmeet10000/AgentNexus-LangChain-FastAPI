@@ -1,0 +1,131 @@
+{
+  "generated_at": "2026-11-27T12:41:25.576996+00:00",
+  "model": "gemini-3.5-flash-lite",
+  "provider_calls": 8,
+  "scope": "Production retrieval graph and section-hydration seam with deterministic planning, grading, embedding, retrieval, and reranking; live Gemini final generation.",
+  "document_classes": [
+    {
+      "document_kind": "contracts",
+      "query": "What notice period applies before termination?",
+      "baseline": {
+        "answer": "Either party may terminate after giving the notice specified in this section, but the specific notice period is not detailed in the provided text.\n\nI do not have enough grounded document context to answer this reliably. Please narrow the question or ingest the relevant document sections.",
+        "confidence": "uncertain",
+        "fact_recalled": false,
+        "citations": [
+          {
+            "chunk_id": "matched-clause",
+            "clause_type": "operative"
+          }
+        ],
+        "matched_clause_citation_preserved": true
+      },
+      "hydrated": {
+        "answer": "The required notice period before termination is exactly 30 days.",
+        "confidence": "high",
+        "fact_recalled": true,
+        "citations": [
+          {
+            "chunk_id": "matched-clause",
+            "clause_type": "operative"
+          }
+        ],
+        "matched_clause_citation_preserved": true
+      },
+      "delta_fact_recall": 1
+    },
+    {
+      "document_kind": "filings",
+      "query": "What is the bid-security amount?",
+      "baseline": {
+        "answer": "The provided text does not specify the exact bid-security amount, only that each bidder must provide the bid security specified in the section.\n\nI do not have enough grounded document context to answer this reliably. Please narrow the question or ingest the relevant document sections.",
+        "confidence": "uncertain",
+        "fact_recalled": false,
+        "citations": [
+          {
+            "chunk_id": "matched-clause",
+            "clause_type": "operative"
+          }
+        ],
+        "matched_clause_citation_preserved": true
+      },
+      "hydrated": {
+        "answer": "The bid-security amount is INR 500,000.",
+        "confidence": "high",
+        "fact_recalled": true,
+        "citations": [
+          {
+            "chunk_id": "matched-clause",
+            "clause_type": "operative"
+          }
+        ],
+        "matched_clause_citation_preserved": true
+      },
+      "delta_fact_recall": 1
+    },
+    {
+      "document_kind": "judgments",
+      "query": "On what date did the operative order take effect?",
+      "baseline": {
+        "answer": "The operative order took effect on the date specified in the section, but the specific date is not provided.\n\nI do not have enough grounded document context to answer this reliably. Please narrow the question or ingest the relevant document sections.",
+        "confidence": "uncertain",
+        "fact_recalled": false,
+        "citations": [
+          {
+            "chunk_id": "matched-clause",
+            "clause_type": "operative"
+          }
+        ],
+        "matched_clause_citation_preserved": true
+      },
+      "hydrated": {
+        "answer": "The operative order took effect on 17 March 2024.",
+        "confidence": "high",
+        "fact_recalled": true,
+        "citations": [
+          {
+            "chunk_id": "matched-clause",
+            "clause_type": "operative"
+          }
+        ],
+        "matched_clause_citation_preserved": true
+      },
+      "delta_fact_recall": 1
+    },
+    {
+      "document_kind": "statutes",
+      "query": "What is the maximum statutory penalty?",
+      "baseline": {
+        "answer": "The provided text states that a contravention attracts the maximum penalty specified in the section, but it does not specify the exact statutory penalty amount.\n\nI do not have enough grounded document context to answer this reliably. Please narrow the question or ingest the relevant document sections.",
+        "confidence": "uncertain",
+        "fact_recalled": false,
+        "citations": [
+          {
+            "chunk_id": "matched-clause",
+            "clause_type": "operative"
+          }
+        ],
+        "matched_clause_citation_preserved": true
+      },
+      "hydrated": {
+        "answer": "The maximum statutory penalty is exactly INR 250,000.",
+        "confidence": "high",
+        "fact_recalled": true,
+        "citations": [
+          {
+            "chunk_id": "matched-clause",
+            "clause_type": "operative"
+          }
+        ],
+        "matched_clause_citation_preserved": true
+      },
+      "delta_fact_recall": 1
+    }
+  ],
+  "summary": {
+    "classes_measured": 4,
+    "baseline_facts_recalled": 0,
+    "hydrated_facts_recalled": 4,
+    "hydrated_citations_preserved": true
+  },
+  "decision": "DEFAULT ON for the MVP behind the reversible flag: every measured class improved fact recall from 0 to 1 and preserved the matched-clause citation. Revert if a future served-corpus comparison regresses citation precision or answer quality."
+}

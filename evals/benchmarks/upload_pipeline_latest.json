@@ -46,7 +46,7 @@
     }
   ],
   "extraction_and_classification": {
-    "fixture": "/home/harmeet/Desktop/Projects/langchain-fastapi-production/tools/lynk/testdata/contracts/minimal-valid.docx",
+    "fixture": "/home/harmeet/Desktop/Projects/langchain-fastapi-production/apps/lynk/testdata/contracts/minimal-valid.docx",
     "input_bytes": 1628,
     "wall_clock_seconds": 0.13505955899927358,
     "peak_rss_bytes": 701845504,
