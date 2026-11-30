@@ -68,6 +68,9 @@ async def test_budget_pause_keeps_the_pending_interrupt_and_stable_native_id() -
     await graph.ainvoke({"budget_ledger": BudgetLedger()}, config)
     before = await graph.aget_state(config)
     (native_before,) = _pending(before)
+    saved_before = await graph.checkpointer.aget_tuple(config)
+    assert saved_before is not None
+    writes_before = saved_before.pending_writes
 
     service = _service(graph)
     persisted = await service._persist_budget_pause(
@@ -77,6 +80,8 @@ async def test_budget_pause_keeps_the_pending_interrupt_and_stable_native_id() -
 
     after = await graph.aget_state(config)
     (native_after,) = _pending(after)
+    writes_after = (await graph.checkpointer.aget_tuple(config)).pending_writes
+    assert writes_after == writes_before
     assert native_after.id == native_before.id
     assert after.metadata["step"] == before.metadata["step"]
     paused = after.values["budget_ledger"]

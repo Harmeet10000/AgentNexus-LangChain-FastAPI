@@ -1235,8 +1235,10 @@ class AgentSaulService:
             versions[channel] = checkpointer.get_next_version(versions.get(channel), None)
         checkpoint["channel_versions"] = versions
         await checkpointer.aput(saved.config, checkpoint, dict(saved.metadata or {}), versions)
-        for task_id, channel, channel_value in saved.pending_writes or []:
-            await checkpointer.aput_writes(saved.config, [(channel, channel_value)], task_id)
+        # Keep the checkpoint id stable: pending writes are keyed by that id
+        # and remain attached across ``aput``.  Replaying ``pending_writes``
+        # here is lossy because CheckpointTuple omits each write's original
+        # index; separate one-write calls can overwrite writes from one task.
         return True
 
     async def _persist_budget_pause(
