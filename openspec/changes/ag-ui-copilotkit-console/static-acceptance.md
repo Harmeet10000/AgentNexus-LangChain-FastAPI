@@ -1672,3 +1672,91 @@ manifest-owned rows: 3 documents, 3 chunks, 56 sessions, 124 messages,
 2 memberships and 1 tenant, 25 checkpoint threads, and zero remaining Redis
 keys; the manifest was removed. The pre-existing Vite listener on 5173 and all
 unrelated dirty checkout work were untouched.
+
+### Deterministic production-console accessibility harness (2026-11-30)
+
+**Scope statement.** This pass is deterministic *production-console accessibility
+acceptance*, not backend integration acceptance. It serves the real built
+console (`apps/console/dist`) and the public HTTP/SSE/auth/tenant/session/
+interrupt contracts from a standalone in-memory contract server. It imports no
+application feature code and contacts no PostgreSQL, Neo4j, Redis, object
+storage, or provider. Backend lifecycle remains accepted separately by task 6.9
+and the guarded rollout utility. Authentication uses a synthetic local
+HttpOnly `Secure` `SameSite=Lax` cookie set through a same-origin bridge; no
+registry identity or credential is read or exposed.
+
+**Harness.** `tools/operations/live_measurement/agui_a11y_harness.py` is the
+deterministic contract server (unique loopback ports 5041/9566 defaults,
+scenario selection by synthetic query token, ordered AG-UI SSE frames with
+`plan_approval`/`human_review_required` interrupts, non-retryable
+`FINAL_REPORT_MISSING`, retryable stream drop, offline history, and paginated
+history/transcript). `tools/operations/live_measurement/agui_a11y_walkthrough.py`
+launches official non-confined Mozilla Firefox 161.0 (SHA256 verified against
+Mozilla's published `SHA256SUMS`), sets `MOZ_ENABLE_WAYLAND=0` so Firefox owns
+an XWayland window, attaches Orca with a debug speech file, drives real keyboard
+events through Firefox's WebDriver BiDi `input.performActions`, and captures the
+exact `SPEECH PRESENTER: Adjusted text: '…'` utterances. It fails closed when a
+required spoken assertion is missing. Focused contract tests live in
+`tests/unit/operations/test_agui_a11y_harness.py` (26 tests).
+
+**Spoken evidence, by criterion** (exact Orca utterances observed in the final
+attempt; a criterion passes only when the expected token occurs in a real
+`SPEECH PRESENTER` line, never in a DOM/ARIA snapshot):
+
+- `tenant_context`: `Workspace`, `Choose a workspace to load tenant-scoped data.`
+  (selection announcement not spoken in this attempt — see blocker).
+- `plan_decision_controls`: `Reviewer decision: plan approval`, `Action`,
+  `Plan step 1`, `Description`, `Modify and approve`.
+- `plan_step_editors`: `Plan step 1`, `Description`, `Move step 1 down`,
+  `Remove`, `Add step`, `Plan step 2`.
+- `plan_edit_approve_outcome`: `Modify and approve`,
+  `Decision pending server confirmation…`,
+  `The server accepted the decision; waiting for the run outcome.`
+- `plan_reject_outcome`: `Feedback (required to reject)`,
+  `Reject with feedback`.
+- `review_override_controls`: `Override label`,
+  `Finding 1: a11y-finding-1 · high`, `Reason code`, `Comment`,
+  `Decision feedback`, `Approve review`.
+- `review_override_outcome`: `The server accepted the decision; waiting for the
+  run outcome.`, `Run complete`.
+- `status_pending`: `Decision pending server confirmation…`,
+  `The server accepted the decision; waiting for the run outcome.`,
+  `Preparing review…`.
+- `status_streaming`: `Analysis in progress`.
+- `status_error`: `Run needs attention`.
+- `status_completed`: `Run complete`.
+- `status_offline`: `Session history is offline. Retry when the service is
+  online.`
+- `focus_transitions`: `Action`, `Plan step 1`, `Description`,
+  `Move step 1 down`, `Remove`, `Copy answer as plain text`,
+  `Resume this session`.
+
+**Not passing (blocker).** Three normative utterances were exposed in Orca's
+accessibility-event stream (`CLIPBOARD PRESENTER` / `EVENT MANAGER` text-changed
+records) but never reached `SPEECH PRESENTER: Adjusted text` in repeated bounded
+attempts, so the fail-closed predicate correctly rejected them:
+
+1. `tenant_context` — `Current workspace: AGUI A11Y Workspace.` was spoken in
+   earlier attempts but not in the final one (AT-focus drift under the shared
+   desktop session).
+2. `status_reconnecting` — `Reconnecting to the same session. The server will
+   restore its checkpoint.` is present in the AT event stream but is not spoken
+   when the corresponding live region changes.
+3. `terminal_explanation` — the fixed safe alert text
+   (`This run stopped with FINAL_REPORT_MISSING. It will not be retried
+   automatically.`) is present in the DOM and AT tree, and was confirmed by
+   programmatic focus, but Orca did not utter it.
+
+The harness demonstrates that the console exposes these states to assistive
+technology; this desktop's Orca instance does not consistently vocalize those
+specific aria-live/alert transitions while Firefox holds focus. Because the
+acceptance contract requires spoken output for every criterion, task 6.11
+remains unchecked. Unblock signal: an Orca configuration or session in which
+aria-live/alert text-changed events are routed to the speech presenter (rather
+than only the clipboard/event presenters) while Firefox has focus; then rerun
+the harness and require all criteria to pass.
+
+Cleanup: the harness terminates its Firefox, Orca, and contract-server
+processes and removes profiles, logs, and temporary listeners in a `finally`
+block. Probe artifacts from earlier diagnostics were removed separately; no
+system package, AppArmor, or sudo change was made.

@@ -1,0 +1,215 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+from tools.operations.live_measurement import agui_a11y_harness as harness
+from tools.operations.live_measurement.agui_a11y_walkthrough import (
+    CRITERIA,
+    evaluate_evidence,
+    extract_speech,
+)
+
+
+def _client(tmp_path: Path) -> httpx.AsyncClient:
+    app = harness.build_app(console_dist=tmp_path)
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver")
+
+
+def _auth_headers() -> dict[str, str]:
+    return {
+        "X-Agent-Console": "1",
+        "Cookie": f"{harness.BRIDGE_COOKIE_NAME}={harness.SYNTHETIC_TOKEN}",
+    }
+
+
+def test_harness_has_no_database_provider_or_feature_imports() -> None:
+    source = Path(harness.__file__).read_text(encoding="utf-8")
+    forbidden = (
+        "sqlalchemy",
+        "asyncpg",
+        "beanie",
+        "motor",
+        "redis",
+        "neo4j",
+        "app.features",
+        "from app.",
+        "testing_user",
+    )
+    assert not [token for token in forbidden if token in source]
+
+
+def test_scenario_selection_is_deterministic_from_wire_body() -> None:
+    assert harness.scenario_from_body({"messages": [{"content": "A11YERROR"}]}) == "error"
+    assert harness.scenario_from_body({"messages": [{"content": "A11YRETRY"}]}) == "retry"
+    assert harness.scenario_from_body({"messages": [{"content": "A11YREVIEW"}]}) == "review"
+    assert harness.scenario_from_body({"messages": [{"content": "A11YPLAN"}]}) == "plan"
+    assert harness.scenario_from_body({}) == "plan"
+
+
+def test_plan_scenario_emits_interrupt_with_decision_context() -> None:
+    events = [
+        event
+        for event, _ in harness.run_events(scenario="plan", phase=0, thread_id="t", run_id="r")
+    ]
+    types = [event["type"] for event in events]
+    assert types[0] == "RUN_STARTED"
+    assert "STATE_SNAPSHOT" in types
+    assert "TEXT_MESSAGE_CONTENT" in types
+    assert types[-1] == "RUN_FINISHED"
+    terminal = events[-1]
+    assert terminal["outcome"]["type"] == "interrupt"
+    interrupt = terminal["outcome"]["interrupts"][0]
+    assert interrupt["reason"] == "plan_approval"
+    context = interrupt["metadata"]["decisionContext"]
+    assert context["type"] == "plan_approval"
+    assert [step["stepId"] for step in context["steps"]] == [
+        "a11y-step-1",
+        "a11y-step-2",
+    ]
+
+
+def test_error_scenario_emits_fixed_non_retryable_terminal_code() -> None:
+    events = [
+        event
+        for event, _ in harness.run_events(scenario="error", phase=0, thread_id="t", run_id="r")
+    ]
+    terminal = events[-1]
+    assert terminal["type"] == "RUN_ERROR"
+    assert terminal["code"] == harness.SAFE_TERMINAL_CODE
+    assert "retryable" not in terminal
+    assert harness.SAFE_TERMINAL_EXPLANATION.startswith("This run stopped with")
+
+
+def test_retry_scenario_drops_without_terminal_event() -> None:
+    events = [
+        event
+        for event, _ in harness.run_events(scenario="retry", phase=0, thread_id="t", run_id="r")
+    ]
+    assert events[-1]["type"] == "__DROP__"
+    assert not any(event["type"] in {"RUN_ERROR", "RUN_FINISHED"} for event in events)
+
+
+async def test_bridge_sets_only_synthetic_secure_http_only_cookie(tmp_path: Path) -> None:
+    async with _client(tmp_path) as client:
+        response = await client.get(harness.SESSION_PATH)
+    assert response.status_code == 204
+    cookie = response.headers["set-cookie"]
+    assert "HttpOnly" in cookie
+    assert "Secure" in cookie
+    assert "SameSite=Lax" in cookie
+    assert harness.SYNTHETIC_TOKEN in cookie
+    assert "testing" not in cookie.lower()
+    assert "password" not in cookie.lower()
+
+
+async def test_bootstrap_is_flag_gated_then_auth_gated(tmp_path: Path) -> None:
+    async with _client(tmp_path) as client:
+        no_flag = await client.get("/api/v2/agent-saul/agui/bootstrap")
+        no_cookie = await client.get(
+            "/api/v2/agent-saul/agui/bootstrap", headers={"X-Agent-Console": "1"}
+        )
+        ok = await client.get("/api/v2/agent-saul/agui/bootstrap", headers=_auth_headers())
+    assert no_flag.status_code == 404
+    assert no_cookie.status_code == 401
+    assert ok.status_code == 200
+    assert ok.json()["data"]["identity_epoch"] == "a11y-epoch-1"
+
+
+async def test_tenant_document_history_and_transcript_contracts(tmp_path: Path) -> None:
+    async with _client(tmp_path) as client:
+        tenants = await client.get("/api/v2/auth/tenants", headers=_auth_headers())
+        document = await client.get(
+            f"/api/v2/documents/{harness.SYNTHETIC_DOCUMENT_ID}/status",
+            headers=_auth_headers(),
+        )
+        preflight_one = await client.post(
+            "/api/v2/agent-saul/sessions", headers=_auth_headers(), json={}
+        )
+        preflight_two = await client.post(
+            "/api/v2/agent-saul/sessions", headers=_auth_headers(), json={}
+        )
+        sessions = await client.get("/api/v2/agent-saul/sessions?limit=30", headers=_auth_headers())
+        transcript = await client.get(
+            "/api/v2/agent-saul/sessions/a11y-session-1/transcript?limit=100",
+            headers=_auth_headers(),
+        )
+    assert [option["displayName"] for option in tenants.json()["data"]["tenants"]] == [
+        "AGUI A11Y Workspace",
+        "AGUI A11Y Secondary Workspace",
+    ]
+    assert document.json()["data"]["status"] == "completed"
+    assert preflight_one.json()["data"]["thread_id"] != preflight_two.json()["data"]["thread_id"]
+    assert sessions.json()["data"]["sessions"][0]["attentionRequired"] is True
+    assert transcript.json()["data"]["rows"][1]["redacted"] is True
+
+
+async def test_sse_run_and_offline_control_are_deterministic(tmp_path: Path) -> None:
+    async with _client(tmp_path) as client:
+        response = await client.post(
+            "/api/v2/agent-saul/agui/runs",
+            headers=_auth_headers(),
+            json={"threadId": "t-sse", "runId": "r-sse", "messages": [{"content": "A11YERROR"}]},
+        )
+        frames = [
+            json.loads(line.removeprefix("data: "))
+            for line in response.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        offline = await client.post(harness.CONTROL_PATH, json={"offline": True})
+        history = await client.get("/api/v2/agent-saul/sessions", headers=_auth_headers())
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert frames[0]["type"] == "RUN_STARTED"
+    assert frames[-1]["type"] == "RUN_ERROR"
+    assert frames[-1]["code"] == harness.SAFE_TERMINAL_CODE
+    assert offline.json()["offline"] is True
+    assert history.status_code == 503
+
+
+def test_extract_speech_parses_only_presenter_utterances() -> None:
+    log = (
+        "10:00:00 - EVENT MANAGER: noise\n"
+        "10:00:01 - SPEECH PRESENTER: Adjusted text: 'Approve plan'\n"
+        "10:00:02 - SPEECH PRESENTER: Adjusting 'Approve plan' from [button]\n"
+        "10:00:03 - SPEECH PRESENTER: Adjusted text: 'Decision pending server confirmation'\n"
+    )
+    assert extract_speech(log) == [
+        "SPEECH PRESENTER: Adjusted text: 'Approve plan'",
+        "SPEECH PRESENTER: Adjusted text: 'Decision pending server confirmation'",
+    ]
+
+
+def _all_speech_evidence() -> dict[str, dict[str, object]]:
+    return {
+        criterion: {"speech": [f"SPEECH PRESENTER: Adjusted text: '{tokens[0]}'"]}
+        for criterion, tokens in CRITERIA.items()
+    }
+
+
+def test_evaluate_evidence_fails_closed_for_missing_or_wrong_speech() -> None:
+    valid = {"orca_attached": True, "criteria": _all_speech_evidence()}
+    assert evaluate_evidence(valid) == []
+
+    no_orca = {"orca_attached": False, "criteria": _all_speech_evidence()}
+    assert "orca_attached is false" in evaluate_evidence(no_orca)
+
+    missing = {"orca_attached": True, "criteria": dict(_all_speech_evidence())}
+    missing["criteria"]["tenant_context"] = {"speech": []}
+    assert any("tenant_context" in failure for failure in evaluate_evidence(missing))
+
+    wrong = {"orca_attached": True, "criteria": dict(_all_speech_evidence())}
+    wrong["criteria"]["status_completed"] = {
+        "speech": ["SPEECH PRESENTER: Adjusted text: 'unrelated'"]
+    }
+    assert any("status_completed" in failure for failure in evaluate_evidence(wrong))
+
+    dom_only = {"orca_attached": True, "criteria": dict(_all_speech_evidence())}
+    dom_only["criteria"]["status_error"] = {"speech": ["role=status: Run needs attention"]}
+    assert any("status_error" in failure for failure in evaluate_evidence(dom_only))
+
+
+@pytest.mark.parametrize("criterion", sorted(CRITERIA))
+def test_every_normative_criterion_has_a_speech_assertion(criterion: str) -> None:
+    assert CRITERIA[criterion]
