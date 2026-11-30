@@ -46,7 +46,9 @@ from app.features.agent_saul.domain.state import (
     WorkflowStatus,
 )
 from app.features.auth.adapters.inbound.http.dependencies import get_tenant_membership_service
-from app.features.documents.adapters.inbound.http.dependencies import get_stream_document_authorization
+from app.features.documents.adapters.inbound.http.dependencies import (
+    get_stream_document_authorization,
+)
 from app.platform.http.middleware.global_exception_handler import register_exception_handlers
 
 _THREAD = "3145b524-742b-466b-a27e-1d1906198339"

@@ -183,7 +183,7 @@ def test_extract_speech_parses_only_presenter_utterances() -> None:
 
 def _all_speech_evidence() -> dict[str, dict[str, object]]:
     return {
-        criterion: {"speech": [f"SPEECH PRESENTER: Adjusted text: '{tokens[0]}'"]}
+        criterion: {"speech": [f"SPEECH PRESENTER: Adjusted text: '{token}'" for token in tokens]}
         for criterion, tokens in CRITERIA.items()
     }
 
@@ -208,6 +208,12 @@ def test_evaluate_evidence_fails_closed_for_missing_or_wrong_speech() -> None:
     dom_only = {"orca_attached": True, "criteria": dict(_all_speech_evidence())}
     dom_only["criteria"]["status_error"] = {"speech": ["role=status: Run needs attention"]}
     assert any("status_error" in failure for failure in evaluate_evidence(dom_only))
+
+    partial = {"orca_attached": True, "criteria": _all_speech_evidence()}
+    partial["criteria"]["plan_decision_controls"] = {
+        "speech": ["SPEECH PRESENTER: Adjusted text: 'Approve plan'"]
+    }
+    assert any("plan_decision_controls" in failure for failure in evaluate_evidence(partial))
 
 
 @pytest.mark.parametrize("criterion", sorted(CRITERIA))

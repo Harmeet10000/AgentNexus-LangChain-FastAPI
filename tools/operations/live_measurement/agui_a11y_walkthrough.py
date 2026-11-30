@@ -122,8 +122,9 @@ def evaluate_evidence(evidence: dict[str, Any]) -> list[str]:
             failures.append(f"{criterion}: non-speech evidence")
             continue
         joined = " ".join(str(line) for line in lines).lower()
-        if not any(token.lower() in joined for token in tokens):
-            failures.append(f"{criterion}: speech did not contain {tokens}")
+        missing = [token for token in tokens if token.lower() not in joined]
+        if missing:
+            failures.append(f"{criterion}: speech did not contain {missing}")
     return failures
 
 

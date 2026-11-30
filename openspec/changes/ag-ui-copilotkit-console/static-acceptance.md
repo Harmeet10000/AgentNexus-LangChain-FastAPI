@@ -1832,3 +1832,21 @@ Cleanup was performed by the harness `finally` block (Firefox, Orca, contract
 server, profile and logs); the temporary work directory and all captured
 evidence were removed after recording the utterances above. No production
 source was edited by this pass.
+
+## Archive-readiness recheck (2026-11-30)
+
+An independent review found that `evaluate_evidence` accepted a multi-token
+criterion when only one expected utterance appeared. For example,
+`plan_decision_controls` could pass after `Approve plan` alone, without spoken
+evidence for `Reject with feedback` or `Modify and approve`. The predicate now
+requires every configured token to occur in actual `SPEECH PRESENTER: Adjusted
+text:` evidence, and the unit suite pins rejection of partial evidence.
+
+The real walkthrough was rerun with the production console and the deterministic
+loopback server using official Firefox 161 and Orca. It timed out waiting for
+the synthetic `human review required` heading before evidence evaluation; the
+captured Orca log contained only its startup utterance, `Screen reader on.` No
+15/15 result is claimed under the stricter contract. Task 6.11 is reopened
+until a complete real browser + Orca run proves every configured token. The
+failed attempt cleaned up its browser and Orca processes; its diagnostic files
+were removed after inspection.
