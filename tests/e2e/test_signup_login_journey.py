@@ -36,6 +36,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import pytest
 from fakeredis.aioredis import FakeRedis
@@ -46,14 +47,13 @@ from fastapi.testclient import TestClient
 # Disable that bootstrap before the app modules are imported so collection and
 # the journey stay hermetic. E402 is waived repo-wide for this import ordering.
 import app.capabilities.ai.callbacks as _callbacks
-
-_callbacks.configure_langsmith = lambda: None
-
 import app.capabilities.ai.langchain as _langchain
 
-_langchain.configure_langsmith = lambda: None
-
-import app.main as app_main
+with (
+    patch.object(_callbacks, "configure_langsmith"),
+    patch.object(_langchain, "configure_langsmith"),
+):
+    import app.main as app_main
 from app.features.auth.adapters.inbound.http import dependencies as auth_deps
 from app.features.auth.adapters.outbound.mongodb.user_store import InMemoryAuthAccountStore
 from app.features.auth.adapters.outbound.security import passwords
@@ -126,7 +126,9 @@ class _InMemorySession:
 
 
 @pytest.fixture
-def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+def client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[tuple[TestClient, _InMemoryPersonalTenantStore]]:
     """Real app composition with narrow doubles at external-system edges."""
     # Guard's own Redis and limiter settings are app-level configuration; disable
     # them for this process-local app instance without mutating global settings.
@@ -164,7 +166,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     # need are bound on app.state above.
     test_client = TestClient(app)
     try:
-        yield test_client
+        yield test_client, tenant_store
     finally:
         app.dependency_overrides.clear()
         test_client.close()
@@ -177,7 +179,9 @@ def _tokens(response: Any) -> dict[str, str]:
 
 
 @pytest.mark.e2e
-def test_signup_verified_login_and_authenticated_profile(client: TestClient) -> None:
+def test_signup_verified_login_and_authenticated_profile(
+    client: tuple[TestClient, _InMemoryPersonalTenantStore],
+) -> None:
     """A new user registers, verifies email, logs in, reads their profile and logs out.
 
     Every hop goes through the real ASGI app: middleware, v1 routing, FastAPI
@@ -186,6 +190,7 @@ def test_signup_verified_login_and_authenticated_profile(client: TestClient) -> 
     before verification, a working bearer session afterwards, and revocation on
     logout.
     """
+    client, tenant_store = client
     headers = {"User-Agent": "e2e-journey/1.0"}
 
     # 1. Register through the real v1 route. Provisioning must complete inside
@@ -199,6 +204,10 @@ def test_signup_verified_login_and_authenticated_profile(client: TestClient) -> 
     registered_body = _tokens(registered)
     assert registered_body["email"] == _EMAIL
     assert registered_body["isVerified"] is False
+    assert len(tenant_store.memberships) == 1
+    (tenant_id, user_id), _ = next(iter(tenant_store.memberships.items()))
+    assert tenant_id == f"personal:{user_id}"
+    assert tenant_id in tenant_store.tenants
 
     # 2. Correct credentials alone are not enough: the verification gate must
     #    refuse a session before the one-time token is redeemed.
