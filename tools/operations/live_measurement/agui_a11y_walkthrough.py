@@ -1134,7 +1134,12 @@ async def segment_plan(session: SegmentSession) -> None:
         ("Reject with feedback",),
         targets=("plan_decision_controls", "focus_transitions"),
     )
-    await session.speak_focused("plan_decision_controls", _modify_button(), ("Modify and approve",))
+    await session.speak_focused(
+        "plan_decision_controls",
+        _modify_button(),
+        ("Modify and approve",),
+        targets=("plan_decision_controls", "focus_transitions"),
+    )
     await session.key(ENTER)
     pending = (
         "Array.from(document.querySelectorAll('[role=status]'))"
@@ -1206,9 +1211,13 @@ async def segment_review(session: SegmentSession) -> None:
         "review_override_controls",
         _reject_review_button(),
         ("Reject review",),
+        targets=("review_override_controls", "focus_transitions"),
     )
     await session.speak_focused(
-        "review_override_controls", _approve_review_button(), ("Approve review",)
+        "review_override_controls",
+        _approve_review_button(),
+        ("Approve review",),
+        targets=("review_override_controls", "focus_transitions"),
     )
     await session.key(ENTER)
     await session.speak_focused(
