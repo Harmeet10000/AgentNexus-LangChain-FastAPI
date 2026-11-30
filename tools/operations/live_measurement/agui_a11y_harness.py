@@ -56,7 +56,11 @@ SCENARIO_PLAN = "plan"
 SCENARIO_REVIEW = "review"
 SCENARIO_RETRY = "retry"
 SCENARIO_ERROR = "error"
+SCENARIO_DECISION_ERROR = "decision_error"
+DECISION_SUBMISSION_ERROR_MESSAGE = "Decision submission was refused by the server."
+DECISION_SUBMISSION_ERROR_CODE = "DECISION_REFUSED"
 _SCENARIO_TOKENS = (
+    ("A11YDECISIONERROR", SCENARIO_DECISION_ERROR),
     ("A11YERROR", SCENARIO_ERROR),
     ("A11YRETRY", SCENARIO_RETRY),
     ("A11YREVIEW", SCENARIO_REVIEW),
@@ -248,7 +252,7 @@ def run_events(*, scenario: str, phase: int, thread_id: str, run_id: str) -> lis
         # End without a terminal frame so the client sees a retryable stream
         # drop and offers a same-thread resume.
         return [*lead, *common, text, *chunks, (_agui("__DROP__"), 0.0)]
-    if scenario == SCENARIO_PLAN and phase == 0:
+    if scenario in {SCENARIO_PLAN, SCENARIO_DECISION_ERROR} and phase == 0:
         return [
             *lead,
             *common,
@@ -485,6 +489,10 @@ def build_app(  # noqa: PLR0915 — flat contract routes stay together for revie
         run_id = str(body.get("runId") or body.get("run_id") or "a11y-run-1")
         scenario = scenario_from_body(body)
         phase = contract.next_phase(thread_id)
+        if scenario == SCENARIO_DECISION_ERROR and phase > 0:
+            return JSONResponse(
+                _error(DECISION_SUBMISSION_ERROR_MESSAGE, DECISION_SUBMISSION_ERROR_CODE), 409
+            )
         events = run_events(scenario=scenario, phase=phase, thread_id=thread_id, run_id=run_id)
 
         async def stream() -> AsyncIterator[bytes]:

@@ -72,6 +72,42 @@ def test_plan_scenario_emits_interrupt_with_decision_context() -> None:
     ]
 
 
+def test_decision_error_scenario_gates_then_refuses_resume() -> None:
+    assert (
+        harness.scenario_from_body({"messages": [{"content": "A11YDECISIONERROR"}]})
+        == "decision_error"
+    )
+    events = [
+        event
+        for event, _ in harness.run_events(
+            scenario="decision_error", phase=0, thread_id="t", run_id="r"
+        )
+    ]
+    assert events[-1]["type"] == "RUN_FINISHED"
+    assert events[-1]["outcome"]["interrupts"][0]["reason"] == "plan_approval"
+
+
+async def test_decision_resume_refusal_is_a_decision_level_409(tmp_path: Path) -> None:
+    body = {
+        "threadId": "t-decision-error",
+        "runId": "r-decision-error",
+        "messages": [{"content": "A11YDECISIONERROR"}],
+    }
+    async with _client(tmp_path) as client:
+        first = await client.post(
+            "/api/v2/agent-saul/agui/runs", headers=_auth_headers(), json=body
+        )
+        refusal = await client.post(
+            "/api/v2/agent-saul/agui/runs",
+            headers=_auth_headers(),
+            json={**body, "runId": "r-decision-error-2", "resume": [{"interruptId": "i"}]},
+        )
+    assert first.status_code == 200
+    assert refusal.status_code == 409
+    assert harness.DECISION_SUBMISSION_ERROR_MESSAGE in refusal.text
+    assert harness.DECISION_SUBMISSION_ERROR_CODE in refusal.text
+
+
 def test_error_scenario_emits_fixed_non_retryable_terminal_code() -> None:
     events = [
         event
@@ -191,7 +227,20 @@ def test_extract_speech_parses_only_presenter_utterances() -> None:
 
 def _all_speech_evidence() -> dict[str, dict[str, object]]:
     return {
-        criterion: {"speech": [f"SPEECH PRESENTER: Adjusted text: '{token}'" for token in tokens]}
+        criterion: {
+            "speech": [f"SPEECH PRESENTER: Adjusted text: '{token}'" for token in tokens],
+            "provenance": [
+                {
+                    "segment": "plan",
+                    "selector": "test",
+                    "action": "test",
+                    "enabled": True,
+                    "focused": True,
+                    "line": f"SPEECH PRESENTER: Adjusted text: '{token}'",
+                }
+                for token in tokens
+            ],
+        }
         for criterion, tokens in CRITERIA.items()
     }
 
@@ -204,18 +253,18 @@ def test_evaluate_evidence_fails_closed_for_missing_or_wrong_speech() -> None:
     assert "orca_attached is false" in evaluate_evidence(no_orca)
 
     missing = {"orca_attached": True, "criteria": dict(_all_speech_evidence())}
-    missing["criteria"]["tenant_context"] = {"speech": []}
-    assert any("tenant_context" in failure for failure in evaluate_evidence(missing))
+    missing["criteria"]["plan_step_editors"] = {"speech": []}
+    assert any("plan_step_editors" in failure for failure in evaluate_evidence(missing))
 
     wrong = {"orca_attached": True, "criteria": dict(_all_speech_evidence())}
-    wrong["criteria"]["status_completed"] = {
+    wrong["criteria"]["review_override_outcome"] = {
         "speech": ["SPEECH PRESENTER: Adjusted text: 'unrelated'"]
     }
-    assert any("status_completed" in failure for failure in evaluate_evidence(wrong))
+    assert any("review_override_outcome" in failure for failure in evaluate_evidence(wrong))
 
     dom_only = {"orca_attached": True, "criteria": dict(_all_speech_evidence())}
-    dom_only["criteria"]["status_error"] = {"speech": ["role=status: Run needs attention"]}
-    assert any("status_error" in failure for failure in evaluate_evidence(dom_only))
+    dom_only["criteria"]["decision_submission_error"] = {"speech": ["role=alert: decision failed"]}
+    assert any("decision_submission_error" in failure for failure in evaluate_evidence(dom_only))
 
     partial = {"orca_attached": True, "criteria": _all_speech_evidence()}
     partial["criteria"]["plan_decision_controls"] = {
@@ -272,16 +321,33 @@ async def test_collect_speech_returns_on_quiet_output_and_on_deadline() -> None:
 def test_segment_evidence_is_conjoined_not_replaced() -> None:
     evidence = {
         "orca_attached": True,
-        "criteria": {criterion: {"speech": []} for criterion in CRITERIA},
+        "criteria": {criterion: {"speech": [], "provenance": []} for criterion in CRITERIA},
+        "deferred_criteria": {
+            criterion: {"speech": [], "owner": walkthrough.DEFERRED_OWNERS[criterion]}
+            for criterion in walkthrough.DEFERRED_CRITERIA
+        },
     }
+
+    def record(line: str) -> dict[str, object]:
+        return {
+            "segment": "plan",
+            "selector": "button",
+            "action": "verified_focus+orca_speech",
+            "enabled": True,
+            "focused": True,
+            "line": line,
+        }
+
     first = {
-        "plan_decision_controls": {"speech": ["SPEECH PRESENTER: Adjusted text: 'Approve plan'"]}
+        "plan_decision_controls": {
+            "provenance": [record("SPEECH PRESENTER: Adjusted text: 'Approve plan'")]
+        }
     }
     second = {
         "plan_decision_controls": {
-            "speech": [
-                "SPEECH PRESENTER: Adjusted text: 'Reject with feedback'",
-                "SPEECH PRESENTER: Adjusted text: 'Modify and approve'",
+            "provenance": [
+                record("SPEECH PRESENTER: Adjusted text: 'Reject with feedback'"),
+                record("SPEECH PRESENTER: Adjusted text: 'Modify and approve'"),
             ]
         }
     }
@@ -291,6 +357,41 @@ def test_segment_evidence_is_conjoined_not_replaced() -> None:
     )
     walkthrough.merge_segment_evidence(evidence, second, [])
     assert not [f for f in walkthrough.evaluate_evidence(evidence) if "plan_decision_controls" in f]
+
+
+async def test_focus_verified_reads_json_serialized_bidi_state(tmp_path: Path) -> None:
+    session = walkthrough.SegmentSession(
+        work_dir=tmp_path,
+        firefox=tmp_path / "firefox",
+        base_url="http://localhost",
+        bidi_port=0,
+        name="test",
+        quiet=True,
+    )
+
+    async def dom(_expression: str) -> object:
+        return '{"focused": true, "enabled": true}'
+
+    session.dom = dom  # type: ignore[method-assign]
+    assert await session.focus_verified("selector") == {"focused": True, "enabled": True}
+
+
+def test_normative_evidence_never_credits_incidental_full_log_match() -> None:
+    evidence = {
+        "orca_attached": True,
+        "criteria": {criterion: {"speech": [], "provenance": []} for criterion in CRITERIA},
+        "deferred_criteria": {
+            criterion: {"speech": [], "owner": walkthrough.DEFERRED_OWNERS[criterion]}
+            for criterion in walkthrough.DEFERRED_CRITERIA
+        },
+    }
+    walkthrough.merge_segment_evidence(
+        evidence, {}, ["SPEECH PRESENTER: Adjusted text: 'Reconnecting'"]
+    )
+    assert all(not entry["speech"] for entry in evidence["criteria"].values())
+    assert "Reconnecting" in " ".join(
+        evidence["deferred_criteria"]["status_reconnecting"]["speech"]
+    )
 
 
 async def test_collect_speech_does_not_settle_before_expected_token() -> None:

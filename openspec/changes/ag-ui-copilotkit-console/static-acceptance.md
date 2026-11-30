@@ -1926,3 +1926,50 @@ not DOM/AT exposure and not a weakened predicate. The previously blocked
 utterances (`AGUI A11Y Workspace`, `Decision pending server confirmation…`,
 `Reject review`, `Run complete`) were spoken in this run. Task 6.11 stays
 unchecked; no token was removed and no archive action was taken.
+
+### Normative 6.11 scope correction and single scoped run (2026-11-30)
+
+Independent review corrected the acceptance matrix to the task/spec contract.
+`CRITERIA` now contains only the normative 6.11 evidence: `accessible approval
+controls` (spec `agent-console-frontend`) requires keyboard-operable
+approve/reject/modify controls, each plan step editor, decision-specific
+`Decision pending server confirmation` and submission confirmation
+(`Sending your decision`, `The server accepted the decision`), a decision-level
+submission error `role=alert`, and spoken accessible names for both approve and
+reject (the non-colour-only requirement). Every accepted normative token now
+carries provenance: segment, selector/action, enabled and focus state, and the
+exact `SPEECH PRESENTER` line; incidental full-log matches never credit a
+normative control.
+
+The following expectations were split into a non-gating `DEFERRED_CRITERIA`
+matrix with recorded owners; none gates 6.11:
+
+| Token | Owner |
+|---|---|
+| `Analysis in progress` | 6.2 / 6.4 / 6.17 — Streaming turn presentation / Progress visible |
+| `Preparing review` | 6.1 / 6.16 — Document-scoped session start and responsive workspace loading |
+| `offline` | 6.9 / 6.16 — Authentication, degradation and reconnect |
+| `Reconnecting` | 6.9 / 6.17 — Retryable interruption |
+| `Run complete` | 6.9 / 6.17 — Streaming terminal state |
+| `Run needs attention` | 6.9 — Retryable failure |
+| `AGUI A11Y Workspace` | 6.10 / 6.17 — Authenticated context bootstrap and invalidation |
+| terminal retry text and `FINAL_REPORT_MISSING` | 6.9 / 6.17 — Non-retryable terminal error |
+| `Resume this session`, `Copy answer as plain text` | 6.9 and 6.13 — Reconnect and safe rich-content rendering |
+
+The database-free harness gained a deterministic `A11YDECISIONERROR` scenario:
+phase 0 emits the plan interrupt, and the resume is refused with HTTP 409 and
+the safe stable message `Decision submission was refused by the server.`. The
+console surfaces that refusal as the DecisionGate `role=alert`, which the
+walkthrough must prove in real Orca speech; no run-level `RUN_ERROR` is
+substituted.
+
+One decisive private-session matrix (plan, review, reject, error segments) was
+run against the rebuilt console at `3cd4d6fd`. It failed before any speech: all
+four segments raised `focus could not be verified`, so the first normative miss
+is `plan_decision_controls` (no speech captured). Root cause is a harness
+serialization defect: `focus_verified` returned a JavaScript object, but BiDi
+`script.evaluate` yields a remote-object handle rather than a value, so the
+focus/enabled state was never observed. The post-run fix serializes the state
+with `JSON.stringify` and parses it in Python, with a focused unit test; it was
+not re-validated by another matrix because the run budget was one attempt.
+Task 6.11 stays unchecked and no archive action was taken.

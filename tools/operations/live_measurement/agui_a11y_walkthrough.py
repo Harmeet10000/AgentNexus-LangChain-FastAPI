@@ -36,6 +36,7 @@ if __package__ in {None, ""}:
 
 from tools.operations.live_measurement.agui_a11y_harness import (
     BIDI_PORT,
+    DECISION_SUBMISSION_ERROR_MESSAGE,
     HTTP_HOST,
     HTTP_PORT,
     SAFE_TERMINAL_CODE,
@@ -67,8 +68,11 @@ ARROW_UP = "\ue013"
 
 SPEECH_RE = re.compile(r"SPEECH PRESENTER: Adjusted text: '(.*)'")
 
+# Task 6.11 / spec "Accessible approval controls" (agent-console-frontend):
+# keyboard-operable approval/rejection/modification, decision-specific pending
+# and submission-error exposure, and no colour-only approve/reject (the spoken
+# accessible names of both buttons prove the labels are not colour-only).
 CRITERIA: dict[str, tuple[str, ...]] = {
-    "tenant_context": ("AGUI A11Y Workspace",),
     "plan_decision_controls": ("Approve plan", "Reject with feedback", "Modify and approve"),
     "plan_step_editors": ("Plan step 1", "Description", "Action"),
     "plan_edit_approve_outcome": (
@@ -80,22 +84,46 @@ CRITERIA: dict[str, tuple[str, ...]] = {
     "review_override_controls": (
         "Override label",
         "Reason code",
+        "Decision feedback",
         "Approve review",
         "Reject review",
     ),
-    "review_override_outcome": ("The server accepted the decision", "Run complete"),
-    "status_pending": (
-        "Decision pending server confirmation",
-        "Preparing review",
-        "Sending your decision",
+    "review_override_outcome": ("The server accepted the decision",),
+    "status_pending": ("Decision pending server confirmation", "Sending your decision"),
+    "decision_submission_error": (DECISION_SUBMISSION_ERROR_MESSAGE,),
+    "focus_transitions": (
+        "Approve plan",
+        "Reject with feedback",
+        "Modify and approve",
+        "Approve review",
+        "Reject review",
     ),
+}
+
+# Split, not deleted: each expectation below was previously gating 6.11 but is
+# owned by another task/spec requirement. These matrices are recorded as
+# non-gating evidence and never affect evaluate_evidence().
+DEFERRED_CRITERIA: dict[str, tuple[str, ...]] = {
     "status_streaming": ("Analysis in progress",),
-    "status_reconnecting": ("Reconnecting",),
+    "status_pending_progress": ("Preparing review",),
     "status_offline": ("offline",),
-    "status_error": ("Run needs attention",),
+    "status_reconnecting": ("Reconnecting",),
     "status_completed": ("Run complete",),
-    "focus_transitions": ("Approve plan", "Reject with feedback", "Resume this session"),
+    "status_error": ("Run needs attention",),
+    "tenant_context": ("AGUI A11Y Workspace",),
     "terminal_explanation": ("will not be retried automatically", SAFE_TERMINAL_CODE),
+    "focus_transitions_extra": ("Resume this session", "Copy answer as plain text"),
+}
+DEFERRED_OWNERS: dict[str, str] = {
+    "status_streaming": "6.2 / 6.4 / 6.17 — spec 'Streaming turn presentation / Progress visible'",
+    "status_pending_progress": "6.1 / 6.16 — spec 'Document-scoped session start / Start authorized document' and 'Responsive workspace' loading state",
+    "status_offline": "6.9 / 6.16 — spec 'Authentication, degradation and reconnect'",
+    "status_reconnecting": "6.9 / 6.17 — spec 'Authentication, degradation and reconnect / Retryable interruption'",
+    "status_completed": "6.9 / 6.17 — spec 'Streaming turn presentation / Progress visible' terminal state",
+    "status_error": "6.9 — spec 'Authentication, degradation and reconnect' retryable failure",
+    "tenant_context": "6.10 / 6.17 — spec 'Authenticated context bootstrap and invalidation / Authenticated context changes'",
+    "terminal_explanation": "6.9 / 6.17 — spec 'Authentication, degradation and reconnect' non-retryable terminal error",
+    "focus_transitions_extra": "6.9 (Resume this session) and 6.13 (Copy answer as plain text) — spec 'Authentication, degradation and reconnect' and 'Safe rich-content rendering'",
 }
 DRAWER_CRITERION = "history_progress_drawers"
 
@@ -135,18 +163,27 @@ async def collect_speech(
 
 def merge_segment_evidence(
     evidence: dict[str, Any],
-    segment_criteria: dict[str, dict[str, list[str]]],
+    segment_criteria: dict[str, dict[str, Any]],
     full_speech: list[str],
 ) -> None:
-    """Conjoin segment speech into one criterion, never replacing prior evidence."""
-    for criterion, tokens in CRITERIA.items():
-        seen = {str(line) for line in evidence["criteria"][criterion]["speech"]}
-        captured = segment_criteria.get(criterion, {}).get("speech", [])
-        for line in [*captured, *full_speech]:
+    """Conjoin segment evidence; normative tokens require explicit provenance."""
+    for criterion in CRITERIA:
+        entry = evidence["criteria"][criterion]
+        for record in segment_criteria.get(criterion, {}).get("provenance", []):
+            line = str(record.get("line", ""))
+            if not line:
+                continue
+            if line not in entry["speech"]:
+                entry["speech"].append(line)
+            entry["provenance"].append(record)
+    deferred = evidence.get("deferred_criteria", {})
+    for criterion, tokens in DEFERRED_CRITERIA.items():
+        seen = set(deferred.get(criterion, {}).get("speech", []))
+        for line in full_speech:
             if line in seen:
                 continue
-            if any(token.lower() in line.lower() for token in tokens):
-                evidence["criteria"][criterion]["speech"].append(line)
+            if criterion in deferred and any(token.lower() in line.lower() for token in tokens):
+                deferred[criterion]["speech"].append(line)
                 seen.add(line)
 
 
@@ -563,8 +600,8 @@ class SegmentSession:
         self.bidi: Bidi | None = None
         self.firefox_proc: Any = None
         self.orca_proc: Any = None
-        self.criteria: dict[str, dict[str, list[str]]] = {
-            criterion: {"speech": []} for criterion in CRITERIA
+        self.criteria: dict[str, dict[str, Any]] = {
+            criterion: {"speech": [], "provenance": []} for criterion in CRITERIA
         }
         self.full_speech: list[str] = []
         self.orca_attached = False
@@ -595,7 +632,9 @@ class SegmentSession:
         )
 
     def extend(self, criterion: str, lines: list[str]) -> None:
-        self.criteria[criterion]["speech"].extend(lines)
+        """Record incidental speech for a criterion (never normative provenance)."""
+        if criterion in self.criteria:
+            self.criteria[criterion]["speech"].extend(lines)
 
     @property
     def driver(self) -> Bidi:
@@ -630,16 +669,21 @@ class SegmentSession:
         message = f"{self.name}: timed out waiting for {expression}"
         raise RuntimeError(message)
 
-    async def focus_verified(self, selector: str) -> None:
-        """Focus a control and observe DOM focus before waiting on speech."""
+    async def focus_verified(self, selector: str) -> dict[str, Any]:
+        """Focus a control and observe DOM focus/enabled state before speech."""
+        # script.evaluate returns a primitive value; a JS object comes back as
+        # a remote-object handle, so serialize the state as JSON text.
         for _ in range(3):
-            focused = await self.dom(
-                f"(()=>{{const el={selector};if(!el)return false;"
+            raw = await self.dom(
+                f"(()=>{{const el={selector};if(!el)return '';"
                 "el.setAttribute('tabindex','-1');el.focus();"
-                "return document.activeElement===el;})()"
+                "return JSON.stringify({focused: document.activeElement===el,"
+                " enabled: 'disabled' in el ? !el.disabled : null});})()"
             )
-            if focused:
-                return
+            if isinstance(raw, str) and raw:
+                state = json.loads(raw)
+                if state.get("focused"):
+                    return {"focused": True, "enabled": state.get("enabled")}
             await asyncio.sleep(0.2)
         message = f"{self.name}: focus could not be verified for {selector}"
         raise RuntimeError(message)
@@ -652,14 +696,29 @@ class SegmentSession:
         *,
         targets: tuple[str, ...] = (),
         wait_seconds: float = 10.0,
+        action: str = "verified_focus+orca_speech",
     ) -> None:
-        """Prove a token by real Orca speech after verified keyboard focus."""
-        await self.focus_verified(selector)
+        """Prove a token by real Orca speech after verified DOM focus."""
+        state = await self.focus_verified(selector)
         start = self.offset()
         focus_firefox()
         lines = await self.collect(start, tokens, wait_seconds)
+        matched = [line for line in lines if any(token.lower() in line.lower() for token in tokens)]
         for target in targets or (criterion,):
-            self.extend(target, lines)
+            if target not in self.criteria:
+                continue
+            for line in matched:
+                self.criteria[target]["speech"].append(line)
+                self.criteria[target]["provenance"].append(
+                    {
+                        "segment": self.name,
+                        "selector": selector,
+                        "action": action,
+                        "enabled": state["enabled"],
+                        "focused": state["focused"],
+                        "line": line,
+                    }
+                )
         missing = [
             token for token in tokens if not any(token.lower() in line.lower() for line in lines)
         ]
@@ -782,28 +841,24 @@ async def clear_query(session: SegmentSession) -> None:
 
 
 async def choose_workspace(session: SegmentSession) -> None:
+    """Precondition only: tenant evidence belongs to 6.10, not to 6.11."""
     await session.wait_dom(
         "document.getElementById('console-tenant-status')?.textContent.includes('Choose a workspace')"
     )
-    await session.capture(
-        "tenant_context",
-        lambda: session.focus("document.getElementById('console-tenant-choice')"),
-    )
-    await session.capture("tenant_context", lambda: session.tap(ARROW_DOWN))
-    await session.capture("tenant_context", lambda: session.tap(ENTER))
+    await session.focus("document.getElementById('console-tenant-choice')")
+    await session.tap(ARROW_DOWN)
+    await session.tap(ENTER)
     await session.wait_dom(
         "document.getElementById('console-tenant-status')?.textContent.includes('AGUI A11Y Workspace')"
     )
 
 
 async def authorize_document(session: SegmentSession) -> None:
-    await session.capture(
-        "tenant_context",
-        lambda: session.focus("document.getElementById('document-id')"),
-    )
-    await session.capture("tenant_context", lambda: session.type_text(SYNTHETIC_DOCUMENT_ID))
+    """Precondition only; status evidence belongs to other tasks."""
+    await session.focus("document.getElementById('document-id')")
+    await session.type_text(SYNTHETIC_DOCUMENT_ID)
     await session.tap(TAB)
-    await session.capture("status_pending", lambda: session.key(ENTER))
+    await session.key(ENTER)
     await session.wait_dom(
         "document.getElementById('workspace-announcement')?.textContent.includes('added to the authorized scope')"
     )
@@ -847,9 +902,6 @@ async def segment_plan(session: SegmentSession) -> None:
     await authorize_document(session)
     await start_run(session, "A11YPLAN")
     await session.wait_dom("!!document.querySelector('[data-decision-heading]')", 30)
-    gate_lines = session.speech_since(session.offset())
-    session.extend("plan_decision_controls", gate_lines)
-    session.extend("status_streaming", gate_lines)
     # Direct verified focus on each editor/control avoids handing Orca's locus
     # of focus to browser chrome during a long tab traversal.
     await session.speak_focused(
@@ -894,7 +946,6 @@ async def segment_plan(session: SegmentSession) -> None:
         targets=("plan_decision_controls", "focus_transitions"),
     )
     await session.speak_focused("plan_decision_controls", _modify_button(), ("Modify and approve",))
-    submit_start = session.offset()
     await session.key(ENTER)
     pending = (
         "Array.from(document.querySelectorAll('[role=status]'))"
@@ -918,8 +969,6 @@ async def segment_plan(session: SegmentSession) -> None:
         "document.querySelector('section.progress-pane p[role=status]')",
         ("Preparing review",),
     )
-    session.extend("plan_edit_approve_outcome", session.speech_since(submit_start))
-    session.extend("status_pending", session.speech_since(submit_start))
     await session.wait_dom(
         "document.querySelector('[data-decision-heading]')?.textContent.includes('human review required')",
         30,
@@ -975,8 +1024,6 @@ async def segment_review(session: SegmentSession) -> None:
     submit_start = session.offset()
     await session.key(ENTER)
     await session.collect(submit_start, ("Sending your decision",), 12)
-    session.extend("review_override_outcome", session.speech_since(submit_start))
-    session.extend("status_pending", session.speech_since(submit_start))
     await session.wait_dom(
         "document.querySelector('section.progress-pane p[role=status]')?.textContent.includes('Run complete')",
         30,
@@ -1014,7 +1061,28 @@ async def segment_reject(session: SegmentSession) -> None:
     submit_start = session.offset()
     await session.key(ENTER)
     await session.collect(submit_start, ("Sending your decision",), 12)
-    session.extend("plan_reject_outcome", session.speech_since(submit_start))
+
+
+async def segment_error(session: SegmentSession) -> None:
+    """A refused plan resume surfaces a decision-level role=alert, not a run error."""
+    await choose_workspace(session)
+    await authorize_document(session)
+    await start_run(session, "A11YDECISIONERROR")
+    await session.wait_dom("!!document.querySelector('[data-decision-heading]')", 30)
+    await session.speak_focused("plan_decision_controls", _approve_plan_button(), ("Approve plan",))
+    await session.focus_verified(_approve_plan_button())
+    await session.key(ENTER)
+    alert = (
+        "Array.from(document.querySelectorAll('[role=alert]')).find("
+        "a=>a.textContent.includes('Decision submission was refused'))"
+    )
+    await session.wait_dom(f"!!({alert})", 30)
+    await session.speak_focused(
+        "decision_submission_error",
+        alert,
+        (DECISION_SUBMISSION_ERROR_MESSAGE,),
+        action="verified_decision_alert_focus+orca_speech",
+    )
 
 
 async def segment_terminal(session: SegmentSession) -> None:
@@ -1053,7 +1121,6 @@ async def segment_reconnect(session: SegmentSession) -> None:
         ("Resume this session",),
         targets=("status_reconnecting", "focus_transitions"),
     )
-    submit_start = session.offset()
     await session.key(ENTER)
     await session.wait_dom(
         "document.getElementById('workspace-announcement')?.textContent.includes('Reconnecting to the same session')",
@@ -1064,8 +1131,6 @@ async def segment_reconnect(session: SegmentSession) -> None:
         "document.getElementById('workspace-announcement')",
         ("Reconnecting",),
     )
-    session.extend("status_reconnecting", session.speech_since(submit_start))
-    session.extend("status_error", session.speech_since(submit_start))
 
 
 async def segment_offline(session: SegmentSession) -> None:
@@ -1157,18 +1222,19 @@ async def run_walkthrough(
             "private_dbus_session": True,
             "private_atspi_bus": True,
         },
-        "criteria": {criterion: {"speech": []} for criterion in CRITERIA},
+        "criteria": {criterion: {"speech": [], "provenance": []} for criterion in CRITERIA},
+        "deferred_criteria": {
+            criterion: {"speech": [], "owner": DEFERRED_OWNERS[criterion]}
+            for criterion in DEFERRED_CRITERIA
+        },
         "drawer_best_effort": {"speech": []},
         "segments": [],
     }
     runners: tuple[tuple[str, Any], ...] = (
-        ("tenant", segment_tenant),
         ("plan", segment_plan),
         ("review", segment_review),
         ("reject", segment_reject),
-        ("terminal", segment_terminal),
-        ("reconnect", segment_reconnect),
-        ("offline", segment_offline),
+        ("error", segment_error),
     )
     try:
         for index, (name, runner) in enumerate(runners):
