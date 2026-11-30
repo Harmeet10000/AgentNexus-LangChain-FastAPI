@@ -1,0 +1,34 @@
+[
+  {
+    "query": "help me author a skill that teaches the agent our release checklist",
+    "should_trigger": true
+  },
+  {
+    "query": "this skill never activates — can you diagnose the description?",
+    "should_trigger": true
+  },
+  {
+    "query": "prune the no-ops out of our SKILL.md files",
+    "should_trigger": true
+  },
+  {
+    "query": "can you design some should-trigger and should-not-trigger test prompts for my new skill?",
+    "should_trigger": true
+  },
+  {
+    "query": "list all the skills installed in this repository",
+    "should_trigger": false
+  },
+  {
+    "query": "write a bash script that checks file sizes",
+    "should_trigger": false
+  },
+  {
+    "query": "explain what an agent skill is, I'm curious",
+    "should_trigger": false
+  },
+  {
+    "query": "update the README with the new setup steps",
+    "should_trigger": false
+  }
+]

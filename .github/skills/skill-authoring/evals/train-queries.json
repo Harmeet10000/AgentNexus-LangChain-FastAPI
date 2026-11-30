@@ -1,0 +1,50 @@
+[
+  {
+    "query": "Can you write a SKILL.md for our deploy runbook so the agent actually follows it?",
+    "should_trigger": true
+  },
+  {
+    "query": "I've got five agent skills but they all fire at random. Help me sort out the triggers.",
+    "should_trigger": true
+  },
+  {
+    "query": "review this skill directory and cut anything that doesn't change behavior",
+    "should_trigger": true
+  },
+  {
+    "query": "my SKILL.md is getting huge — how should I split it into reference files?",
+    "should_trigger": true
+  },
+  {
+    "query": "rewrite this skill description so it triggers on 'audit' requests too",
+    "should_trigger": true
+  },
+  {
+    "query": "validate the frontmatter on this folder before I commit it",
+    "should_trigger": true
+  },
+  {
+    "query": "write a python function that returns fibonacci numbers",
+    "should_trigger": false
+  },
+  {
+    "query": "I want to get better at debugging — any tips?",
+    "should_trigger": false
+  },
+  {
+    "query": "review this pull request and tell me if there are bugs",
+    "should_trigger": false
+  },
+  {
+    "query": "fix the description field in my package.json",
+    "should_trigger": false
+  },
+  {
+    "query": "summarize this blog post about agent skills",
+    "should_trigger": false
+  },
+  {
+    "query": "create a README for my new project",
+    "should_trigger": false
+  }
+]

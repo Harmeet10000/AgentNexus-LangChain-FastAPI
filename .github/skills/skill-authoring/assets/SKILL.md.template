@@ -1,0 +1,31 @@
+---
+name: skill-name
+description: <What the skill does, in third person, with the operations named>. Use when <specific user intents and contexts, including cases where the user does not name the domain>. Invoke manually only if the procedure must not start unprompted.
+---
+
+# Skill Name
+
+<One sentence: what the agent does differently when it follows this skill.>
+
+## Load order
+
+Read only what the current step needs.
+
+| Step | Read |
+| --- | --- |
+| <condition> | `references/<file>.md` |
+
+## Steps
+
+1. **<verb-first step>** — <the concrete action and its stopping condition>.
+2. **<verb-first step>** — <the exact command, file, or output shape>.
+3. **<verb-first step>** — <one edge case that was actually observed>.
+
+## Done criteria
+
+- <an observable property of the result, not a feeling>
+- <the check the agent runs before reporting completion>
+
+## Sources
+
+- <the runbook, trace, review, or spec this skill was extracted from>
