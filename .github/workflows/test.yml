@@ -234,8 +234,10 @@ jobs:
           uv run alembic -c apps/api/alembic.ini heads
           uv run alembic -c apps/api/alembic.ini check
 
-      - name: Run unit tests with coverage
-        run: uv run pytest tests/ -v --tb=short --cov=app --cov=database --cov-report=lcov --cov-report=term-missing --cov-report=html
+      - name: Run unit tests with measured coverage gate
+        # Delegates to the same target as `make selfcheck`; baseline, scope and
+        # threshold are recorded in docs/coverage-gate.md.
+        run: make coverage
         env:
           ENVIRONMENT: test
 

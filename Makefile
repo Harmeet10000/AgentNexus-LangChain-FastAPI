@@ -1,4 +1,4 @@
-.PHONY: help backend check-imports lint format type-check precommit test context smoke selfcheck migrate-create migrate-up migrate-down migrate-current migrate-history celery celery-ingestion celery-crawler celery-beat celery-command celery-completeness image-build image-build-prod image-push image-tag
+.PHONY: help backend check-imports lint format type-check precommit test coverage context smoke selfcheck migrate-create migrate-up migrate-down migrate-current migrate-history celery celery-ingestion celery-crawler celery-beat celery-command celery-completeness image-build image-build-prod image-push image-tag
 
 help:
 	@echo "Available commands:"
@@ -8,6 +8,7 @@ help:
 	@echo "  make type-check     - Run ty type checker"
 	@echo "  make precommit      - Run pre-commit hooks on all files"
 	@echo "  make test           - Run pytest with stop on first failure"
+	@echo "  make coverage       - Run pytest with the measured coverage regression gate"
 	@echo "  make context        - Read-only snapshot: repo, OpenSpec, flags, gates, health"
 	@echo "  make smoke          - Refresh the live test session and probe /health"
 	@echo "  make selfcheck      - Full gate: ruff, ty, lint-imports, pytest"
@@ -60,6 +61,11 @@ precommit:
 test:
 	uv run pytest -x
 
+# Coverage regression gate. Scope and flags are shared with CI (test.yml); the
+# recorded baseline and threshold rationale live in docs/coverage-gate.md.
+coverage:
+	uv run pytest tests/ -q --tb=short --cov=app --cov=database --cov-report=term-missing --cov-report=lcov --cov-report=html
+
 # Read-only orientation. Complements CodeGraph: static code structure lives
 # there; this prints the runtime/session state an index cannot see.
 context:
@@ -76,7 +82,7 @@ selfcheck:
 	uv run ruff check apps/api/src/ tests/
 	uv run ty check apps/api/src/
 	uv run lint-imports
-	uv run pytest -x
+	$(MAKE) coverage
 
 # Database Migrations
 migrate-create:
