@@ -27,7 +27,29 @@ from app.platform.messaging.names import DOCUMENTS_INGEST
 from app.platform.messaging.registry import CeleryTaskRegistry, TaskPayloadValidationError
 # The terminal ingestion notification is validated through the same
 # producer-side catalog, without importing its worker implementation.
-assert len(CeleryTaskRegistry.registered_names()) == 19  # + documents.stuck_document_sweep (C7)
+expected_names = {
+    "auth.pending_revocation_reconcile",
+    "auth.send_password_reset_email",
+    "auth.send_verification_email",
+    "billing.dunning",
+    "billing.invoice_generation",
+    "billing.pause_resume",
+    "billing.plan_recovery",
+    "billing.reconciliation",
+    "billing.receipt_generation",
+    "billing.renewal",
+    "credits.expire",
+    "credits.reconcile",
+    "documents.deletion_expiry_sweep",
+    "documents.stuck_document_sweep",
+    "tasks.agent_memory_consolidation",
+    "tasks.agent_saul_transcript_sweep",
+    "tasks.crawler_crawl",
+    "tasks.documents_ingest",
+    "tasks.documents_ingest_terminal",
+    "tasks.search_ingest",
+}
+assert set(CeleryTaskRegistry.registered_names()) == expected_names
 try:
     CeleryTaskRegistry.validate(DOCUMENTS_INGEST, {})
 except TaskPayloadValidationError:
@@ -119,7 +141,7 @@ print("BEAT_OK")
 
 
 def test_every_feature_task_module_is_explicitly_registered() -> None:
-    src = Path(__file__).resolve().parents[4] / "src"
+    src = Path(__file__).resolve().parents[4] / "apps/api/src"
     feature_modules = {
         ".".join(path.relative_to(src).with_suffix("").parts)
         for path in (src / "app/features").glob("*/adapters/inbound/worker/*.py")

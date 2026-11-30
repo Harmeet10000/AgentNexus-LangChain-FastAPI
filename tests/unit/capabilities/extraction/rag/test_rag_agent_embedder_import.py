@@ -5,7 +5,7 @@ from importlib.util import find_spec
 from pathlib import Path
 
 _EXAMPLE = (
-    Path(__file__).resolve().parents[5] / "src" / "app" / "examples" / "rag_agent_advanced.py"
+    Path(__file__).resolve().parents[5] / "apps/api/src/app" / "examples" / "rag_agent_advanced.py"
 )
 
 

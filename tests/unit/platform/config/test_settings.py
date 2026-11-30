@@ -1,9 +1,15 @@
 import pytest
+from dotenv import dotenv_values
 
 from app.platform.config.settings import Settings
 
 
 class TestSettingsProductionValidation:
+    def test_every_settings_field_is_declared_in_development_env(self) -> None:
+        env_keys = set(dotenv_values(".env.development"))
+        missing = set(Settings.model_fields) - env_keys
+        assert not missing, f"Missing .env.development entries: {sorted(missing)}"
+
     def test_raises_value_error_with_bad_secrets(self) -> None:
         with pytest.raises(ValueError, match="production environment"):
             Settings(ENVIRONMENT="production")
@@ -40,6 +46,34 @@ class TestSettingsProductionValidation:
             Settings(
                 ENVIRONMENT="development",
                 LANGEXTRACT_MODEL="gemini-2.5-flash",
+            )
+
+    def test_cognee_settings_use_validated_values(self) -> None:
+        settings = Settings(
+            ENVIRONMENT="development",
+            POSTGRES_PORT=5432,
+            COGNEE_DB_SCHEMA="cognee_memory",
+            COGNEE_VECTOR_PROVIDER="pgvector",
+        )
+        assert settings.POSTGRES_PORT == 5432
+        assert settings.COGNEE_DB_SCHEMA == "cognee_memory"
+        assert settings.COGNEE_VECTOR_PROVIDER == "pgvector"
+
+    def test_cognee_settings_reject_invalid_values(self) -> None:
+        with pytest.raises(ValueError):
+            Settings(
+                ENVIRONMENT="development",
+                POSTGRES_PORT=70000,
+            )
+        with pytest.raises(ValueError):
+            Settings(
+                ENVIRONMENT="development",
+                COGNEE_DB_SCHEMA="invalid-schema-name",
+            )
+        with pytest.raises(ValueError):
+            Settings(
+                ENVIRONMENT="development",
+                COGNEE_VECTOR_PROVIDER="unsupported",
             )
 
     def test_error_lists_all_bad_field_names(self) -> None:

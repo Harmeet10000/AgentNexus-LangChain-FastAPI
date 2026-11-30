@@ -11,6 +11,17 @@ if TYPE_CHECKING:
     from typing import Any
 
 
+@pytest.fixture
+def phase3_ingestion_enabled(monkeypatch: pytest.MonkeyPatch):
+    settings = importlib.import_module("app.platform.config.settings")
+    monkeypatch.setenv("DOCUMENTS_PHASE3_INGESTION_ENABLED", "true")
+    settings.get_settings.cache_clear()
+    try:
+        yield
+    finally:
+        settings.get_settings.cache_clear()
+
+
 def test_retryable_infrastructure_failures_are_in_the_task_retry_policy(
     real_celery: object,
 ) -> None:
@@ -24,9 +35,11 @@ def test_retryable_infrastructure_failures_are_in_the_task_retry_policy(
 
 
 def test_document_ingestion_runs_without_the_optional_redis_lock(
+    phase3_ingestion_enabled: None,
     monkeypatch: pytest.MonkeyPatch,
     real_celery: object,
 ) -> None:
+    del phase3_ingestion_enabled
     del real_celery
     document_tasks = importlib.import_module(
         "app.features.documents.adapters.inbound.worker.ingestion_tasks"
@@ -63,9 +76,11 @@ def test_document_ingestion_runs_without_the_optional_redis_lock(
 
 
 def test_advisory_lock_skip_releases_redis_without_marking_completion(
+    phase3_ingestion_enabled: None,
     monkeypatch: pytest.MonkeyPatch,
     real_celery: object,
 ) -> None:
+    del phase3_ingestion_enabled
     del real_celery
     document_tasks = importlib.import_module(
         "app.features.documents.adapters.inbound.worker.ingestion_tasks"
@@ -99,9 +114,11 @@ def test_advisory_lock_skip_releases_redis_without_marking_completion(
 
 
 def test_document_lock_key_is_scoped_to_tenant_document_and_version(
+    phase3_ingestion_enabled: None,
     monkeypatch: pytest.MonkeyPatch,
     real_celery: object,
 ) -> None:
+    del phase3_ingestion_enabled
     del real_celery
     document_tasks = importlib.import_module(
         "app.features.documents.adapters.inbound.worker.ingestion_tasks"
@@ -145,9 +162,11 @@ def test_document_lock_key_is_scoped_to_tenant_document_and_version(
 
 
 def test_retryable_failure_releases_processing_lock_without_completion_marker(
+    phase3_ingestion_enabled: None,
     monkeypatch: pytest.MonkeyPatch,
     real_celery: object,
 ) -> None:
+    del phase3_ingestion_enabled
     del real_celery
     document_tasks = importlib.import_module(
         "app.features.documents.adapters.inbound.worker.ingestion_tasks"

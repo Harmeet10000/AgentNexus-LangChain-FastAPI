@@ -120,12 +120,12 @@ def test_permitted_and_denied_fixtures_differ_by_address_policy() -> None:
 
 
 def test_the_permitted_range_exists_only_in_the_test_policy() -> None:
-    production = (ROOT / "deploy" / "docker" / "crawler-egress" / "smokescreen.production.yaml").read_text(
-        encoding="utf-8"
-    )
-    test_policy = (ROOT / "deploy" / "docker" / "crawler-egress" / "smokescreen.test.yaml").read_text(
-        encoding="utf-8"
-    )
+    production = (
+        ROOT / "deploy" / "docker" / "crawler-egress" / "smokescreen.production.yaml"
+    ).read_text(encoding="utf-8")
+    test_policy = (
+        ROOT / "deploy" / "docker" / "crawler-egress" / "smokescreen.test.yaml"
+    ).read_text(encoding="utf-8")
 
     assert "198.18.0.0/24" not in production
     assert "unsafe_allow_private_ranges: false" in production
@@ -148,7 +148,9 @@ def test_fixtures_are_pinned_and_carry_no_credentials(name: str) -> None:
 
 def test_private_fixture_records_every_received_request(tmp_path: Path) -> None:
     """Prove the zero-hit oracle changes when the private server is reached."""
-    namespace = runpy.run_path(str(ROOT / "deploy/docker/crawler-egress/fixtures/fixture_server.py"))
+    namespace = runpy.run_path(
+        str(ROOT / "deploy/docker/crawler-egress/fixtures/fixture_server.py")
+    )
     handler = namespace["_FixtureHandler"]
     handler.do_GET.__globals__["HITS_LOG"] = str(tmp_path / "private-hits.log")
     server = namespace["_FixtureServer"](("127.0.0.1", 0), handler)

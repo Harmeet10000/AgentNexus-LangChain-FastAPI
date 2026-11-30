@@ -106,7 +106,7 @@ def test_no_production_dispatch_bypasses_the_validating_helper() -> None:
     repo_root = Path(__file__).resolve().parents[4]
     offenders = sorted(
         str(path.relative_to(repo_root))
-        for path in (repo_root / "src" / "app").rglob("*.py")
+        for path in (repo_root / "apps/api/src/app").rglob("*.py")
         if str(path.relative_to(repo_root)) not in _DIRECT_DISPATCH_ALLOWLIST
         and _DIRECT_DISPATCH.search(path.read_text(encoding="utf-8"))
     )

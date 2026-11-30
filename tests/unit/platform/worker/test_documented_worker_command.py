@@ -100,15 +100,35 @@ def test_make_dev_and_prod_deployments_select_the_same_roles() -> None:
     assert {_normalize(command) for command in _compose_commands(_PROD_COMPOSE)} == expected
 
 
-def test_production_commands_have_installed_project_entrypoints() -> None:
-    """The production image installs pyproject scripts before bare commands run."""
-    dockerfile = (_REPO_ROOT / "deploy/docker/prod.Dockerfile").read_text(encoding="utf-8")
-    pyproject = (_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert "COPY pyproject.toml uv.lock ./" in dockerfile
-    assert "COPY src ./src" in dockerfile
-    assert "uv sync --frozen --no-dev" in dockerfile
-    assert 'worker = "app.entrypoints.worker:main"' in pyproject
-    assert 'beat = "app.entrypoints.scheduler:main"' in pyproject
+def test_worker_images_install_api_entrypoints_from_repository_root_context() -> None:
+    """Compose builds API images from root context with the apps/api workspace."""
+    for compose_path, dockerfile_name in (
+        (_DEV_COMPOSE, "dev.Dockerfile"),
+        (_PROD_COMPOSE, "prod.Dockerfile"),
+    ):
+        compose = _read(compose_path)
+        dockerfile_path = _REPO_ROOT / "deploy/docker" / dockerfile_name
+        dockerfile = _read(dockerfile_path)
+        if compose_path == _DEV_COMPOSE:
+            assert "context: ." in compose
+            assert f"dockerfile: deploy/docker/{dockerfile_name}" in compose
+        else:
+            assert "build:" not in compose
+            api_images = re.findall(
+                r"image:\s*ghcr\.io/harmeet10000/langchain-fastapi-production:\$\{IMAGE_TAG:\?[^}]+\}",
+                compose,
+            )
+            assert len(api_images) == 5
+        assert "WORKDIR /app" in dockerfile
+        assert "COPY pyproject.toml uv.lock ./" in dockerfile
+        assert "COPY apps/api/pyproject.toml ./apps/api/pyproject.toml" in dockerfile
+        assert 'PYTHONPATH="/app/apps/api/src"' in dockerfile
+        api_pyproject = _read(_REPO_ROOT / "apps/api/pyproject.toml")
+        assert 'worker = "app.entrypoints.worker:main"' in api_pyproject
+        assert 'beat = "app.entrypoints.scheduler:main"' in api_pyproject
+    prod = _read(_REPO_ROOT / "deploy/docker/prod.Dockerfile")
+    assert "COPY apps/api/src ./apps/api/src" in prod
+    assert "uv sync --frozen --no-dev" in prod
     assert all(
         command.startswith(("worker ", "beat ")) for command in _compose_commands(_PROD_COMPOSE)
     )

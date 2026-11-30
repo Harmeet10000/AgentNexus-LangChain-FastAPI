@@ -54,7 +54,7 @@ import sys
 from app.platform.messaging.catalog import JOB_CATALOG
 # The terminal ingestion notification is a catalog-owned worker task too;
 # keeping it here proves producer imports see the complete wire contract.
-assert len(JOB_CATALOG) == 19  # + documents.stuck_document_sweep (C7)
+assert len(JOB_CATALOG) == 20  # sole producer catalog contains the complete worker wire set
 assert not any(name == "app.platform.worker" or name.startswith("app.platform.worker.") for name in sys.modules)
 """
     result = subprocess.run(  # noqa: S603 — literal trusted smoke-test script

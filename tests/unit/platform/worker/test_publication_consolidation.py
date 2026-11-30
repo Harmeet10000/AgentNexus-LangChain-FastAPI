@@ -24,9 +24,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-_SRC = Path(__file__).resolve().parents[4] / "src" / "app"
-_ALLOWED_SEND_TASK = "apps/api/src/app/platform/broker/celery_producer.py"
-_READ_ONLY_TRANSPORT_USERS = frozenset({"apps/api/src/app/features/search/application/service.py"})
+_SRC = Path(__file__).resolve().parents[4] / "apps/api/src/app"
+_ALLOWED_SEND_TASK = "src/app/platform/broker/celery_producer.py"
+_READ_ONLY_TRANSPORT_USERS = frozenset({"src/app/features/search/application/service.py"})
 _HARD_BYPASS_TOKENS = ("typed_send", "publish_sync", "publish_sync_result")
 
 
@@ -57,9 +57,13 @@ def test_deleted_direct_send_symbols_stay_deleted() -> None:
 
 
 def test_broker_send_task_lives_only_in_the_job_bus_transport() -> None:
+    source_files = _candidate_files()
+    assert _SRC.is_dir(), f"Expected API source root to exist at {_SRC}"
+    assert source_files, f"Expected at least one Python source file under {_SRC}"
+
     offenders = [
         str(path.relative_to(_SRC.parents[1]))
-        for path in _candidate_files()
+        for path in source_files
         if "send_task" in path.read_text(encoding="utf-8", errors="replace")
         and str(path.relative_to(_SRC.parents[1])) != _ALLOWED_SEND_TASK
     ]
