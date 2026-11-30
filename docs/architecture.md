@@ -176,7 +176,12 @@ Deployment: direct development needs no entry. A Caddy deployment sets
 tightly scoped subnet, and that proxy must strip any client-supplied
 `X-Forwarded-For` before appending its own hop. Cloud Run relies on managed
 ingress and keeps the app-level list empty. Never use a broad range here: every
-address in the list is allowed to assert a client IP.
+address in the list is allowed to assert a client IP. If a proxy or load balancer
+fronts the app but is in **neither** `UVICORN_FORWARDED_ALLOW_IPS` nor
+`FASTAPI_GUARD_TRUSTED_PROXIES`, every anonymous client collapses to that proxy's
+socket peer and shares one quota bucket — one abusive client can lock out login
+and registration for everyone. Configure one of the two lists to reflect the
+real ingress before exposing such a deployment.
 
 ## Deployment configuration and database bootstrap
 
