@@ -488,9 +488,9 @@ Date: 2026-11-28
   3.1.0; 3.0.0 is the explicitly declared contract version and remains valid.
 - Repository PyYAML parse → passed; parsed AsyncAPI version is `3.0.0`, with
   `receiveRunCommand` and `sendRunEvents` operations.
-- Scenario-reference audit → all 79 scenario headings across the three delta
-  specs are referenced by an `x-spec-scenarios` contract entry; there are no
-  missing or unknown references and no duplicate scenario headings.
+- Scenario-reference audit → all 82 scenario headings across the three delta
+  specs are referenced exactly once by an `x-spec-scenarios` contract entry;
+  there are no missing, unknown, or duplicate references.
 - Scoped `git diff --check` → passed.
 - `codegraph sync .` → up to date.
 - After the one Python boundary correction, focused `ruff check --fix`,

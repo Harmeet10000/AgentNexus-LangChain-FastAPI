@@ -58,7 +58,6 @@ x-http-session-list:
     - agent-saul-transcript-query/Filter sessions requiring attention
     - agent-saul-transcript-query/Filters precede pagination
     - agent-saul-transcript-query/Unauthorized document filter
-    - agent-console-frontend/Older session opened
     - agent-console-frontend/Reviewer finds pending work
     - agent-console-frontend/More history is loaded
 x-http-transcript-page:
@@ -113,6 +112,9 @@ operations:
       - agent-ui-streaming/Empty run input is refused
       - agent-ui-streaming/Pinned client envelope is accepted and narrowed
       - agent-ui-streaming/Unsupported request semantics are refused
+      - agent-ui-streaming/Resume echoes the server-projected state
+      - agent-ui-streaming/State shapes are phase-specific and bounded
+      - agent-ui-streaming/Request runId correlates emitted events only
       - agent-ui-streaming/Resume after disconnect
       - agent-ui-streaming/Incomplete resume is refused
       - agent-ui-streaming/Stale or foreign interrupt id
