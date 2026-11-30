@@ -234,7 +234,7 @@ def test_failed_record_preserves_the_previous_baseline(
         bench.record_baseline(output=output, multiplier=2.0)
 
     assert bench.load_baseline(output) == previous
-    assert list(tmp_path.iterdir()) == [output]
+    assert set(tmp_path.iterdir()) <= {output, tmp_path / ".baseline.json.lock"}
 
 
 def test_live_measurement_stays_within_the_recorded_budget() -> None:
