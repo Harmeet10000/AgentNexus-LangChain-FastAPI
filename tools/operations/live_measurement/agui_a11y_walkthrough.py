@@ -145,10 +145,10 @@ def extract_speech(log_text: str) -> list[str]:
 
 
 class SpeechEvent(NamedTuple):
-    """A timed Orca utterance as recorded in its debug log."""
+    """A timed Orca utterance; ``at`` is epoch seconds on the trigger axis."""
 
     at: float
-    offset: int
+    offset: int  # file provenance only, never a causal ordering key
     line: str
 
 
@@ -164,16 +164,47 @@ class ActionWindow(NamedTuple):
     boundary_at: float
     enabled: bool | None
     focused: bool
+    targets: tuple[str, ...]
 
 
-def extract_speech_events(log_text: str) -> list[SpeechEvent]:
-    """Parse timed presenter lines so flush delay cannot move an utterance."""
+def wall_now() -> float:
+    """Current local wall clock as Unix epoch seconds (the trigger axis)."""
+    return time.time()
+
+
+def orca_time_to_epoch(clock: str, reference: float) -> float:
+    """Convert Orca's HH:MM:SS.ffffff to epoch seconds on the trigger axis."""
+    hour, minute, second = clock.split(":")
+    local = time.localtime(reference)
+    midnight = time.mktime((local.tm_year, local.tm_mon, local.tm_mday, 0, 0, 0, 0, 0, -1))
+    event = midnight + int(hour) * 3600 + int(minute) * 60 + float(second)
+    # A run can cross midnight; keep the event nearest the reference instant.
+    if event > reference + 12 * 3600:
+        event -= 24 * 3600
+    elif event < reference - 12 * 3600:
+        event += 24 * 3600
+    return event
+
+
+def assert_clock_axis(trigger_at: float, reference: float, events: list[SpeechEvent]) -> None:
+    """Assert triggers and Orca events share one epoch/wall-clock axis."""
+    if not 0 < trigger_at <= reference + 1.0:
+        message = "action trigger is not on the current epoch wall clock"
+        raise RuntimeError(message)
+    for event in events:
+        if abs(event.at - reference) > 24 * 3600:
+            message = "Orca event timestamp is not on the trigger epoch clock"
+            raise RuntimeError(message)
+
+
+def extract_speech_events(log_text: str, reference: float) -> list[SpeechEvent]:
+    """Parse timed presenter lines onto the trigger's epoch clock."""
     events: list[SpeechEvent] = []
     for match in TIMED_SPEECH_RE.finditer(log_text):
         hour, minute, second = match.group(1, 2, 3)
         events.append(
             SpeechEvent(
-                at=int(hour) * 3600 + int(minute) * 60 + float(second),
+                at=orca_time_to_epoch(f"{hour}:{minute}:{second}", reference),
                 offset=match.start(),
                 line=match.group(4),
             )
@@ -181,24 +212,20 @@ def extract_speech_events(log_text: str) -> list[SpeechEvent]:
     return events
 
 
-def now_seconds() -> float:
-    """Local wall-clock seconds since midnight, matching Orca's log clock."""
-    local = time.localtime()
-    return local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec + (time.time() % 1)
-
-
 def attribute_speech(
     events: list[SpeechEvent], windows: list[ActionWindow]
 ) -> dict[int, list[SpeechEvent]]:
-    """Assign each utterance to at most one action by its causal timestamp."""
+    """Assign each utterance to exactly one action by its original timestamp."""
     attributed: dict[int, list[SpeechEvent]] = {index: [] for index in range(len(windows))}
     for event in events:
-        for index, window in enumerate(windows):
-            if not window.trigger_at <= event.at < window.boundary_at:
-                continue
-            if any(token.lower() in event.line.lower() for token in window.tokens):
-                attributed[index].append(event)
-                break
+        matches = [
+            index
+            for index, window in enumerate(windows)
+            if window.trigger_at <= event.at < window.boundary_at
+            and any(token.lower() in event.line.lower() for token in window.tokens)
+        ]
+        if len(matches) == 1:
+            attributed[matches[0]].append(event)
     return attributed
 
 
@@ -715,7 +742,9 @@ class SegmentSession:
     def speech_events(self) -> list[SpeechEvent]:
         if not self.orca_log.is_file():
             return []
-        return extract_speech_events(self.orca_log.read_text(encoding="utf-8", errors="replace"))
+        return extract_speech_events(
+            self.orca_log.read_text(encoding="utf-8", errors="replace"), wall_now()
+        )
 
     async def collect(
         self, start: int, tokens: tuple[str, ...] = (), wait_seconds: float = 6.0
@@ -793,7 +822,7 @@ class SegmentSession:
     ) -> None:
         """Prove a token by causally attributed Orca speech after focus."""
         state = await self.focus_verified(selector)
-        trigger_at = now_seconds()
+        trigger_at = wall_now()
         trigger_offset = self.offset()
         if self.action_windows:
             previous = self.action_windows[-1]
@@ -808,6 +837,7 @@ class SegmentSession:
             boundary_at=math.inf,
             enabled=state["enabled"],
             focused=state["focused"],
+            targets=tuple(targets or (criterion,)),
         )
         self.action_windows.append(window)
         focus_firefox()
@@ -829,6 +859,7 @@ class SegmentSession:
                         "line_at": event.at,
                         "line_offset": event.offset,
                         "line": event.line,
+                        "late_reattributed": False,
                     }
                 )
         missing = [
@@ -942,6 +973,46 @@ class SegmentSession:
             if self.orca_log.is_file()
             else ""
         )
+        self.finalize_action_attribution()
+
+    def finalize_action_attribution(self) -> None:
+        """Re-attribute the fully flushed log by original utterance time."""
+        if not self.action_windows or not self.orca_log.is_file():
+            return
+        reference = wall_now()
+        log_text = self.orca_log.read_text(encoding="utf-8", errors="replace")
+        events = extract_speech_events(log_text, reference)
+        assert_clock_axis(self.action_windows[0].trigger_at, reference, events)
+        for index, matched in attribute_speech(events, self.action_windows).items():
+            window = self.action_windows[index]
+            for event in matched:
+                for target in window.targets:
+                    if target not in self.criteria:
+                        continue
+                    entry = self.criteria[target]
+                    already = any(
+                        record.get("trigger_at") == window.trigger_at
+                        and record.get("line_offset") == event.offset
+                        for record in entry["provenance"]
+                    )
+                    if already:
+                        continue
+                    entry["speech"].append(event.line)
+                    entry["provenance"].append(
+                        {
+                            "segment": window.segment,
+                            "selector": window.selector,
+                            "action": window.action,
+                            "enabled": window.enabled,
+                            "focused": window.focused,
+                            "trigger_at": window.trigger_at,
+                            "trigger_offset": window.trigger_offset,
+                            "line_at": event.at,
+                            "line_offset": event.offset,
+                            "line": event.line,
+                            "late_reattributed": True,
+                        }
+                    )
 
 
 def run_request_count(base_url: str) -> int:

@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import json
 import math
+import time
 from pathlib import Path
 
 import httpx
 import pytest
 from tools.operations.live_measurement import agui_a11y_harness as harness
 from tools.operations.live_measurement import agui_a11y_walkthrough as walkthrough
+from tools.operations.live_measurement.agui_a11y_harness import DECISION_SUBMISSION_ERROR_MESSAGE
 from tools.operations.live_measurement.agui_a11y_walkthrough import (
     CRITERIA,
     evaluate_evidence,
@@ -377,12 +379,18 @@ async def test_focus_verified_reads_json_serialized_bidi_state(tmp_path: Path) -
     assert await session.focus_verified("selector") == {"focused": True, "enabled": True}
 
 
+def _reference() -> float:
+    local = time.localtime()
+    return time.mktime((local.tm_year, local.tm_mon, local.tm_mday, 12, 0, 0, 0, 0, -1))
+
+
 def _window(
     *,
     trigger_at: float,
     boundary_at: float,
     tokens: tuple[str, ...],
     selector: str = "button",
+    targets: tuple[str, ...] = ("plan_decision_controls",),
 ) -> walkthrough.ActionWindow:
     return walkthrough.ActionWindow(
         segment="plan",
@@ -394,49 +402,94 @@ def _window(
         boundary_at=boundary_at,
         enabled=True,
         focused=True,
+        targets=targets,
     )
 
 
-def test_speech_events_carry_timestamp_and_exact_line() -> None:
+def test_speech_events_carry_original_timestamp_and_exact_line() -> None:
+    reference = _reference()
     events = walkthrough.extract_speech_events(
         "09:10:10.138575 - SPEECH PRESENTER: Adjusted text: 'Reject with feedback'\n\n"
-        "noise SPEECH PRESENTER: Adjusted text: 'Approve plan'\n"
+        "noise SPEECH PRESENTER: Adjusted text: 'Approve plan'\n",
+        reference,
     )
     assert len(events) == 1
-    assert events[0].at == pytest.approx(9 * 3600 + 10 * 60 + 10.138575)
+    assert events[0].at == pytest.approx(
+        walkthrough.orca_time_to_epoch("09:10:10.138575", reference)
+    )
     assert events[0].line == "SPEECH PRESENTER: Adjusted text: 'Reject with feedback'"
 
 
-def test_delayed_speech_is_credited_to_its_triggering_action() -> None:
+def test_clock_axis_is_normalized_and_asserted() -> None:
+    reference = _reference()
+    trigger = reference - 1.0
+    events = [
+        walkthrough.SpeechEvent(
+            walkthrough.orca_time_to_epoch("12:00:01.000000", reference), 0, "line"
+        )
+    ]
+    walkthrough.assert_clock_axis(trigger, reference, events)
+    with pytest.raises(RuntimeError, match="epoch wall clock"):
+        walkthrough.assert_clock_axis(reference + 10.0, reference, events)
+    with pytest.raises(RuntimeError, match="trigger epoch clock"):
+        walkthrough.assert_clock_axis(trigger, reference, [walkthrough.SpeechEvent(1.0, 0, "line")])
+
+
+def test_day_rollover_keeps_event_nearest_reference() -> None:
+    midnight = time.mktime((2026, 11, 30, 0, 0, 0, 0, 0, -1))
+    after_midnight = walkthrough.orca_time_to_epoch("00:00:01.000000", midnight + 2)
+    assert after_midnight == pytest.approx(midnight + 1)
+    before_midnight = walkthrough.orca_time_to_epoch("23:59:58.000000", midnight + 2)
+    assert before_midnight == pytest.approx(midnight - 2)
+
+
+def test_late_file_arrival_with_in_window_original_time_is_accepted() -> None:
     window = _window(trigger_at=100.0, boundary_at=math.inf, tokens=("Approve plan",))
     late = walkthrough.SpeechEvent(118.5, 900, "SPEECH PRESENTER: Adjusted text: 'Approve plan'")
     assert walkthrough.attribute_speech([late], [window])[0] == [late]
 
 
-def test_speech_cannot_leak_across_actions_or_precede_a_trigger() -> None:
-    first = _window(
-        trigger_at=100.0,
-        boundary_at=110.0,
-        tokens=("Approve plan",),
-        selector="approve",
-    )
-    second = _window(
-        trigger_at=110.0,
-        boundary_at=math.inf,
-        tokens=("Reject with feedback",),
-        selector="reject",
-    )
+def test_speech_after_boundary_before_trigger_and_at_boundary_is_rejected() -> None:
+    window = _window(trigger_at=100.0, boundary_at=110.0, tokens=("Approve plan",))
     events = [
-        walkthrough.SpeechEvent(99.0, 10, "SPEECH PRESENTER: Adjusted text: 'Approve plan'"),
-        walkthrough.SpeechEvent(105.0, 20, "SPEECH PRESENTER: Adjusted text: 'Approve plan'"),
-        walkthrough.SpeechEvent(112.0, 30, "SPEECH PRESENTER: Adjusted text: 'Approve plan'"),
-        walkthrough.SpeechEvent(
-            115.0, 40, "SPEECH PRESENTER: Adjusted text: 'Reject with feedback'"
-        ),
+        walkthrough.SpeechEvent(99.9, 1, "SPEECH PRESENTER: Adjusted text: 'Approve plan'"),
+        walkthrough.SpeechEvent(110.0, 2, "SPEECH PRESENTER: Adjusted text: 'Approve plan'"),
+        walkthrough.SpeechEvent(118.0, 3, "SPEECH PRESENTER: Adjusted text: 'Approve plan'"),
     ]
-    attributed = walkthrough.attribute_speech(events, [first, second])
-    assert attributed[0] == [events[1]]
-    assert attributed[1] == [events[3]]
+    assert all(not lines for lines in walkthrough.attribute_speech(events, [window]).values())
+
+
+def test_ambiguous_and_overlapping_windows_reject_one_line_from_both() -> None:
+    first = _window(trigger_at=100.0, boundary_at=120.0, tokens=("Approve plan",), selector="first")
+    second = _window(
+        trigger_at=105.0, boundary_at=130.0, tokens=("Approve plan",), selector="second"
+    )
+    line = walkthrough.SpeechEvent(115.0, 7, "SPEECH PRESENTER: Adjusted text: 'Approve plan'")
+    attributed = walkthrough.attribute_speech([line], [first, second])
+    assert all(not lines for lines in attributed.values())
+
+
+def test_decision_error_substring_is_attributed_only_to_its_error_action() -> None:
+    error = _window(
+        trigger_at=100.0,
+        boundary_at=math.inf,
+        tokens=(DECISION_SUBMISSION_ERROR_MESSAGE,),
+        selector="role=alert",
+        targets=("decision_submission_error",),
+    )
+    approve = _window(
+        trigger_at=90.0, boundary_at=100.0, tokens=("Approve plan",), selector="approve"
+    )
+    alert_line = walkthrough.SpeechEvent(
+        105.0,
+        12,
+        'SPEECH PRESENTER: Adjusted text: \'HTTP 409: {"error":{"message":"'
+        + DECISION_SUBMISSION_ERROR_MESSAGE
+        + "\"}}'",
+    )
+    attributed = walkthrough.attribute_speech([alert_line], [approve, error])
+    assert attributed[0] == []
+    assert attributed[1] == [alert_line]
 
 
 async def test_action_speech_wait_times_out_without_matching_token() -> None:
