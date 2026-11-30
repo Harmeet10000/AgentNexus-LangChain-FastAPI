@@ -277,6 +277,7 @@ uv run ruff check --fix && uv run ruff format   # lint + format
 uv run ty check apps/api/src/                            # types
 uv run pytest                                   # unit suite (integration excluded by default)
 uv run pytest -m integration                    # integration (needs live services)
+make perf-gate                                  # measured RRF fusion budget (also in make selfcheck)
 make coverage                                   # measured coverage gate (also in make selfcheck)
 ast-grep scan apps/api/src/                              # structural rules
 

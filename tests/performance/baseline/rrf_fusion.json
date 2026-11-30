@@ -1,0 +1,38 @@
+{
+  "budget": {
+    "multiplier": 4.0,
+    "ratio_limit": 6.512747447322022
+  },
+  "environment": {
+    "commit": "b72b74092fad7e9ccb6e015325c403b790f149b0",
+    "implementation": "CPython",
+    "machine": "x86_64",
+    "processor": "unreported",
+    "python_version": "3.12.13",
+    "recorded_at_utc": "2026-11-30T15:06:52+00:00",
+    "release": "7.0.0-44-generic",
+    "system": "Linux"
+  },
+  "measurement": {
+    "fusion": {
+      "median_ns": 176876.9925,
+      "min_ns": 170043.57,
+      "p95_ns": 222227.3025
+    },
+    "reference": {
+      "median_ns": 108122.3175,
+      "min_ns": 104437.38,
+      "p95_ns": 131374.04
+    }
+  },
+  "operation": "app.capabilities.retrieval.fusion.reciprocal_rank_fusion",
+  "schema_version": 1,
+  "workload": {
+    "iterations": 400,
+    "k": 60,
+    "legs": 3,
+    "limit": 50,
+    "repeats": 9,
+    "rows_per_leg": 200
+  }
+}
