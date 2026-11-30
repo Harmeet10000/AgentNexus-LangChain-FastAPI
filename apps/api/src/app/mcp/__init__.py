@@ -28,7 +28,7 @@ def __getattr__(name: str):
         "set_stored_mcp_tokens",
         "wrap_mcp_interaction_errors",
     }:
-        from app.mcp.client.auth import (
+        from app.mcp.client.auth import (  # noqa: PLC0415 — lazy __getattr__ export avoids loading heavy MCP modules at import time
             exchange_subject_token_for_mcp_token,
             get_stored_mcp_tokens,
             set_stored_mcp_tokens,
@@ -43,7 +43,9 @@ def __getattr__(name: str):
         }[name]
 
     if name == "MCPClientManager":
-        from app.mcp.client.manager import MCPClientManager
+        from app.mcp.client.manager import (  # noqa: PLC0415 — lazy __getattr__ export avoids loading heavy MCP modules at import time
+            MCPClientManager,
+        )
 
         return MCPClientManager
 
@@ -54,7 +56,7 @@ def __getattr__(name: str):
         "MCPToolResponse",
         "parse_mcp_http_transport",
     }:
-        from app.mcp.common.models import (
+        from app.mcp.common.models import (  # noqa: PLC0415 — lazy __getattr__ export avoids loading heavy MCP modules at import time
             MCPClientServerConfig,
             MCPHTTPTransport,
             MCPToolCatalogEntry,
@@ -71,7 +73,11 @@ def __getattr__(name: str):
         }[name]
 
     if name in {"MCPServerHandle", "serve_mcp", "stop_mcp"}:
-        from app.mcp.lifespan_mcp import MCPServerHandle, serve_mcp, stop_mcp
+        from app.mcp.lifespan_mcp import (  # noqa: PLC0415 — lazy __getattr__ export avoids loading heavy MCP modules at import time
+            MCPServerHandle,
+            serve_mcp,
+            stop_mcp,
+        )
 
         return {
             "MCPServerHandle": MCPServerHandle,
@@ -80,12 +86,17 @@ def __getattr__(name: str):
         }[name]
 
     if name == "get_mcp_server":
-        from app.mcp.server.factory import get_mcp_server
+        from app.mcp.server.factory import (  # noqa: PLC0415 — lazy __getattr__ export avoids loading heavy MCP modules at import time
+            get_mcp_server,
+        )
 
         return get_mcp_server
 
     if name in {"get_mcp_http_app", "run_mcp_server"}:
-        from app.mcp.server.http import get_mcp_http_app, run_mcp_server
+        from app.mcp.server.http import (  # noqa: PLC0415 — lazy __getattr__ export avoids loading heavy MCP modules at import time
+            get_mcp_http_app,
+            run_mcp_server,
+        )
 
         return {
             "get_mcp_http_app": get_mcp_http_app,
@@ -93,7 +104,9 @@ def __getattr__(name: str):
         }[name]
 
     if name == "bind_mcp_parent_app":
-        from app.mcp.server.tools import bind_mcp_parent_app
+        from app.mcp.server.tools import (  # noqa: PLC0415 — lazy __getattr__ export avoids loading heavy MCP modules at import time
+            bind_mcp_parent_app,
+        )
 
         return bind_mcp_parent_app
 

@@ -12,6 +12,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
+from graphiti_core import Graphiti
 from graphiti_core.errors import GraphitiError
 
 from app.platform.config import get_settings
@@ -78,8 +79,6 @@ async def _do_extract_graph_entities(
     neo4j_user: str | None,
     neo4j_password: str | None,
 ) -> ExtractionResult:
-    from graphiti_core import Graphiti
-
     client = Graphiti(
         uri=neo4j_uri,
         user=neo4j_user,

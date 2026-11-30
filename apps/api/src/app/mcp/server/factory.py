@@ -37,7 +37,9 @@ def get_mcp_server() -> Any:
     )
     _register_tools(server)
     register_resources(server)
-    from .prompts import register_prompts
+    from .prompts import (  # noqa: PLC0415 — deferred import breaks the server factory↔prompts cycle
+        register_prompts,
+    )
 
     register_prompts(server)
     return server

@@ -12,7 +12,9 @@ def register_prompts(server: Any) -> None:
     @server.prompt()
     async def explain_system() -> str:
         """Describe the application architecture and available MCP surface."""
-        from app.mcp.server.tools import _tool_catalog
+        from app.mcp.server.tools import (  # noqa: PLC0415 — deferred import breaks the server tools↔prompts cycle
+            _tool_catalog,
+        )
 
         settings = get_settings()
         catalog = _tool_catalog()

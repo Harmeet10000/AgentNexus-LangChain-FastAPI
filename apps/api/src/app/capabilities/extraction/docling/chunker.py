@@ -46,6 +46,7 @@ lives, and to task B1, which collapses the four embedding paths into one — a
 chunker cannot see which provider will embed what it emits.
 """
 
+import re
 from functools import lru_cache
 from typing import Any, overload
 
@@ -254,8 +255,12 @@ def _annotate_structure_aware_chunks(
     document_chunks: list[Chunk], base_metadata: dict[str, Any]
 ) -> list[Chunk]:
     """Record policy identity and recovered locus after hybrid chunking (tasks 3.2, 4.2)."""
-    from app.capabilities.extraction.legal_text import recover_locus_from_text
-    from app.capabilities.retrieval.chunk_policy import resolve_chunk_policy
+    from app.capabilities.extraction.legal_text import (  # noqa: PLC0415 — deferred to break extraction↔retrieval import cycle
+        recover_locus_from_text,
+    )
+    from app.capabilities.retrieval.chunk_policy import (  # noqa: PLC0415 — deferred to break extraction↔retrieval import cycle
+        resolve_chunk_policy,
+    )
 
     kind = str(base_metadata.get("document_kind") or base_metadata.get("chunk_kind") or "generic")
     policy = resolve_chunk_policy(kind)
@@ -412,8 +417,6 @@ async def chunk_document_simple(
     """
     if not content.strip():
         return []
-
-    import re
 
     base_metadata = {
         "title": title,

@@ -16,7 +16,7 @@ class MCPTestClient:
         self._client: Any = None
 
     async def __aenter__(self) -> MCPTestClient:
-        from fastmcp import (
+        from fastmcp import (  # noqa: PLC0415 — defer fastmcp import to avoid loading it at module import
             Client,
         )
 

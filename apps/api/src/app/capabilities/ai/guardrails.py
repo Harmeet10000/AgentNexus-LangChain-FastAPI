@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Callable, Mapping
+from string import Template
 from typing import TYPE_CHECKING, Any
 
 from langchain.agents.middleware import (
@@ -170,8 +172,6 @@ class ContextEditingMiddleware(BaseModel):
     inject_context_fn: Callable[[Any], dict[str, str]] | None = None
 
     def build(self) -> Any:
-        import re
-
         patterns = [re.compile(p) for p in self.redact_patterns]
         inject_fn = self.inject_context_fn
 
@@ -199,7 +199,6 @@ class ContextEditingMiddleware(BaseModel):
             # Inject runtime context into system prompt
             if inject_fn and request.runtime and request.runtime.context:
                 ctx_vars = inject_fn(request.runtime.context)
-                from string import Template
 
                 if system_message is not None and isinstance(system_message.content, str):
                     content = Template(system_message.content).safe_substitute(ctx_vars)
@@ -227,7 +226,9 @@ class GuardrailMiddleware(BaseModel):
     def build(self) -> Any:
         # Keep this import local: importing the chains submodule imports the
         # langchain_layer package, whose public exports include this module.
-        from app.capabilities.ai.langchain.chains import build_guardrail_chain
+        from app.capabilities.ai.langchain.chains import (  # noqa: PLC0415 — deferred import breaks the guardrails↔chains/tools cycle
+            build_guardrail_chain,
+        )
 
         guardrail_chain = build_guardrail_chain()
         fallback = self.fallback_message
@@ -351,7 +352,9 @@ class PolicyToolScopeMiddleware(BaseModel):
     def build(self) -> Any:  # noqa: PLR6301 — same builder surface as the other middlewares
         # Local import: the tools package pulls the tavily connection module,
         # and guardrails is imported from the shared langchain layer.
-        from app.capabilities.ai.tools.registry import get_tool_registry
+        from app.capabilities.ai.tools.registry import (  # noqa: PLC0415 — deferred import breaks the guardrails↔chains/tools cycle
+            get_tool_registry,
+        )
 
         @wrap_model_call
         async def scope_tools(
