@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from typing import TYPE_CHECKING
 
 import pytest
@@ -202,4 +204,59 @@ def test_compiled_graphs_are_built_once_and_reused(monkeypatch: pytest.MonkeyPat
     assert ods_graph.get_supervisor_subgraph() is supervisor
     assert ods_graph.get_researcher_subgraph() is researcher
     assert ods_graph.get_deep_researcher() is deep_researcher
+    assert len(compile_calls) == 3
+
+
+def test_concurrent_first_use_builds_model_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    built: list[dict[str, Any]] = []
+    construction_gate = Event()
+
+    def slow_build(**kwargs: Any) -> FakeChatModel:
+        built.append(kwargs)
+        construction_gate.wait(timeout=2)
+        return FakeChatModel()
+
+    monkeypatch.setattr(ods_models, "build_chat_model", slow_build)
+
+    def acquire() -> Any:
+        return ods_models.get_cached_model("race-model", 1024)
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futures = [pool.submit(acquire) for _ in range(6)]
+        results = [future.result(timeout=10) for future in futures]
+
+    assert len(built) == 1
+    assert all(result is results[0] for result in results)
+
+
+def test_concurrent_first_use_compiles_each_graph_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original_compile = StateGraph.compile
+    compile_calls: list[Any] = []
+    compilation_gate = Event()
+
+    def slow_compile(self: Any, *args: Any, **kwargs: Any) -> Any:
+        compile_calls.append(self)
+        compilation_gate.wait(timeout=2)
+        return original_compile(self, *args, **kwargs)
+
+    monkeypatch.setattr(StateGraph, "compile", slow_compile)
+    monkeypatch.setattr(ods_graph, "supervisor_subgraph", None)
+    monkeypatch.setattr(ods_graph, "researcher_subgraph", None)
+    monkeypatch.setattr(ods_graph, "deep_researcher", None)
+
+    getters = (
+        ods_graph.get_supervisor_subgraph,
+        ods_graph.get_researcher_subgraph,
+        ods_graph.get_deep_researcher,
+    )
+
+    with ThreadPoolExecutor(max_workers=9) as pool:
+        futures = [pool.submit(getter) for getter in getters for _ in range(3)]
+        results = [future.result(timeout=20) for future in futures]
+
+    for offset in range(len(getters)):
+        expected = results[offset * 3]
+        assert all(result is expected for result in results[offset * 3 : offset * 3 + 3])
     assert len(compile_calls) == 3
