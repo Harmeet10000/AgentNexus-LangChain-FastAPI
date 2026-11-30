@@ -21,47 +21,36 @@ Real: ``create_app()`` (all routers, middleware and exception handlers), the v1
 wiring, ``AuthService``, ``PersonalTenantProvisioner``, the JWT/Argon2/OAuth-state
 security adapters and the real ``RedisRefreshTokenRepository``.
 
-Doubled only at genuine external-system edges: the Mongo account store uses the
-app-owned ``InMemoryAuthAccountStore``; the Redis client is a ``FakeRedis``; the
-SQL session/store behind provisioning is an in-memory port implementation; the
-one-time verification token (normally delivered by the external mail outbox) is a
-fixed value; the app-level Guard settings disable Guard's own Redis client so no
-network call can leak out of the test. There are no live secrets, no ``.env``
-dependency and no external service calls, so the scenario is deterministic.
+The journey runs in a separate interpreter so pytest's unit stubs do not enter
+the app's import graph. MongoDB account and audit writes, Redis, SQL persistence
+and the one-time verification token use in-memory doubles. Guard's Redis and
+the observability clients are disabled. The journey requires no live services,
+live secrets or local ``.env`` file.
 
 Run with ``make test-e2e`` (or ``uv run pytest tests/e2e/ -q``).
 """
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
+import subprocess  # noqa: S404 — isolated interpreter exercises the real app
+import sys
+from contextlib import asynccontextmanager, contextmanager
+from pathlib import Path
 from typing import TYPE_CHECKING
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fakeredis.aioredis import FakeRedis
 from fastapi.testclient import TestClient
 
-# LangSmith is an external observability edge: importing app.main otherwise
-# constructs a real Client, which probes its /info endpoint over the network.
-# Disable that bootstrap before the app modules are imported so collection and
-# the journey stay hermetic. E402 is waived repo-wide for this import ordering.
-import app.capabilities.ai.callbacks as _callbacks
-import app.capabilities.ai.langchain as _langchain
-
-with (
-    patch.object(_callbacks, "configure_langsmith"),
-    patch.object(_langchain, "configure_langsmith"),
-):
-    import app.main as app_main
-from app.features.auth.adapters.inbound.http import dependencies as auth_deps
-from app.features.auth.adapters.outbound.mongodb.user_store import InMemoryAuthAccountStore
-from app.features.auth.adapters.outbound.security import passwords
-from app.features.auth.application.ports.personal_tenant import MembershipProjection
-
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import AsyncIterator, Iterator
     from typing import Any
+
+    from fastapi import FastAPI
+    from httpx import Response
+
+    from app.features.auth.application.ports.personal_tenant import MembershipProjection
 
 _VERIFICATION_TOKEN = "e2e-verification-token-0001"  # fixed test token, not a secret
 _EMAIL = "e2e.journey@example.com"
@@ -94,6 +83,8 @@ class _InMemoryPersonalTenantStore:
         self.memberships[tenant_id, user_id] = (tuple(legal_roles), role_revision)
 
     async def get_membership(self, tenant_id: str, user_id: str) -> MembershipProjection | None:
+        from app.features.auth.application.ports.personal_tenant import MembershipProjection
+
         stored = self.memberships.get((tenant_id, user_id))
         if stored is None:
             return None
@@ -121,17 +112,29 @@ class _InMemorySession:
         return None
 
     @asynccontextmanager
-    async def begin(self) -> Iterator[None]:
+    async def begin(self) -> AsyncIterator[None]:
         yield
 
 
-@pytest.fixture
-def client(
+@contextmanager
+def _journey_client(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[tuple[TestClient, _InMemoryPersonalTenantStore]]:
-    """Real app composition with narrow doubles at external-system edges."""
-    # Guard's own Redis and limiter settings are app-level configuration; disable
-    # them for this process-local app instance without mutating global settings.
+    """Build the real app in the isolated interpreter with in-memory I/O."""
+    monkeypatch.setenv("ENVIRONMENT", "test")
+    monkeypatch.setenv("OTEL_ENABLED", "false")
+
+    from app.capabilities.ai import callbacks
+
+    # Keep the real bootstrap function bound and substitute only its client.
+    monkeypatch.setattr(callbacks, "Client", None)
+
+    import app.main as app_main
+    from app.features.auth.adapters.inbound.http import dependencies as auth_deps
+    from app.features.auth.adapters.outbound.mongodb import account_repository
+    from app.features.auth.adapters.outbound.mongodb.user_store import InMemoryAuthAccountStore
+    from app.features.auth.adapters.outbound.security import passwords
+
     settings = app_main.get_settings().model_copy(
         update={
             "FASTAPI_GUARD_ENABLE_REDIS": False,
@@ -145,52 +148,46 @@ def client(
         passwords.UrlSafeOneTimeTokenIssuer, "issue", lambda _self: _VERIFICATION_TOKEN
     )
 
+    # Beanie requires initialization even to construct an audit document.
+    # The Redis repository remains real and still persists the session.
+    audit_log = MagicMock()
+    audit_log.return_value.insert = AsyncMock(return_value=None)
+    audit_log.find_one.return_value.update = AsyncMock(return_value=None)
+    monkeypatch.setattr(account_repository, "TokenAuditLog", audit_log)
+
     accounts = InMemoryAuthAccountStore()
     tenant_store = _InMemoryPersonalTenantStore()
-    redis = FakeRedis(decode_responses=True)
 
     monkeypatch.setattr(auth_deps, "build_personal_tenant_store", lambda _session: tenant_store)
 
     app = app_main.create_app()
-    app.state.redis = redis
-    app.state.db_session_local = _InMemorySession
+
+    @asynccontextmanager
+    async def in_memory_lifespan(app: FastAPI) -> AsyncIterator[None]:
+        async with FakeRedis(decode_responses=True) as redis:
+            app.state.redis = redis
+            app.state.db_session_local = _InMemorySession
+            yield
 
     async def _account_store_override() -> InMemoryAuthAccountStore:
         return accounts
 
+    app.router.lifespan_context = in_memory_lifespan
     app.dependency_overrides[auth_deps.get_account_store] = _account_store_override
-
-    # Do not enter the TestClient context manager: that would run the real
-    # lifespan and demand live Postgres/Mongo/Redis. The routes and their
-    # dependency graph are fully exercised without it; the external edges they
-    # need are bound on app.state above.
-    test_client = TestClient(app)
-    try:
-        yield test_client, tenant_store
-    finally:
-        app.dependency_overrides.clear()
-        test_client.close()
+    with TestClient(app) as client:
+        yield client, tenant_store
 
 
-def _tokens(response: Any) -> dict[str, str]:
+def _data(response: Response) -> dict[str, Any]:
     payload = response.json()
     assert payload["success"] is True, payload
     return payload["data"]
 
 
-@pytest.mark.e2e
-def test_signup_verified_login_and_authenticated_profile(
-    client: tuple[TestClient, _InMemoryPersonalTenantStore],
-) -> None:
-    """A new user registers, verifies email, logs in, reads their profile and logs out.
+def _run_journey(client: TestClient, tenant_store: _InMemoryPersonalTenantStore) -> None:
+    from app.features.auth.adapters.outbound.security.tokens import decode_token
+    from app.kernel.tenancy import personal_tenant_id
 
-    Every hop goes through the real ASGI app: middleware, v1 routing, FastAPI
-    dependency injection, ``AuthService`` and the real security adapters. The
-    assertions pin the behaviour that keeps this journey trustworthy — no session
-    before verification, a working bearer session afterwards, and revocation on
-    logout.
-    """
-    client, tenant_store = client
     headers = {"User-Agent": "e2e-journey/1.0"}
 
     # 1. Register through the real v1 route. Provisioning must complete inside
@@ -201,13 +198,13 @@ def test_signup_verified_login_and_authenticated_profile(
         headers=headers,
     )
     assert registered.status_code == 201, registered.text
-    registered_body = _tokens(registered)
+    registered_body = _data(registered)
     assert registered_body["email"] == _EMAIL
     assert registered_body["isVerified"] is False
-    assert len(tenant_store.memberships) == 1
-    (tenant_id, user_id), _ = next(iter(tenant_store.memberships.items()))
-    assert tenant_id == f"personal:{user_id}"
+    user_id = registered_body["id"]
+    tenant_id = personal_tenant_id(user_id)
     assert tenant_id in tenant_store.tenants
+    assert set(tenant_store.memberships) == {(tenant_id, user_id)}
 
     # 2. Correct credentials alone are not enough: the verification gate must
     #    refuse a session before the one-time token is redeemed.
@@ -230,11 +227,17 @@ def test_signup_verified_login_and_authenticated_profile(
         headers=headers,
     )
     assert logged_in.status_code == 200, logged_in.text
-    session = _tokens(logged_in)
+    session = _data(logged_in)
     access_token = session["accessToken"]
     assert session["tokenType"] == "bearer"
     assert session["expiresIn"] > 0
-    assert session["refreshToken"]
+    refresh_token = session["refreshToken"]
+    family_id = decode_token(refresh_token).family_id
+    assert family_id
+    assert client.portal is not None
+    redis = client.app.state.redis
+    family_key = f"auth:refresh_family:{family_id}"
+    assert client.portal.call(redis.hget, family_key, "status") == "active"
 
     # 5. The protected profile route resolves the bearer token through the real
     #    dependency chain: JWT decode → Redis session → live account → verified.
@@ -242,11 +245,11 @@ def test_signup_verified_login_and_authenticated_profile(
         "/api/v1/auth/me", headers={**headers, "Authorization": f"Bearer {access_token}"}
     )
     assert profile.status_code == 200, profile.text
-    assert _tokens(profile)["email"] == _EMAIL
+    assert _data(profile)["email"] == _EMAIL
 
     # 6. Logout revokes the refresh family and the Redis session.
     logged_out = client.post(
-        "/api/v1/auth/logout", json={"refresh_token": session["refreshToken"]}, headers=headers
+        "/api/v1/auth/logout", json={"refresh_token": refresh_token}, headers=headers
     )
     assert logged_out.status_code == 200, logged_out.text
 
@@ -255,3 +258,30 @@ def test_signup_verified_login_and_authenticated_profile(
         "/api/v1/auth/me", headers={**headers, "Authorization": f"Bearer {access_token}"}
     )
     assert revoked_profile.status_code == 401, revoked_profile.text
+
+    # The refresh endpoint also checks the deleted session. Inspect the family
+    # separately so that session deletion cannot hide a missed family revocation.
+    assert client.portal.call(redis.hget, family_key, "status") == "revoked"
+    revoked_refresh = client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": refresh_token}, headers=headers
+    )
+    assert revoked_refresh.status_code == 401, revoked_refresh.text
+
+
+@pytest.mark.e2e
+def test_signup_verified_login_and_authenticated_profile() -> None:
+    # A fresh interpreter keeps shared unit stubs out of the app graph and the
+    # journey's LangSmith patch out of the pytest process.
+    result = subprocess.run(  # noqa: S603 — fixed interpreter and test script
+        [sys.executable, str(Path(__file__).resolve())],
+        capture_output=True,
+        text=True,
+        timeout=55,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr or result.stdout
+
+
+if __name__ == "__main__":
+    with pytest.MonkeyPatch.context() as monkeypatch, _journey_client(monkeypatch) as journey:
+        _run_journey(*journey)
