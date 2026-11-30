@@ -52,6 +52,7 @@ class FakeChatModel:
 
     async def ainvoke(self, messages: Sequence[Any], config: Any = None) -> Any:
         _ = config
+        await asyncio.sleep(0)
         self.invocations.append(messages)
         if self.schema is ClarifyWithUser:
             return ClarifyWithUser(need_clarification=False, question="", verification="verified")
@@ -101,6 +102,23 @@ def test_model_spec_is_part_of_the_cache_key(monkeypatch: pytest.MonkeyPatch) ->
     assert len({id(model) for model in models}) == 3
     assert [entry["max_tokens"] for entry in built] == [100, 200, 100]
     assert [entry["model_name"] for entry in built] == ["gemini-pro", "gemini-pro", "gemini-flash"]
+
+
+def test_cache_is_bounded_and_evicts_least_recently_used(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ods_models, "_MODEL_CACHE_MAX_ENTRIES", 2)
+    monkeypatch.setattr(ods_models, "build_chat_model", lambda **_kwargs: FakeChatModel())
+
+    first = ods_models.get_cached_model("alpha", 100)
+    ods_models.get_cached_model("beta", 100)
+    assert ods_models.get_cached_model("alpha", 100) is first
+    ods_models.get_cached_model("gamma", 100)
+
+    assert len(ods_models._MODEL_CACHE) == 2
+    assert ("alpha", 100, True) in ods_models._MODEL_CACHE
+    assert ("beta", 100, True) not in ods_models._MODEL_CACHE
+    assert ("gamma", 100, True) in ods_models._MODEL_CACHE
 
 
 def test_tool_models_keep_their_original_untagged_configuration(
