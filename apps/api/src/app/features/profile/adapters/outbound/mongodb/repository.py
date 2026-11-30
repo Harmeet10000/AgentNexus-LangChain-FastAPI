@@ -2,8 +2,6 @@
 
 from typing import override
 
-from returns.result import Failure, Success
-
 from app.features.auth.public import (
     ProfileAccountPort,
     ProfileMutation,
@@ -38,9 +36,9 @@ class MongoProfileRepository(ProfileRepository):
     @override
     async def get_profile(self, user_id: str) -> ProfileResult[Profile | None]:
         result = await get_account_by_id(self._account_store, user_id)
-        if isinstance(result, Failure):
-            return Failure(_persistence_failure(result.failure(), operation="get_profile"))
-        return Success(to_profile(result.unwrap()))
+        return result.alt(lambda error: _persistence_failure(error, operation="get_profile")).map(
+            to_profile
+        )
 
     @override
     async def update_profile(self, user_id: str, *, full_name: str) -> ProfileResult[Profile]:
@@ -49,9 +47,9 @@ class MongoProfileRepository(ProfileRepository):
             user_id,
             ProfileMutation(display_name=full_name),
         )
-        if isinstance(result, Failure):
-            return Failure(_persistence_failure(result.failure(), operation="update_profile"))
-        return Success(to_profile(result.unwrap()))
+        return result.alt(
+            lambda error: _persistence_failure(error, operation="update_profile")
+        ).map(to_profile)
 
     @override
     async def set_avatar_url(self, user_id: str, avatar_url: str) -> ProfileResult[None]:
@@ -60,6 +58,6 @@ class MongoProfileRepository(ProfileRepository):
             user_id,
             ProfileMutation(avatar_url=avatar_url),
         )
-        if isinstance(result, Failure):
-            return Failure(_persistence_failure(result.failure(), operation="upload_avatar"))
-        return Success(None)
+        return result.alt(lambda error: _persistence_failure(error, operation="upload_avatar")).map(
+            lambda _: None
+        )

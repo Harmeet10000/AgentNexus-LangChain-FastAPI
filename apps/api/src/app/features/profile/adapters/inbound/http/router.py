@@ -19,9 +19,13 @@ from app.features.profile.application.dto.profile import (
     UpdateProfileCommand,
     UploadAvatarCommand,
 )
-from app.features.profile.domain.errors import ProfileValidationError
+from app.features.profile.domain.errors import (
+    ProfileValidationError,
+    assert_profile_error_handled,
+)
 from app.features.profile.module import ProfileApplication, build_profile_application
 from app.platform.http.result.render import APIResponse, http_response, render_result
+from app.platform.http.result.sugar import async_bind, match_result
 from app.platform.resilience.rate_limit import get_rate_limiter
 
 # Per-IP GCRA guards, one class per sensitivity: password changes are
@@ -38,6 +42,11 @@ async def _profile_for_user(application: ProfileApplication, user_id: str) -> An
     return await application.queries.get_profile(GetProfileQuery(user_id=user_id))
 
 
+async def _presented_profile(application: ProfileApplication, profile: Any) -> Any:
+    avatar = await application.queries.signed_avatar_url(profile.avatar_url)
+    return avatar.map(lambda url: present_profile(profile, avatar_url=url))
+
+
 @router.get("/")
 async def get_profile(
     principal: CurrentProfilePrincipal,
@@ -45,16 +54,16 @@ async def get_profile(
     response: Response,
 ) -> APIResponse[ProfileResponse]:
     application = await build_profile_application(request)
-    result = await _profile_for_user(application, principal.user_id)
-    if isinstance(result, Failure):
-        return render_result(result, response)
-    profile = result.unwrap()
-    avatar_result = await application.queries.signed_avatar_url(profile.avatar_url)
-    if isinstance(avatar_result, Failure):
-        return render_result(Failure(avatar_result.failure()), response)
-    return http_response(
-        "Profile retrieved",
-        data=present_profile(profile, avatar_url=avatar_result.unwrap()),
+    result = await async_bind(
+        await _profile_for_user(application, principal.user_id),
+        lambda profile: _presented_profile(application, profile),
+    )
+    return match_result(
+        result,
+        on_success=lambda data: http_response("Profile retrieved", data=data),
+        on_failure=lambda error: render_result(
+            Failure(assert_profile_error_handled(error)), response
+        ),
     )
 
 
@@ -96,7 +105,7 @@ async def change_password(
     request: Request,
     response: Response,
 ) -> APIResponse[None]:
-    application = await build_profile_application(request)
+    application: ProfileApplication = await build_profile_application(request)
     result = await _profile_for_user(application, principal.user_id)
     if isinstance(result, Failure):
         return render_result(result, response)
@@ -132,7 +141,7 @@ async def upload_avatar(
             response,
         )
 
-    application = await build_profile_application(request)
+    application: ProfileApplication = await build_profile_application(request)
     profile_result = await _profile_for_user(application, principal.user_id)
     if isinstance(profile_result, Failure):
         return render_result(profile_result, response)

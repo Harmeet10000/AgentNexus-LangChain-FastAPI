@@ -45,7 +45,7 @@ def _is_reachable(raised: str, excepts: set[str], ancestor_map: dict[str, set[st
 def test_reachability_over_ancestors():
     raises = set()
     excepts = set()
-    for p in pathlib.Path("src").rglob("*.py"):
+    for p in pathlib.Path("apps/api/src").rglob("*.py"):
         if p.stat().st_size == 0:
             continue
         raises |= _collect_raises(p)
@@ -83,7 +83,7 @@ def test_reachability_over_ancestors():
 def test_abstract_base_not_reported_as_unreachable():
     raises = set()
     excepts = set()
-    for p in pathlib.Path("src").rglob("*.py"):
+    for p in pathlib.Path("apps/api/src").rglob("*.py"):
         if p.stat().st_size == 0:
             continue
         raises |= _collect_raises(p)
@@ -108,9 +108,9 @@ def test_abstract_base_not_reported_as_unreachable():
 
 
 def test_catch_order_narrowest_first():
-    text = pathlib.Path("apps/api/src/app/platform/http/middleware/global_exception_handler.py").read_text(
-        encoding="utf-8"
-    )
+    text = pathlib.Path(
+        "apps/api/src/app/platform/http/middleware/global_exception_handler.py"
+    ).read_text(encoding="utf-8")
     api_idx = text.find("isinstance(exc, APIException)")
     req_idx = text.find("isinstance(exc, RequestValidationError)")
     star_idx = text.find("isinstance(exc, StarletteHTTPException)")
@@ -124,7 +124,7 @@ def test_catch_order_narrowest_first():
 
 def _repo_excepts() -> set[str]:
     excepts = set()
-    for p in pathlib.Path("src").rglob("*.py"):
+    for p in pathlib.Path("apps/api/src").rglob("*.py"):
         if p.stat().st_size == 0:
             continue
         excepts |= _collect_excepts(p)
@@ -206,9 +206,9 @@ def test_state_schema_version_caught_at_callsite():
 
 def test_breaker_and_idempotency_render_deliberate_status():
     """Request-path dispatcher renders 503/409, never the 500 catch-all."""
-    text = pathlib.Path("apps/api/src/app/platform/http/middleware/global_exception_handler.py").read_text(
-        encoding="utf-8"
-    )
+    text = pathlib.Path(
+        "apps/api/src/app/platform/http/middleware/global_exception_handler.py"
+    ).read_text(encoding="utf-8")
     breaker_idx = text.find("isinstance(exc, CircuitBreakerOpenError)")
     idem_idx = text.find("isinstance(exc, IdempotencyLockError)")
     catch_all_idx = text.find("status.HTTP_500_INTERNAL_SERVER_ERROR")
@@ -222,7 +222,9 @@ def test_breaker_and_idempotency_render_deliberate_status():
 
 def test_agent_memory_narrow_before_broad():
     """Prefetch degrades on the named family before the fail-open catch-all."""
-    text = pathlib.Path("apps/api/src/app/capabilities/ai/memory/prefetch.py").read_text(encoding="utf-8")
+    text = pathlib.Path("apps/api/src/app/capabilities/ai/memory/prefetch.py").read_text(
+        encoding="utf-8"
+    )
     assert text.find("except AgentMemoryError") < text.find(
         "except Exception as exc:  # noqa: BLE001 — fail-open read path (8.3)"
     )

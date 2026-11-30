@@ -27,6 +27,13 @@ def _correlation_id_from_scope(request: Request) -> str | None:
     return str(correlation_id) if correlation_id is not None else None
 
 
+def _apply_deferred_response_headers(request: Request, response: Response) -> Response:
+    """Preserve route response headers when exception rendering replaces it."""
+    for name, value in getattr(request.state, "deferred_response_headers", ()):
+        response.headers.append(name, value)
+    return response
+
+
 async def global_exception_handler(request: Request, exc: Exception) -> Response:
     # Extract the current function chain from our ContextVar.
     #
@@ -54,13 +61,16 @@ async def global_exception_handler(request: Request, exc: Exception) -> Response
         )
         data = exc.detail.get("data") if isinstance(exc.detail, dict) else None
 
-        return render_exception(
-            message=message,
-            status_code=status_code,
-            error_code=error_code,
-            data=data,
-            flow=current_flow,
-            headers=exc.headers,
+        return _apply_deferred_response_headers(
+            request,
+            render_exception(
+                message=message,
+                status_code=status_code,
+                error_code=error_code,
+                data=data,
+                flow=current_flow,
+                headers=exc.headers,
+            ),
         )
 
     # ────────────────────────────────────────────────
@@ -84,12 +94,15 @@ async def global_exception_handler(request: Request, exc: Exception) -> Response
             message,
         )
 
-        return render_exception(
-            message=message,
-            status_code=status_code,
-            data={"errors": validation_errors},
-            error_code=error_code,
-            flow=current_flow,
+        return _apply_deferred_response_headers(
+            request,
+            render_exception(
+                message=message,
+                status_code=status_code,
+                data={"errors": validation_errors},
+                error_code=error_code,
+                flow=current_flow,
+            ),
         )
 
     # ────────────────────────────────────────────────
@@ -106,12 +119,15 @@ async def global_exception_handler(request: Request, exc: Exception) -> Response
         else:
             log_call.error(message)
 
-        return render_exception(
-            message=message,
-            status_code=status_code,
-            error_code=error_code,
-            flow=current_flow,
-            headers=exc.headers,
+        return _apply_deferred_response_headers(
+            request,
+            render_exception(
+                message=message,
+                status_code=status_code,
+                error_code=error_code,
+                flow=current_flow,
+                headers=exc.headers,
+            ),
         )
 
     # ────────────────────────────────────────────────
@@ -129,11 +145,14 @@ async def global_exception_handler(request: Request, exc: Exception) -> Response
             error=str(exc),
         )
 
-        return render_exception(
-            message=message,
-            status_code=status_code,
-            error_code=error_code,
-            flow=current_flow,
+        return _apply_deferred_response_headers(
+            request,
+            render_exception(
+                message=message,
+                status_code=status_code,
+                error_code=error_code,
+                flow=current_flow,
+            ),
         )
 
     if isinstance(exc, IdempotencyLockError):
@@ -146,11 +165,14 @@ async def global_exception_handler(request: Request, exc: Exception) -> Response
             error=str(exc),
         )
 
-        return render_exception(
-            message=message,
-            status_code=status_code,
-            error_code=error_code,
-            flow=current_flow,
+        return _apply_deferred_response_headers(
+            request,
+            render_exception(
+                message=message,
+                status_code=status_code,
+                error_code=error_code,
+                flow=current_flow,
+            ),
         )
 
     # ────────────────────────────────────────────────
@@ -177,12 +199,15 @@ async def global_exception_handler(request: Request, exc: Exception) -> Response
         internal_trace=trace,
     ).exception(dynamic_message)
 
-    return render_exception(
-        message=message,
-        status_code=status_code,
-        error_code=error_code,
-        correlation_id=_correlation_id_from_scope(request),
-        flow=current_flow,
+    return _apply_deferred_response_headers(
+        request,
+        render_exception(
+            message=message,
+            status_code=status_code,
+            error_code=error_code,
+            correlation_id=_correlation_id_from_scope(request),
+            flow=current_flow,
+        ),
     )
 
 

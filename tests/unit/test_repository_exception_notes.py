@@ -41,7 +41,7 @@ def _contains_call(nodes: list[ast.stmt], attribute: str) -> bool:
 
 
 def test_relational_handlers_note_before_rollback_and_failure() -> None:
-    root = Path("src/app/features")
+    root = Path("apps/api/src/app/features")
     checked = 0
     for relative_path in _REPOSITORIES:
         for handler in _handlers(root / relative_path):
@@ -89,7 +89,7 @@ def test_relational_handlers_note_before_rollback_and_failure() -> None:
     # the tenant-bound artifacts delete).  Keep this as an explicit inventory
     # tripwire so a future SQL catcher cannot silently skip the
     # note-before-rollback contract.
-    assert checked == 121
+    assert checked == 124
 
 
 def test_rollback_gate_fixture_has_forbidden_and_permitted_forms() -> None:

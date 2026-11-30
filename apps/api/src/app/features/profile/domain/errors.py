@@ -1,7 +1,7 @@
 """Profile feature typed errors."""
 
 from enum import StrEnum
-from typing import ClassVar
+from typing import ClassVar, assert_never
 
 from returns.result import Result
 
@@ -59,3 +59,26 @@ type ProfileError = (
     | ProfileStorageError
 )
 type ProfileResult[T] = Result[T, ProfileError]
+
+
+def assert_profile_error_handled(error: ProfileError) -> ProfileError:
+    """Exhaustive guard for the profile error union.
+
+    Every member is handled identically because HTTP status comes from
+    ``error.kind``. The returned value is the same error; the point is the
+    ``assert_never`` close, which makes adding a new error a type error at
+    every terminal that calls this guard.
+    """
+    match error:
+        case ProfileConflictError():
+            return error
+        case ProfileAuthenticationError():
+            return error
+        case ProfileValidationError():
+            return error
+        case ProfileInfrastructureError():
+            return error
+        case ProfileStorageError():
+            return error
+        case _ as never:
+            assert_never(never)
