@@ -1,5 +1,7 @@
 """Deterministically rebuild the narrow feedback projection from audit facts."""
 
+from uuid import UUID
+
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,23 +11,31 @@ from app.features.audit.adapters.outbound.postgres.models import AuditLog
 from .retrieval_feedback_models import RetrievalFeedbackQueue, RetrievalFeedbackTerminalReview
 
 
-async def reconcile_retrieval_feedback_projection(session: AsyncSession) -> int:
+async def reconcile_retrieval_feedback_projection(
+    session: AsyncSession,
+    *,
+    signal_ids: tuple[UUID, ...] | None = None,
+) -> int:
     """Idempotently repair queue rows and terminal state from immutable audit facts.
 
     Capture payload stays in ``audit_logs``. Legacy idempotency values remain
     NULL, and when legacy history contains multiple terminal facts the earliest
     audit fact is the deterministic winner.
     """
+    if signal_ids == ():
+        return 0
+    entity_ids = tuple(str(signal_id) for signal_id in signal_ids) if signal_ids else None
+    capture_filters = [
+        AuditLog.entity_type == "retrieval_feedback",
+        AuditLog.action == "retrieval_feedback.captured",
+        AuditLog.metadata_.has_key("tenant_id"),
+        AuditLog.metadata_.has_key("kind"),
+    ]
+    if entity_ids is not None:
+        capture_filters.append(AuditLog.entity_id.in_(entity_ids))
     captures = (
         await session.execute(
-            select(AuditLog)
-            .where(
-                AuditLog.entity_type == "retrieval_feedback",
-                AuditLog.action == "retrieval_feedback.captured",
-                AuditLog.metadata_.has_key("tenant_id"),
-                AuditLog.metadata_.has_key("kind"),
-            )
-            .order_by(AuditLog.created_at, AuditLog.id)
+            select(AuditLog).where(*capture_filters).order_by(AuditLog.created_at, AuditLog.id)
         )
     ).scalars()
     count = 0
@@ -45,14 +55,15 @@ async def reconcile_retrieval_feedback_projection(session: AsyncSession) -> int:
         )
         count += 1
 
+    review_filters = [
+        AuditLog.entity_type == "retrieval_feedback",
+        AuditLog.action.in_(("retrieval_feedback.promoted", "retrieval_feedback.rejected")),
+    ]
+    if entity_ids is not None:
+        review_filters.append(AuditLog.entity_id.in_(entity_ids))
     reviews = (
         await session.execute(
-            select(AuditLog)
-            .where(
-                AuditLog.entity_type == "retrieval_feedback",
-                AuditLog.action.in_(("retrieval_feedback.promoted", "retrieval_feedback.rejected")),
-            )
-            .order_by(AuditLog.created_at, AuditLog.id)
+            select(AuditLog).where(*review_filters).order_by(AuditLog.created_at, AuditLog.id)
         )
     ).scalars()
     for fact in reviews:

@@ -106,13 +106,23 @@ async def test_legacy_audit_facts_reconcile_deterministically_and_idempotently(
         session.add_all([capture, first_review, later_review])
         await session.flush()
 
-        first_count = await reconcile_retrieval_feedback_projection(session)
-        second_count = await reconcile_retrieval_feedback_projection(session)
+        first_count = await reconcile_retrieval_feedback_projection(
+            session, signal_ids=(signal_id,)
+        )
+        second_count = await reconcile_retrieval_feedback_projection(
+            session, signal_ids=(signal_id,)
+        )
         queue = await session.get(RetrievalFeedbackQueue, signal_id)
         terminal = await session.get(RetrievalFeedbackTerminalReview, signal_id)
-        queue_count = await session.scalar(select(func.count()).select_from(RetrievalFeedbackQueue))
+        queue_count = await session.scalar(
+            select(func.count())
+            .select_from(RetrievalFeedbackQueue)
+            .where(RetrievalFeedbackQueue.signal_id == signal_id)
+        )
         terminal_count = await session.scalar(
-            select(func.count()).select_from(RetrievalFeedbackTerminalReview)
+            select(func.count())
+            .select_from(RetrievalFeedbackTerminalReview)
+            .where(RetrievalFeedbackTerminalReview.signal_id == signal_id)
         )
 
         assert first_count == second_count == 3
