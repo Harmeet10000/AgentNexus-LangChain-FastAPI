@@ -5,11 +5,11 @@ from returns.result import Success
 
 from app.features.audit.application.dto.list import ListAuditEntriesOutput
 from app.features.audit.application.dto.record import RecordAuditEntryOutput
-from app.features.documents.application.retrieval.feedback import (
-    RetrievalFeedbackKind,
+from app.features.documents.adapters.outbound.postgres.retrieval_feedback_service import (
     RetrievalFeedbackService,
     _capture_fingerprint,
 )
+from app.features.documents.application.retrieval.feedback import RetrievalFeedbackKind
 
 _UNEXPECTED_CAPTURE = "idempotency replay must not append a capture fact"
 

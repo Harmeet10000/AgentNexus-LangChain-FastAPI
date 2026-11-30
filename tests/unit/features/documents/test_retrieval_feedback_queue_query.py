@@ -7,7 +7,9 @@ from uuid import uuid4
 from returns.result import Failure
 from sqlalchemy.dialects import postgresql
 
-from app.features.documents.application.retrieval.queue import RetrievalFeedbackQueueQuery
+from app.features.documents.adapters.outbound.postgres.retrieval_feedback_queue import (
+    RetrievalFeedbackQueueQuery,
+)
 from app.features.documents.domain.errors import DocumentNotFoundError, DocumentValidationError
 
 if TYPE_CHECKING:

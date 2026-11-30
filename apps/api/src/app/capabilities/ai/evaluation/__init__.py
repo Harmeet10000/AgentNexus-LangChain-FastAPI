@@ -50,9 +50,9 @@ from .ingestion import (
 from .metrics import ndcg_at_k, precision_at_k, recall_at_k, reciprocal_rank
 from .report import EvaluationReport, write_report
 from .retrieval_feedback import (
+    RetrievalFeedbackAuditEntry,
     RetrievalFeedbackRefreshExport,
     build_retrieval_feedback_refresh_export,
-    load_retrieval_feedback_audit_snapshot,
     promote_reviewed_feedback,
 )
 from .runner import RetrievalEvaluation, run_retrieval_eval
@@ -132,7 +132,6 @@ __all__ = [
     "generate_coverage_report_from_audit",
     "generate_coverage_summary",
     "load_golden_set",
-    "load_retrieval_feedback_audit_snapshot",
     "load_validated_golden_set",
     "manifest_path_for",
     "ndcg_at_k",

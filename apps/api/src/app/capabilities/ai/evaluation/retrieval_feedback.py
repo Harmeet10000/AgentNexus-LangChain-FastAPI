@@ -5,10 +5,9 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Literal, Protocol, cast
 
 from pydantic import BaseModel, ConfigDict, ValidationError
-from sqlalchemy import select
 
 from app.capabilities.ai.evaluation.schema import (
     AnnotatorRoles,
@@ -16,18 +15,27 @@ from app.capabilities.ai.evaluation.schema import (
     GoldenQuery,
     GoldenSet,
 )
-from app.features.audit.adapters.outbound.postgres.models import AuditLog
-from app.features.audit.application.dto.record import RecordAuditEntryOutput
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from datetime import datetime
     from typing import Any
-
-    from sqlalchemy.ext.asyncio import AsyncSession
 
 _CAPTURED_ACTION = "retrieval_feedback.captured"
 _PROMOTED_ACTION = "retrieval_feedback.promoted"
 _REJECTED_ACTION = "retrieval_feedback.rejected"
+
+
+class RetrievalFeedbackAuditEntry(Protocol):
+    """Capability-owned read shape for immutable retrieval-feedback facts."""
+
+    id: object
+    entity_type: str
+    entity_id: str
+    action: str
+    user_id: str | None
+    metadata_: dict[str, Any]
+    created_at: datetime
 
 
 class RetrievalFeedbackRefreshExport(BaseModel):
@@ -45,7 +53,7 @@ class RetrievalFeedbackRefreshExport(BaseModel):
 
 def promote_reviewed_feedback(
     golden_set: GoldenSet,
-    entries: Iterable[RecordAuditEntryOutput],
+    entries: Iterable[RetrievalFeedbackAuditEntry],
 ) -> GoldenSet:
     """Return a new set containing only explicitly promoted feedback.
 
@@ -80,7 +88,7 @@ def promote_reviewed_feedback(
 def build_retrieval_feedback_refresh_export(
     *,
     golden_set: GoldenSet,
-    audit_snapshot: tuple[RecordAuditEntryOutput, ...],
+    audit_snapshot: tuple[RetrievalFeedbackAuditEntry, ...],
     export_version: str,
 ) -> RetrievalFeedbackRefreshExport:
     """Build a reproducible candidate input without mutating gates or source data.
@@ -111,45 +119,10 @@ def build_retrieval_feedback_refresh_export(
     )
 
 
-async def load_retrieval_feedback_audit_snapshot(
-    session: AsyncSession,
-) -> tuple[RecordAuditEntryOutput, ...]:
-    """Read feedback audit facts in one statement-level MVCC snapshot."""
-    rows = (
-        (
-            await session.execute(
-                select(AuditLog)
-                .where(
-                    AuditLog.entity_type == "retrieval_feedback",
-                    AuditLog.action.in_((_CAPTURED_ACTION, _PROMOTED_ACTION, _REJECTED_ACTION)),
-                )
-                .order_by(AuditLog.created_at.asc(), AuditLog.id.asc())
-            )
-        )
-        .scalars()
-        .all()
-    )
-    return tuple(
-        RecordAuditEntryOutput(
-            id=row.id,
-            entity_type=row.entity_type,
-            entity_id=row.entity_id,
-            action=row.action,
-            user_id=row.user_id,
-            ip_address=row.ip_address,
-            user_agent=row.user_agent,
-            changes=dict(row.changes),
-            metadata_=dict(row.metadata_),
-            created_at=row.created_at,
-        )
-        for row in rows
-    )
-
-
 def _capture_facts(
-    entries: tuple[RecordAuditEntryOutput, ...],
-) -> dict[str, RecordAuditEntryOutput]:
-    captures: dict[str, RecordAuditEntryOutput] = {}
+    entries: tuple[RetrievalFeedbackAuditEntry, ...],
+) -> dict[str, RetrievalFeedbackAuditEntry]:
+    captures: dict[str, RetrievalFeedbackAuditEntry] = {}
     for entry in sorted(entries, key=lambda item: (item.created_at, str(item.id))):
         if entry.entity_type == "retrieval_feedback" and entry.action == _CAPTURED_ACTION:
             captures.setdefault(entry.entity_id, entry)
@@ -157,8 +130,8 @@ def _capture_facts(
 
 
 def _valid_promotion(
-    entry: RecordAuditEntryOutput,
-    capture: RecordAuditEntryOutput | None,
+    entry: RetrievalFeedbackAuditEntry,
+    capture: RetrievalFeedbackAuditEntry | None,
 ) -> bool:
     if (
         capture is None
@@ -190,7 +163,7 @@ def _valid_promotion(
     )
 
 
-def _snapshot_digest(entries: tuple[RecordAuditEntryOutput, ...]) -> str:
+def _snapshot_digest(entries: tuple[RetrievalFeedbackAuditEntry, ...]) -> str:
     facts = [
         [
             str(entry.id),
@@ -239,8 +212,8 @@ def _to_golden_query(case_id: str, signal_id: str, payload: dict[str, Any]) -> G
 
 
 __all__ = [
+    "RetrievalFeedbackAuditEntry",
     "RetrievalFeedbackRefreshExport",
     "build_retrieval_feedback_refresh_export",
-    "load_retrieval_feedback_audit_snapshot",
     "promote_reviewed_feedback",
 ]

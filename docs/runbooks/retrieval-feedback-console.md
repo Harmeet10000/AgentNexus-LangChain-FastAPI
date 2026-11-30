@@ -82,9 +82,10 @@ facts in place so re-enabling can use the same projection and provenance.
 ## Evaluation refresh workflow
 
 There is no HTTP mutation route for evaluation refresh. The implementation is a
-pure projection: `load_retrieval_feedback_audit_snapshot(session)` reads one
-statement snapshot, then `build_retrieval_feedback_refresh_export(...)` returns
-a frozen, versioned candidate artifact. An operator integration must load the
+pure projection: the audit Postgres adapter's
+`load_retrieval_feedback_audit_snapshot(session)` reads one statement snapshot,
+then `build_retrieval_feedback_refresh_export(...)` returns a frozen, versioned
+candidate artifact. An operator integration must load the
 checked-in golden set, choose a unique export version, call those two functions
 within the approved evaluation command context, serialize the export to a
 reviewed artifact path, and inspect `source_snapshot_sha256`,

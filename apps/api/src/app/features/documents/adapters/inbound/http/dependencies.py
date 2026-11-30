@@ -39,14 +39,18 @@ from app.features.documents.adapters.outbound.postgres.deletion_repository impor
 from app.features.documents.adapters.outbound.postgres.document_repository import (
     DocumentRepository,
 )
+from app.features.documents.adapters.outbound.postgres.retrieval_feedback_queue import (
+    RetrievalFeedbackQueueQuery,
+)
+from app.features.documents.adapters.outbound.postgres.retrieval_feedback_service import (
+    RetrievalFeedbackService,
+)
 from app.features.documents.application.commands.delete_document import (
     DeletionPolicyGate,
     DocumentDeletionService,
 )
 from app.features.documents.application.commands.upload_document import DocumentCommandService
 from app.features.documents.application.queries.documents import DocumentQueryService
-from app.features.documents.application.retrieval.feedback import RetrievalFeedbackService
-from app.features.documents.application.retrieval.queue import RetrievalFeedbackQueueQuery
 from app.platform.config import get_settings
 from app.platform.db.postgres import get_postgres_db, independent_session
 from app.platform.db.redis import get_redis
