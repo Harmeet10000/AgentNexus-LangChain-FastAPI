@@ -1760,3 +1760,75 @@ Cleanup: the harness terminates its Firefox, Orca, and contract-server
 processes and removes profiles, logs, and temporary listeners in a `finally`
 block. Probe artifacts from earlier diagnostics were removed separately; no
 system package, AppArmor, or sudo change was made.
+
+### 15/15 Orca speech acceptance (2026-11-30)
+
+The three blocked utterances were re-investigated after
+`595d74fb fix(console): persist runtime accessibility announcements`. The real
+console was rebuilt with `bun install --frozen-lockfile && bun run build` and
+served by the standalone database-free harness; the deterministic walkthrough
+drove official SHA256-verified non-confined Mozilla Firefox 161.0 on XWayland
+(`DISPLAY=:0`, `MOZ_ENABLE_WAYLAND=0`, `GTK_MODULES=gail:atk-bridge`) with Orca
+50.3 attached and speech-dispatcher/espeak-ng as the speech system. The
+fail-closed predicate remained unchanged: a criterion passes only when its
+tokens occur in an actual `SPEECH PRESENTER: Adjusted text: '…'` line.
+
+**Result: PASS, 15/15, `orca_attached: true`, `failures: []`.** Exact evidence
+for the three previously missing criteria:
+
+- `tenant_context`: `SPEECH PRESENTER: Adjusted text: 'Current workspace: AGUI
+  A11Y Workspace.'` (also `Choose a workspace to load tenant-scoped data.`).
+- `status_reconnecting`: `SPEECH PRESENTER: Adjusted text: 'Reconnecting to the
+  same session. The server will restore its checkpoint.'`
+- `terminal_explanation`: `SPEECH PRESENTER: Adjusted text: 'This run stopped
+  with FINAL_REPORT_MISSING. It will not be retried automatically.'`
+
+The other twelve criteria retained their distinctive spoken tokens:
+`Workspace`, `Approve plan`, `Plan step 1` / `Description`,
+`Decision pending server confirmation…`, `Reject with feedback`,
+`Override label` / `Reason code` / `Approve review`, `Run complete`,
+`Analysis in progress`, `offline`, `Run needs attention`,
+`Copy answer as plain text` / `Resume this session`.
+
+**Config and driver matrix** (same Orca profile throughout:
+`~/.local/share/orca/user-settings.conf` — `enableSpeech: true`,
+`speechVerbosityLevel: 1`, `enableKeyEcho: true`, `onlySpeakDisplayedText:
+false`, `enableFlashMessages: true`, profile `Default`; no Orca setting was
+changed):
+
+| Run | Console | GNOME animations | Walkthrough | Result |
+|---|---|---|---|---|
+| initial reproduction | before `595d74fb` | on (`true`) | original | 0/15 — Orca spoke only its startup lines; GLib idle event consumer never ran (zero `Dequeued` events) while GNOME Shell emitted 10,229 `state-changed:showing` events and 10,583 events were dropped as "multiple instances in short time" |
+| diagnostic | before `595d74fb` | off (`false`) | original | 14/15 — only `status_reconnecting` missing |
+| harness fix | before `595d74fb` | off (`false`) | fixed | 15/15 |
+| harness fix | before `595d74fb` | on (`true`, baseline) | fixed | 15/15 |
+| decisive | rebuilt from `595d74fb` | on (`true`, baseline) | fixed | **15/15** |
+
+**Diagnosis of the three blockers.** They were not one defect. The workspace
+announcement was environmental: Orca's event manager coalesces same-type events
+per application within 100 ms, and the desktop event flood starved the idle
+callback that dequeues events for scripts, so no live-region text reached the
+speech presenter. The reconnecting announcement also had a harness choreography
+bug: `speak_element("status_error", …)` focuses the status paragraph and
+toggles browse mode, so the following `ENTER` was delivered to that paragraph,
+not to `Resume this session`; `resumeDropped()` never ran and the message never
+entered the AT tree. The walkthrough now refocuses the Resume button before the
+activation key and waits on observed Orca output (bounded 12 s poll) instead of
+a fixed 2 s pause. Production `595d74fb` complements this by committing the
+reconnect message with `flushSync` before resume-state removal and routing it
+through a persistent polite live region. The terminal alert text was exposed as
+AT `text-changed:insert:system` on role `notification`; with a persisting
+assertive live region it is classified `TextEventReason.LIVE_REGION_UPDATE` and
+handed to the speech presenter (`Dequeued` → `WEB: Event is from live region` →
+`SPEECH PRESENTER: Adjusted text: …`).
+
+**Gates for this pass:** `uv run pytest tests/unit/operations/test_agui_a11y_harness.py -q`
+→ 26 passed; `uv run ruff format --check` and `uv run ruff check --no-cache`
+on the changed walkthrough → clean; `uv run ty check` on the changed walkthrough
+→ clean; `bun run build` → passed; `openspec validate ag-ui-copilotkit-console
+--strict` → valid; `git diff --check` → passed.
+
+Cleanup was performed by the harness `finally` block (Firefox, Orca, contract
+server, profile and logs); the temporary work directory and all captured
+evidence were removed after recording the utterances above. No production
+source was edited by this pass.

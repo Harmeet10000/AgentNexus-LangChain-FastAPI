@@ -472,6 +472,16 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
                 raw = handle.read().decode("utf-8", errors="replace")
             return extract_speech(raw)
 
+        async def wait_for_speech(start: int, token: str, wait_seconds: float = 12.0) -> list[str]:
+            """Wait on observed Orca output, not a fixed pause."""
+            deadline = asyncio.get_running_loop().time() + wait_seconds
+            while asyncio.get_running_loop().time() < deadline:
+                lines = speech_since(start)
+                if any(token.lower() in line.lower() for line in lines):
+                    return lines
+                await asyncio.sleep(0.2)
+            return speech_since(start)
+
         async def capture(criterion: str, action: Any, pause: float = 1.4) -> list[str]:
             start = offset()
             focus_firefox()
@@ -711,18 +721,23 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
             "b=>b.textContent.trim()==='Resume this session')",
             30,
         )
-        await capture_group(
-            ("status_reconnecting",),
-            lambda: bidi.focus(
-                "Array.from(document.querySelectorAll('button'))"
-                ".find(b=>b.textContent.trim()==='Resume this session')"
-            ),
-            pause=1.2,
+        resume_button = (
+            "Array.from(document.querySelectorAll('button'))"
+            ".find(b=>b.textContent.trim()==='Resume this session')"
         )
+        await capture_group(("status_reconnecting",), lambda: bidi.focus(resume_button), pause=1.2)
         await speak_element("status_error", "section.progress-pane p[role=status]")
+        # speak_element() focuses the status paragraph and toggles browse mode,
+        # so the button has to be refocused before the activation key; otherwise
+        # ENTER goes to the paragraph and the reconnect handler never runs.
+        reconnect_start = offset()
+        await capture_group(("status_reconnecting",), lambda: bidi.focus(resume_button), pause=0.4)
         await capture_group(("status_reconnecting",), lambda: bidi.key(ENTER), pause=0.1)
+        extend(
+            "status_reconnecting",
+            await wait_for_speech(reconnect_start, "Reconnecting"),
+        )
         await speak_element("status_reconnecting", "#workspace-announcement", read_key=True)
-        await asyncio.sleep(2.0)
         retry_lines = speech_since(retry_start)
         extend("status_reconnecting", retry_lines)
         extend("status_error", retry_lines)
