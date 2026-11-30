@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from threading import RLock
 from typing import (  # noqa: TC003 — Literal resolved at runtime by LangGraph get_type_hints
     TYPE_CHECKING,
     Literal,
@@ -20,12 +21,12 @@ from langchain_core.messages import (
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 
-from app.capabilities.ai.llm import build_chat_model
 from app.platform.observability.logging import logger
 from app.utils import ExternalServiceException
 
 from .config import Configuration
 from .execution import gather_limited
+from .models import get_cached_model
 from .prompts import (
     _CLARIFY_WITH_USER_PROMPT,
     _COMPRESS_RESEARCH_SYSTEM_PROMPT,
@@ -63,12 +64,8 @@ if TYPE_CHECKING:
     from langchain_core.runnables import RunnableConfig
 
 
-def _build_model(model_name: str, max_tokens: int) -> Any:
-    """Build a shared Gemini model for deep research nodes."""
-    return build_chat_model(
-        model_name=model_name,
-        max_tokens=max_tokens,
-    ).with_config({"tags": ["langsmith:nostream"]})
+#: Reentrant because the root getter calls the supervisor getter while holding it.
+_GRAPH_BUILD_LOCK = RLock()
 
 
 async def clarify_with_user(
@@ -81,7 +78,7 @@ async def clarify_with_user(
         return Command(goto="write_research_brief")  # ty: ignore[invalid-return-type]
 
     clarification_model = (
-        _build_model(configurable.research_model, configurable.research_model_max_tokens)
+        get_cached_model(configurable.research_model, configurable.research_model_max_tokens)
         .with_structured_output(ClarifyWithUser)
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
     )
@@ -108,7 +105,7 @@ async def write_research_brief(
     """Transform user messages into a structured research brief."""
     configurable: Configuration = Configuration.from_runnable_config(config)
     research_model = (
-        _build_model(configurable.research_model, configurable.research_model_max_tokens)
+        get_cached_model(configurable.research_model, configurable.research_model_max_tokens)
         .with_structured_output(ResearchQuestion)
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
     )
@@ -147,7 +144,7 @@ async def supervisor(
     configurable: Configuration = Configuration.from_runnable_config(config)
     lead_researcher_tools = [ConductResearch, ResearchComplete, think_tool]
     research_model = (
-        _build_model(configurable.research_model, configurable.research_model_max_tokens)
+        get_cached_model(configurable.research_model, configurable.research_model_max_tokens)
         .bind_tools(lead_researcher_tools)
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
     )
@@ -276,18 +273,19 @@ supervisor_subgraph: Any | None = None
 def get_supervisor_subgraph() -> Any:
     """Build and cache the supervisor graph on first use in this process."""
     global supervisor_subgraph  # noqa: PLW0603
-    if supervisor_subgraph is None:
-        state_graph_factory = cast("Any", StateGraph)
-        supervisor_builder = state_graph_factory(
-            SupervisorState,
-            output_schema=SupervisorOutputState,
-            context_schema=Configuration,
-        )
-        supervisor_builder.add_node("supervisor", supervisor)
-        supervisor_builder.add_node("supervisor_tools", supervisor_tools)
-        supervisor_builder.add_edge(START, "supervisor")
-        supervisor_subgraph = supervisor_builder.compile()
-    return supervisor_subgraph
+    with _GRAPH_BUILD_LOCK:
+        if supervisor_subgraph is None:
+            state_graph_factory = cast("Any", StateGraph)
+            supervisor_builder = state_graph_factory(
+                SupervisorState,
+                output_schema=SupervisorOutputState,
+                context_schema=Configuration,
+            )
+            supervisor_builder.add_node("supervisor", supervisor)
+            supervisor_builder.add_node("supervisor_tools", supervisor_tools)
+            supervisor_builder.add_edge(START, "supervisor")
+            supervisor_subgraph = supervisor_builder.compile()
+        return supervisor_subgraph
 
 
 async def researcher(
@@ -303,7 +301,7 @@ async def researcher(
 
     researcher_prompt = _RESEARCH_SYSTEM_PROMPT.format(mcp_prompt="", date=get_today_str())
     research_model = (
-        _build_model(configurable.research_model, configurable.research_model_max_tokens)
+        get_cached_model(configurable.research_model, configurable.research_model_max_tokens)
         .bind_tools(tools)
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
     )
@@ -405,7 +403,7 @@ async def compress_research(
 ) -> dict[str, list[str] | str]:
     """Compress raw researcher messages into a concise summary."""
     configurable = Configuration.from_runnable_config(config)
-    synthesizer_model = _build_model(
+    synthesizer_model = get_cached_model(
         configurable.compression_model,
         configurable.compression_model_max_tokens,
     )
@@ -447,21 +445,22 @@ researcher_subgraph: Any | None = None
 def get_researcher_subgraph() -> Any:
     """Build and cache the researcher graph on first use in this process."""
     global researcher_subgraph  # noqa: PLW0603
-    if researcher_subgraph is None:
-        state_graph_factory = cast("Any", StateGraph)
-        researcher_builder = state_graph_factory(
-            ResearcherState,
-            output_schema=ResearcherOutputState,
-            context_schema=Configuration,
-        )
-        researcher_builder.add_edge(START, "researcher")
-        researcher_builder.add_node("researcher", researcher)
-        researcher_builder.add_node("researcher_tools", researcher_tools)
-        researcher_builder.add_node("compress_research", compress_research)
-        researcher_builder.add_conditional_edges("researcher", route_researcher)
-        researcher_builder.add_edge("compress_research", END)
-        researcher_subgraph = researcher_builder.compile()
-    return researcher_subgraph
+    with _GRAPH_BUILD_LOCK:
+        if researcher_subgraph is None:
+            state_graph_factory = cast("Any", StateGraph)
+            researcher_builder = state_graph_factory(
+                ResearcherState,
+                output_schema=ResearcherOutputState,
+                context_schema=Configuration,
+            )
+            researcher_builder.add_edge(START, "researcher")
+            researcher_builder.add_node("researcher", researcher)
+            researcher_builder.add_node("researcher_tools", researcher_tools)
+            researcher_builder.add_node("compress_research", compress_research)
+            researcher_builder.add_conditional_edges("researcher", route_researcher)
+            researcher_builder.add_edge("compress_research", END)
+            researcher_subgraph = researcher_builder.compile()
+        return researcher_subgraph
 
 
 async def final_report_generation(
@@ -470,7 +469,7 @@ async def final_report_generation(
 ) -> dict[str, object]:
     """Generate the final research report from compressed findings."""
     configurable = Configuration.from_runnable_config(config)
-    writer_model = _build_model(
+    writer_model = get_cached_model(
         configurable.final_report_model,
         configurable.final_report_model_max_tokens,
     )
@@ -532,19 +531,20 @@ deep_researcher: Any | None = None
 def get_deep_researcher() -> Any:
     """Build and cache the complete deep-research graph on first use."""
     global deep_researcher  # noqa: PLW0603
-    if deep_researcher is None:
-        state_graph_factory = cast("Any", StateGraph)
-        deep_researcher_builder = state_graph_factory(
-            AgentState,
-            input_schema=AgentInputState,
-            context_schema=Configuration,
-        )
-        deep_researcher_builder.add_node("clarify_with_user", clarify_with_user)
-        deep_researcher_builder.add_node("write_research_brief", write_research_brief)
-        deep_researcher_builder.add_node("research_supervisor", get_supervisor_subgraph())
-        deep_researcher_builder.add_node("final_report_generation", final_report_generation)
-        deep_researcher_builder.add_edge(START, "clarify_with_user")
-        deep_researcher_builder.add_edge("research_supervisor", "final_report_generation")
-        deep_researcher_builder.add_edge("final_report_generation", END)
-        deep_researcher = deep_researcher_builder.compile()
-    return deep_researcher
+    with _GRAPH_BUILD_LOCK:
+        if deep_researcher is None:
+            state_graph_factory = cast("Any", StateGraph)
+            deep_researcher_builder = state_graph_factory(
+                AgentState,
+                input_schema=AgentInputState,
+                context_schema=Configuration,
+            )
+            deep_researcher_builder.add_node("clarify_with_user", clarify_with_user)
+            deep_researcher_builder.add_node("write_research_brief", write_research_brief)
+            deep_researcher_builder.add_node("research_supervisor", get_supervisor_subgraph())
+            deep_researcher_builder.add_node("final_report_generation", final_report_generation)
+            deep_researcher_builder.add_edge(START, "clarify_with_user")
+            deep_researcher_builder.add_edge("research_supervisor", "final_report_generation")
+            deep_researcher_builder.add_edge("final_report_generation", END)
+            deep_researcher = deep_researcher_builder.compile()
+        return deep_researcher

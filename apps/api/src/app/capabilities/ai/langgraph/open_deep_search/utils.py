@@ -22,7 +22,6 @@ from langchain_core.tools import InjectedToolArg, tool
 from pydantic import BaseModel, ConfigDict
 from returns.result import Failure
 
-from app.capabilities.ai.langchain import build_chat_model
 from app.platform.observability.logging import logger
 from app.platform.search.tavily import (
     SearchResponse,
@@ -32,6 +31,7 @@ from app.utils import ExternalServiceException
 
 from .config import Configuration
 from .execution import gather_limited, get_research_execution_gate
+from .models import get_cached_model
 from .prompts import _SUMMARIZE_WEBPAGE_PROMPT
 from .state import ResearchComplete, Summary
 
@@ -109,9 +109,10 @@ async def tavily_search(
         )
 
     summarization_model = (
-        build_chat_model(
-            model_name=configurable.summarization_model,
-            max_tokens=configurable.summarization_model_max_tokens,
+        get_cached_model(
+            configurable.summarization_model,
+            configurable.summarization_model_max_tokens,
+            no_stream_tag=False,
         )
         .with_structured_output(Summary)
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
