@@ -9,7 +9,7 @@ standard.
 The collection was reconciled against the current app's generated OpenAPI
 schema during this update: **138 unique HTTP operations** across v1 and v2.
 WebSocket frames, workers, and scheduled jobs are separate checks. The checked-in
-[`docs-site/openapi.json`](../docs-site/openapi.json) can lag the running app;
+[`apps/docs/openapi.json`](../apps/docs/openapi.json) can lag the running app;
 when the inventories disagree, use the app's `/swagger.json` when enabled and
 confirm behavior against the router before treating a route as current.
 

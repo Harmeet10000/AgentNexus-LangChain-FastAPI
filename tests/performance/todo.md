@@ -377,6 +377,9 @@ Root cause (empirically confirmed, not guessed): the crash is ValueError: zip() 
 PostgreSQL owns the tenant, membership, legal roles, role revision, and
 `self_review_allowed`; Mongo fields are mirrors used for account hydration.   DONE
 285. It conflicts with your own rule. document_text: str | None in state means full text can reach checkpoints, which contradicts “never store chunk text in state”. If ClauseSegment.text uses exclude=True, it may be silently dropped on checkpoint round trip, so after resume the text is None and a node might proceed with nothing. Write a test that checkpoints, resumes and asserts text is rehydrated from Redis.  DONE 
+160. check how can Port & Adapter/strategy & factory can help   DONE
+286. operator.add accumulators aren’t idempotent. Retries, replays and re-runs of a Send fan-out append duplicates, there’s no way to reset them, and ordering across parallel branches shouldn’t be relied on. Use keyed reducers that merge by ID instead.  do i need custom reducer or does langchain provide me with one?   DONE
+288. refine the test as there is a lot of them and might need them all. check property based testing and the content in docs/learning  DONE
 
 152. for AI gateway checkout pydantic gateway, mastra, platformatic         DELAYED
 155. check ripgrep, tree-sitter, zoekt for creating search tool that you can expose to an LLM to replace a traditional vector database and can these be used to search through text, PDF and more? learn more tools like this in popular coding harnesses and other harnesses can be used to make the lynk linter     DELAYED    
@@ -391,7 +394,6 @@ PostgreSQL owns the tenant, membership, legal roles, role revision, and
 152. see cogneeRetriver how does vertex ai differ from google_genai  ABANDONDED
 67. go and learn https://www.marktechpost.com/2026/03/01/how-to-design-a-production-grade-multi-agent-communication-system-using-langgraph-structured-message-bus-acp-logging-and-persistent-shared-state-architecture/   ABANDONED
 
-160. check how can Port & Adapter/strategy & factory can help 
 161. what functional programming patterns should i use in FastAPI, python,learn pattern matching & ROP,flow()/bind()/map(), learn function composition with this example and in which case should this be used 
 type Composable = Callable[[Any], Any]
 def compose(*functions: Composable) -> Composable:
@@ -440,9 +442,19 @@ To solve these problems, the creator shifted to a **production-grade database ar
 
 151. add langchain-cisco-aidefense, compact-middleware, langchain-collapse
 250. instal pdb debugger and others, flamegraph, skip list DS, swiss tables, SS
-286. operator.add accumulators aren’t idempotent. Retries, replays and re-runs of a Send fan-out append duplicates, there’s no way to reset them, and ordering across parallel branches shouldn’t be relied on. Use keyed reducers that merge by ID instead.  do i need custom reducer or does langchain provide me with one? 
 287. update firecrawl credentials and understand the diff celery commands like `make celery` for default-queue work and `make celery-beat` 
-288. refine the test as there is a lot of them and might need them all. check property based testing and the content in docs/learning
+
+292. - Flag: `DOCUMENTS_CONTEXTUAL_PREAMBLE_ENABLED`. Keep generated contextual preambles DEFAULT OFF: contracts improved in the free-tier pilot, but judgments regressed, and the evidence is insufficient for global enablement. The pilot improved overall Recall@10 by +0.0217 (0.7826 to 0.8043) across 46 eligible queries, but the 4-query judgments slice regressed: Recall@10 -0.5000 (1.0000 to 0.5000), nDCG@10 -0.3467 (0.8467 to 0.5000), and MRR -0.3000 (0.8000 to 0.5000). Preserve existing structural/enrichment preambles. Enabling generated preambles changes embedding/search text for newly ingested or re-ingested chunks; keep them off until a representative served-corpus comparison reverses the regression. `context_summary.state` must distinguish disabled, failed, and successful generation so a missing generated sentence is unambiguous.
+289. Keep section hydration as a separate DEFAULT ON decision. The clause-only baseline recalled 0/4 hidden section facts; hydrated context recalled 4/4 and preserved the matched-clause citation. Do not infer this setting from the contextual-preamble decision.
+290. Define `completed_with_warnings` as terminal success with degradation: core document and chunk persistence has committed and retrieval data is usable, while one or more optional enrichment stages degraded. Keep warning details and warning count visible. This is neither full success nor failure.
+291. Investigate warning codes before relying on optional enrichments. Once a failed optional dependency is restored, reprocessing may be needed to populate that enrichment; preserve committed core document/chunk data and never erase it solely because enrichment failed.
+293. check the plan written in zcode
+294. Ingestion `completed_with_warnings`
+
+- `completed_with_warnings` is a terminal, usable ingestion outcome: the core document/chunk result was durably committed, but one or more optional enrichment/quality stages degraded and emitted typed warnings.
+- If contextual summary generation is enabled but fails, chunks remain usable in `context_free_failed` form with a warning instead of failing ingestion.
+- Operators should inspect the status response's `warning_count` and `warnings`; do not treat this outcome as `failed`, and do not claim every warning is contextual-summary related.
+- The metric is emitted after the committed worker transition, not by reads.
 ```
 
 The tunnel is **already up** (an ngrok instance survived — likely a reserved static domain, since the URL is identical to the registered one). Verifying the webhook path end-to-end, then the handoff status:
@@ -502,6 +514,9 @@ MRR ≥ 0.65 (legal queries often have single correct answer)
 nDCG@10 ≥ 0.75 (ranking matters—wrong section is failure)
 Precision@5 ≥ 0.70 (first 5 results must be relevant)
 Recall@10 ≥ 0.80 (comprehensive retrieval for due diligence)
+
+
+
 
 summarise these chapters in great detail and depth and take video's transcript as reference for outputing verbatim
 
@@ -679,14 +694,6 @@ Inputs
 Outputs
 Errors
 
-You can replay any decision.
-
-1. The Graphiti entity deduplication trap nobody documents: When you write "Acme Corp INDEMNIFIES GlobalTech Ltd" and later "Acme Corporation shall indemnify GlobalTech", Graphiti's LLM-powered entity extraction creates TWO separate entity nodes — Acme Corp and Acme Corporation — unless you pre-normalise entity names before writing. The deduplication only works reliably when entity names are lexically identical. The fix: run a lightweight entity canonicalisation pass in your entity_extraction node — map party names to canonical IDs (party_id: "acme_corp") and write those to Graphiti, not the raw text. Your obligation chain queries will otherwise silently miss half the edges.
-2. Idempotency key collision is a business logic bug, not a tech bug: If two users submit the same clause text from different documents, hash(step_id + input + user_id) produces different keys because user_id differs. That's correct. But if the same user submits two different documents with identical clause text (common in NDAs), the input_data dict differs only in clause_id — so they get different keys. That's also correct. The trap is if you ever hash the clause TEXT as the input — then you've accidentally made your system treat legally distinct clauses as identical because they share boilerplate. Always hash structural IDs (clause_id, doc_id), never content.
-3. cognify() is a full graph rebuild, not an append: Cognee's cognify() call processes the ENTIRE dataset, not just the newly added documents. If you call it per-document in persist_memory_node, you'll see quadratic runtime growth as the user's legal_reports dataset grows. The production pattern: batch cognee.add() calls in persist_memory_node, but defer cognify() to a nightly Celery beat task. Your search_episodic_memory() will return slightly stale results (yesterday's graph) but avoid blocking the live pipeline. The Cognee team calls this "async cognification" and it's the recommended pattern at scale — it's just not in their quickstart docs.
-
-14. Graphiti Lexical Drift: Graphiti extracts semantic nodes, but lexical drift ("Acme Corp" vs "Acme Corporation") creates duplicate graph nodes and broken relational loops. Never write raw LLM extractions directly. Always run a normalization/canonicalization pass in the extraction node to resolve entities to unique keys (acme_corp) before writing.
-
 # Context Engineering
 
 The talk details different memory structures to emulate human cognitive functions, including persona memory for personality, toolbox memory for managing tool schemas, conversation memory for history, and workflow memory for learning from past actions
@@ -802,128 +809,3 @@ Visualize and resolve back pressure issues by adjusting delivery rates.
 Debug and trigger manual retries for failed events.
 
 Web Locks 
-
-This video presents a comprehensive framework for creating high-quality AI agent skills, aiming to help developers navigate what the presenter calls "skill hell."
-
-### **0:00 - 5:00: Introduction & The Skill Checklist Framework**
-Matt Pocock introduces the concept of **"skill hell,"** a situation where developers have access to many skills but lack a shared rubric or framework for building effective ones (0:52). To solve this, he proposes a **four-part skill checklist**: 
-1. **Trigger:** How the skill is invoked (3:16).
-2. **Structure:** The internal composition of steps and references (7:29).
-3. **Steering:** Guiding agent behavior through leading words (11:54).
-4. **Pruning:** Minimizing the skill by removing unnecessary elements (16:48).
-
-He discusses the trade-off between **user-invoked** and **model-invoked** skills (3:36). While model-invoked skills offer flexibility, they increase "context load" on the agent and introduce unpredictability (5:23). User-invoked skills keep the context load low but require more cognitive effort from the user/pilot (5:53).
-
-### **5:00 - 10:00: Structure & Minimizing Skill.md**
-Continuing the discussion on triggers, the presenter explains that he favors user-invoked skills to avoid the unpredictability of agents deciding whether to call a skill (6:36). He then transitions to **Structure** (7:29). A well-designed skill should be split into **steps** (the procedure) and **reference** (supporting info) (7:38). To keep the `skill.md` file minimal, he recommends offloading branching reference material—material not needed in every execution branch—into separate markdown files linked by **context pointers** (9:00 - 11:53).
-
-### **10:00 - 15:00: Steering with Leading Words & Leg Work**
-This section focuses on **Steering** (11:54), the method for ensuring an agent follows instructions precisely. He introduces **"leading words"**—dense, high-meaning terms like "vertical slice" that trigger an agent’s prior knowledge and align its reasoning traces with the developer's intent (12:22). He emphasizes that when an agent fails to perform a task, it often needs more **"leg work"** per step (14:56). A powerful technique is to break complex, multi-step processes into smaller, individual skills to force the agent to focus solely on the current phase without prematurely attempting to reach the final goal (16:01).
-
-### **15:00 - 20:43: Pruning & Final Summary**
-In the final segment, the focus shifts to **Pruning** (16:48). This involves maintaining a clean skill set by:
-* **Avoiding duplication:** Ensuring every part of a skill has a single source of truth (17:15).
-* **Removing sediment:** Deleting stale or irrelevant legacy material from shared files (17:41).
-* **Eliminating "no-ops":** Removing instructions that do not actually change agent behavior (18:26).
-|
-
-
-## I. Python 3.15: New Features Overview (0:00 - 5:00)
-
-The video introduces key features in **Python 3.15**, starting with a demonstration of flattening a list of lists using new syntax. Major updates discussed include:
-
-* **Lazy Imports (1:00):** This feature allows developers to keep import statements at the top of the file for visibility while deferring the actual loading of modules until they are first used. This optimizes startup time for large applications but carries a trade-off where import errors or side effects are delayed until execution.
-* **Frozendict (2:34):** A built-in, immutable dictionary type that does not require external imports. It is hashable if its contents are hashable, making it suitable for use as a dictionary key or in configuration management. Note that it is not a subclass of `dict`, so type-checking should use `Mapping` from `collections.abc`.
-* **Built-in Sentinel (4:15):** A standardized way to define sentinel values. Unlike using a generic `object()`, the new `sentinel` type provides a useful representation, preserves identity upon copying, supports pickling, and integrates with type expressions.
-
-## II. Comprehensions, Profiling, and Encoding (5:00 - 10:00)
-
-This segment covers syntax improvements and performance observability tools:
-
-* **Unpacking in Comprehensions (5:37):** Python 3.15 allows for cleaner flattening of collections within comprehensions, working for both lists and dictionaries.
-* **Sampling Profiler (6:22):** The new `profiling` package introduces `profiling.sampling` (Tachyon), a tool that periodically captures stack traces rather than tracing every call. This significantly lowers overhead and is ideal for scripts where one operation is repeated frequently. It can also attach to running processes via their ID.
-* **UTF-8 as Default (8:09):** The default encoding for text IO is now UTF-8, independent of the system locale. While this improves cross-platform consistency, the creator still recommends being explicit with `encoding='utf-8'` when opening files to document assumptions.
-* **Typing for Extensible Data (9:18):** `TypedDict` now supports defining the types of extra items, allowing for more precise API response modeling.
-
-## III. JIT, Free-Threading, and Final Thoughts (10:00 - 12:49)
-
-The video concludes with architectural updates and minor improvements:
-
-* **JIT Compiler (10:34):** The experimental JIT compiler has been substantially improved with a new tracing front-end, better register allocation, and a wider range of optimized Python operations.
-* **Free-Threading (11:18):** Development continues with the introduction of `AI3T`, a stable ABI target designed to lower the barrier for C extensions to support free-threading.
-* **Smaller Improvements (11:48):** 
-    * Enhanced error messages for common cross-language syntax mistakes.
-    * CPython now enables frame pointers by default, which facilitates better profiling, debugging, and crash analysis.
-
-
-
-
-# CLAUDE.md
-
-## Ask before you assume
-
-Never guess at intent. If a task leaves anything open — which screen, which endpoint, what happens on failure, whether it needs a migration, whether this is user-facing — stop and ask. One question up front is cheaper than half a day of work in the wrong direction.
-
-- Ask when the request could reasonably mean two different things.
-- Ask before changing a public API shape, a DB schema, or anything in `packages/contracts/`.
-- Do not invent product decisions, copy, or acceptance criteria.
-- Do not widen scope past what was asked. Note the adjacent thing you spotted; don't fix it unprompted.
-- If you had to assume something you couldn't resolve, list it explicitly at the top of your summary.
-
-
-Rules for the loop:
-
-- Write the failing test first. Watch it fail for the right reason, then make it pass.
-- Run `npm run check && npm test` after every meaningful edit, not once at the end.
-- Never report success on a red loop. Never disable, skip, or `.only` a test to get to green.
-- If a test is wrong, say so and explain why before changing it.
-- Do not start long-running processes (`npm run dev`, `expo start`) to "verify" — they never exit. Use the commands above.
-Code is cheap; maintenance isn't. Prefer a well-established package over rolling your own, and prefer the platform over a package.
-
-Every endpoint has a p95 budget of 200ms. Anything slower is a bug, not a tuning opportunity for later.
-
-- Filter, sort, aggregate, and paginate in SQL. Never pull rows into Node to filter them there.
-- Every list endpoint is paginated: `limit` defaults to 25, hard maximum 100. No unbounded `SELECT`.
-- Select the columns you need. `select *` is not acceptable in a repo function.
-- No N+1. Join or batch — one query per request path, not one per row.
-- New query patterns come with an index in the same migration. Run `EXPLAIN ANALYZE` and include the plan in your summary if a query touches more than 10k rows.
-- Do a performance pass at the end of any feature that reads data, and say what you checked.
-
-## Keeping this file current
-
-This file is a failure log, not a wishlist. Every line below exists because it went wrong at least once.
-
-When you make a mistake, get corrected, or discover something about this codebase that wasn't written down:
-
-1. Add one line to the failure log below, in the imperative, describing the correct behaviour.
-2. Keep it specific to this repo. General advice belongs nowhere.
-3. If the fix is a workflow rather than a rule, put it in `.claude/skills/` and link it from here.
-4. Include the change in the same commit and mention it in your summary.
-
-Keep this file under 500 lines. It is loaded into every session, and long context makes you less reliable, not more. If a section outgrows its usefulness, move it to `api/CLAUDE.md`, `ios/CLAUDE.md`, or a skill.
-
-## Failure log
-
-- Do not run `npm run dev` to verify a change; it never exits. Use `npm run check && npm test`.
-- Run migrations against the test database before `npm run test:api`, or every test fails on a missing column.
-- `xcodebuild` needs `xcodegen` run first — the `.xcodeproj` is generated and gitignored.
-- Do not edit `packages/contracts/dist/`; it is generated by `npm run contracts:build`.
-- Do not add `@MainActor` to `HikeStore` methods that already run on the main actor — SwiftLint flags it and it hides real concurrency bugs.
-- Waypoint ordering comes from `sequence`, not `created_at`. Offline waypoints arrive out of order.
-- Never call `deleteHike` without checking for queued mutations against that hike first.
-Keep it under 500 lines
-Rule 1: Auto self-improvement
-Rule 2: A solid testing loop
-Rule 3: Always ask clarifying questions
-Rule 4: Strict type checking
- Rule 5: Only well-maintained packages
- Rule 6: Naming conventions
- Rule 7: Project structure
- Rule 8: End-to-end testing
- Rule 9: UI testing
- Rule 10: Performance
- Rule 11: Error handling
- Rule 12: Architecture and system design
-behaviour based integrating test
-add defination of done and self check
-

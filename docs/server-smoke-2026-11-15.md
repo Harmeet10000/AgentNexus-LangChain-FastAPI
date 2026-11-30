@@ -1173,3 +1173,100 @@ The crawl task now reaches the boundary validation and terminalizes truthfully
 (b) a per-role Redis URL code change so the crawler worker uses a local Redis in dev
 (design change, needs spec decision), (c) accept crawler-unavailable-in-dev (typed 503 is
 truthful; production deployment with the relay topology is unaffected).
+
+## Crawler egress live verification (2026-11-26)
+
+This was a host-native, privilege-free verification pass. No source, test, or
+environment files were changed. The HTTP proxy was started as the transient
+user unit `agentnexus-egress-proxy`; no crawler worker or Redis relay was
+started, and no crawl was submitted.
+
+Verified:
+
+- The proxy listener is restricted to `127.0.0.1:8899`.
+- The application egress preflight passed through that proxy: the configured
+  public probe returned `200`, and the loopback probe returned `403` with the
+  required `Egress proxying is denied` marker. This proves the configured
+  host-native proxy contract only; it does not prove namespace-level external
+  enforcement or justify a direct route around the proxy.
+- `_create_worker_redis()` remains fail-closed: when a relay is declared it
+  rewrites the managed Redis URL to `rediss://` at the fixed relay and passes
+  the declared CA/client certificate/key. There is no direct-Redis fallback.
+- The declared upstream Redis endpoint is reachable at TCP level, but a
+  credential-free TLS handshake with SNI and hostname verification fails with
+  OpenSSL `tls_get_more_records:packet length too long` and `record
+  layer failure`. The endpoint currently speaks plaintext Redis on that port,
+  so it cannot satisfy the worker's required verified upstream TLS leg.
+- The existing local relay material contains a relay CA and relay server
+  certificate/key, but no client certificate. The tracked `redis_relay.py`
+  is a plaintext byte pipe and is therefore not an acceptable substitute for
+  the required mTLS relay. It was not launched. No `/etc/hosts` entry for
+  `redis-relay` exists, and no privileged change was attempted.
+
+The HTTP boundary is therefore verified, but the Redis relay topology is
+blocked by provider-side TLS capability and incomplete client material. The
+crawler worker must remain disabled for this host-native configuration. Do not
+run a crawl, add a plaintext relay, weaken certificate verification, or add a
+direct public Redis bypass. The next safe action is to provision a Redis
+endpoint with TLS enabled (and its trusted CA/SNI name), then issue separate
+relay-server and relay-client certificates with the relay CA and launch a
+fixed-destination relay that requires client certificates on its loopback
+listener. Only after that relay passes both client-auth rejection and verified
+upstream TLS probes should the worker be re-probed.
+
+### Follow-up relay verification (2026-11-26, credentials supplied)
+
+The provider credential was supplied through the 0600 runtime file
+`$XDG_RUNTIME_DIR/agentnexus-review-redis-upstream.url`; it was read in-process
+and was not logged, copied into the repository, or passed as a command-line
+argument. The old raw byte-pipe relay was replaced by
+`tools/operations/live_measurement/redis_relay.py`, a bounded stdlib asyncio relay with
+these enforced properties:
+
+- loopback-only listener (`127.0.0.1`); non-loopback listen hosts are rejected;
+- fixed upstream host/port read once from a `rediss://` URL, with credentials,
+  database, query, and client-supplied destination ignored;
+- upstream TLS 1.2+ with system CA trust, SNI, and hostname verification;
+- mandatory client certificate signed by the configured relay client CA;
+- relay private key and URL material require no group/world permissions;
+- SIGTERM/SIGINT close the listener and bound active connections within 10 s;
+- provider/TLS failures are intentionally not emitted, preventing endpoint or
+  credential-bearing diagnostics from reaching service output.
+
+Using ephemeral 0600 test certificates (server SAN `localhost` and
+`127.0.0.1`, separate client certificate), the following live checks passed:
+
+1. A TLS client without a certificate was closed during client authentication.
+2. The actual crawler worker factory (`_create_worker_redis()`), rather than a
+   hand-built Redis client, rewrote the provider URL to the local relay,
+   configured `ssl_cert_reqs=required` plus the client certificate, and
+   returned `PING=True` through the verified upstream TLS connection.
+3. The relay listener was observed only on `127.0.0.1`; no direct provider
+   route was attempted by the worker path.
+
+The harmless v2 crawl remains **BLOCKED**. The host HTTP proxy still proves
+public `200` and loopback-policy `403`, but the crawler worker is inactive and
+has no systemd namespace restrictions (`IPAddressDeny`/`IPAddressAllow` are
+empty, `PrivateNetwork=no`, and no fixed gateway policy is present). Running a
+crawl would therefore not prove the required deny-by-default worker topology.
+No crawl was submitted and no existing development Redis or environment state
+was changed.
+
+### Host-native isolated crawl (2026-11-27)
+
+The disposable runtime smoke passed using the actual v2 crawler router, job bus,
+Redis store, and prefork crawler worker. Its loopback API used a unique queue on
+local RabbitMQ and a disposable Redis origin behind the fixed mTLS relay. All
+three worker gateways used private Unix sockets. The worker network namespace
+had no direct public route. A temporary hosts mapping supplied addresses for
+the one approved smoke hostname, which the HTTP proxy resolved independently.
+
+The proxy preflight returned public 200 and loopback 403. The relay refused a
+client without a certificate. POST /api/v2/crawler/crawl accepted the one-page
+Example Domain crawl with 202. Status progressed through pending and running
+to completed, and GET /pages returned 200 with the page content 11.36 seconds
+after submission. The Celery task took 10.84 seconds. The smoke used the crawler
+router without starting the full development API lifespan. Managed RabbitMQ
+and Upstash were unreachable during this run, so the result verifies the
+isolated host topology with disposable services. All smoke processes,
+listeners, and staged credentials were removed afterward.

@@ -18,7 +18,7 @@ Run the deterministic local benchmark with:
   --output evals/benchmarks/upload_pipeline_latest.json
 ```
 
-The retained baseline uses `tools/lynk/testdata/contracts/minimal-valid.docx` (1,628 bytes,
+The retained baseline uses `apps/lynk/testdata/contracts/minimal-valid.docx` (1,628 bytes,
 non-confidential test data). On the 2026-10-27 local run, the real Docling parser and
 classification boundary completed in 0.135 s, produced 388 UTF-8 bytes / an estimated 59 tokens,
 and reported a 701,845,504-byte process peak (the process includes Docling and its OCR runtime;
