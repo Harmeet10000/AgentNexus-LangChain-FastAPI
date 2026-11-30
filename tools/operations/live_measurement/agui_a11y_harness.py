@@ -63,6 +63,10 @@ _SCENARIO_TOKENS = (
     ("A11YPLAN", SCENARIO_PLAN),
 )
 _SSE_DELAY = 0.12
+# A resumed phase deliberately stays in the "starting" state long enough for
+# assistive technology to read both the pending-decision announcement and the
+# progress status before the next phase replaces them.
+_PHASE_LEAD_DELAY = 4.0
 
 
 type EventSpec = tuple[dict[str, Any], float]
@@ -181,7 +185,7 @@ def _run_finish_interrupt(interrupt: dict[str, Any], **header: object) -> dict[s
 def run_events(*, scenario: str, phase: int, thread_id: str, run_id: str) -> list[EventSpec]:
     """Return ordered, timed AG-UI events for one deterministic run phase."""
     header = {"threadId": thread_id, "runId": run_id}
-    lead: list[EventSpec] = [(_agui("__DELAY__"), 2.5)] if phase > 0 else []
+    lead: list[EventSpec] = [(_agui("__DELAY__"), _PHASE_LEAD_DELAY)] if phase > 0 else []
     common = [
         (_agui("RUN_STARTED", **header), 0.0),
         (

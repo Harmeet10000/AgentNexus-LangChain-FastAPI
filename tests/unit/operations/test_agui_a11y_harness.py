@@ -6,6 +6,7 @@ from pathlib import Path
 import httpx
 import pytest
 from tools.operations.live_measurement import agui_a11y_harness as harness
+from tools.operations.live_measurement import agui_a11y_walkthrough as walkthrough
 from tools.operations.live_measurement.agui_a11y_walkthrough import (
     CRITERIA,
     evaluate_evidence,
@@ -90,6 +91,13 @@ def test_retry_scenario_drops_without_terminal_event() -> None:
     ]
     assert events[-1]["type"] == "__DROP__"
     assert not any(event["type"] in {"RUN_ERROR", "RUN_FINISHED"} for event in events)
+
+
+def test_resumed_phase_holds_starting_state_long_enough_for_speech() -> None:
+    timed = harness.run_events(scenario="plan", phase=1, thread_id="t", run_id="r")
+    assert timed[0][0]["type"] == "__DELAY__"
+    assert timed[0][1] >= 3.0
+    assert harness.run_events(scenario="plan", phase=0, thread_id="t", run_id="r")[0][1] == 0
 
 
 async def test_bridge_sets_only_synthetic_secure_http_only_cookie(tmp_path: Path) -> None:
@@ -219,3 +227,53 @@ def test_evaluate_evidence_fails_closed_for_missing_or_wrong_speech() -> None:
 @pytest.mark.parametrize("criterion", sorted(CRITERIA))
 def test_every_normative_criterion_has_a_speech_assertion(criterion: str) -> None:
     assert CRITERIA[criterion]
+
+
+async def test_collect_speech_waits_for_every_configured_token() -> None:
+    utterances = ["SPEECH PRESENTER: Adjusted text: 'Sending your decision'"]
+    reads = 0
+
+    def read() -> list[str]:
+        nonlocal reads
+        reads += 1
+        if reads > 1:
+            utterances.append("SPEECH PRESENTER: Adjusted text: 'Preparing review'")
+        return list(utterances)
+
+    lines = await walkthrough.collect_speech(
+        read,
+        tokens=("Sending your decision", "Preparing review"),
+        wait_seconds=1.0,
+        quiet_seconds=0.5,
+        poll_seconds=0.01,
+    )
+    assert len(lines) == 2
+
+
+async def test_collect_speech_returns_on_quiet_output_and_on_deadline() -> None:
+    lines = await walkthrough.collect_speech(
+        lambda: ["SPEECH PRESENTER: Adjusted text: 'Approve plan'"],
+        wait_seconds=2.0,
+        quiet_seconds=0.05,
+        poll_seconds=0.01,
+    )
+    assert lines == ["SPEECH PRESENTER: Adjusted text: 'Approve plan'"]
+
+    partial = await walkthrough.collect_speech(
+        lambda: ["SPEECH PRESENTER: Adjusted text: 'Approve plan'"],
+        tokens=("Reject with feedback",),
+        wait_seconds=0.1,
+        quiet_seconds=0.05,
+        poll_seconds=0.01,
+    )
+    assert len(partial) == 1
+
+
+def test_animation_helpers_tolerate_missing_gsettings(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*_args: object, **_kwargs: object) -> object:
+        message = "gsettings is unavailable"
+        raise FileNotFoundError(message)
+
+    monkeypatch.setattr(walkthrough.subprocess, "run", fail)
+    assert walkthrough.animation_setting() is None
+    walkthrough.set_animations("true")

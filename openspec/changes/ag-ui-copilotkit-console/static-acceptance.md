@@ -1850,3 +1850,45 @@ captured Orca log contained only its startup utterance, `Screen reader on.` No
 until a complete real browser + Orca run proves every configured token. The
 failed attempt cleaned up its browser and Orca processes; its diagnostic files
 were removed after inspection.
+
+### Strict all-token revalidation remains blocked (2026-11-30)
+
+The deterministic harness was hardened after the archive-readiness recheck:
+bounded speech polling replaced fixed pauses, the resumed phase holds its
+`starting` status for four seconds, the harness bounds GNOME Shell's AT-SPI
+event flood for the run and restores the previous animation setting, and
+focused-button captures were added for the leading control in each gate.
+Focused gates pass: 30 harness/walkthrough unit tests, Ruff, and Ty.
+
+Two decisive real Firefox 161 + Orca runs were made against the rebuilt
+production console:
+
+1. Focusing `Approve plan` before the nine-tab traversal moved Orca's locus of
+   focus out of the web document into the browser page tab; the subsequent
+   DOM focus actions produced no speech and the run timed out waiting for the
+   `human review required` heading. The focus step was moved after the
+   traversal for the second run.
+2. The full sequence completed (`orca_attached: true`, `failures` below), but
+   the corrected all-token predicate still failed. Missing spoken evidence,
+   with zero occurrences anywhere in the captured Orca log:
+   - `tenant_context`: `AGUI A11Y Workspace`
+   - `plan_edit_approve_outcome` / `status_pending`: `Decision pending server confirmation`
+   - `review_override_controls`: `Reject review`
+   - `review_override_outcome` / `status_completed`: `Run complete`
+
+   `Sending your decision` and `Preparing review` were spoken and captured.
+   During this run Orca dequeued 434 events while GNOME Shell emitted 52,262
+   `state-changed:showing` events and 27,087 were dropped as multiple
+   instances. The four missing utterances correspond to live-region/status
+   transitions that Orca did not vocalize in this session, not to absent DOM
+   controls: the run reached the review gate, the completed run state, and the
+   offline history state. This is Orca speech routing under AT-SPI event
+   pressure, compounded in two cases by focus choreography (the focused
+   `Reject review` button and the `aria-busy` status paragraph were not
+   spoken). No expected token was weakened or removed.
+
+Task 6.11 stays unchecked. The fail-closed predicate is unchanged: every
+configured token must occur in a real `SPEECH PRESENTER: Adjusted text:`
+utterance. Unblock signal: an Orca/AT-SPI session in which these four
+live-region and focused-control announcements are reliably vocalized while
+Firefox holds web-document focus, followed by one fresh decisive run.

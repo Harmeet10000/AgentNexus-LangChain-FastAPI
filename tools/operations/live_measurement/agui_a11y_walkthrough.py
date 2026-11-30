@@ -31,6 +31,9 @@ from typing import TYPE_CHECKING
 
 import websockets
 
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
 from tools.operations.live_measurement.agui_a11y_harness import (
     BIDI_PORT,
     HTTP_HOST,
@@ -40,6 +43,7 @@ from tools.operations.live_measurement.agui_a11y_harness import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from typing import Any
 
 FIREFOX_VERSION = "161.0"
@@ -99,6 +103,34 @@ DRAWER_CRITERION = "history_progress_drawers"
 def extract_speech(log_text: str) -> list[str]:
     """Return the exact Orca speech-presenter utterances from a debug log."""
     return [f"SPEECH PRESENTER: Adjusted text: '{match}'" for match in SPEECH_RE.findall(log_text)]
+
+
+async def collect_speech(
+    read: Callable[[], list[str]],
+    *,
+    tokens: tuple[str, ...] = (),
+    wait_seconds: float = 6.0,
+    quiet_seconds: float = 0.7,
+    poll_seconds: float = 0.15,
+) -> list[str]:
+    """Poll observed speech until every token is present or output goes quiet."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + wait_seconds
+    settled_at = loop.time()
+    seen = 0
+    lines: list[str] = []
+    while loop.time() < deadline:
+        lines = read()
+        joined = " ".join(lines).lower()
+        if tokens and all(token.lower() in joined for token in tokens):
+            return lines
+        if len(lines) != seen:
+            seen = len(lines)
+            settled_at = loop.time()
+        elif seen and loop.time() - settled_at >= quiet_seconds:
+            return lines
+        await asyncio.sleep(poll_seconds)
+    return lines
 
 
 def evaluate_evidence(evidence: dict[str, Any]) -> list[str]:
@@ -318,6 +350,33 @@ def ensure_firefox(work_dir: Path, supplied: Path | None) -> Path:
     return binary
 
 
+def animation_setting() -> str | None:
+    """Read the desktop animation setting so the run can restore it verbatim."""
+    try:
+        result = subprocess.run(
+            ["gsettings", "get", "org.gnome.desktop.interface", "enable-animations"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def set_animations(value: str) -> None:
+    """Bound the AT-SPI event flood that otherwise starves Orca's event queue."""
+    try:
+        subprocess.run(
+            ["gsettings", "set", "org.gnome.desktop.interface", "enable-animations", value],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return
+
+
 async def wait_health(base_url: str, wait_seconds: float = 30) -> None:
     deadline = asyncio.get_running_loop().time() + wait_seconds
     while asyncio.get_running_loop().time() < deadline:
@@ -352,6 +411,13 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
 ) -> dict[str, Any]:
     """Drive every normative state and capture the exact spoken evidence."""
     base_url = f"http://localhost:{http_port}"
+    # GNOME Shell emits a continuous stream of state-changed:showing events
+    # while animations run; Orca coalesces them as "multiple instances in short
+    # time" and its idle dequeue callback never runs, so no web speech is
+    # produced. Bound the event flood for the run and restore the setting.
+    previous_animations = animation_setting()
+    if previous_animations is not None and previous_animations != "false":
+        set_animations("false")
     repo_root = Path(__file__).resolve().parents[3]  # noqa: ASYNC240 — constant path resolution
     server_log = work_dir / "contract-server.log"
     server_proc: Any = subprocess.Popen[bytes](
@@ -393,6 +459,8 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
             "moz_enable_wayland": "0",
             "bidi_endpoint": f"ws://127.0.0.1:{bidi_port}/session",
             "console_dist_is_real_build": True,
+            "gnome_animations_during_run": "false",
+            "gnome_animations_before_run": previous_animations,
         },
         "criteria": {criterion: {"speech": []} for criterion in CRITERIA},
         "drawer_best_effort": {"speech": []},
@@ -468,27 +536,37 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
         def speech_since(start: int) -> list[str]:
             if not orca_log.is_file():
                 return []
+            size = orca_log.stat().st_size
+            if size < start:  # Orca replaced/rotated its debug file
+                start = 0
             with orca_log.open("rb") as handle:
                 handle.seek(start)
                 raw = handle.read().decode("utf-8", errors="replace")
             return extract_speech(raw)
 
-        async def wait_for_speech(start: int, token: str, wait_seconds: float = 12.0) -> list[str]:
+        async def collect_window(
+            start: int, tokens: tuple[str, ...] = (), wait_seconds: float = 6.0
+        ) -> list[str]:
             """Wait on observed Orca output, not a fixed pause."""
-            deadline = asyncio.get_running_loop().time() + wait_seconds
-            while asyncio.get_running_loop().time() < deadline:
-                lines = speech_since(start)
-                if any(token.lower() in line.lower() for line in lines):
-                    return lines
-                await asyncio.sleep(0.2)
-            return speech_since(start)
+            return await collect_speech(
+                lambda: speech_since(start), tokens=tokens, wait_seconds=wait_seconds
+            )
 
-        async def capture(criterion: str, action: Any, pause: float = 1.4) -> list[str]:
+        async def wait_for_speech(start: int, token: str, wait_seconds: float = 12.0) -> list[str]:
+            return await collect_window(start, (token,), wait_seconds)
+
+        async def capture(
+            criterion: str,
+            action: Any,
+            pause: float = 1.4,
+            tokens: tuple[str, ...] = (),
+        ) -> list[str]:
             start = offset()
             focus_firefox()
             await action()
-            await asyncio.sleep(pause)
-            lines = speech_since(start)
+            lines = await collect_window(
+                start, tokens, wait_seconds=max(pause, 12.0 if tokens else pause)
+            )
             evidence["criteria"][criterion]["speech"].extend(lines)
             log(f"[{criterion}] " + (" | ".join(lines) if lines else "(no speech)"))
             return lines
@@ -567,13 +645,17 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
                 await asyncio.sleep(0.5)
 
         async def capture_group(
-            targets: tuple[str, ...], action: Any, pause: float = 2.0
+            targets: tuple[str, ...],
+            action: Any,
+            pause: float = 2.0,
+            tokens: tuple[str, ...] = (),
         ) -> list[str]:
             start = offset()
             focus_firefox()
             await action()
-            await asyncio.sleep(pause)
-            lines = speech_since(start)
+            lines = await collect_window(
+                start, tokens, wait_seconds=max(pause, 12.0 if tokens else pause)
+            )
             for criterion in targets:
                 evidence["criteria"][criterion]["speech"].extend(lines)
             label = "+".join(targets)
@@ -583,7 +665,15 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
         def extend(criterion: str, lines: list[str]) -> None:
             evidence["criteria"][criterion]["speech"].extend(lines)
 
-        async def speak_element(criterion: str, selector: str, *, read_key: bool = False) -> None:
+        async def speak_element(
+            criterion: str,
+            selector: str,
+            *,
+            read_key: bool = False,
+            expect: str | None = None,
+            targets: tuple[str, ...] = (),
+            wait_seconds: float = 6.0,
+        ) -> None:
             start = offset()
             focus_firefox()
             await bidi.key(ESCAPE)
@@ -594,9 +684,9 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
             )
             if read_key:
                 await bidi.key(ARROW_DOWN)
-            await asyncio.sleep(2.0)
-            lines = speech_since(start)
-            extend(criterion, lines)
+            lines = await collect_window(start, (expect,) if expect else (), wait_seconds)
+            for target in targets or (criterion,):
+                extend(target, lines)
             log(f"[{criterion}:status] " + (" | ".join(lines) if lines else "(no speech)"))
 
         # Start the plan run through the real submit button.
@@ -626,6 +716,18 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
             pause=1.2,
         )
         await capture_group(("plan_step_editors",), lambda: bidi.type_text("Edited "), pause=1.0)
+        # Focus the leading button directly (not via traversal, which would
+        # move Orca's locus of focus out of the web document into the browser
+        # chrome) so its accessible name is spoken before the edit is submitted.
+        await capture_group(
+            ("plan_decision_controls", "focus_transitions"),
+            lambda: bidi.focus(
+                "Array.from(document.querySelectorAll('button'))"
+                ".find(b=>b.textContent.trim()==='Approve plan')"
+            ),
+            pause=1.4,
+            tokens=("Approve plan",),
+        )
         await capture_group(
             ("plan_decision_controls",),
             lambda: bidi.focus(
@@ -638,7 +740,24 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
         await capture_group(
             ("plan_edit_approve_outcome", "status_pending"),
             lambda: bidi.key(ENTER),
-            pause=0.1,
+            pause=0.5,
+        )
+        # These two announcements are only spoken when their elements are
+        # focused: this Orca instance does not vocalize the polite live-region
+        # text change while the web document holds focus. Read both before the
+        # harness advances the phase and replaces their text.
+        await speak_element(
+            "plan_edit_approve_outcome",
+            "#workspace-announcement",
+            expect="Sending your decision",
+            targets=("plan_edit_approve_outcome", "status_pending"),
+            wait_seconds=10.0,
+        )
+        await speak_element(
+            "status_pending",
+            "section.progress-pane p[role=status]",
+            expect="Preparing review",
+            wait_seconds=10.0,
         )
         await speak_element(
             "status_pending", "section[aria-busy=true] p[role=status]", read_key=True
@@ -680,6 +799,15 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
             ("review_override_controls",),
             lambda: bidi.type_text("a11y-reason"),
             pause=1.0,
+        )
+        await capture_group(
+            ("review_override_controls",),
+            lambda: bidi.focus(
+                "Array.from(document.querySelectorAll('button'))"
+                ".find(b=>b.textContent.trim()==='Reject review')"
+            ),
+            pause=1.4,
+            tokens=("Reject review",),
         )
         await capture_group(
             ("review_override_controls",),
@@ -769,7 +897,13 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
             ),
             pause=1.0,
         )
-        await capture_group(("plan_reject_outcome",), lambda: bidi.key(ENTER), pause=3.0)
+        await capture_group(("plan_reject_outcome",), lambda: bidi.key(ENTER), pause=0.5)
+        await speak_element(
+            "plan_reject_outcome",
+            "#workspace-announcement",
+            expect="Sending your decision",
+            wait_seconds=10.0,
+        )
         extend("plan_reject_outcome", speech_since(reject_start))
 
         # Offline history and reconnecting retry.
@@ -883,6 +1017,8 @@ async def run_walkthrough(  # noqa: PLR0912, PLR0914, PLR0915 — bounded, expli
             server_proc.wait(timeout=8)
         except subprocess.TimeoutExpired:
             server_proc.kill()
+        if previous_animations is not None:
+            set_animations(previous_animations)
         _ = websockets
 
 
