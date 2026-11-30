@@ -636,7 +636,7 @@ omit = [
 ]
 
 [tool.coverage.report]
-fail_under = 50
+fail_under = 68
 exclude_lines = [
     "pragma: no cover",
     "def __repr__",
