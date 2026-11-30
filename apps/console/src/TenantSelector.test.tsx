@@ -74,10 +74,14 @@ test("multiple memberships expose a keyboard-operable native select with live st
     markup.includes('aria-describedby="console-tenant-status"'),
     "picker exposes its status description",
   );
-  assert(markup.includes('role="status"'), "status is announced politely");
+  assert(markup.includes('role="status"'), "a polite live region is mounted");
+  assert(
+    markup.includes('aria-atomic="true"'),
+    "the complete workspace status is announced",
+  );
   assert(
     markup.includes("Current workspace: First workspace."),
-    "current name is announced",
+    "the selected workspace is announced",
   );
 
   const select = picker.props.children.props.children[1] as ReactElement<{
@@ -87,6 +91,37 @@ test("multiple memberships expose a keyboard-operable native select with live st
   assert(
     selected === "tenant-two",
     "keyboard selection change reaches the provider",
+  );
+
+  const changedMarkup = renderToStaticMarkup(
+    pickerElement(options, selected, () => {}),
+  );
+  assert(
+    changedMarkup.includes("Current workspace: Second workspace."),
+    "the persistent live region reflects the user-selected workspace",
+  );
+});
+
+test("workspace live region exists empty before tenant data resolves", () => {
+  const markup = renderToStaticMarkup(
+    TenantPicker({
+      options: [],
+      choice: "",
+      loading: true,
+      error: "",
+      onSelect: () => {},
+    }),
+  );
+
+  assert(
+    /<p[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"[^>]*><\/p>/.test(
+      markup,
+    ),
+    "the polite status region is present and empty while memberships load",
+  );
+  assert(
+    markup.includes('aria-relevant="additions text"'),
+    "the live region observes text updates",
   );
 });
 

@@ -13,6 +13,7 @@ import {
   type TenantOption,
 } from "./api";
 import { activateTenant } from "./tenantContext";
+import { LiveAnnouncement } from "./LiveAnnouncement";
 
 type TenantIdentity = {
   options: TenantOption[];
@@ -161,6 +162,16 @@ export function TenantPicker({
   error,
   onSelect,
 }: TenantPickerProps): React.JSX.Element {
+  const statusMessage = loading
+    ? "Loading authorized workspaces…"
+    : options.length === 0
+      ? "No authorized workspaces are available."
+      : options.length < 2
+        ? "Current authorized workspace"
+        : choice
+          ? `Current workspace: ${options.find((option) => option.tenantId === choice)?.displayName ?? "selected"}.`
+          : "Choose a workspace to load tenant-scoped data.";
+
   return (
     <div className="border-b border-line bg-white px-4 py-3 text-ink sm:px-6 lg:px-10">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-2">
@@ -192,21 +203,13 @@ export function TenantPicker({
         </select>
         <p
           id="console-tenant-status"
-          role={error ? "alert" : "status"}
-          aria-live={error ? "assertive" : "polite"}
+          aria-live="off"
           className="text-sm text-muted"
         >
-          {error ||
-            (loading
-              ? "Loading authorized workspaces…"
-              : options.length === 0
-                ? "No authorized workspaces are available."
-                : options.length < 2
-                  ? "Current authorized workspace"
-                  : choice
-                    ? `Current workspace: ${options.find((option) => option.tenantId === choice)?.displayName ?? "selected"}.`
-                    : "Choose a workspace to load tenant-scoped data.")}
+          {error || statusMessage}
         </p>
+        <LiveAnnouncement message={error ? "" : loading ? "" : statusMessage} />
+        <LiveAnnouncement message={error} urgency="assertive" />
       </div>
     </div>
   );

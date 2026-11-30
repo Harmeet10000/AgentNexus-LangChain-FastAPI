@@ -6,6 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type CSSProperties,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   ApiRequestError,
   checkDocumentStatus,
@@ -24,6 +25,7 @@ import { useRunConsole } from "./RunProvider";
 import { DecisionGate } from "./DecisionGate";
 import { SafeMarkdown } from "./SafeMarkdown";
 import type { DecisionPayload } from "./client";
+import { LiveAnnouncement, TerminalRunError } from "./LiveAnnouncement";
 
 export default function App() {
   const {
@@ -461,9 +463,11 @@ export default function App() {
   async function resumeDropped() {
     if (!threadId) return;
     const generation = identityGeneration.current;
-    setMessage(
-      "Reconnecting to the same session. The server will restore its checkpoint.",
-    );
+    flushSync(() => {
+      setMessage(
+        "Reconnecting to the same session. The server will restore its checkpoint.",
+      );
+    });
     try {
       await resumeRun(undefined, (delta) =>
         setAssistantText((current) => current + delta),
@@ -950,13 +954,12 @@ export default function App() {
             </div>
             <p
               id="workspace-announcement"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
+              aria-live="off"
               className="mb-3 min-h-5 text-sm text-muted"
             >
               {message || "Your review output will appear here as it arrives."}
             </p>
+            <LiveAnnouncement message={message} />
             {threadId &&
               (progress.status === "running" ||
                 progress.status === "starting") && (
@@ -985,15 +988,13 @@ export default function App() {
                   Resume this session
                 </button>
               )}
-            {progress.status === "failed" && !retryable && (
-              <p
-                role="alert"
-                className="mb-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm"
-              >
-                This run stopped with {errorCode ?? "a terminal error"}. It will
-                not be retried automatically.
-              </p>
-            )}
+            <TerminalRunError
+              message={
+                progress.status === "failed" && !retryable
+                  ? `This run stopped with ${errorCode ?? "a terminal error"}. It will not be retried automatically.`
+                  : ""
+              }
+            />
             <div
               ref={transcriptViewport}
               onScroll={(event) => {
