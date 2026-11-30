@@ -57,6 +57,8 @@ from docling_core.types.doc import DoclingDocument
 from transformers import PreTrainedTokenizerBase
 from transformers.models.auto.tokenization_auto import AutoTokenizer
 
+from app.capabilities.extraction.legal_text import recover_locus_from_text
+from app.capabilities.retrieval.chunk_policy import resolve_chunk_policy
 from app.platform.observability.logging import logger
 
 from .models import Chunk, ChunkRequest, IngestionConfig
@@ -255,13 +257,6 @@ def _annotate_structure_aware_chunks(
     document_chunks: list[Chunk], base_metadata: dict[str, Any]
 ) -> list[Chunk]:
     """Record policy identity and recovered locus after hybrid chunking (tasks 3.2, 4.2)."""
-    from app.capabilities.extraction.legal_text import (  # noqa: PLC0415 — deferred to break extraction↔retrieval import cycle
-        recover_locus_from_text,
-    )
-    from app.capabilities.retrieval.chunk_policy import (  # noqa: PLC0415 — deferred to break extraction↔retrieval import cycle
-        resolve_chunk_policy,
-    )
-
     kind = str(base_metadata.get("document_kind") or base_metadata.get("chunk_kind") or "generic")
     policy = resolve_chunk_policy(kind)
     annotated: list[Chunk] = []

@@ -12,6 +12,12 @@ import tokenize
 import tomllib
 from fnmatch import fnmatchcase
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+import pytest
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 # Intentionally-future patterns: kept despite matching nothing today, each
 # with the rationale recorded here rather than implied.
@@ -20,11 +26,43 @@ _DOCUMENTED_FUTURE_PATTERNS = {
 }
 
 
-_FILE_NOQA = re.compile(r"^\s*#\s*(?:ruff|flake8):\s*noqa\b(?:\s*:(.*))?", re.IGNORECASE)
+_RULE_CODES = r"([A-Z]+[0-9]+(?:[,\s]+[A-Z]+[0-9]+)*)"
+_FILE_NOQA = re.compile(rf"#\s*(?:ruff|flake8):\s*noqa\b(?:\s*:\s*{_RULE_CODES})?", re.IGNORECASE)
+_FILE_IGNORE = re.compile(r"#\s*ruff:\s*file-ignore\s*\[([^\]]*)\]", re.IGNORECASE)
 _INLINE_NOQA = re.compile(
-    r"^#\s*noqa\b(?:\s*:\s*([A-Z]+[0-9]+(?:[ ,]+[A-Z]+[0-9]+)*))?(?:\s*—\s*(.*))?",
+    rf"#\s*noqa\b(?:\s*:\s*{_RULE_CODES})?(?:\s*—\s*(.*))?",
     re.IGNORECASE,
 )
+
+
+def _comments(path: Path) -> Iterator[tokenize.TokenInfo]:
+    with tokenize.open(path) as source:
+        for token in tokenize.generate_tokens(source.readline):
+            if token.type == tokenize.COMMENT:
+                yield token
+
+
+def _includes_plc0415(codes: str | None) -> bool:
+    return codes is None or "PLC0415" in re.split(r"[,\s]+", codes.upper())
+
+
+def _has_file_wide_plc0415_ignore(path: Path) -> bool:
+    return any(
+        _includes_plc0415(match[1])
+        for token in _comments(path)
+        for pattern in (_FILE_NOQA, _FILE_IGNORE)
+        for match in pattern.finditer(token.string)
+    )
+
+
+def _undocumented_inline_ignores(path: Path) -> Iterator[int]:
+    for token in _comments(path):
+        if (
+            (match := _INLINE_NOQA.search(token.string))
+            and _includes_plc0415(match[1])
+            and (match[1] is None or not (match[2] or "").strip())
+        ):
+            yield token.start[0]
 
 
 def test_every_per_file_ignore_matches_or_is_documented() -> None:
@@ -86,11 +124,7 @@ def test_no_blanket_plc0415_ignore_for_source_files() -> None:
     blanket_directives = [
         str(path.relative_to(source_root))
         for path in source_files
-        if any(
-            match[1] is None or "PLC0415" in match[1].upper()
-            for line in path.read_text().splitlines()
-            if (match := _FILE_NOQA.match(line))
-        )
+        if _has_file_wide_plc0415_ignore(path)
     ]
     assert not blanket_directives, f"file-wide PLC0415 noqa directives: {blanket_directives}"
 
@@ -98,21 +132,40 @@ def test_no_blanket_plc0415_ignore_for_source_files() -> None:
 def test_inline_plc0415_ignores_document_the_reason() -> None:
     """Every local exception must name the constraint that requires it."""
     source_root = Path(__file__).resolve().parents[2] / "apps/api/src"
-    undocumented = []
-    for path in sorted(source_root.rglob("*.py")):
-        with tokenize.open(path) as source:
-            for token in tokenize.generate_tokens(source.readline):
-                if token.type != tokenize.COMMENT or not (
-                    match := _INLINE_NOQA.match(token.string)
-                ):
-                    continue
-                codes = match[1]
-                if codes is not None and "PLC0415" not in re.split(r"[,\s]+", codes.upper()):
-                    continue
-                if codes is None or not (match[2] or "").strip():
-                    undocumented.append(f"{path.relative_to(source_root)}:{token.start[0]}")
+    undocumented = [
+        f"{path.relative_to(source_root)}:{line}"
+        for path in sorted(source_root.rglob("*.py"))
+        for line in _undocumented_inline_ignores(path)
+    ]
 
     assert not undocumented, (
         "Use '# noqa: PLC0415 — <specific import-cycle or initialization reason>' at "
         f"each deferred import: {undocumented}"
     )
+
+
+@pytest.mark.parametrize(
+    ("source", "blanket", "undocumented"),
+    [
+        ("# ruff: file-ignore [F401, PLC0415]\n", True, []),
+        ("# ruff: file-ignore[F401]\n", False, []),
+        ("# ruff: noqa\n", True, []),
+        ("# flake8: noqa: F401, PLC0415\n", True, []),
+        ("# ruff: noqa: F401 # PLC0415\n", False, []),
+        ("def load():\n    import sys  # type: ignore # noqa: PLC0415\n", False, [2]),
+        ("def load():\n    import sys  # type: ignore # noqa: PLC0415 — fallback\n", False, []),
+        (
+            '"""\n# ruff: noqa: PLC0415\n# ruff: file-ignore[PLC0415]\n# noqa: PLC0415\n"""\n',
+            False,
+            [],
+        ),
+    ],
+)
+def test_plc0415_comment_lookup(
+    tmp_path: Path, source: str, blanket: bool, undocumented: list[int]
+) -> None:
+    path = tmp_path / "example.py"
+    path.write_text(source)
+
+    assert _has_file_wide_plc0415_ignore(path) is blanket
+    assert list(_undocumented_inline_ignores(path)) == undocumented
