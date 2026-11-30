@@ -41,10 +41,10 @@ A companion **reference** function performs the same accumulation, sort and trun
 
 ### Environment (recorded, not invented)
 
-- Commit: `b72b74092fad7e9ccb6e015325c403b790f149b0`
+- Commit: `6ce35f3ba1014d2c7ce30c47a72b1986ef951ddf`
 - Python: CPython 3.12.13
 - Platform: Linux 7.0.0-44-generic, `x86_64`
-- Recorded: 2026-11-30T15:06:52+00:00
+- Recorded: 2026-11-30T17:30:54+00:00
 - Services: none; the benchmark is in-process only
 
 ### Method and exact commands
@@ -63,11 +63,11 @@ The baseline is committed at [tests/performance/baseline/rrf_fusion.json](../../
 
 | Statistic (ns/op) | Fusion | Reference |
 | --- | --- | --- |
-| min | 170,043.57 | 104,437.38 |
-| median | 176,876.99 | 108,122.32 |
-| p95 | 222,227.30 | 131,374.04 |
+| min | 242,429.80 | 147,673.15 |
+| median | 305,051.77 | 206,239.48 |
+| p95 | 476,163.99 | 267,914.93 |
 
-Recorded ratio (fusion min / reference min): **1.6282**. Budget multiplier: **4.0**, so the enforced limit is **6.5127**.
+Recorded ratio (fusion min / reference min): **1.6417**. Budget multiplier: **4.0**, so the enforced limit is **6.5667**.
 
 Why this budget is defensible: scheduler and GC pauses add elapsed time, so the minimum is less sensitive to those pauses; the reference ratio reduces shared timing differences between this machine and a CI runner; and 4x headroom absorbs interpreter and allocator variance while still failing the deliberate slowdown in the regression test. Median and p95 are recorded as diagnostic context, not gated, because they are the noisy tail. A ratio at or below the limit passes; anything above it fails.
 
