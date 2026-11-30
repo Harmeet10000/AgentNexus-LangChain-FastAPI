@@ -90,6 +90,7 @@ class _DocumentResultSession:
                         extraction_incomplete=False,
                         created_at=datetime.now(tz=UTC),
                         updated_at=datetime.now(tz=UTC),
+                        deleted_at=None,
                     ),
                 )
             row = self._row

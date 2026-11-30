@@ -172,6 +172,8 @@ def test_the_gate_guards_this_repository() -> None:
     """
     repo_root = Path(__file__).resolve().parents[2]
 
-    findings = audit(repo_root / "src", repo_root / "src" / "alembic" / "versions")
+    findings = audit(
+        repo_root / "apps/api/src", repo_root / "apps/api/src" / "alembic" / "versions"
+    )
 
     assert findings == []

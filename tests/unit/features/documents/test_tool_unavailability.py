@@ -29,6 +29,8 @@ def _idempotency() -> Any:
     redis = MagicMock()
     redis.get = _async_none
     redis.set = _async_none
+    redis.sadd = _async_none
+    redis.expire = _async_none
 
     class _FailingEngine:
         """connect() fails like an unreachable database."""

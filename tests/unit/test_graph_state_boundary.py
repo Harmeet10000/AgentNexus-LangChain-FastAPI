@@ -34,7 +34,7 @@ from app.features.documents.application.retrieval.graph.state import RetrievalSt
 pytestmark = pytest.mark.unit
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_SRC_ROOT = _REPO_ROOT / "src" / "app"
+_SRC_ROOT = _REPO_ROOT / "apps/api/src/app"
 _COMPILE_RE = re.compile(r"\.compile\(")
 
 #: Agent Saul's per-turn initial state keys, from

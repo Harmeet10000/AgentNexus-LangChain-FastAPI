@@ -21,7 +21,7 @@ from sqlalchemy import Column, Integer, MetaData, Table
 if TYPE_CHECKING:
     from typing import Any
 
-_ENV_PATH = Path(__file__).resolve().parents[2] / "src" / "alembic" / "env.py"
+_ENV_PATH = Path(__file__).resolve().parents[2] / "apps/api/src/alembic" / "env.py"
 
 
 def _load_env(monkeypatch: pytest.MonkeyPatch) -> Any:

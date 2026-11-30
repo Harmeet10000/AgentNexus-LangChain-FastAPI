@@ -22,27 +22,27 @@ depends_on: str | tuple[str, ...] | None = None
 
 
 def upgrade() -> None:
-    op.drop_index("ix_chunks_instrument_section", table_name="chunks")
+    op.drop_index(index_name="ix_chunks_instrument_section", table_name="chunks")
     op.create_index(
-        "ix_chunks_instrument_section",
-        "chunks",
-        [
+        index_name="ix_chunks_instrument_section",
+        table_name="chunks",
+        columns=[
             "tenant_id",
             "instrument_name",
             "section_ref",
-            sa.text("instrument_year DESC NULLS LAST"),
+            sa.text(text="instrument_year DESC NULLS LAST"),
         ],
         unique=False,
-        postgresql_where=sa.text("instrument_name IS NOT NULL"),
+        postgresql_where=sa.text(text="instrument_name IS NOT NULL"),
     )
 
 
 def downgrade() -> None:
-    op.drop_index("ix_chunks_instrument_section", table_name="chunks")
+    op.drop_index(index_name="ix_chunks_instrument_section", table_name="chunks")
     op.create_index(
-        "ix_chunks_instrument_section",
-        "chunks",
-        ["tenant_id", "instrument_name", "section_ref", "instrument_year"],
+        index_name="ix_chunks_instrument_section",
+        table_name="chunks",
+        columns=["tenant_id", "instrument_name", "section_ref", "instrument_year"],
         unique=False,
-        postgresql_where=sa.text("instrument_name IS NOT NULL"),
+        postgresql_where=sa.text(text="instrument_name IS NOT NULL"),
     )

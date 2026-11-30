@@ -11,10 +11,6 @@ from app.features.documents.application.ingestion.chunking.fidelity import (
     build_fidelity_metrics,
     fidelity_degradation_warnings,
 )
-from app.features.documents.application.ingestion.chunking.fidelity import (
-    build_fidelity_metrics,
-    fidelity_degradation_warnings,
-)
 from app.features.documents.domain.fidelity import FidelityThresholds
 
 

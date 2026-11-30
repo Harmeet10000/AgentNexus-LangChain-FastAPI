@@ -366,8 +366,12 @@ def test_terminal_events_are_never_staged_from_an_http_module() -> None:
     src_root = Path("apps/api/src/app")
     offenders: list[str] = []
     for path in src_root.rglob("*.py"):
-        parts = {part.lower() for part in path.parts}
-        if "api" not in parts:
+        # `path.parts` includes the repository-level `apps/api` directory for
+        # every source module. Classify transport from the module path beneath
+        # app/ instead: the six current outbox references are worker,
+        # application, and outbox infrastructure code, not HTTP entrypoints.
+        parts = {part.lower() for part in path.relative_to(src_root).parts}
+        if not ({"api", "http"} & parts):
             continue
         if "with_terminal_outbox" in path.read_text(encoding="utf-8"):
             offenders.append(str(path))

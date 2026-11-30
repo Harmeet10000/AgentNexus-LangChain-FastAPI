@@ -241,10 +241,10 @@ def _hydration_on(monkeypatch: pytest.MonkeyPatch) -> None:
     get_settings.cache_clear()
 
 
-def test_hydration_flag_defaults_off() -> None:
+def test_hydration_flag_defaults_on_after_measured_adoption() -> None:
     from app.platform.config.settings import Settings
 
-    assert Settings().DOCUMENTS_SECTION_HYDRATION_ENABLED is False
+    assert Settings().DOCUMENTS_SECTION_HYDRATION_ENABLED is True
 
 
 class _HydrationRepo:

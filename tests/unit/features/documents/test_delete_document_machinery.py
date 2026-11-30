@@ -5,11 +5,10 @@ Pins the D1 machinery contract:
 - the gate is FIRST: while `DELETION_POLICY_APPROVED` is closed (fail-closed
   default), every delete attempt returns the typed
   `deletion_policy_not_approved` refusal and observes/removes nothing;
-- with the gate force-opened (as the policy-approval wiring will do), every
-  derived-artifact kind is removed — Graphiti episodes, the original object,
-  the Postgres chunk/document rows, the Redis cache namespace, and the
-  idempotency records — while the append-only access audit and the tombstone
-  are retained;
+- with the gate force-opened, canonical rows are soft-hidden, graph episodes
+  are deactivated, and cache/idempotency records are purged; the source and
+  chunks remain recoverable during the soft-delete window while the
+  append-only access audit and tombstone are retained;
 - the operation is idempotent through the tombstone: a retry answers
   `already_deleted` with zero further removals;
 - unknown and cross-tenant ids refuse typed with zero removals;
@@ -34,9 +33,11 @@ from app.features.documents.application.access_audit import (
     InMemoryDocumentAccessAuditRecorder,
 )
 from app.features.documents.application.commands.delete_document import (
-    DELETION_HARD_EVENT,
+    DELETION_SOFT_EVENT,
     DeletionDocumentRecord,
     DeletionPolicyGate,
+    DeletionState,
+    DeletionTombstone,
     DocumentDeletionService,
     deletion_group_ids,
 )
@@ -51,7 +52,12 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Any
 
-    from app.features.documents.application.commands.delete_document import DeletionTombstone
+    from app.features.documents.application.commands.delete_document import (
+        DeletionInventory,
+        DeletionStage,
+        GraphEdgeIdentity,
+    )
+
 
 TENANT = "personal:alice"
 OTHER_TENANT = "personal:bob"
@@ -68,6 +74,9 @@ class _FakeRepository:
         self.load_calls: list[str] = []
         self.inventory_calls: list[str] = []
         self.artifact_delete_calls: list[tuple[str, str]] = []
+        self.deletion_state: DeletionState | None = None
+        self.deletion_stage: DeletionStage | None = None
+        self.graph_identities: tuple[GraphEdgeIdentity, ...] = ()
 
     async def load_document_for_deletion(self, *, tenant_id: str, document_id: str):
         self.load_calls.append(f"{tenant_id}:{document_id}")
@@ -85,8 +94,54 @@ class _FakeRepository:
                 tenant_id=tenant_id,
                 object_uri=OBJECT_URI,
                 user_id=ACTOR,
+                deletion_state=self.deletion_state,
+                deletion_stage=self.deletion_stage,
             )
         )
+
+    async def get_deletion_state(self, *, tenant_id: str, document_id: str):
+        return Success(self.deletion_state)
+
+    async def soft_delete_document(
+        self, *, tenant_id: str, document_id: str, deleted_at, purge_after, actor_id
+    ):
+        self.deletion_state = DeletionState.DELETING
+        return Success(True)
+
+    async def lock_deletion_for_resume(self, *, tenant_id: str, document_id: str):
+        return await self.load_document_for_deletion(tenant_id=tenant_id, document_id=document_id)
+
+    async def checkpoint_deletion_inventory(
+        self, *, tenant_id: str, document_id: str, inventory: DeletionInventory
+    ):
+        return Success(None)
+
+    async def list_graph_invalidation_identities(self, *, tenant_id: str, document_id: str):
+        return Success(self.graph_identities)
+
+    async def record_graph_invalidation_identities(
+        self, *, tenant_id: str, document_id: str, identities, expires_at
+    ):
+        self.graph_identities = tuple(identities)
+        return Success(len(self.graph_identities))
+
+    async def record_idempotent_recovery(
+        self, *, tenant_id: str, document_id: str, stage: DeletionStage
+    ):
+        return Success(False)
+
+    async def checkpoint_deletion(
+        self,
+        *,
+        tenant_id: str,
+        document_id: str,
+        stage: DeletionStage,
+        state: DeletionState | None = None,
+    ):
+        self.deletion_stage = stage
+        if state is not None:
+            self.deletion_state = state
+        return Success(None)
 
     async def collect_deletion_inventory(self, *, tenant_id: str, document_id: str):
         self.inventory_calls.append(f"{tenant_id}:{document_id}")
@@ -114,6 +169,20 @@ class _FakeTombstones:
         self.recorded.append(tombstone)
         return Success(None)
 
+    async def latest(self, *, tenant_id: str, document_id: str) -> DeletionTombstone | None:
+        if not self.pre_existing and not self.recorded:
+            return None
+        if self.recorded:
+            return self.recorded[-1]
+        return DeletionTombstone(
+            document_id=document_id,
+            tenant_id=tenant_id,
+            event_type=DELETION_SOFT_EVENT,
+            actor_id=ACTOR,
+            version_range=(1, 2),
+            retention_days=90,
+        )
+
     async def exists(self, *, tenant_id: str, document_id: str) -> bool:
         return self.pre_existing or bool(self.recorded)
 
@@ -138,6 +207,45 @@ class _RecordingRemover:
                 "document_id": document_id,
                 "episode_ids": tuple(episode_ids),
                 "group_ids": tuple(group_ids),
+            }
+        )
+        if self._fail:
+            return Failure(
+                DocumentGraphWriteError(
+                    message="episode removal failed",
+                    details={"document_id": document_id},
+                    source="fake",
+                )
+            )
+        return Success(self._removed)
+
+    async def collect_invalidated_edge_identities(
+        self,
+        *,
+        tenant_id: str,
+        document_id: str,
+        episode_ids: Sequence[str],
+        group_ids: Sequence[str],
+    ):
+        return Success(())
+
+    async def set_document_episodes_active(
+        self,
+        *,
+        tenant_id: str,
+        document_id: str,
+        episode_ids: Sequence[str],
+        group_ids: Sequence[str],
+        edge_uuids: Sequence[str],
+        active: bool,
+    ):
+        self.calls.append(
+            {
+                "tenant_id": tenant_id,
+                "document_id": document_id,
+                "episode_ids": tuple(episode_ids),
+                "group_ids": tuple(group_ids),
+                "active": active,
             }
         )
         if self._fail:
@@ -281,7 +389,7 @@ def test_gate_refusal_is_typed_before_any_wiring(monkeypatch: pytest.MonkeyPatch
 
 
 @pytest.mark.asyncio
-async def test_opened_gate_removes_every_derived_artifact_and_retains_audit_tombstone() -> None:
+async def test_opened_gate_soft_deletes_and_retains_audit_tombstone() -> None:
     repository = _FakeRepository()
     audit = InMemoryDocumentAccessAuditRecorder()
     tombstones = _FakeTombstones()
@@ -299,15 +407,10 @@ async def test_opened_gate_removes_every_derived_artifact_and_retains_audit_tomb
     assert isinstance(result, Success)
     outcome = result.unwrap()
     assert outcome.outcome == "deleted"
-    assert outcome.removed == {
-        "graphiti_episodes": 2,
-        "originals": 1,
-        "chunk_rows": 7,
-        "cache_keys": 12,
-        "idempotency_records": 3,
-    }
-    # Every derived-artifact kind was removed.
-    assert episodes.calls, "Graphiti episodes were not removed"
+    assert outcome.removed == {}
+    # Soft deletion hides canonical rows and deactivates graph edges; it does
+    # not hard-purge recoverable source/chunk data during the recovery window.
+    assert episodes.calls, "Graphiti episodes were not invalidated"
     assert episodes.calls[0]["episode_ids"] == ("episode-1", "episode-2")
     expected_groups = (
         build_graphiti_group_id(
@@ -318,14 +421,15 @@ async def test_opened_gate_removes_every_derived_artifact_and_retains_audit_tomb
         ),
     )
     assert episodes.calls[0]["group_ids"] == expected_groups
-    assert originals.uris == [OBJECT_URI]
-    assert repository.artifact_delete_calls == [(TENANT, DOCUMENT_ID)]
+    assert episodes.calls[0]["active"] is False
+    assert originals.uris == []
+    assert repository.artifact_delete_calls == []
     assert caches.calls == [(TENANT, DOCUMENT_ID)]
     assert idempotency.calls[0]["document_user_ids"] == (ACTOR,)
     # Audit + tombstone are the retained records.
     assert len(tombstones.recorded) == 1
     tombstone = tombstones.recorded[0]
-    assert tombstone.event_type == DELETION_HARD_EVENT
+    assert tombstone.event_type == DELETION_SOFT_EVENT
     assert tombstone.actor_id == ACTOR
     assert tombstone.version_range == (1, 2)
     assert tombstone.retention_days == 90
@@ -399,7 +503,7 @@ async def test_mid_sequence_failure_stops_the_sequence_typed() -> None:
 
     assert isinstance(result, Failure)
     assert isinstance(result.failure(), DocumentGraphWriteError)
-    # The failing step ran, but nothing after it did.
+    # The failing graph invalidation ran, but nothing after it did.
     assert len(episodes.calls) == 1
     assert originals.uris == []
     assert repository.artifact_delete_calls == []
@@ -437,8 +541,8 @@ async def test_retry_after_deletion_is_idempotent_with_zero_further_removals() -
     assert outcome.removed == {}
     # No further removal of any kind.
     assert len(episodes.calls) == 1
-    assert len(originals.uris) == 1
-    assert len(repository.artifact_delete_calls) == 1
+    assert originals.uris == []
+    assert repository.artifact_delete_calls == []
     assert len(caches.calls) == 1
     assert len(idempotency.calls) == 1
     assert len(tombstones.recorded) == 1

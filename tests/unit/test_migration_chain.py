@@ -23,13 +23,13 @@ def _alembic_config() -> Any:
 
 
 def test_migration_chain_has_exactly_one_head() -> None:
-    script = _script_directory().from_config(_alembic_config()("alembic.ini"))
+    script = _script_directory().from_config(_alembic_config()("apps/api/alembic.ini"))
     heads = script.get_heads()
-    assert heads == ["0035"], f"unexpected migration heads: {heads}"
+    assert heads == ["0039"], f"unexpected migration heads: {heads}"
 
 
 def test_schema_convergence_revision_follows_search_tenant_scoping() -> None:
-    script = _script_directory().from_config(_alembic_config()("alembic.ini"))
+    script = _script_directory().from_config(_alembic_config()("apps/api/alembic.ini"))
     revision = script.get_revision("0035")
 
     assert revision is not None
@@ -38,7 +38,7 @@ def test_schema_convergence_revision_follows_search_tenant_scoping() -> None:
 
 def test_revision_ids_are_sequential() -> None:
     """Every revision ID must be 4-digit zero-padded (the project convention)."""
-    script = _script_directory().from_config(_alembic_config()("alembic.ini"))
+    script = _script_directory().from_config(_alembic_config()("apps/api/alembic.ini"))
     bad = [
         rev.revision
         for rev in script.walk_revisions()

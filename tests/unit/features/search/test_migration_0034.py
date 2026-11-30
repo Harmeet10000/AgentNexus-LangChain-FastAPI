@@ -23,9 +23,9 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 _MIGRATION = (_REPO_ROOT / "apps/api/src/alembic/versions/0034_search_tenant_scoping.py").read_text(
     encoding="utf-8"
 )
-_MODELS = (_REPO_ROOT / "apps/api/src/app/features/search/adapters/outbound/postgres/models.py").read_text(
-    encoding="utf-8"
-)
+_MODELS = (
+    _REPO_ROOT / "apps/api/src/app/features/search/adapters/outbound/postgres/models.py"
+).read_text(encoding="utf-8")
 
 
 def _class_tablename(node: ast.ClassDef) -> str | None:

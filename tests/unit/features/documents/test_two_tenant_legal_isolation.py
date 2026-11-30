@@ -186,6 +186,8 @@ def _null_idempotency() -> IdempotencyGuard:
 
     redis.get = _none
     redis.set = _none
+    redis.sadd = _none
+    redis.expire = _none
 
     class _Unreachable:
         def connect(self) -> None:

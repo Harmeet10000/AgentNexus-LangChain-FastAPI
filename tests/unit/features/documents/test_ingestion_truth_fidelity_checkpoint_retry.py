@@ -29,13 +29,12 @@ from app.features.documents.application.ingestion.chunking.classification import
 )
 from app.features.documents.application.ingestion.dto import IngestionJob
 from app.features.documents.domain.errors import DocumentGraphWriteError
-from app.features.documents.domain.fidelity import (
-    GraphRelationshipsState,
-    GraphRelationshipsStatus,
-)
+from app.features.documents.domain.fidelity import GraphRelationshipsStatus
 
 if TYPE_CHECKING:
     from typing import Any
+
+    from app.features.documents.domain.fidelity import GraphRelationshipsState
 
 
 _PASS2_MARKER = "typed legal relationships"
