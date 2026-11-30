@@ -234,6 +234,11 @@ jobs:
           uv run alembic -c apps/api/alembic.ini heads
           uv run alembic -c apps/api/alembic.ini check
 
+      - name: Enforce RRF fusion performance budget
+        # Same target as `make selfcheck`; recorded baseline, method and budget
+        # rationale live in docs/code-maintainability/performance-baselines.md.
+        run: make perf-gate
+
       - name: Run unit tests with measured coverage gate
         # Delegates to the same target as `make selfcheck`; baseline, scope and
         # threshold are recorded in docs/coverage-gate.md.
