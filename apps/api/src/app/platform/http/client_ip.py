@@ -34,26 +34,34 @@ def is_trusted_proxy(host: str, trusted_proxies: list[str]) -> bool:
     return False
 
 
+def _canonical_ip(value: str) -> str | None:
+    try:
+        return str(ipaddress.ip_address(value))
+    except ValueError:
+        return None
+
+
 def resolve_client_ip(
     direct_peer: str,
     forwarded_for: str | None,
     trusted_proxies: list[str],
 ) -> str:
-    """Resolve a client IP from a request's direct peer and forwarding header.
+    """Resolve a canonical client IP from a request's peer and forwarding header.
 
     When the direct peer is not trusted, or the header is absent, malformed, or
-    exhausted, ``direct_peer`` is returned unchanged. This is a fail-closed
-    identity decision: no exception is raised, so the limiter stays fail-open
-    as an auth gate while never granting a spoofed identity.
+    exhausted, the canonicalized ``direct_peer`` is returned. This is a
+    fail-closed identity decision: no exception is raised, so the limiter stays
+    fail-open as an auth gate while never granting a spoofed identity. Valid
+    addresses are canonicalized so equivalent IPv6 spellings share one quota.
     """
+    canonical_peer = _canonical_ip(direct_peer) or direct_peer
     if not forwarded_for or not is_trusted_proxy(direct_peer, trusted_proxies):
-        return direct_peer
+        return canonical_peer
     for candidate in reversed([part.strip() for part in forwarded_for.split(",") if part.strip()]):
         if is_trusted_proxy(candidate, trusted_proxies):
             continue
-        try:
-            ipaddress.ip_address(candidate)
-        except ValueError:
+        canonical = _canonical_ip(candidate)
+        if canonical is None:
             continue
-        return candidate
-    return direct_peer
+        return canonical
+    return canonical_peer

@@ -231,6 +231,21 @@ async def test_malformed_forwarded_entry_is_skipped(capture_identifiers, monkeyp
     assert capture_identifiers == ["10.0.0.1"]
 
 
+async def test_malformed_hop_between_proxy_and_client_is_skipped(
+    capture_identifiers, monkeypatch
+) -> None:
+    _trust_proxies(monkeypatch, ["203.0.113.7"])
+    limiter = get_rate_limiter()
+    await limiter(
+        _StubRequest(
+            client_host="203.0.113.7",
+            headers={"X-Forwarded-For": "198.51.100.9, not-an-ip"},
+        )
+    )
+
+    assert capture_identifiers == ["198.51.100.9"]
+
+
 async def test_malformed_forwarded_chain_falls_back_to_peer(
     capture_identifiers, monkeypatch
 ) -> None:
