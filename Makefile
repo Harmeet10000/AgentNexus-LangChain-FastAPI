@@ -1,4 +1,4 @@
-.PHONY: help backend check-imports lint format type-check precommit test migrate-create migrate-up migrate-down migrate-current migrate-history celery celery-ingestion celery-crawler celery-beat celery-command celery-completeness image-build image-build-prod image-push image-tag
+.PHONY: help backend check-imports lint format type-check precommit test context smoke selfcheck migrate-create migrate-up migrate-down migrate-current migrate-history celery celery-ingestion celery-crawler celery-beat celery-command celery-completeness image-build image-build-prod image-push image-tag
 
 help:
 	@echo "Available commands:"
@@ -8,6 +8,9 @@ help:
 	@echo "  make type-check     - Run ty type checker"
 	@echo "  make precommit      - Run pre-commit hooks on all files"
 	@echo "  make test           - Run pytest with stop on first failure"
+	@echo "  make context        - Read-only snapshot: repo, OpenSpec, flags, gates, health"
+	@echo "  make smoke          - Refresh the live test session and probe /health"
+	@echo "  make selfcheck      - Full gate: ruff, ty, lint-imports, pytest"
 	@echo "  make migrate-create - Create new migration (use MSG='message')"
 	@echo "  make migrate-up     - Apply all migrations"
 	@echo "  make migrate-down   - Rollback last migration"
@@ -55,6 +58,24 @@ precommit:
 
 # Testing
 test:
+	uv run pytest -x
+
+# Read-only orientation. Complements CodeGraph: static code structure lives
+# there; this prints the runtime/session state an index cannot see.
+context:
+	uv run python tools/operations/live_measurement/agent_context.py
+
+# Live identity refresh + readiness probe. The API must already be running;
+# testing_user.py is idempotent and reuses the stored password.
+smoke:
+	uv run python tools/operations/live_measurement/testing_user.py
+	uv run python -c "import httpx,json; c=json.load(open('.testing-credentials.json')); r=httpx.get(c['base_url']+'/health',timeout=30.0); r.raise_for_status(); print('health',r.status_code)"
+
+# One command for the full local gate; do not hand-assemble these flags.
+selfcheck:
+	uv run ruff check apps/api/src/ tests/
+	uv run ty check apps/api/src/
+	uv run lint-imports
 	uv run pytest -x
 
 # Database Migrations

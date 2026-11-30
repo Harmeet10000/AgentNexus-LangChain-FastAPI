@@ -22,14 +22,21 @@ Verify readiness: `curl http://127.0.0.1:5000/health` → **200** (it is `/healt
 - Regenerate: boot the API, then `uv run python tools/operations/live_measurement/testing_user.py`
   (idempotent; register tolerates 409/429; verification is seeded via Mongo
   `verification_token_hash` then flipped through the real `/auth/verify-email`).
-- Provision approved named personas with `uv run python
-  tools/operations/live_measurement/testing_user.py --persona viewer` and
-  `--persona cross_tenant`. Both are ordinary verified `UserRole.USER`
-  accounts: `viewer` is a test label for the non-admin user contract, and
-  `cross_tenant` is a second personal tenant used to verify isolation. The
-  generated password, identity, cookies, and expiry stay in the mode-0600
-  `.testing-credentials.json`; call `ensure_test_session("viewer")` or
-  `ensure_test_session("cross_tenant")` before authenticated drivers.
+- Provision approved named personas only with an explicit dev/test guard, for
+  example `ENVIRONMENT=development uv run python
+  tools/operations/live_measurement/testing_user.py --persona viewer
+  --i-understand-dev-only` and the same command with `--persona cross_tenant`.
+  Both are ordinary verified `UserRole.USER` accounts: `viewer` is a test label
+  for the non-admin user contract, and `cross_tenant` is a second personal
+  tenant used to verify isolation. The `reviewer` persona is also an ordinary
+  verified `UserRole.USER`; the guarded flow grants only
+  `LegalRole.REVIEWER` to its personal-tenant SQL membership using the existing
+  membership role setter. The grant is idempotent, and partial registry-write
+  failure rolls back only that revision's grant. The generated password,
+  identity, cookies, and expiry stay in the mode-0600
+  `.testing-credentials.json`; call `ensure_test_session("viewer")`,
+  `ensure_test_session("cross_tenant")`, or `ensure_test_session("reviewer")`
+  before authenticated drivers.
 
 ## Rate limits (live API)
 
@@ -64,6 +71,34 @@ Verify readiness: `curl http://127.0.0.1:5000/health` → **200** (it is `/healt
 - Ingest driver: `tools/operations/live_measurement/ingest_corpus.py`
 - Testing user: `tools/operations/live_measurement/testing_user.py`
 - Reports land in `evals/reports/live_*.json`
+
+## AG-UI browser acceptance fixtures
+
+`tools/operations/live_measurement/agui_browser_fixtures.py` is the guarded
+fixture seam for browser acceptance on the local development/test database.
+It refuses to run outside `ENVIRONMENT=development` or `ENVIRONMENT=test`,
+and also requires `--i-understand-dev-only`. The seed is one transaction and
+uses only user/tenant IDs from `.testing-credentials.json`; it creates a
+run-scoped synthetic team tenant, ready document/chunk evidence using the
+registered `SYN-01` source ID, and bounded transcript history. Its private
+mode-0600 manifest records exact fixture IDs before commit. It does not call
+hosted models or create object-store, vector, or graph-provider identities.
+
+Seed with `ENVIRONMENT=development uv run python
+tools/operations/live_measurement/agui_browser_fixtures.py seed
+--i-understand-dev-only`; clean with the same command and `cleanup`. Keep the
+manifest path returned by the runner until cleanup succeeds. Cleanup deletes
+only the manifest's rows, exact thread checkpoint IDs, and exact Redis lease
+keys. Preserve the original database baseline and the mode-0600 identity
+registry.
+
+For browser streaming, `tools/operations/live_measurement/agui_browser_server.py`
+is a separate guarded local launcher. It wraps the normal FastAPI lifespan and
+replaces only the in-memory Agent Saul graph with the deterministic acceptance
+graph; HTTP auth, document scope/readiness, transcript persistence, checkpoint,
+Redis lease, and SSE remain on production paths. It has no production setting
+or endpoint and refuses to launch without the same explicit dev-only
+acknowledgment.
 
 ## Flags (all default-off in apps/api/src/app/config/settings.py — restore after runs)
 

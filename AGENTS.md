@@ -6,6 +6,84 @@
 
 After modifying code, the index refreshes via hooks (`codegraph sync` per edit and at turn end). Verify with `uv run ruff check --fix apps/api/src/`, `uv run ty check apps/api/src/`, `uv run pytest`, `ast-grep scan apps/api/src/`.
 
+## Testing identities and credentials — single source of truth
+
+`.testing-credentials.json` (repo root, **gitignored**, mode `0600`) is the only
+place test identities and their secrets live. This file is the index, not the
+vault: it names the file and the rules; the values stay in the gitignored file.
+The agent reads identities from it and never asks the user for an
+email/password/token and never invents one.
+
+- Never commit it, and never echo its values into a response, report, log,
+  traceback, test output, or source fixture. Extract only the key a task needs,
+  e.g. `jq -r '.admin.email' .testing-credentials.json`.
+- Shape: top-level keys are the default testing principal; named keys such as
+  `admin` are additional personas. `user_id` + `tenant_id` are the identity
+  contract (`tenant_id` defaults to `personal:<user_id>`); `cookies`/tokens are
+  ephemeral session artifacts, not permanent credentials.
+- This is an **identity registry**, not configuration: environment settings,
+  endpoints, and feature flags stay in `.env.*` / `settings.py`. Do not put
+  environment variables in it.
+- Refresh a principal with
+  `uv run python tools/operations/live_measurement/testing_user.py` (API must be
+  running; idempotent). Re-login when a cookie is stale instead of reusing it.
+  Rotation history and per-principal notes live in the file's `note` /
+  `rotated_at` fields.
+- Respect the live API rate limits documented in
+  `tools/operations/live_measurement/RUNBOOK.md` (register 3/60s, login 5/60s,
+  upload 3/300s). Prefer its in-process drivers over the HTTP limiter.
+- If a required identity or token is missing or expired, report exactly which
+  JSON key is missing and stop. Do not fabricate it, and do not create a new
+  identity without owner approval.
+
+Autonomy boundary (paired with `SESSION-HANDOFF.md`): anything reachable with a
+local test identity is agent-owned — read it, run it, mutate test data, verify
+it, no prompt needed. Owner-only gates (real Resend delivery, Razorpay human
+OTP, legal SME adjudication, real-client data, absent browser surfaces) stay
+closed until the owner supplies the condition. Never mark a gated item done from
+source inspection alone. Gate objects in the JSON carry `status`, `owner`, and
+`unblock_signal`; check them before acting rather than relying on memory.
+
+### What teams keep in this registry
+
+The shared testing surface, kept together so the agent never asks for it:
+
+- **Persona matrix** — one entry per role/state (admin, viewer, unverified,
+  suspended, cross-tenant, billing customer). Most auth bugs are authorization
+  bugs, so the matrix matters more than a single superuser.
+- **Deterministic fixture IDs** — seeded document/customer/order IDs so every
+  run sees the same world.
+- **Sandbox payment identities** — Stripe/Razorpay test customers, test cards,
+  sandbox webhook secrets. Test mode only; never live credentials.
+- **Test inbox / phone** — a shared catch-all inbox or test number plus the
+  approved from-address.
+- **Golden datasets** — expected outputs under `evals/golden/`.
+- **Quota budgets and rotation owner** — rate limits, reset schedules, and the
+  human who owns rotation.
+
+An entry with `"status": "placeholder"` is wayfinding only: unprovisioned and
+not usable. Provision it before writing code that depends on it, or remove it.
+Never treat a placeholder as evidence that a capability exists.
+
+### Low-input testing loop
+
+Use these levers; do not add other harness machinery unprompted:
+
+1. **Orient first.** `make context` prints a read-only snapshot: repo position,
+   active OpenSpec ledgers, declared-vs-overridden feature flags, gate states,
+   session freshness, and API health. CodeGraph owns code structure; this owns
+   runtime state. Never reconstruct this by hand when the target exists.
+2. **Make entrypoints.** `make smoke` refreshes the live test session and probes
+   `/health`; `make selfcheck` runs ruff, ty, lint-imports, and pytest as one
+   gate. Never hand-assemble those commands when a target exists.
+3. **`ensure_test_session()`** in
+   `tools/operations/live_measurement/testing_user.py` — call before any
+   authenticated driver. It returns live cookies and re-logins only when the
+   stored session is expired; never reuse a stale cookie manually.
+4. **Ephemeral fixtures with deterministic IDs.** Seed per-run data with the
+   fixed IDs from `evals/golden/` and the corpus manifest, never random IDs;
+   the run creates and tears down its own state.
+
 ## Response Priority & Tone
 
 1. Be a 10x cracked Open Source developer.
@@ -25,4 +103,5 @@ Full project rules live in `.opencode/instructions/`. Open this directory and re
 | `RESULT-PATTERN.md` | returns.Result when/not-to-use, dual-method pattern |
 | `EXCEPTION-RULES.md` | raise vs catch, APIException hierarchy, e.add_note(), GEH dispatch |
 | `REFERENCE-MAP.md` | Key source files, Context7 |
+| `AGENTIC-PRACTICES.md` | Cited evidence behind this agent setup — read before changing the autonomy harness or adding tooling |
 
