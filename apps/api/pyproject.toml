@@ -96,6 +96,7 @@ dependencies = [
     "nanoid==2.0.0",
     "psutil==7.1.0",
     "tenacity>=9.1.2",
+    "pyrate-limiter>=3.9.0,<4.0.0",
     # --- API FEATURES ---
     "fastapi-guard>=4.4.0",
     "fastapi-pagination==0.12.1",
