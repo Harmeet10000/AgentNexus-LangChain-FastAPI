@@ -63,6 +63,14 @@ def test_equivalent_ipv6_spellings_share_one_identity() -> None:
     assert resolve_client_ip(expanded, None, []) == "2001:db8::1"
 
 
+def test_persisted_owner_spelling_can_opt_out_of_canonicalization() -> None:
+    expanded = "2001:0db8:0:0:0:0:0:1"
+    assert (
+        resolve_client_ip("203.0.113.7", expanded, ["203.0.113.7"], canonicalize=False) == expanded
+    )
+    assert resolve_client_ip(expanded, None, [], canonicalize=False) == expanded
+
+
 def test_all_trusted_chain_falls_back_to_direct_peer() -> None:
     assert resolve_client_ip("10.0.0.1", "10.0.0.2, 10.0.0.1", ["10.0.0.1", "10.0.0.2"]) == (
         "10.0.0.1"

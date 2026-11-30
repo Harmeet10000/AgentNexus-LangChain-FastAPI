@@ -66,7 +66,7 @@ def get_client_identifier(request: Request) -> str:
     forwarded = request.headers.get("X-Forwarded-For")
     trusted_proxies = get_settings().FASTAPI_GUARD_TRUSTED_PROXIES
     direct_peer = request.client.host if request.client else "unknown"
-    return resolve_client_ip(direct_peer, forwarded, trusted_proxies)
+    return resolve_client_ip(direct_peer, forwarded, trusted_proxies, canonicalize=False)
 
 
 async def _owner_job(

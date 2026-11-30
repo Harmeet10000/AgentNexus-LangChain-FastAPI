@@ -45,6 +45,8 @@ def resolve_client_ip(
     direct_peer: str,
     forwarded_for: str | None,
     trusted_proxies: list[str],
+    *,
+    canonicalize: bool = True,
 ) -> str:
     """Resolve a canonical client IP from a request's peer and forwarding header.
 
@@ -52,16 +54,19 @@ def resolve_client_ip(
     exhausted, the canonicalized ``direct_peer`` is returned. This is a
     fail-closed identity decision: no exception is raised, so the limiter stays
     fail-open as an auth gate while never granting a spoofed identity. Valid
-    addresses are canonicalized so equivalent IPv6 spellings share one quota.
+    addresses are canonicalized so equivalent IPv6 spellings share one quota;
+    callers persisting the identity verbatim can opt out with
+    ``canonicalize=False`` to keep existing stored owners reachable.
     """
     canonical_peer = _canonical_ip(direct_peer) or direct_peer
+    fallback = canonical_peer if canonicalize else direct_peer
     if not forwarded_for or not is_trusted_proxy(direct_peer, trusted_proxies):
-        return canonical_peer
+        return fallback
     for candidate in reversed([part.strip() for part in forwarded_for.split(",") if part.strip()]):
         if is_trusted_proxy(candidate, trusted_proxies):
             continue
         canonical = _canonical_ip(candidate)
         if canonical is None:
             continue
-        return canonical
-    return canonical_peer
+        return canonical if canonicalize else candidate
+    return fallback

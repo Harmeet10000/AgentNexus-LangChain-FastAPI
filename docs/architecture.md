@@ -151,7 +151,13 @@ CIDRs that is empty by default. It is deliberately separate from
 `UVICORN_FORWARDED_ALLOW_IPS`: Uvicorn's list decides whether it rewrites the
 ASGI socket peer from forwarded headers; the app-level list decides whether
 the application parses `X-Forwarded-For` at all. A peer trusted only by Uvicorn
-keeps the already-rewritten client as its identity, which is the safe outcome.
+keeps the already-rewritten client as its identity, which is safe **only** when
+the trusted ingress replaces any client-supplied `X-Forwarded-For` before
+Uvicorn processes it. Uvicorn 0.50.1 selects the leftmost forwarded entry, so an
+ingress that appends to a caller-supplied chain preserves the spoof. The shipped
+Caddy routes replace the header with `header_up X-Forwarded-For {remote_host}`;
+Cloud Run relies on managed ingress. Header replacement is a hard deployment
+requirement wherever `UVICORN_FORWARDED_ALLOW_IPS` is non-empty.
 
 When the direct peer is **not** in `FASTAPI_GUARD_TRUSTED_PROXIES`, the header is
 ignored entirely and the direct peer is the identity — a client cannot forge
@@ -160,7 +166,10 @@ trusted, the chain is read from the right (the hop nearest this server, which is
 the proxy we actually observed) towards the left, skipping configured proxies
 and entries that are not valid IPs; the first remaining IP is the client. A
 chain made only of trusted or malformed entries falls back to the direct peer.
-The leftmost entry is never trusted just because it is leftmost.
+The leftmost entry is never trusted just because it is leftmost. Valid addresses
+are canonicalized for rate-limit quota keys so equivalent IPv6 spellings share
+one bucket; crawler ownership opts out because owner strings and idempotency
+keys are persisted verbatim and must remain readable after deployment.
 
 Deployment: direct development needs no entry. A Caddy deployment sets
 `FASTAPI_GUARD_TRUSTED_PROXIES` to the backend-visible Caddy peer address or a
