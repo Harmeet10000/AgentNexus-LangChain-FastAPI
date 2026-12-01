@@ -206,7 +206,7 @@ async def test_cancel_route_still_revokes_raw_celery_task(
 
 
 @pytest.mark.asyncio
-async def test_rate_limit_info_uses_principal_for_crawl_and_ip_for_search(monkeypatch) -> None:
+async def test_rate_limit_info_uses_principal_for_crawl_and_search() -> None:
     calls = []
 
     class Limiter:
@@ -214,9 +214,8 @@ async def test_rate_limit_info_uses_principal_for_crawl_and_ip_for_search(monkey
             calls.append((owner, scope))
             return {"remaining_minute": 4, "remaining_hour": 10}
 
-    monkeypatch.setattr(crawler_router, "get_client_identifier", lambda _request: "client-ip")
-    await crawler_router.get_rate_limit_info(_request(FastAPI()), "owner-1", Limiter())
+    await crawler_router.get_rate_limit_info("owner-1", Limiter())
     assert calls == [
         ("owner-1", crawler_router.RateLimitScope.CRAWL),
-        ("client-ip", crawler_router.RateLimitScope.SEARCH),
+        ("owner-1", crawler_router.RateLimitScope.SEARCH),
     ]

@@ -10,8 +10,8 @@ missing job. Idempotency keys and crawl quotas use the same owner boundary.
 Jobs created under the former IP-based ownership policy cannot be accessed by
 API clients after this change. Submit new jobs under the authenticated policy;
 the existing bounded Redis retention removes old records on expiry. Immediate
-web search retains its IP-based quota. The authenticated rate-limit endpoint reports
-the current principal's crawl quota and the client IP's search quota.
+web search and quota reporting also require authentication; crawl and search
+quotas are independently keyed to the authorized user and tenant.
 
 Verify with `uv run pytest tests/unit/features/crawler/api -q`. The tests check
 unauthenticated requests, different users in one tenant, and the same user in a

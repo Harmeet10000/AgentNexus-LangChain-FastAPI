@@ -249,8 +249,8 @@ async def cancel_crawl(
 
 @router.get(path="/search")
 async def search_web(
-    request: Request,
     response: Response,
+    owner: CrawlerOwner,
     service: Annotated[CrawlerService, Depends(get_crawler_service)],
     rate_limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
     query: Annotated[str, Query(min_length=1, max_length=500)],
@@ -259,7 +259,6 @@ async def search_web(
     include_answer: bool = True,
 ) -> APIResponse[SearchResponse]:
     """Search remains an immediate Tavily operation for LLM/tool use."""
-    owner = get_client_identifier(request)
     is_allowed, rate_info = await rate_limiter.acquire(owner, RateLimitScope.SEARCH)
     if not is_allowed:
         raise TooManyRequestsException(
@@ -274,14 +273,11 @@ async def search_web(
 
 @router.get(path="/rate-limit")
 async def get_rate_limit_info(
-    request: Request,
     owner: CrawlerOwner,
     rate_limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
 ) -> RateLimitInfo:
     crawl_remaining = await rate_limiter.get_remaining(owner, RateLimitScope.CRAWL)
-    search_remaining = await rate_limiter.get_remaining(
-        get_client_identifier(request), RateLimitScope.SEARCH
-    )
+    search_remaining = await rate_limiter.get_remaining(owner, RateLimitScope.SEARCH)
     return RateLimitInfo(
         remaining_minute=min(
             crawl_remaining["remaining_minute"], search_remaining["remaining_minute"]

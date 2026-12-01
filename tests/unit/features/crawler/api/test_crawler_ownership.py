@@ -13,6 +13,8 @@ from app.features.crawler.adapters.inbound.http.router import get_crawler_owner,
     ("method", "path"),
     [
         ("post", "/crawler/crawl"),
+        ("get", "/crawler/search?query=x"),
+        ("get", "/crawler/rate-limit"),
         ("get", "/crawler/crawl/id"),
         ("get", "/crawler/crawl/id/pages"),
         ("get", "/crawler/crawl/id/chunks"),
