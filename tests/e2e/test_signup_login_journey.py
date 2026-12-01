@@ -35,6 +35,7 @@ from __future__ import annotations
 import subprocess  # noqa: S404 — isolated interpreter exercises the real app
 import sys
 from contextlib import asynccontextmanager, contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock
@@ -45,16 +46,67 @@ from fastapi.testclient import TestClient
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterator
-    from typing import Any
+    from typing import Any, Literal
 
     from fastapi import FastAPI
     from httpx import Response
 
     from app.features.auth.application.ports.personal_tenant import MembershipProjection
+    from app.features.auth.domain.tenancy import LegalRole
 
+# These inputs only create accounts and sessions in the disposable in-process app.
 _VERIFICATION_TOKEN = "e2e-verification-token-0001"  # fixed test token, not a secret
 _EMAIL = "e2e.journey@example.com"
 _PASSWORD = "CorrectHorse-Battery9!"  # fixed test credential, not a secret
+
+
+@dataclass
+class _TenantRows:
+    tenants: dict[str, str] = field(default_factory=dict)
+    memberships: dict[tuple[str, str], tuple[tuple[LegalRole, ...], int]] = field(
+        default_factory=dict
+    )
+
+
+@dataclass
+class _InMemorySql:
+    committed: _TenantRows = field(default_factory=_TenantRows)
+    outcomes: list[Literal["commit", "rollback"]] = field(default_factory=list)
+
+
+class _InMemorySession:
+    """Publish staged SQL rows only when the transaction exits successfully."""
+
+    def __init__(self, sql: _InMemorySql) -> None:
+        self.sql = sql
+        self._staged: _TenantRows | None = None
+
+    @property
+    def staged(self) -> _TenantRows:
+        assert self._staged is not None, "Provisioning writes require an active transaction"
+        return self._staged
+
+    async def __aenter__(self) -> _InMemorySession:
+        return self
+
+    async def __aexit__(self, *exc_info: object) -> None:
+        return None
+
+    @asynccontextmanager
+    async def begin(self) -> AsyncIterator[None]:
+        assert self._staged is None
+        staged = self._staged = _TenantRows()
+        try:
+            yield
+        except BaseException:
+            self.sql.outcomes.append("rollback")
+            raise
+        else:
+            self.sql.committed.tenants.update(staged.tenants)
+            self.sql.committed.memberships.update(staged.memberships)
+            self.sql.outcomes.append("commit")
+        finally:
+            self._staged = None
 
 
 class _InMemoryPersonalTenantStore:
@@ -65,33 +117,35 @@ class _InMemoryPersonalTenantStore:
     the best-effort Mongo mirror sync through the real account-store adapter.
     """
 
-    def __init__(self) -> None:
-        self.tenants: dict[str, str] = {}
-        self.memberships: dict[tuple[str, str], tuple[tuple[str, ...], int]] = {}
+    def __init__(self, session: _InMemorySession) -> None:
+        self.session = session
 
     async def upsert_tenant(self, tenant_id: str, *, display_name: str) -> None:
-        self.tenants[tenant_id] = display_name
+        self.session.staged.tenants[tenant_id] = display_name
 
     async def upsert_membership(
         self,
         tenant_id: str,
         user_id: str,
         *,
-        legal_roles: tuple[str, ...],
+        legal_roles: tuple[LegalRole, ...],
         role_revision: int,
     ) -> None:
-        self.memberships[tenant_id, user_id] = (tuple(legal_roles), role_revision)
+        self.session.staged.memberships[tenant_id, user_id] = (legal_roles, role_revision)
 
     async def get_membership(self, tenant_id: str, user_id: str) -> MembershipProjection | None:
         from app.features.auth.application.ports.personal_tenant import MembershipProjection
 
-        stored = self.memberships.get((tenant_id, user_id))
+        key = (tenant_id, user_id)
+        stored = self.session.staged.memberships.get(key)
+        if stored is None:
+            stored = self.session.sql.committed.memberships.get(key)
         if stored is None:
             return None
         return MembershipProjection(legal_roles=stored[0], role_revision=stored[1])
 
     async def count_memberships_for_user(self, user_id: str) -> int:
-        return sum(1 for (_, member) in self.memberships if member == user_id)
+        return sum(1 for (_, member) in self.session.sql.committed.memberships if member == user_id)
 
     async def clear_mirror_sync_pending(
         self, tenant_id: str, user_id: str, *, role_revision: int
@@ -102,24 +156,10 @@ class _InMemoryPersonalTenantStore:
         return True
 
 
-class _InMemorySession:
-    """Minimal async session context satisfying the provisioner's transaction use."""
-
-    async def __aenter__(self) -> _InMemorySession:
-        return self
-
-    async def __aexit__(self, *exc_info: object) -> None:
-        return None
-
-    @asynccontextmanager
-    async def begin(self) -> AsyncIterator[None]:
-        yield
-
-
 @contextmanager
 def _journey_client(
     monkeypatch: pytest.MonkeyPatch,
-) -> Iterator[tuple[TestClient, _InMemoryPersonalTenantStore]]:
+) -> Iterator[tuple[TestClient, _InMemorySql]]:
     """Build the real app in the isolated interpreter with in-memory I/O."""
     monkeypatch.setenv("ENVIRONMENT", "test")
     monkeypatch.setenv("OTEL_ENABLED", "false")
@@ -156,9 +196,9 @@ def _journey_client(
     monkeypatch.setattr(account_repository, "TokenAuditLog", audit_log)
 
     accounts = InMemoryAuthAccountStore()
-    tenant_store = _InMemoryPersonalTenantStore()
+    sql = _InMemorySql()
 
-    monkeypatch.setattr(auth_deps, "build_personal_tenant_store", lambda _session: tenant_store)
+    monkeypatch.setattr(auth_deps, "build_personal_tenant_store", _InMemoryPersonalTenantStore)
 
     app = app_main.create_app()
 
@@ -166,7 +206,7 @@ def _journey_client(
     async def in_memory_lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with FakeRedis(decode_responses=True) as redis:
             app.state.redis = redis
-            app.state.db_session_local = _InMemorySession
+            app.state.db_session_local = lambda: _InMemorySession(sql)
             yield
 
     async def _account_store_override() -> InMemoryAuthAccountStore:
@@ -175,7 +215,7 @@ def _journey_client(
     app.router.lifespan_context = in_memory_lifespan
     app.dependency_overrides[auth_deps.get_account_store] = _account_store_override
     with TestClient(app) as client:
-        yield client, tenant_store
+        yield client, sql
 
 
 def _data(response: Response) -> dict[str, Any]:
@@ -184,7 +224,7 @@ def _data(response: Response) -> dict[str, Any]:
     return payload["data"]
 
 
-def _run_journey(client: TestClient, tenant_store: _InMemoryPersonalTenantStore) -> None:
+def _run_journey(client: TestClient, sql: _InMemorySql) -> None:
     from app.features.auth.adapters.outbound.security.tokens import decode_token
     from app.kernel.tenancy import personal_tenant_id
 
@@ -203,8 +243,13 @@ def _run_journey(client: TestClient, tenant_store: _InMemoryPersonalTenantStore)
     assert registered_body["isVerified"] is False
     user_id = registered_body["id"]
     tenant_id = personal_tenant_id(user_id)
-    assert tenant_id in tenant_store.tenants
-    assert set(tenant_store.memberships) == {(tenant_id, user_id)}
+    assert "commit" in sql.outcomes
+    assert tenant_id in sql.committed.tenants
+    assert set(sql.committed.memberships) == {(tenant_id, user_id)}
+    assert client.portal is not None
+    redis = client.app.state.redis
+    assert not client.portal.call(redis.keys, "auth:session:*")
+    assert not client.portal.call(redis.keys, "auth:refresh_family:*")
 
     # 2. Correct credentials alone are not enough: the verification gate must
     #    refuse a session before the one-time token is redeemed.
@@ -234,8 +279,6 @@ def _run_journey(client: TestClient, tenant_store: _InMemoryPersonalTenantStore)
     refresh_token = session["refreshToken"]
     family_id = decode_token(refresh_token).family_id
     assert family_id
-    assert client.portal is not None
-    redis = client.app.state.redis
     family_key = f"auth:refresh_family:{family_id}"
     assert client.portal.call(redis.hget, family_key, "status") == "active"
 
@@ -268,12 +311,36 @@ def _run_journey(client: TestClient, tenant_store: _InMemoryPersonalTenantStore)
     assert revoked_refresh.status_code == 401, revoked_refresh.text
 
 
-@pytest.mark.e2e
-def test_signup_verified_login_and_authenticated_profile() -> None:
+def _run_provisioning_failure(
+    client: TestClient, sql: _InMemorySql, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy.exc import SQLAlchemyError
+
+    async def fail_read_back(
+        store: _InMemoryPersonalTenantStore, tenant_id: str, user_id: str
+    ) -> MembershipProjection | None:
+        assert (tenant_id, user_id) in store.session.staged.memberships
+        assert not sql.committed.memberships
+        message = "fixture failure after staging personal membership"
+        raise SQLAlchemyError(message)
+
+    monkeypatch.setattr(_InMemoryPersonalTenantStore, "get_membership", fail_read_back)
+
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"email": _EMAIL, "password": _PASSWORD, "full_name": "E2E Journey"},
+    )
+    assert response.status_code == 503, response.text
+    assert sql.outcomes == ["rollback"]
+    assert not sql.committed.memberships
+    assert not sql.committed.tenants
+
+
+def _run_in_isolated_interpreter(scenario: str) -> None:
     # A fresh interpreter keeps shared unit stubs out of the app graph and the
     # journey's LangSmith patch out of the pytest process.
     result = subprocess.run(  # noqa: S603 — fixed interpreter and test script
-        [sys.executable, str(Path(__file__).resolve())],
+        [sys.executable, str(Path(__file__).resolve()), scenario],
         capture_output=True,
         text=True,
         timeout=55,
@@ -282,6 +349,20 @@ def test_signup_verified_login_and_authenticated_profile() -> None:
     assert result.returncode == 0, result.stderr or result.stdout
 
 
+@pytest.mark.e2e
+def test_signup_verified_login_and_authenticated_profile() -> None:
+    _run_in_isolated_interpreter("success")
+
+
+@pytest.mark.e2e
+def test_signup_provisioning_failure_rolls_back_personal_membership() -> None:
+    _run_in_isolated_interpreter("provisioning_failure")
+
+
 if __name__ == "__main__":
-    with pytest.MonkeyPatch.context() as monkeypatch, _journey_client(monkeypatch) as journey:
-        _run_journey(*journey)
+    with pytest.MonkeyPatch.context() as monkeypatch, _journey_client(monkeypatch) as (client, sql):
+        if sys.argv[1] == "success":
+            _run_journey(client, sql)
+        else:
+            assert sys.argv[1] == "provisioning_failure"
+            _run_provisioning_failure(client, sql, monkeypatch)
