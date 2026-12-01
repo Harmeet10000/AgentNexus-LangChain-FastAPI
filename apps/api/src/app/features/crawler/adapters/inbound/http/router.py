@@ -275,11 +275,13 @@ async def search_web(
 @router.get(path="/rate-limit")
 async def get_rate_limit_info(
     request: Request,
+    owner: CrawlerOwner,
     rate_limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
 ) -> RateLimitInfo:
-    owner = get_client_identifier(request)
     crawl_remaining = await rate_limiter.get_remaining(owner, RateLimitScope.CRAWL)
-    search_remaining = await rate_limiter.get_remaining(owner, RateLimitScope.SEARCH)
+    search_remaining = await rate_limiter.get_remaining(
+        get_client_identifier(request), RateLimitScope.SEARCH
+    )
     return RateLimitInfo(
         remaining_minute=min(
             crawl_remaining["remaining_minute"], search_remaining["remaining_minute"]

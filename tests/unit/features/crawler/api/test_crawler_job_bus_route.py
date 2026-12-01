@@ -203,3 +203,20 @@ async def test_cancel_route_still_revokes_raw_celery_task(
     )
 
     revoke.assert_called_once_with("broker-1", terminate=False)
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_info_uses_principal_for_crawl_and_ip_for_search(monkeypatch) -> None:
+    calls = []
+
+    class Limiter:
+        async def get_remaining(self, owner, scope):
+            calls.append((owner, scope))
+            return {"remaining_minute": 4, "remaining_hour": 10}
+
+    monkeypatch.setattr(crawler_router, "get_client_identifier", lambda _request: "client-ip")
+    await crawler_router.get_rate_limit_info(_request(FastAPI()), "owner-1", Limiter())
+    assert calls == [
+        ("owner-1", crawler_router.RateLimitScope.CRAWL),
+        ("client-ip", crawler_router.RateLimitScope.SEARCH),
+    ]
