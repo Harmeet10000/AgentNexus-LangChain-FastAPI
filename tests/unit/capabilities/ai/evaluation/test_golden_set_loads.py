@@ -62,15 +62,21 @@ async def test_seed_pilot_keeps_candidate_labels_and_corpus_bounded_abstentions(
             query.document_kind,
             query.expected_evidence_status,
             query.expected_abstention,
-            bool(query.expected_chunk_ids),
-            bool(query.expected_document_ids),
+            tuple(query.expected_chunk_ids),
+            tuple(query.expected_document_ids),
         )
         for query in golden_set.queries
     } == {
-        ("contracts", "ok", False, True, True),
-        ("statutes", "ok", False, True, True),
-        ("judgments", "no_evidence", True, False, False),
-        ("filings", "no_evidence", True, False, False),
+        ("contracts", "ok", False, ("SRC-01:p116:c04",), ("SRC-01",)),
+        (
+            "statutes",
+            "ok",
+            False,
+            ("SYN-01:p1:c03", "SYN-01:p1:c04", "SYN-01:p1:c05"),
+            ("SYN-01",),
+        ),
+        ("judgments", "no_evidence", True, (), ()),
+        ("filings", "no_evidence", True, (), ()),
     }
 
 
