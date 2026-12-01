@@ -1,0 +1,128 @@
+{
+  "manifest_version": "golden_provenance_v1",
+  "golden_set_version": "legal_retrieval_seed_pilot_v1",
+  "artifact": "legal_retrieval_seed_pilot_v1.jsonl",
+  "corpus_manifest_path": "../corpus",
+  "source_policy": {
+    "allowed_source_types": [
+      "public",
+      "synthetic",
+      "client"
+    ],
+    "client_requires": [
+      "written_permission",
+      "verified_license_terms"
+    ],
+    "public_requires": [
+      "public_terms_verified",
+      "terms_reference_or_not_required"
+    ],
+    "synthetic_requires": [
+      "synthetic_owned",
+      "not_required_or_verified_terms"
+    ],
+    "unknown_or_forbidden_provenance": "ci_failure",
+    "manifest_artifact_requires": [
+      "source_url",
+      "sha256",
+      "checksum_match",
+      "admissible_classification"
+    ]
+  },
+  "annotation_policy": {
+    "retrieval_relevance_role": "engineer",
+    "claim_entailment_role": "legal_sme",
+    "double_label_adjudication": "optional",
+    "quality_tiers": [
+      "candidate",
+      "release"
+    ],
+    "release_requires": [
+      "completed_or_waived_adjudication",
+      "completed_human_review"
+    ],
+    "adjudicator_must_be_human": true
+  },
+  "sme_requirements": {
+    "role": "practising lawyer",
+    "domain": "Indian contract law",
+    "independence": "independent of whoever produced the labels",
+    "commitment": "sign-off on disputed cases",
+    "named_adjudicator": null,
+    "adjudication_status": "pending_sme"
+  },
+  "declared_query_count": 4,
+  "per_artifact": [
+    {
+      "source_id": "SRC-01",
+      "title": "Model Concession Agreement for BOT (Toll) Projects, updated till 23.05.2022",
+      "issuer": "National Highways Authority of India (NHAI), Ministry of Road Transport & Highways, Government of India",
+      "source_url": "https://nhai.gov.in/nhai/sites/default/files/mix_file/MCA_for_BOT_Toll_projects_updated_till_23_05_2022.pdf",
+      "terms_licence_url": "https://nhai.gov.in/nhai/website-policies",
+      "jurisdiction": "IN",
+      "document_date": "2022-05-23",
+      "access_date": "2026-10-28",
+      "source_type": "public",
+      "original_filename": "original.pdf",
+      "mime_type": "application/pdf",
+      "sha256": "95eb5f8efc489803f463d5cf2a4524344b2bdb93d7327bbe79d09f123ccc9657",
+      "file_size_bytes": 2529606,
+      "classification": "public",
+      "permission_status": "public_terms_verified",
+      "redistribution_status": "permitted_with_attribution",
+      "model_processing_status": "permitted",
+      "ocr_status": "embedded_text_layer",
+      "ocr_engine": "pdftotext (poppler)",
+      "characteristics": {
+        "scan_heavy": false,
+        "table_schedule_heavy": true,
+        "irregular_numbering": false,
+        "version_pair_role": true,
+        "multi_contract": false,
+        "clean_control": true,
+        "notes": "26 pages with <20 chars are section dividers/covers; schedule-heavy BOT MCA; family pair with SRC-02/SRC-03 model-form variants"
+      },
+      "document_version_identity": "BOT Toll MCA, updated till 23.05.2022 (edition stamp per filename and title page)",
+      "contract_boundaries": [],
+      "page_map_file": "pages.json",
+      "attribution_string": "Source: National Highways Authority of India (NHAI), Ministry of Road Transport & Highways, Government of India, <https://nhai.gov.in/nhai/sites/default/files/mix_file/MCA_for_BOT_Toll_projects_updated_till_23_05_2022.pdf>, accessed 2026-10-28; reproduced under <https://nhai.gov.in/nhai/website-policies>.",
+      "unresolved_rights_notes": null
+    },
+    {
+      "source_id": "SYN-01",
+      "title": "SYN-01 Statute excerpt: Indian Contract Act 1872 ss. 73-74 and Arbitration and Conciliation Act 1996 s. 34",
+      "issuer": "Corpus agent (Wave 2A) — synthetic fixture",
+      "source_url": "in-repo://evals/corpus/artifacts/SYN-01/original.txt",
+      "terms_licence_url": null,
+      "jurisdiction": "IN",
+      "document_date": null,
+      "access_date": "2026-10-28",
+      "source_type": "synthetic",
+      "original_filename": "original.txt",
+      "mime_type": "text/plain; charset=utf-8",
+      "sha256": "1c4889cbf918b714d92baf04e507fb355188589f602d8c217f9bcc3620ffbcee",
+      "file_size_bytes": 7471,
+      "classification": "synthetic",
+      "permission_status": "synthetic_owned",
+      "redistribution_status": "not_applicable_synthetic",
+      "model_processing_status": "permitted",
+      "ocr_status": "synthetic",
+      "ocr_engine": "n/a (authored text)",
+      "characteristics": {
+        "scan_heavy": false,
+        "table_schedule_heavy": false,
+        "irregular_numbering": false,
+        "version_pair_role": false,
+        "multi_contract": false,
+        "clean_control": true,
+        "notes": "clean control document"
+      },
+      "document_version_identity": "SYN-01 (synthetic fixture, v1)",
+      "contract_boundaries": [],
+      "page_map_file": "pages.json",
+      "attribution_string": "Source: synthetic fixture authored by the corpus agent (Wave 2A), 2026-10-28; synthetic_owned; SYNTHETIC — authored by the corpus agent for evaluation fixture use only; no third-party rights; India Code/Gazette/CPWD redistribution is prohibited (independently verified 2026-10-28) so statutory text is reproduced from model knowledge with drift-risk labeling.",
+      "unresolved_rights_notes": "SYNTHETIC — authored by the corpus agent for evaluation fixture use only; no third-party rights; India Code/Gazette/CPWD redistribution is prohibited (independently verified 2026-10-28) so statutory text is reproduced from model knowledge with drift-risk labeling."
+    }
+  ],
+  "notes": "AI-proposed non-authoritative candidates for issue #121. Historical v1 UUIDs were not mapped to these fixtures. All four rows await human review and legal SME adjudication. The synthetic statutory excerpt is an inaccurate fixture. The sources cited for out-of-corpus questions are research references only."
+}
