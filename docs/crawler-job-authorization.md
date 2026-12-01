@@ -1,5 +1,14 @@
 # Crawler job authorization
 
+## Recorded owner decision
+
+On 2026-12-01, the repository owner approved scoping crawler jobs to the
+authenticated user and selected tenant and requiring authentication for job
+creation, status, results, and cancellation. The same boundary applies to paid
+web search and crawler quota inspection so an anonymous or shared-network
+caller cannot consume another principal's allowance. This is the authorization
+and quota-boundary decision required by issue #120.
+
 Crawl job creation, status, pages, chunks, chunk search, and cancellation require
 an authenticated active account and a live authorized tenant membership. Select
 an authorized tenant with `X-Tenant-ID` when the account has multiple memberships.
