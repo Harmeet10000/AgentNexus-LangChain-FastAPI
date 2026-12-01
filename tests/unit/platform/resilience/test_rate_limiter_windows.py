@@ -7,30 +7,17 @@ from fakeredis.aioredis import FakeRedis
 from app.platform.resilience.rate_limit import RateLimiter, RateLimitScope
 
 
-class _SpyRedis(FakeRedis):
-    def __init__(self, *args: object, **kwargs: object) -> None:
-        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
-        self.expire_calls: list[str] = []
-
-    async def expire(self, name: str, *args: object, **kwargs: object) -> bool:  # type: ignore[override]
-        self.expire_calls.append(name)
-        return await super().expire(name, *args, **kwargs)  # type: ignore[arg-type]
-
-
 async def test_window_expiry_is_set_once_not_extended_per_request() -> None:
-    redis = _SpyRedis(decode_responses=True)
+    redis = FakeRedis(decode_responses=True)
     limiter = RateLimiter(redis_client=redis)
-
     allowed, _ = await limiter.acquire("steady-client", RateLimitScope.CRAWL)
     assert allowed is True
-
-    # Steady traffic must not push the window out: EXPIRE runs once, on the
-    # first increment. (On the old code this records 6 calls per key and the
-    # key never expires while traffic flows.)
+    await redis.expire("rate:crawl:steady-client:min", 5)
+    await redis.expire("rate:crawl:steady-client:hour", 10)
     for _ in range(5):
         await limiter.acquire("steady-client", RateLimitScope.CRAWL)
-    assert redis.expire_calls.count("rate:crawl:steady-client:min") == 1
-    assert redis.expire_calls.count("rate:crawl:steady-client:hour") == 1
+    assert 0 < await redis.ttl("rate:crawl:steady-client:min") <= 5
+    assert 0 < await redis.ttl("rate:crawl:steady-client:hour") <= 10
 
 
 async def test_exceeded_limit_names_the_right_window_and_delay() -> None:
@@ -45,3 +32,13 @@ async def test_exceeded_limit_names_the_right_window_and_delay() -> None:
     assert allowed is False
     assert info["window"] == "minute"
     assert 0 <= int(info["retry_after"]) <= 60
+
+
+async def test_acquire_repairs_existing_counters_without_expiry() -> None:
+    redis = FakeRedis(decode_responses=True)
+    limiter = RateLimiter(redis_client=redis)
+    await redis.set("rate:crawl:orphan:min", 1)
+    await redis.set("rate:crawl:orphan:hour", 1)
+    await limiter.acquire("orphan", RateLimitScope.CRAWL)
+    assert 0 < await redis.ttl("rate:crawl:orphan:min") <= 60
+    assert 0 < await redis.ttl("rate:crawl:orphan:hour") <= 3600

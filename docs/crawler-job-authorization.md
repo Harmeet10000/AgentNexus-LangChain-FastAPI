@@ -18,3 +18,16 @@ unauthenticated requests, different users in one tenant, and the same user in a
 different tenant across job reads and cancellation. Live deployment acceptance
 should repeat these cases with provisioned personas and verify membership
 revocation through the deployed API.
+
+## Pilot cutover
+
+This changes the active v2 contract: all crawler routes require an access token
+and, when needed, an authorized `X-Tenant-ID` selection. Update clients before
+the cutover and retry their work under the new identity. Do not run old and new
+API instances concurrently: pause new submissions, drain or expire existing
+IP-owned jobs and idempotency records, then replace all API instances together.
+Legacy IP-owned jobs are not migrated or accessible after cutover.
+
+The old IP alone cannot establish a user or tenant, so automatic reassignment
+would give shared-network clients access to each other's jobs. This is a
+breaking pilot migration, not a zero-downtime production rollout.

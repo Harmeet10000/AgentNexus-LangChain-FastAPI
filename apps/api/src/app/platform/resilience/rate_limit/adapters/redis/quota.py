@@ -85,17 +85,14 @@ class RateLimiter:
 
         minute_key = f"rate:{scope.value}:{identifier}:min"
         hour_key = f"rate:{scope.value}:{identifier}:hour"
-        # NOTE: expiry is set only on the first increment of a window. Setting
-        # EXPIRE on every call would extend the window on each request and pin
-        # steady traffic above the limit forever.
+        # INCR and expiry must commit together. NX preserves the original
+        # fixed window and also repairs any legacy counter without a TTL.
         pipe = self.redis_client.pipeline(transaction=True)
         pipe.incr(minute_key)
+        pipe.expire(minute_key, 60, nx=True)
         pipe.incr(hour_key)
-        minute_count, hour_count = await pipe.execute()
-        if minute_count == 1:
-            await self.redis_client.expire(minute_key, 60)
-        if hour_count == 1:
-            await self.redis_client.expire(hour_key, 3600)
+        pipe.expire(hour_key, 3600, nx=True)
+        minute_count, _, hour_count, _ = await pipe.execute()
 
         if minute_count > config.per_minute or hour_count > config.per_hour:
             exceeded_minute = minute_count > config.per_minute

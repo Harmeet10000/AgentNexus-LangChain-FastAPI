@@ -69,6 +69,34 @@
         }
       }
     },
+    "/api/v1/auth/tenants": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List Tenant Choices",
+        "description": "List this principal's tenant choices for the console selector.",
+        "operationId": "list_tenant_choices_api_v1_auth_tenants_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_object_"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "tags": [
@@ -1037,6 +1065,11 @@
         "description": "Create a durable crawl job; execution always happens in a Celery worker.",
         "operationId": "crawl_url_api_v1_crawler_crawl_post",
         "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "idempotency-key",
@@ -1106,6 +1139,11 @@
         "summary": "Crawl Status",
         "operationId": "crawl_status_api_v1_crawler_crawl__crawl_id__get",
         "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "crawl_id",
@@ -1149,6 +1187,11 @@
         "summary": "Crawl Pages",
         "operationId": "crawl_pages_api_v1_crawler_crawl__crawl_id__pages_get",
         "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "crawl_id",
@@ -1223,6 +1266,11 @@
         "summary": "Crawl Chunks",
         "operationId": "crawl_chunks_api_v1_crawler_crawl__crawl_id__chunks_get",
         "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "crawl_id",
@@ -1297,6 +1345,11 @@
         "summary": "Crawl Search Chunks",
         "operationId": "crawl_search_chunks_api_v1_crawler_crawl__crawl_id__chunks_search_get",
         "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "crawl_id",
@@ -1371,6 +1424,11 @@
         "summary": "Cancel Crawl",
         "operationId": "cancel_crawl_api_v1_crawler_crawl__crawl_id__cancel_post",
         "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "crawl_id",
@@ -1423,6 +1481,11 @@
         "description": "Search remains an immediate Tavily operation for LLM/tool use.",
         "operationId": "search_web_api_v1_crawler_search_get",
         "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "query",
@@ -1501,7 +1564,12 @@
             }
           }
         },
-        "deprecated": true
+        "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/health/live": {
@@ -2327,7 +2395,7 @@
           "documents"
         ],
         "summary": "Delete Document",
-        "description": "Initiate a policy-gated, tenant-scoped, idempotent deletion (harden 7.2).\n\nAuthorization rides the tenant boundary (`tenancy.py`: a tenant is the\nownership boundary; ``user_id`` remains an audit identity): the machinery's\ntenant-scoped load answers an unknown or cross-tenant id with the same\ntyped not-found, so existence never leaks across tenants. While\n``DELETION_POLICY_APPROVED`` is closed, the gate returns the typed\n``deletion_policy_not_approved`` refusal and removes nothing; once open,\nthe removal sequence runs (Graphiti episodes, original object, Postgres\nrows, caches, idempotency records) and the tombstone makes retries answer\n``already_deleted`` with zero further removals.",
+        "description": "Initiate a policy-gated, tenant-scoped, idempotent deletion (harden 7.2).\n\nAuthorization rides the tenant boundary (`tenancy.py`: a tenant is the\nownership boundary; ``user_id`` remains an audit identity): the machinery's\ntenant-scoped load answers an unknown or cross-tenant id with the same\ntyped not-found, so existence never leaks across tenants. While\n``DELETION_POLICY_APPROVED`` is closed, the gate returns the typed\n``deletion_policy_not_approved`` refusal and removes nothing; once open,\nthe lifecycle marks the document and chunk versions invisible in Postgres,\ninvalidates exact Graphiti versions, and purges regenerable cache and\nidempotency state. Original and chunk versions remain recoverable for the\nconfigured window; the scheduled worker hard-purges them after it expires.\nA tenant-scoped tombstone makes retries answer ``already_deleted``.",
         "operationId": "delete_document_api_v1_documents__doc_id__delete",
         "deprecated": true,
         "security": [
@@ -2404,6 +2472,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse_DocumentDeletionStatusResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{doc_id}/recover": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Recover Document",
+        "description": "Recover a soft-deleted document after live corpus-admin authorization.",
+        "operationId": "recover_document_api_v1_documents__doc_id__recover_post",
+        "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_DocumentRecoveryResponse_"
                 }
               }
             }
@@ -2609,18 +2727,19 @@
         ]
       }
     },
-    "/api/v1/agent-saul/sessions": {
+    "/api/v1/search/feedback": {
       "post": {
         "tags": [
-          "agent-saul"
+          "documents"
         ],
-        "summary": "Create a new Agent Saul session and receive a thread_id + WS URL",
-        "operationId": "create_session_api_v1_agent_saul_sessions_post",
+        "summary": "Capture Retrieval Feedback",
+        "description": "Capture a candidate only from a recently served, live-authorized result.",
+        "operationId": "capture_retrieval_feedback_api_v1_search_feedback_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateSessionRequest"
+                "$ref": "#/components/schemas/RetrievalFeedbackCaptureRequest"
               }
             }
           },
@@ -2632,7 +2751,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_CreateSessionResponse_"
+                  "$ref": "#/components/schemas/APIResponse_RetrievalFeedbackSignal_"
                 }
               }
             }
@@ -2656,14 +2775,62 @@
         ]
       }
     },
-    "/api/v1/agent-saul/sessions/{session_id}/export": {
+    "/api/v1/search/feedback/review": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Review Retrieval Feedback",
+        "description": "Append an immutable reviewer decision; non-reviewers cannot promote.",
+        "operationId": "review_retrieval_feedback_api_v1_search_feedback_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetrievalFeedbackReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_RetrievalFeedbackReview_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/search/feedback/queue": {
       "get": {
         "tags": [
-          "agent-saul"
+          "documents"
         ],
-        "summary": "Export Session Transcript",
-        "description": "Stream one session's transcript in display order (turn_seq, ordinal).\n\nNDJSON, one row per line, so a client can render large transcripts\nincrementally. Redacted rows export AS redacted: ``content`` is null and\n``redacted`` is true \u2014 erasure is represented, never reconstructed (\u00a73.2).\nOwnership and schema gating happen in preflight BEFORE streaming begins.\nPagination and cursor management are owned by PreparedTranscriptExport.",
-        "operationId": "export_session_transcript_api_v1_agent_saul_sessions__session_id__export_get",
+        "summary": "List Retrieval Feedback Queue",
+        "description": "Read a reviewer-only, content-bounded page for the live tenant.",
+        "operationId": "list_retrieval_feedback_queue_api_v1_search_feedback_queue_get",
         "deprecated": true,
         "security": [
           {
@@ -2672,14 +2839,99 @@
         ],
         "parameters": [
           {
-            "name": "session_id",
-            "in": "path",
-            "required": true,
+            "name": "kind",
+            "in": "query",
+            "required": false,
             "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100,
-              "title": "Session Id"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/QueueKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/QueueStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "captured_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Captured From"
+            }
+          },
+          {
+            "name": "captured_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Captured To"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
             }
           }
         ],
@@ -2688,7 +2940,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_RetrievalFeedbackQueueResponse_"
+                }
               }
             }
           },
@@ -2703,6 +2957,80 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/agent-saul/sessions": {
+      "post": {
+        "tags": [
+          "agent-saul"
+        ],
+        "summary": "Create a new Agent Saul session and receive a thread_id + WS URL",
+        "operationId": "create_session_api_v1_agent_saul_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Any_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true,
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/auth/tenants": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List Tenant Choices",
+        "description": "List this principal's tenant choices for the console selector.",
+        "operationId": "list_tenant_choices_api_v2_auth_tenants_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_object_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v2/auth/register": {
@@ -3652,6 +3980,11 @@
         "summary": "Crawl Url",
         "description": "Create a durable crawl job; execution always happens in a Celery worker.",
         "operationId": "crawl_url_api_v2_crawler_crawl_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "idempotency-key",
@@ -3720,6 +4053,11 @@
         ],
         "summary": "Crawl Status",
         "operationId": "crawl_status_api_v2_crawler_crawl__crawl_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "crawl_id",
@@ -3762,6 +4100,11 @@
         ],
         "summary": "Crawl Pages",
         "operationId": "crawl_pages_api_v2_crawler_crawl__crawl_id__pages_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "crawl_id",
@@ -3835,6 +4178,11 @@
         ],
         "summary": "Crawl Chunks",
         "operationId": "crawl_chunks_api_v2_crawler_crawl__crawl_id__chunks_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "crawl_id",
@@ -3908,6 +4256,11 @@
         ],
         "summary": "Crawl Search Chunks",
         "operationId": "crawl_search_chunks_api_v2_crawler_crawl__crawl_id__chunks_search_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "crawl_id",
@@ -3981,6 +4334,11 @@
         ],
         "summary": "Cancel Crawl",
         "operationId": "cancel_crawl_api_v2_crawler_crawl__crawl_id__cancel_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "crawl_id",
@@ -4032,6 +4390,11 @@
         "summary": "Search Web",
         "description": "Search remains an immediate Tavily operation for LLM/tool use.",
         "operationId": "search_web_api_v2_crawler_search_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "query",
@@ -4109,7 +4472,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v2/health/live": {
@@ -4918,7 +5286,7 @@
           "documents"
         ],
         "summary": "Delete Document",
-        "description": "Initiate a policy-gated, tenant-scoped, idempotent deletion (harden 7.2).\n\nAuthorization rides the tenant boundary (`tenancy.py`: a tenant is the\nownership boundary; ``user_id`` remains an audit identity): the machinery's\ntenant-scoped load answers an unknown or cross-tenant id with the same\ntyped not-found, so existence never leaks across tenants. While\n``DELETION_POLICY_APPROVED`` is closed, the gate returns the typed\n``deletion_policy_not_approved`` refusal and removes nothing; once open,\nthe removal sequence runs (Graphiti episodes, original object, Postgres\nrows, caches, idempotency records) and the tombstone makes retries answer\n``already_deleted`` with zero further removals.",
+        "description": "Initiate a policy-gated, tenant-scoped, idempotent deletion (harden 7.2).\n\nAuthorization rides the tenant boundary (`tenancy.py`: a tenant is the\nownership boundary; ``user_id`` remains an audit identity): the machinery's\ntenant-scoped load answers an unknown or cross-tenant id with the same\ntyped not-found, so existence never leaks across tenants. While\n``DELETION_POLICY_APPROVED`` is closed, the gate returns the typed\n``deletion_policy_not_approved`` refusal and removes nothing; once open,\nthe lifecycle marks the document and chunk versions invisible in Postgres,\ninvalidates exact Graphiti versions, and purges regenerable cache and\nidempotency state. Original and chunk versions remain recoverable for the\nconfigured window; the scheduled worker hard-purges them after it expires.\nA tenant-scoped tombstone makes retries answer ``already_deleted``.",
         "operationId": "delete_document_api_v2_documents__doc_id__delete",
         "security": [
           {
@@ -4993,6 +5361,55 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse_DocumentDeletionStatusResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/documents/{doc_id}/recover": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Recover Document",
+        "description": "Recover a soft-deleted document after live corpus-admin authorization.",
+        "operationId": "recover_document_api_v2_documents__doc_id__recover_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_DocumentRecoveryResponse_"
                 }
               }
             }
@@ -5194,6 +5611,235 @@
         ]
       }
     },
+    "/api/v2/search/feedback": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Capture Retrieval Feedback",
+        "description": "Capture a candidate only from a recently served, live-authorized result.",
+        "operationId": "capture_retrieval_feedback_api_v2_search_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetrievalFeedbackCaptureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_RetrievalFeedbackSignal_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/search/feedback/review": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Review Retrieval Feedback",
+        "description": "Append an immutable reviewer decision; non-reviewers cannot promote.",
+        "operationId": "review_retrieval_feedback_api_v2_search_feedback_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetrievalFeedbackReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_RetrievalFeedbackReview_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/search/feedback/queue": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "List Retrieval Feedback Queue",
+        "description": "Read a reviewer-only, content-bounded page for the live tenant.",
+        "operationId": "list_retrieval_feedback_queue_api_v2_search_feedback_queue_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/QueueKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/QueueStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "captured_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Captured From"
+            }
+          },
+          {
+            "name": "captured_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Captured To"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_RetrievalFeedbackQueueResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/agent-saul/sessions": {
       "post": {
         "tags": [
@@ -5217,7 +5863,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/APIResponse_CreateSessionResponse_"
+                  "$ref": "#/components/schemas/APIResponse_Any_"
                 }
               }
             }
@@ -5238,54 +5884,6 @@
             "HTTPBearer": []
           }
         ]
-      }
-    },
-    "/api/v2/agent-saul/sessions/{session_id}/export": {
-      "get": {
-        "tags": [
-          "agent-saul"
-        ],
-        "summary": "Export Session Transcript",
-        "description": "Stream one session's transcript in display order (turn_seq, ordinal).\n\nNDJSON, one row per line, so a client can render large transcripts\nincrementally. Redacted rows export AS redacted: ``content`` is null and\n``redacted`` is true \u2014 erasure is represented, never reconstructed (\u00a73.2).\nOwnership and schema gating happen in preflight BEFORE streaming begins.\nPagination and cursor management are owned by PreparedTranscriptExport.",
-        "operationId": "export_session_transcript_api_v2_agent_saul_sessions__session_id__export_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "session_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100,
-              "title": "Session Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v2/search/ingest": {
@@ -7451,54 +8049,6 @@
         ],
         "title": "APIResponse[CrawlJob]"
       },
-      "APIResponse_CreateSessionResponse_": {
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "title": "Success",
-            "default": true
-          },
-          "statusCode": {
-            "type": "integer",
-            "title": "Statuscode",
-            "default": 200
-          },
-          "request": {
-            "$ref": "#/components/schemas/RequestMeta"
-          },
-          "message": {
-            "type": "string",
-            "title": "Message",
-            "default": "Success"
-          },
-          "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CreateSessionResponse"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "error": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ErrorDetail"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "request"
-        ],
-        "title": "APIResponse[CreateSessionResponse]"
-      },
       "APIResponse_CreditBalanceResponse_": {
         "properties": {
           "success": {
@@ -7786,6 +8336,54 @@
           "request"
         ],
         "title": "APIResponse[DocumentDeletionStatusResponse]"
+      },
+      "APIResponse_DocumentRecoveryResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "statusCode": {
+            "type": "integer",
+            "title": "Statuscode",
+            "default": 200
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestMeta"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "Success"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentRecoveryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "APIResponse[DocumentRecoveryResponse]"
       },
       "APIResponse_DocumentStatusResponse_": {
         "properties": {
@@ -8644,6 +9242,150 @@
           "request"
         ],
         "title": "APIResponse[RefundResponse]"
+      },
+      "APIResponse_RetrievalFeedbackQueueResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "statusCode": {
+            "type": "integer",
+            "title": "Statuscode",
+            "default": 200
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestMeta"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "Success"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetrievalFeedbackQueueResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "APIResponse[RetrievalFeedbackQueueResponse]"
+      },
+      "APIResponse_RetrievalFeedbackReview_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "statusCode": {
+            "type": "integer",
+            "title": "Statuscode",
+            "default": 200
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestMeta"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "Success"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetrievalFeedbackReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "APIResponse[RetrievalFeedbackReview]"
+      },
+      "APIResponse_RetrievalFeedbackSignal_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "statusCode": {
+            "type": "integer",
+            "title": "Statuscode",
+            "default": 200
+          },
+          "request": {
+            "$ref": "#/components/schemas/RequestMeta"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "Success"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetrievalFeedbackSignal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "APIResponse[RetrievalFeedbackSignal]"
       },
       "APIResponse_SearchIngestResponse_": {
         "properties": {
@@ -10576,25 +11318,6 @@
         "title": "CreateSessionRequest",
         "description": "POST /agent-saul/sessions \u2014 pre-flight before WS connection."
       },
-      "CreateSessionResponse": {
-        "properties": {
-          "thread_id": {
-            "type": "string",
-            "title": "Thread Id"
-          },
-          "ws_url": {
-            "type": "string",
-            "title": "Ws Url",
-            "description": "Fully qualified WS endpoint the client should connect to"
-          }
-        },
-        "type": "object",
-        "required": [
-          "thread_id",
-          "ws_url"
-        ],
-        "title": "CreateSessionResponse"
-      },
       "CreditBalanceResponse": {
         "properties": {
           "totalBalance": {
@@ -11087,6 +11810,39 @@
         "title": "DocumentDeletionStatusResponse",
         "description": "What the deletion machinery tracks for one document (read model).\n\nDeletion executes synchronously \u2014 there is no in-flight state to expose.\n``deleted`` is the tenant-scoped tombstone's existence; every other\ntombstone field is an honest ``None`` until a tombstone exists, so a\nnot-yet-deleted (or unknown) document reads identically and leaks nothing."
       },
+      "DocumentRecoveryResponse": {
+        "properties": {
+          "doc_id": {
+            "type": "string",
+            "title": "Doc Id"
+          },
+          "tenant_id": {
+            "type": "string",
+            "title": "Tenant Id"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "recovered",
+              "already_recovered"
+            ],
+            "title": "Outcome"
+          },
+          "actor_id": {
+            "type": "string",
+            "title": "Actor Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "doc_id",
+          "tenant_id",
+          "outcome",
+          "actor_id"
+        ],
+        "title": "DocumentRecoveryResponse"
+      },
       "DocumentSearchResultItem": {
         "properties": {
           "chunk_id": {
@@ -11191,6 +11947,17 @@
           "rank": {
             "type": "integer",
             "title": "Rank"
+          },
+          "feedback_capture_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback Capture Token"
           }
         },
         "additionalProperties": false,
@@ -11517,6 +12284,30 @@
         "type": "object",
         "title": "EvidenceCoverage",
         "description": "Coverage metadata that prevents an empty result being mistaken for proof."
+      },
+      "FeedbackDifficulty": {
+        "type": "string",
+        "enum": [
+          "easy",
+          "medium",
+          "hard"
+        ]
+      },
+      "FeedbackDocumentKind": {
+        "type": "string",
+        "enum": [
+          "contracts",
+          "filings",
+          "judgments",
+          "statutes"
+        ]
+      },
+      "FeedbackEvidencePolicy": {
+        "type": "string",
+        "enum": [
+          "mechanically_verified",
+          "graph_indexed_only"
+        ]
       },
       "FidelityThresholds": {
         "properties": {
@@ -13174,6 +13965,21 @@
         ],
         "title": "QualityWarningDTO"
       },
+      "QueueKind": {
+        "type": "string",
+        "enum": [
+          "accepted",
+          "rejected",
+          "citation_clicked"
+        ]
+      },
+      "QueueStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "reviewed"
+        ]
+      },
       "RagSearchRequest": {
         "properties": {
           "query": {
@@ -13502,6 +14308,328 @@
           "new_password"
         ],
         "title": "ResetPasswordRequest"
+      },
+      "RetrievalFeedbackCaptureRequest": {
+        "properties": {
+          "capture_token": {
+            "type": "string",
+            "maxLength": 65536,
+            "minLength": 1,
+            "title": "Capture Token"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RetrievalFeedbackKind"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "capture_token",
+          "kind"
+        ],
+        "title": "RetrievalFeedbackCaptureRequest",
+        "description": "Capture only against a server-issued, result-specific context."
+      },
+      "RetrievalFeedbackDecision": {
+        "type": "string",
+        "enum": [
+          "promote",
+          "reject"
+        ],
+        "title": "RetrievalFeedbackDecision"
+      },
+      "RetrievalFeedbackKind": {
+        "type": "string",
+        "enum": [
+          "accepted",
+          "rejected",
+          "citation_clicked"
+        ],
+        "title": "RetrievalFeedbackKind"
+      },
+      "RetrievalFeedbackQueueItemResponse": {
+        "properties": {
+          "signal_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Signal Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/QueueKind"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "served_chunk_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Served Chunk Ids"
+          },
+          "served_document_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Served Document Ids"
+          },
+          "evidence_policy": {
+            "$ref": "#/components/schemas/FeedbackEvidencePolicy"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Captured At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/QueueStatus"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "signal_id",
+          "kind",
+          "query",
+          "served_chunk_ids",
+          "served_document_ids",
+          "evidence_policy",
+          "captured_at",
+          "status"
+        ],
+        "title": "RetrievalFeedbackQueueItemResponse",
+        "description": "HTTP allowlist for captured queue data; answer/evidence are absent."
+      },
+      "RetrievalFeedbackQueueResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievalFeedbackQueueItemResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "title": "Hasmore"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "title": "RetrievalFeedbackQueueResponse",
+        "description": "One API queue page and its cursor state."
+      },
+      "RetrievalFeedbackReview": {
+        "properties": {
+          "signal_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Signal Id"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/RetrievalFeedbackDecision"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "promoted",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "reviewer_id": {
+            "type": "string",
+            "title": "Reviewer Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "signal_id",
+          "decision",
+          "status",
+          "reviewer_id"
+        ],
+        "title": "RetrievalFeedbackReview",
+        "description": "Immutable receipt for a human review decision."
+      },
+      "RetrievalFeedbackReviewRequest": {
+        "properties": {
+          "signal_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Signal Id"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/RetrievalFeedbackDecision"
+          },
+          "expected_chunk_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Expected Chunk Ids"
+          },
+          "expected_document_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Expected Document Ids"
+          },
+          "document_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackDocumentKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "difficulty": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackDifficulty"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "jurisdiction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jurisdiction"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "signal_id",
+          "decision"
+        ],
+        "title": "RetrievalFeedbackReviewRequest",
+        "description": "Reviewer decision and the expectations required for promotion."
+      },
+      "RetrievalFeedbackSignal": {
+        "properties": {
+          "signal_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Signal Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_review",
+              "reviewed"
+            ],
+            "title": "Status",
+            "default": "pending_review"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RetrievalFeedbackKind"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "served_chunk_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Served Chunk Ids"
+          },
+          "served_document_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Served Document Ids"
+          },
+          "evidence_policy": {
+            "$ref": "#/components/schemas/FeedbackEvidencePolicy"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "signal_id",
+          "kind",
+          "query",
+          "served_chunk_ids",
+          "served_document_ids",
+          "evidence_policy"
+        ],
+        "title": "RetrievalFeedbackSignal",
+        "description": "Content-bounded receipt for one captured signal."
       },
       "SchemaType": {
         "type": "string",

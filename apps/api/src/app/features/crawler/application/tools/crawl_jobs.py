@@ -13,7 +13,7 @@ Crawl4AI contract without returning raw page dumps by default:
 Tools are explicitly opt-in via :func:`get_crawl_job_tools` and are NOT part
 of the default registry, preserving the Tavily-only default for LLM web
 access. Tool-created jobs live under the ``agent`` owner namespace; the REST
-API scopes jobs by client identity, so agent jobs are isolated by design.
+API scopes jobs to the authenticated user and tenant, so agent jobs are isolated by design.
 """
 
 from __future__ import annotations
