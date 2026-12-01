@@ -1,4 +1,4 @@
-.PHONY: help backend check-imports lint format type-check precommit test coverage context smoke perf-gate selfcheck migrate-create migrate-up migrate-down migrate-current migrate-history celery celery-ingestion celery-crawler celery-beat celery-command celery-completeness image-build image-build-prod image-push image-tag
+.PHONY: help backend check-imports lint format type-check precommit test test-e2e coverage context smoke perf-gate selfcheck migrate-create migrate-up migrate-down migrate-current migrate-history celery celery-ingestion celery-crawler celery-beat celery-command celery-completeness image-build image-build-prod image-push image-tag
 
 help:
 	@echo "Available commands:"
@@ -8,6 +8,7 @@ help:
 	@echo "  make type-check     - Run ty type checker"
 	@echo "  make precommit      - Run pre-commit hooks on all files"
 	@echo "  make test           - Run pytest with stop on first failure"
+	@echo "  make test-e2e       - Run the hermetic end-to-end critical-journey suite"
 	@echo "  make coverage       - Run pytest with the measured coverage regression gate"
 	@echo "  make context        - Read-only snapshot: repo, OpenSpec, flags, gates, health"
 	@echo "  make smoke          - Refresh the live test session and probe /health"
@@ -60,6 +61,13 @@ precommit:
 # Testing
 test:
 	uv run pytest -x
+
+# End-to-end critical journeys. Hermetic by construction: the real ASGI app and
+# its dependency graph run with narrow doubles at the Mongo/Redis/Postgres/mail
+# edges, so no live service, secret or .env file is needed. Keep this target
+# separate so the exact CI command stays explicit and runnable on its own.
+test-e2e:
+	uv run pytest tests/e2e/ -q -m e2e --tb=short
 
 # Coverage regression gate. Scope and flags are shared with CI (test.yml); the
 # recorded baseline and threshold rationale live in docs/coverage-gate.md.

@@ -277,6 +277,7 @@ uv run ruff check --fix && uv run ruff format   # lint + format
 uv run ty check apps/api/src/                            # types
 uv run pytest                                   # unit suite (integration excluded by default)
 uv run pytest -m integration                    # integration (needs live services)
+make test-e2e                                   # hermetic end-to-end critical journey (no live services)
 make perf-gate                                  # measured RRF fusion budget (also in make selfcheck)
 make coverage                                   # measured coverage gate (also in make selfcheck)
 ast-grep scan apps/api/src/                              # structural rules
@@ -295,6 +296,23 @@ make celery-ingestion    # ingestion worker pool
 make celery-crawler      # crawler worker pool
 make celery-beat         # periodic scheduler
 ```
+
+### End-to-end coverage
+
+`tests/e2e/` holds the repeatable critical-journey suite. The current scenario drives
+signup → email verification → verified login → authenticated profile read → logout
+through the real FastAPI app (`create_app()` and its v1 routes, middleware, dependency
+wiring and `AuthService`). It is hermetic: MongoDB, Redis, PostgreSQL/tenant
+provisioning and the email-token edge are replaced by narrow in-memory doubles, so it
+needs no `.env`, secrets, or running services and is safe to repeat in CI. The exact
+command is:
+
+```bash
+make test-e2e          # uv run pytest tests/e2e/ -q -m e2e --tb=short
+```
+
+The same suite is also collected by `make coverage` and is run explicitly by the
+`test` CI workflow.
 
 ## Project structure
 

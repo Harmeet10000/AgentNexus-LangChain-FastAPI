@@ -9,10 +9,15 @@ After modifying code, the index refreshes via hooks (`codegraph sync` per edit a
 ## Testing identities and credentials — single source of truth
 
 `.testing-credentials.json` (repo root, **gitignored**, mode `0600`) is the only
-place test identities and their secrets live. This file is the index, not the
-vault: it names the file and the rules; the values stay in the gitignored file.
-The agent reads identities from it and never asks the user for an
-email/password/token and never invents one.
+source for operational, live, or shared test identities and their secrets. Keep
+those values in the gitignored file. Read the required identity from the registry
+without asking the user for an email, password, or token or inventing one.
+
+Deterministic identity inputs created solely inside a hermetic test are fixtures
+when their accounts, sessions, and tokens are confined to disposable,
+process-local stores and cannot be used with a network service or persistent
+store. Any test identity used with a network service, persistent store, or shared
+environment must come from the registry.
 
 - Never commit it, and never echo its values into a response, report, log,
   traceback, test output, or source fixture. Extract only the key a task needs,
