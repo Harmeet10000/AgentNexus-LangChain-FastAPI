@@ -31,6 +31,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, cast
 
+from langgraph.graph import StateGraph
 from redis.exceptions import RedisError
 from returns.result import Failure
 
@@ -41,7 +42,9 @@ from app.features.agent_saul.application.transcript.projection import (
     snapshot_to_view,
 )
 from app.features.agent_saul.application.transcript.sync import apply_snapshot, prepare_snapshot
+from app.features.agent_saul.domain.state import LegalAgentOutputState
 from app.features.agent_saul.graph.graph import wire_saul_topology
+from app.features.agent_saul.graph.state import LegalAgentState
 from app.kernel.models import StrictModel
 from app.platform.observability.logging import logger
 
@@ -86,12 +89,6 @@ def build_saul_read_graph(checkpointer: AsyncPostgresSaver) -> CompiledStateGrap
     and the sweep mis-derive the thread's status. The stubs are never
     executed by the sweep — the graph exists to interpret checkpoints.
     """
-    from langgraph.graph import StateGraph  # noqa: PLC0415 — cold path
-
-    from app.features.agent_saul.domain.state import (  # noqa: PLC0415 — cold path
-        LegalAgentOutputState,
-    )
-    from app.features.agent_saul.graph.state import LegalAgentState  # noqa: PLC0415 — cold path
 
     def _stub_factory() -> Callable[[str], Any]:
         stubs: dict[str, Any] = {}

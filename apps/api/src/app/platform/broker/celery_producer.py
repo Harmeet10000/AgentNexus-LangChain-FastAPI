@@ -13,6 +13,7 @@ from kombu.exceptions import OperationalError
 
 from app.platform.config import get_settings
 from app.platform.messaging import DirectPublicationAdapter as DirectPublicationPort
+from app.platform.messaging.bus import TypedJob, _validated_job
 from app.platform.messaging.telemetry import log_task_published
 from app.platform.messaging.topology import (
     TASK_EXCHANGE,
@@ -26,7 +27,7 @@ from app.utils import ServiceUnavailableException
 if TYPE_CHECKING:
     from typing import Any
 
-    from app.platform.messaging import EnqueueOptions, TypedJob
+    from app.platform.messaging import EnqueueOptions
 
 before_task_publish.connect(log_task_published)
 settings = get_settings()
@@ -209,11 +210,6 @@ class DirectPublicationAdapter(DirectPublicationPort):
     @staticmethod
     def _validate(job: TypedJob[Any]) -> TypedJob[Any]:
         """Cross the JobBus validation seam before any broker side effect."""
-        from app.platform.messaging.bus import (  # noqa: PLC0415
-            TypedJob,
-            _validated_job,
-        )
-
         # Pydantic's ``model_copy(update=...)`` intentionally does not
         # revalidate updates.  Rebuild such a forged/malformed job through the
         # catalog model first so invalid payloads still fail with the public

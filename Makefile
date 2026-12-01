@@ -1,4 +1,4 @@
-.PHONY: help backend check-imports lint format type-check precommit test test-e2e coverage context smoke selfcheck migrate-create migrate-up migrate-down migrate-current migrate-history celery celery-ingestion celery-crawler celery-beat celery-command celery-completeness image-build image-build-prod image-push image-tag
+.PHONY: help backend check-imports lint format type-check precommit test test-e2e coverage context smoke perf-gate selfcheck migrate-create migrate-up migrate-down migrate-current migrate-history celery celery-ingestion celery-crawler celery-beat celery-command celery-completeness image-build image-build-prod image-push image-tag
 
 help:
 	@echo "Available commands:"
@@ -85,11 +85,17 @@ smoke:
 	uv run python tools/operations/live_measurement/testing_user.py
 	uv run python -c "import httpx,json; c=json.load(open('.testing-credentials.json')); r=httpx.get(c['base_url']+'/health',timeout=30.0); r.raise_for_status(); print('health',r.status_code)"
 
+# RRF fusion regression gate. Baseline, method and budget rationale live in
+# docs/code-maintainability/performance-baselines.md.
+perf-gate:
+	uv run pytest tests/performance/ -q
+
 # One command for the full local gate; do not hand-assemble these flags.
 selfcheck:
 	uv run ruff check apps/api/src/ tests/
 	uv run ty check apps/api/src/
 	uv run lint-imports
+	$(MAKE) perf-gate
 	$(MAKE) coverage
 
 # Database Migrations

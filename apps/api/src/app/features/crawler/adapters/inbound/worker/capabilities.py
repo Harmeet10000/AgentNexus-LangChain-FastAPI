@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import os
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, cast, override
 
 from celery.signals import worker_process_init, worker_process_shutdown, worker_shutdown
-from crawl4ai import AsyncWebCrawler
+from crawl4ai import AsyncWebCrawler, CacheMode, CrawlerRunConfig
 from pydantic import BaseModel, ConfigDict
 
 from app.features.crawler.adapters.outbound.crawl4ai.connection import (
@@ -180,10 +180,6 @@ async def _probe_crawler_browser() -> bool:
     if resources is None:
         return False
     try:
-        from typing import cast  # noqa: PLC0415 — probe-only cast
-
-        from crawl4ai import CacheMode, CrawlerRunConfig  # noqa: PLC0415 — probe-only import
-
         async with asyncio.timeout(10):
             await cast("Any", resources.browser).arun(
                 url="about:blank",

@@ -19,7 +19,9 @@ __all__ = [
 def __getattr__(name: str) -> type:
     """Lazy shim for DocumentVector — keeps the legacy import cycle broken."""
     if name == "DocumentVector":
-        from database.schemas.document_vectors import DocumentVector as _DV  # noqa: N814
+        from database.schemas.document_vectors import (  # noqa: PLC0415 — lazy __getattr__ keeps the legacy DocumentVector import cycle broken
+            DocumentVector as _DV,  # noqa: N814 — lazy __getattr__ keeps the legacy DocumentVector import cycle broken
+        )
 
         return _DV
     msg = f"module {__name__!r} has no attribute {name!r}"

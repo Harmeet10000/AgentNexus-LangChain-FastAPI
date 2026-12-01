@@ -721,9 +721,7 @@ def _retrieval_state_from_agent(state: LegalAgentState, *, query: str) -> dict[s
     empty authorized scope drives the graph to its grounded fallback envelope
     rather than an unscoped search.
     """
-    # Local import (noqa: PLC0415): the shared scope helper lives with the
-    # ask service; the import is deferred to keep this module's load light.
-    from app.features.documents.application.queries.documents import (  # noqa: PLC0415
+    from app.features.documents.application.queries.documents import (  # noqa: PLC0415 — load document retrieval services only when citing scoped documents in a run
         resolve_unavailable_scope_documents,
     )
 

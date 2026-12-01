@@ -86,7 +86,7 @@ def extract_document_metadata(content: str, file_path: str) -> dict[str, Any]:
     # Try to extract YAML frontmatter
     if content.startswith("---"):
         try:
-            import yaml
+            import yaml  # noqa: PLC0415 — optional PyYAML: frontmatter is best-effort when installed
 
             end_marker = content.find("\n---\n", 4)
             if end_marker != -1:

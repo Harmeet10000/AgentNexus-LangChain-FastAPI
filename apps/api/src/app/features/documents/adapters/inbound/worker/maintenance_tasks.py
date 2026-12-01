@@ -9,6 +9,7 @@ optional ingestion capability stack.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from returns.result import Failure
@@ -157,8 +158,6 @@ def sweep_expired_document_deletions(_self: ResilientTask) -> dict[str, object]:
 async def _purge_expired_batch(  # noqa: PLR0912, PLR0914, PLR0915 — lifecycle stages stay explicit
     *, session_local, engine, graph_driver, redis, storage, settings, limit: int
 ) -> int:
-    from datetime import UTC, datetime  # noqa: PLC0415 — task-time clock
-
     purged = 0
     async with session_local() as session:
         repository = DocumentRepository(session)
@@ -352,8 +351,6 @@ async def _purge_expired_batch(  # noqa: PLR0912, PLR0914, PLR0915 — lifecycle
 
 
 async def _expire_tombstones(session_local, settings) -> int:
-    from datetime import UTC, datetime, timedelta  # noqa: PLC0415 — task-time clock
-
     async with session_local() as session:
         now = datetime.now(tz=UTC)
         await session.execute(

@@ -25,7 +25,7 @@ MODULE = Module(name="audit")
 def build_audit_recorder(session: AsyncSession) -> AuditRecorder:
     """Bind recording to the caller-owned session without transaction control."""
 
-    from .adapters.outbound.postgres.repository import (  # noqa: PLC0415
+    from .adapters.outbound.postgres.repository import (  # noqa: PLC0415 — descriptor discovery must avoid initializing SQLAlchemy adapters
         PostgresAuditLogRepository,
     )
 
@@ -36,7 +36,7 @@ def build_audit_recorder(session: AsyncSession) -> AuditRecorder:
 def build_audit_reader(session: AsyncSession) -> AuditReader:
     """Bind audit projections to the caller-owned session."""
 
-    from .adapters.outbound.postgres.repository import (  # noqa: PLC0415
+    from .adapters.outbound.postgres.repository import (  # noqa: PLC0415 — descriptor discovery must avoid initializing SQLAlchemy adapters
         PostgresAuditLogRepository,
     )
 

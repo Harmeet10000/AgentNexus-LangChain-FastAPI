@@ -26,14 +26,18 @@ def _payload_error(task_name: str, error: ValidationError) -> Exception:
     interface.  The compatibility registry remains the owner of these error
     classes, so existing relay/dispatch catches retain their behavior.
     """
-    from app.platform.messaging.registry import TaskPayloadValidationError  # noqa: PLC0415
+    from app.platform.messaging.registry import (  # noqa: PLC0415 — load Celery compatibility error types only when job validation fails
+        TaskPayloadValidationError,
+    )
 
     return TaskPayloadValidationError(task_name, error)
 
 
 def _unknown_error(task_name: str, names: frozenset[str]) -> Exception:
     """Load the compatibility unknown-name error only when it is needed."""
-    from app.platform.messaging.registry import UnregisteredTaskError  # noqa: PLC0415
+    from app.platform.messaging.registry import (  # noqa: PLC0415 — load Celery compatibility error types only when job validation fails
+        UnregisteredTaskError,
+    )
 
     return UnregisteredTaskError(task_name, known_names=names)
 
@@ -277,7 +281,9 @@ def require_direct_receipt(receipt: object, *, operation: str) -> str:
     if isinstance(task_id, str) and task_id.strip():
         return task_id
 
-    from app.utils import ServiceUnavailableException  # noqa: PLC0415
+    from app.utils import (  # noqa: PLC0415 — keep the producer contract independent of the HTTP exception stack on the success path
+        ServiceUnavailableException,
+    )
 
     error = ServiceUnavailableException("Direct publication returned no valid task id")
     error.add_note(f"operation={operation}")

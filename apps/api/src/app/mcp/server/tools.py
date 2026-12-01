@@ -248,7 +248,9 @@ def _register_tools(server: Any) -> None:
 
         @server.tool(annotations={"readOnlyHint": True})
         async def get_server_metadata() -> dict[str, Any]:
-            from app.mcp.server.factory import _server_name
+            from app.mcp.server.factory import (  # noqa: PLC0415 — deferred import breaks the server factory↔tools cycle
+                _server_name,
+            )
 
             async def _handler() -> dict[str, Any]:
                 return _ok(
