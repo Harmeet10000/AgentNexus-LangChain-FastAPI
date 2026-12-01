@@ -1,0 +1,160 @@
+{
+  "report_version": "entailment_report_v1",
+  "commit_identifier": "a8a794dea2537d1d97aef7270a11618fe97e2dfb",
+  "timestamp": "2026-12-01T10:24:14.495306Z",
+  "golden_set_version": "legal_retrieval_seed_pilot_v1",
+  "judge": {
+    "judge_id": "deterministic_token_anchor_v1",
+    "provider": "offline",
+    "prompt_id": "none (mechanical token anchoring, no prompt)",
+    "prompt_sha256": null
+  },
+  "rows": [
+    {
+      "case_id": "direct_answer-lrsp1-001",
+      "query": "What survives termination under clause 37.5 of the NHAI BOT (Toll) Model Concession Agreement updated through 23 May 2022?",
+      "case_type": "direct_answer",
+      "abstention_expected": false,
+      "schema_consistent_abstention": null,
+      "must_include": [
+        "37.3.4",
+        "accrued rights",
+        "termination payments",
+        "divestment requirements"
+      ],
+      "must_include_hits": [
+        "37.3.4",
+        "accrued rights",
+        "termination payments",
+        "divestment requirements"
+      ],
+      "must_include_misses": [],
+      "claims": [
+        {
+          "claim_id": "direct_answer-lrsp1-001-c1",
+          "expected_support": "entailed",
+          "judged_support": "entailed",
+          "anchoring_ratio": 1.0,
+          "evidence_chunk_ids": [
+            "SRC-01:p116:c04"
+          ],
+          "missing_evidence_chunk_ids": [],
+          "unanchored_tokens": []
+        },
+        {
+          "claim_id": "direct_answer-lrsp1-001-c2",
+          "expected_support": "entailed",
+          "judged_support": "entailed",
+          "anchoring_ratio": 1.0,
+          "evidence_chunk_ids": [
+            "SRC-01:p116:c04"
+          ],
+          "missing_evidence_chunk_ids": [],
+          "unanchored_tokens": []
+        }
+      ],
+      "citations_valid": true,
+      "citation_failures": [],
+      "scope_violations": 0,
+      "unauthorized_reads": 0
+    },
+    {
+      "case_id": "direct_answer-lrsp1-002",
+      "query": "According to the synthetic SYN-01 excerpt of section 73 of the Indian Contract Act, 1872, what losses are compensable for breach, what losses are excluded, and what must be considered when estimating the loss?",
+      "case_type": "direct_answer",
+      "abstention_expected": false,
+      "schema_consistent_abstention": null,
+      "must_include": [
+        "usual course",
+        "remote and indirect",
+        "non-performance"
+      ],
+      "must_include_hits": [
+        "usual course",
+        "remote and indirect",
+        "non-performance"
+      ],
+      "must_include_misses": [],
+      "claims": [
+        {
+          "claim_id": "direct_answer-lrsp1-002-c1",
+          "expected_support": "entailed",
+          "judged_support": "entailed",
+          "anchoring_ratio": 1.0,
+          "evidence_chunk_ids": [
+            "SYN-01:p1:c03"
+          ],
+          "missing_evidence_chunk_ids": [],
+          "unanchored_tokens": []
+        },
+        {
+          "claim_id": "direct_answer-lrsp1-002-c2",
+          "expected_support": "entailed",
+          "judged_support": "entailed",
+          "anchoring_ratio": 1.0,
+          "evidence_chunk_ids": [
+            "SYN-01:p1:c04"
+          ],
+          "missing_evidence_chunk_ids": [],
+          "unanchored_tokens": []
+        },
+        {
+          "claim_id": "direct_answer-lrsp1-002-c3",
+          "expected_support": "entailed",
+          "judged_support": "entailed",
+          "anchoring_ratio": 1.0,
+          "evidence_chunk_ids": [
+            "SYN-01:p1:c05"
+          ],
+          "missing_evidence_chunk_ids": [],
+          "unanchored_tokens": []
+        }
+      ],
+      "citations_valid": true,
+      "citation_failures": [],
+      "scope_violations": 0,
+      "unauthorized_reads": 0
+    },
+    {
+      "case_id": "unanswerable-lrsp1-003",
+      "query": "Using only the evaluation corpus, how did the Supreme Court of India apply legitimate expectation in State of Jharkhand v. Brahmputra Metallics Ltd., decided 1 December 2020?",
+      "case_type": "unanswerable",
+      "abstention_expected": true,
+      "schema_consistent_abstention": true,
+      "must_include": [],
+      "must_include_hits": [],
+      "must_include_misses": [],
+      "claims": [],
+      "citations_valid": true,
+      "citation_failures": [],
+      "scope_violations": 0,
+      "unauthorized_reads": 0
+    },
+    {
+      "case_id": "unanswerable-lrsp1-004",
+      "query": "Using only the evaluation corpus, what risk does Reliance Industries Limited describe in Section A, item 11, of its FY 2024–25 Business Responsibility and Sustainability Report?",
+      "case_type": "unanswerable",
+      "abstention_expected": true,
+      "schema_consistent_abstention": true,
+      "must_include": [],
+      "must_include_hits": [],
+      "must_include_misses": [],
+      "claims": [],
+      "citations_valid": true,
+      "citation_failures": [],
+      "scope_violations": 0,
+      "unauthorized_reads": 0
+    }
+  ],
+  "aggregates": {
+    "atomic_entailment_rate": 1.0,
+    "unsupported_claim_rate": 0.0,
+    "must_include_coverage": 1.0,
+    "abstention_correctness": null,
+    "abstention_rows": 2,
+    "citation_validity": 1.0,
+    "scope_violations": 0,
+    "unauthorized_reads": 0,
+    "claims_judged": 5
+  }
+}
