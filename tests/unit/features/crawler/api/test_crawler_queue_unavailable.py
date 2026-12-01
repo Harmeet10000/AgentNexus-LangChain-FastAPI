@@ -13,7 +13,7 @@ from app.features.crawler.adapters.inbound.http.dependencies import (
     get_job_bus,
     get_rate_limiter,
 )
-from app.features.crawler.adapters.inbound.http.router import router
+from app.features.crawler.adapters.inbound.http.router import get_crawler_owner, router
 from app.features.crawler.adapters.outbound.redis.job_store import CrawlJobStore
 from app.features.crawler.domain.enums import CrawlJobStatus
 from app.utils import ServiceUnavailableException
@@ -47,6 +47,7 @@ def test_create_route_renders_queue_failure_and_marks_job_failed(
     store = _Store(FakeRedis(decode_responses=True), ttl_seconds=300)
     app = FastAPI()
     app.include_router(router)
+    app.dependency_overrides[get_crawler_owner] = lambda: "testclient"
     app.dependency_overrides[get_crawl_job_store] = lambda: store
     app.dependency_overrides[get_rate_limiter] = _Limiter
     app.dependency_overrides[get_job_bus] = lambda: None if bus_kind == "missing" else _Bus()

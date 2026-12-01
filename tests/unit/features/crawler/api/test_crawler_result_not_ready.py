@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.features.crawler.adapters.inbound.http.dependencies import get_crawl_job_store
 from app.features.crawler.adapters.inbound.http.dto import CrawlRequest
-from app.features.crawler.adapters.inbound.http.router import router
+from app.features.crawler.adapters.inbound.http.router import get_crawler_owner, router
 from app.features.crawler.adapters.outbound.redis.job_store import CrawlJobStore
 
 pytestmark = pytest.mark.unit
@@ -34,6 +34,7 @@ def test_result_not_ready_response_contract(path: str, method: str) -> None:
     )
     app = FastAPI()
     app.include_router(router)
+    app.dependency_overrides[get_crawler_owner] = lambda: "testclient"
     app.dependency_overrides[get_crawl_job_store] = lambda: store
     with TestClient(app) as client:
         response = getattr(client, method)(path)

@@ -17,6 +17,12 @@ email/password/token and never invents one.
 - Never commit it, and never echo its values into a response, report, log,
   traceback, test output, or source fixture. Extract only the key a task needs,
   e.g. `jq -r '.admin.email' .testing-credentials.json`.
+- Hermetic unit and end-to-end tests may use deterministic, process-local
+  identity coordinates only when every persistence and network adapter is
+  replaced by an in-memory fake and the values cannot authenticate anywhere.
+  Those values are fixture data, not testing principals. They must never be
+  reused by live drivers, shared environments, or external services; all such
+  operational identities still come exclusively from this registry.
 - Shape: top-level keys are the default testing principal; named keys such as
   `admin` are additional personas. `user_id` + `tenant_id` are the identity
   contract (`tenant_id` defaults to `personal:<user_id>`); `cookies`/tokens are

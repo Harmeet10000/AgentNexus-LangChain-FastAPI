@@ -84,13 +84,12 @@ async def test_create_route_uses_catalog_job_bus_and_persists_task_id(
     monkeypatch.setattr(crawler_router, "get_client_identifier", lambda _request: "owner-1")
     store = _Store()
     bus = _Bus(task_id="broker-1")
-    app = FastAPI()
     response = Response()
 
     result = await crawler_router.crawl_url(
         CrawlRequest(url="https://example.com"),
-        _request(app),
         response,
+        "owner-1",
         _RateLimiter(),
         store,
         bus,
@@ -116,8 +115,8 @@ async def test_create_route_marks_redis_job_failed_when_bus_unavailable(
     response = Response()
     result = await crawler_router.crawl_url(
         CrawlRequest(url="https://example.com"),
-        _request(FastAPI()),
         response,
+        "owner-1",
         _RateLimiter(),
         store,
         None,
@@ -142,8 +141,8 @@ async def test_create_route_compensates_when_broker_publication_fails(
     response = Response()
     result = await crawler_router.crawl_url(
         CrawlRequest(url="https://example.com"),
-        _request(FastAPI()),
         response,
+        "owner-1",
         _RateLimiter(),
         store,
         bus,
@@ -167,8 +166,8 @@ async def test_duplicate_idempotent_create_skips_enqueue(
 
     await crawler_router.crawl_url(
         CrawlRequest(url="https://example.com"),
-        _request(FastAPI()),
         Response(),
+        "owner-1",
         _RateLimiter(),
         store,
         bus,
@@ -199,6 +198,24 @@ async def test_cancel_route_still_revokes_raw_celery_task(
 
     from fastapi import Response
 
-    await crawler_router.cancel_crawl(_request(app), "crawl-1", CancelStore(), Response())
+    await crawler_router.cancel_crawl(
+        _request(app), "crawl-1", "owner-1", CancelStore(), Response()
+    )
 
     revoke.assert_called_once_with("broker-1", terminate=False)
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_info_uses_principal_for_crawl_and_search() -> None:
+    calls = []
+
+    class Limiter:
+        async def get_remaining(self, owner, scope):
+            calls.append((owner, scope))
+            return {"remaining_minute": 4, "remaining_hour": 10}
+
+    await crawler_router.get_rate_limit_info("owner-1", Limiter())
+    assert calls == [
+        ("owner-1", crawler_router.RateLimitScope.CRAWL),
+        ("owner-1", crawler_router.RateLimitScope.SEARCH),
+    ]
