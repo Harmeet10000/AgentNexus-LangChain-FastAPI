@@ -15,6 +15,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
+from app.features.documents.application.retrieval.graph.budgets import build_stage_budget_tracker
 from app.features.documents.application.retrieval.graph.graph import build_retrieval_graph
 from app.features.documents.application.retrieval.graph.state import RetrievalGraphContext
 
@@ -70,10 +71,6 @@ class RetrievalEngine:
     ]:
         """One graph invocation's compiled graph and request-scoped context."""
         async with self._repository_provider.open() as repository:
-            from app.features.documents.application.retrieval.graph.budgets import (  # noqa: PLC0415
-                build_stage_budget_tracker,
-            )
-
             context = RetrievalGraphContext(
                 llm=self._llm_factory(),
                 repo=repository,

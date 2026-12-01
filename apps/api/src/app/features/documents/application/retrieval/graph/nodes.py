@@ -22,6 +22,7 @@ from app.capabilities.ai.generation import TextGenerationRequest
 from app.capabilities.ai.graph.retry import TransientExternalError, retry_immediate
 from app.capabilities.ai.langchain import render_prompt_sections, serialize_to_toon
 from app.capabilities.retrieval.edge_expansion import EdgeSeedChunk, expand_along_edges
+from app.capabilities.retrieval.fusion import RankedChunk
 from app.capabilities.retrieval.graphiti.client import fetch_relationship_edges
 from app.capabilities.retrieval.graphiti.grouping import (
     GraphitiDocumentScope,
@@ -29,8 +30,21 @@ from app.capabilities.retrieval.graphiti.grouping import (
 )
 from app.capabilities.retrieval.token_counter import count_tokens as default_count_tokens
 from app.features.documents.application.retrieval import row_hydration
+from app.features.documents.application.retrieval.context_assembly import (
+    SearchChunkRecord,
+    assemble_rag_context,
+)
+from app.features.documents.application.retrieval.filters import build_search_filter_params
+from app.features.documents.application.retrieval.graph.hydration import hydrate_sections_for_chunks
 from app.features.documents.application.retrieval.reranking.reranker import get_configured_reranker
 from app.features.documents.application.retrieval.service import _is_graphiti_branch_failure
+from app.features.documents.domain.constants import (
+    CANONICAL_PIPELINE_VERSION,
+    DEFAULT_RAG_TOKEN_BUDGET,
+    DEFAULT_SEARCH_CACHE_TTL_SECONDS,
+    HYBRID_CANDIDATE_LIMIT,
+    RRF_WEIGHT_GRAPHITI,
+)
 from app.platform.config import get_settings
 from app.platform.http.result.logging import log_expected_failure
 from app.platform.observability.degradation import (
@@ -783,16 +797,9 @@ async def _retrieve_fused_state(  # noqa: PLR0914 — scope, fusion, and outage 
     # module load, so top-level imports would close a cycle. The fused
     # retrieval helper lives with the other retrieval-region policy in the
     # service module, and this node reaches the same shared path as `ask`.
-    from app.features.documents.application.queries.documents import (  # noqa: PLC0415
+    from app.features.documents.application.queries.documents import (  # noqa: PLC0415 — document queries import retrieval graph exports while initializing
         lookup_to_rows,
         retrieve_fused,
-    )
-    from app.features.documents.application.retrieval.filters import (  # noqa: PLC0415
-        build_search_filter_params,
-    )
-    from app.features.documents.domain.constants import (  # noqa: PLC0415
-        HYBRID_CANDIDATE_LIMIT,
-        RRF_WEIGHT_GRAPHITI,
     )
 
     # `user_id` is not a translation of an old argument — the reader this replaces had no
@@ -1005,17 +1012,6 @@ def make_post_process_node() -> Callable[[RetrievalState, Any], Awaitable[dict[s
 
     async def post_process_node(state: RetrievalState, runtime: Any = None) -> dict[str, object]:
         context = _invocation_context(runtime)
-        # Local imports (noqa: PLC0415): `documents` modules import this
-        # package at module load, so top-level imports would close a cycle.
-        from app.capabilities.retrieval.fusion import RankedChunk  # noqa: PLC0415
-        from app.features.documents.application.retrieval.context_assembly import (  # noqa: PLC0415
-            SearchChunkRecord,
-            assemble_rag_context,
-        )
-        from app.features.documents.domain.constants import (  # noqa: PLC0415
-            DEFAULT_RAG_TOKEN_BUDGET,
-        )
-
         max_tokens = context.post_process_max_tokens or DEFAULT_RAG_TOKEN_BUDGET
         count_tokens = context.count_tokens or default_count_tokens
         # A7: the stage budget is advertised in DEFAULT_STAGE_BUDGETS, so the
@@ -1690,10 +1686,6 @@ async def _hydrate_sections(
     nothing — the generator payload is then byte-identical to the
     non-hydrated contract.
     """
-    from app.features.documents.application.retrieval.graph.hydration import (  # noqa: PLC0415
-        hydrate_sections_for_chunks,
-    )
-
     repo = context.repo
     user_id = str(state.get("user_id") or "")
     document_ids = sorted({chunk.parent_doc_id for chunk in chunks})
@@ -1745,10 +1737,6 @@ async def _cache_ask_envelope(
         warnings=list(finalised["quality_warnings"]),  # ty: ignore[invalid-argument-type]
     )
     cache_key = state.get("answer_cache_key") or _answer_cache_key(state)
-    from app.features.documents.domain.constants import (  # noqa: PLC0415
-        DEFAULT_SEARCH_CACHE_TTL_SECONDS,
-    )
-
     await _with_redis_deadline(
         "ask_envelope_cache_write",
         lambda: redis.setex(
@@ -1872,10 +1860,6 @@ def _answer_cache_key(state: Mapping[str, Any]) -> str:
     changed. The query is the *original* request query (normalized), not the
     plan's rewrite, matching the inline derivation.
     """
-    from app.features.documents.domain.constants import (  # noqa: PLC0415
-        CANONICAL_PIPELINE_VERSION,
-    )
-
     # `user_id` is mandatory on the served path (the hybrid node requires it),
     # but the derivation tolerates its absence so a malformed state fails at
     # retrieval, not in the cache read.

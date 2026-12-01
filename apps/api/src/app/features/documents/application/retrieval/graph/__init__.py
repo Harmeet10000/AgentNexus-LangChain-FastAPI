@@ -69,15 +69,21 @@ def __getattr__(name: str) -> object:
     # Every lazy import below carries a PLC0415 noqa — the late import is the
     # cycle break itself (see the docstring).
     if name == "RetrievalEngine":
-        from .engine import RetrievalEngine  # noqa: PLC0415
+        from .engine import (  # noqa: PLC0415 — service imports graph.state during initialization and engine reaches graph.nodes
+            RetrievalEngine,
+        )
 
         return RetrievalEngine
     if name == "build_retrieval_graph":
-        from .graph import build_retrieval_graph  # noqa: PLC0415
+        from .graph import (  # noqa: PLC0415 — service imports graph.state during initialization and graph imports graph.nodes
+            build_retrieval_graph,
+        )
 
         return build_retrieval_graph
     if name == "_extract_postgres_chunk_ids":
-        from .nodes import _extract_postgres_chunk_ids  # noqa: PLC0415
+        from .nodes import (  # noqa: PLC0415 — service imports graph.state before defining the helper that nodes imports
+            _extract_postgres_chunk_ids,
+        )
 
         return _extract_postgres_chunk_ids
     msg = f"module {__name__!r} has no attribute {name!r}"

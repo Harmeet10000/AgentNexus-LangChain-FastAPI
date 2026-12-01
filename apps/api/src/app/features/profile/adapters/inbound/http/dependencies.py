@@ -6,6 +6,8 @@ from typing import Annotated, NamedTuple
 
 from fastapi import Depends, Request
 
+from app.utils import ServiceUnavailableException
+
 
 class ProfilePrincipal(NamedTuple):
     """Identity and session correlation needed by profile endpoints."""
@@ -19,8 +21,6 @@ async def get_profile_principal(request: Request) -> ProfilePrincipal:
     state = request.app.state  # type: ignore[attr-defined]
     resolver = getattr(state, "profile_principal_resolver", None)
     if resolver is None:
-        from app.utils import ServiceUnavailableException  # noqa: PLC0415
-
         message = "Authentication is unavailable"
         raise ServiceUnavailableException(message)
     user_id, session_id = await resolver(request)

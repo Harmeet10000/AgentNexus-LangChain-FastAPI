@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING
 
 from fastmcp.server.middleware.response_limiting import ResponseLimitingMiddleware
@@ -45,14 +46,16 @@ def run_mcp_server(
     port: int | None = None,
     path: str | None = None,
 ) -> None:
-    import asyncio
-
-    from app.mcp.client.manager import build_mcp_client_manager
-    from app.mcp.lifespan_mcp import (
+    from app.mcp.client.manager import (  # noqa: PLC0415 — deferred to break the MCP server/client import cycle
+        build_mcp_client_manager,
+    )
+    from app.mcp.lifespan_mcp import (  # noqa: PLC0415 — deferred to break the MCP server/client import cycle
         initialize_mcp_observability,
         shutdown_mcp_observability,
     )
-    from app.mcp.server.tools import bind_mcp_client_manager
+    from app.mcp.server.tools import (  # noqa: PLC0415 — deferred to break the MCP server↔tools import cycle
+        bind_mcp_client_manager,
+    )
 
     initialize_mcp_observability()
     settings = get_settings()

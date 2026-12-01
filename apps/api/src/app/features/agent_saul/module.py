@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.platform.messaging.names import AGENT_MEMORY_CONSOLIDATION, AGENT_SAUL_TRANSCRIPT_SWEEP
 from app.platform.module import Module
 
 if TYPE_CHECKING:
@@ -13,14 +14,16 @@ if TYPE_CHECKING:
 
 def build_routes() -> Sequence[Any]:
     """Bind Agent Saul-owned HTTP routes only in an API process."""
-    from .adapters.inbound.http.router import router  # noqa: PLC0415
+    from .adapters.inbound.http.router import (  # noqa: PLC0415 — only the API process loads these FastAPI routes
+        router,
+    )
 
     return (router,)
 
 
 def build_consumers() -> Sequence[Any]:
     """Bind Agent Saul-owned Celery consumers only in a worker process."""
-    from .adapters.inbound.worker.tasks import (  # noqa: PLC0415
+    from .adapters.inbound.worker.tasks import (  # noqa: PLC0415 — only the matching worker loads and registers these Celery tasks
         agent_memory_consolidation,
         chat_transcript_sweep,
     )
@@ -30,11 +33,8 @@ def build_consumers() -> Sequence[Any]:
 
 def build_schedules() -> Mapping[str, Any]:
     """Build Agent Saul periodic work only in the scheduler process."""
-    from celery.schedules import crontab  # noqa: PLC0415
-
-    from app.platform.messaging.names import (  # noqa: PLC0415
-        AGENT_MEMORY_CONSOLIDATION,
-        AGENT_SAUL_TRANSCRIPT_SWEEP,
+    from celery.schedules import (  # noqa: PLC0415 — only the scheduler process loads Celery's schedule implementation
+        crontab,
     )
 
     return {

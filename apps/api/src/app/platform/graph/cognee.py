@@ -118,9 +118,9 @@ async def setup_cognee(settings: Settings) -> CogneeSetupConfig:
             this must stop the boot, not degrade.
         CogneeSetupError: On divergent or placeholder connection settings.
     """
-    # Imported lazily: a module-level import edges this connection module into
-    # app.features' package init, which platform adapters must never depend on.
-    from app.capabilities.retrieval.embeddings import CHUNK_EMBEDDING_DIM  # noqa: PLC0415
+    from app.capabilities.retrieval.embeddings import (  # noqa: PLC0415 — that module reads settings at import time, after Cognee setup is requested
+        CHUNK_EMBEDDING_DIM,
+    )
 
     logger.bind(service="cognee").info("Configuring Cognee")
 

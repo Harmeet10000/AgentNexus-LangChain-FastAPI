@@ -259,10 +259,8 @@ async def _run(args: argparse.Namespace) -> int:
 
 
 async def _write_comparison(report: ContextComparisonReport, path: Path) -> None:
-    from aiofiles import open as aio_open  # noqa: PLC0415 — matches report.py's writer
-
     path.parent.mkdir(parents=True, exist_ok=True)
-    async with aio_open(path, mode="w", encoding="utf-8") as stream:
+    async with aiofiles.open(path, mode="w", encoding="utf-8") as stream:
         await stream.write(report.model_dump_json(indent=2))
         await stream.write("\n")
 

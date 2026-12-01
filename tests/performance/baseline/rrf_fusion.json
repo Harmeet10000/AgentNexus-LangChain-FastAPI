@@ -1,0 +1,85 @@
+{
+  "budget": {
+    "multiplier": 4.0,
+    "ratio_limit": 6.566658713291525
+  },
+  "environment": {
+    "commit": "6ce35f3ba1014d2c7ce30c47a72b1986ef951ddf",
+    "implementation": "CPython",
+    "machine": "x86_64",
+    "processor": "unreported",
+    "python_version": "3.12.13",
+    "recorded_at_utc": "2026-11-30T17:30:54+00:00",
+    "release": "7.0.0-44-generic",
+    "system": "Linux"
+  },
+  "measurement": {
+    "fusion": {
+      "median_ns": 305051.765,
+      "min_ns": 242429.8025,
+      "p95_ns": 476163.995
+    },
+    "reference": {
+      "median_ns": 206239.475,
+      "min_ns": 147673.155,
+      "p95_ns": 267914.9325
+    },
+    "samples": [
+      {
+        "first": "fusion",
+        "fusion_ns": 359495.4525,
+        "reference_ns": 251170.8425
+      },
+      {
+        "first": "reference",
+        "fusion_ns": 476163.995,
+        "reference_ns": 267914.9325
+      },
+      {
+        "first": "fusion",
+        "fusion_ns": 352054.7275,
+        "reference_ns": 220123.5275
+      },
+      {
+        "first": "reference",
+        "fusion_ns": 305051.765,
+        "reference_ns": 225306.5025
+      },
+      {
+        "first": "fusion",
+        "fusion_ns": 297310.3725,
+        "reference_ns": 206239.475
+      },
+      {
+        "first": "reference",
+        "fusion_ns": 278715.72,
+        "reference_ns": 163840.775
+      },
+      {
+        "first": "fusion",
+        "fusion_ns": 317715.4075,
+        "reference_ns": 147673.155
+      },
+      {
+        "first": "reference",
+        "fusion_ns": 268145.495,
+        "reference_ns": 168409.4975
+      },
+      {
+        "first": "fusion",
+        "fusion_ns": 242429.8025,
+        "reference_ns": 181697.78
+      }
+    ]
+  },
+  "operation": "app.capabilities.retrieval.fusion.reciprocal_rank_fusion",
+  "schema_version": 1,
+  "workload": {
+    "iterations": 400,
+    "k": 60,
+    "legs": 3,
+    "limit": 50,
+    "repeats": 9,
+    "rows_per_leg": 200
+  }
+}

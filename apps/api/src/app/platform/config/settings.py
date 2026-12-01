@@ -845,8 +845,9 @@ class Settings(BaseSettings):
             raise ValueError(msg)
 
         if self.ENVIRONMENT != "production" and bad_fields:
-            # Deferred import: app.utils pulls app.platform.config (cycle at module top).
-            from app.platform.observability.logging import logger  # noqa: PLC0415
+            from app.platform.observability.logging import (  # noqa: PLC0415 — observability imports get_settings, which is defined after the Settings class
+                logger,
+            )
 
             logger.bind(environment=self.ENVIRONMENT, fields=", ".join(bad_fields)).warning(
                 "Secret fields have default values"

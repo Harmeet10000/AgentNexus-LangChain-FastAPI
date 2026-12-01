@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import fnmatch
+import re
 import subprocess  # noqa: S404 — this module IS the sandboxed shell tool; the import names SubprocessError for the specific catch below
 from collections.abc import Mapping
 from pathlib import Path
@@ -311,10 +312,8 @@ async def file_search(
     except PermissionError as exc:
         return ToolResult.fail(str(exc))
 
-    import re as _re
-
     results: list[dict[str, Any]] = []
-    pattern = _re.compile(query) if use_regex else None
+    pattern = re.compile(query) if use_regex else None
 
     for file_path in base.rglob(file_pattern):
         if not file_path.is_file():

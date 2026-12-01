@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
+from app.platform.config.settings import get_settings
 from app.platform.observability.logging import logger
 from app.utils.cache import Redis
 from app.utils.json_serializer import from_json, to_json_str
@@ -337,8 +338,6 @@ class ReliabilitySystem:
         self._redis = redis_client
         self._circuit_breaker_name = circuit_breaker_name
         if settings is None:
-            from app.platform.config.settings import get_settings  # noqa: PLC0415
-
             settings = get_settings()
         self._failure_threshold = (
             failure_threshold
@@ -608,18 +607,16 @@ class RateLimiter:
 # Back-compat shims for removed datamodels — keep importable for one release
 def __getattr__(name: str) -> type:
     if name == "CircuitBreakerState":
-        from pydantic import BaseModel as _BM  # noqa: PLC0415, N814
 
-        class _CBS(_BM, frozen=True):  # type: ignore[no-redef]
+        class _CBS(BaseModel, frozen=True):  # type: ignore[no-redef]
             state: str = "closed"
             failures: int = 0
             opened_at: float | None = None
 
         return _CBS  # type: ignore[return-value]
     if name == "IdempotencyRecord":
-        from pydantic import BaseModel as _BM  # noqa: PLC0415, N814
 
-        class _IR(_BM, frozen=True):  # type: ignore[no-redef]
+        class _IR(BaseModel, frozen=True):  # type: ignore[no-redef]
             status: IdempotencyStatus
             task_id: str | None = None
             updated_at: str

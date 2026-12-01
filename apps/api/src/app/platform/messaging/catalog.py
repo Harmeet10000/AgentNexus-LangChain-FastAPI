@@ -132,7 +132,9 @@ class JobDefinition[T: CeleryTaskPayload](BaseModel):
         never imports an adapter, a broker, or a database client.  Callers should
         use this method instead of constructing a job from a raw wire name.
         """
-        from app.platform.messaging.bus import TypedJob  # noqa: PLC0415
+        from app.platform.messaging.bus import (  # noqa: PLC0415 — the bus imports this catalog before defining TypedJob
+            TypedJob,
+        )
 
         # Specializing at runtime keeps the Pydantic field annotation precise
         # for introspection while the generic return type carries that same
