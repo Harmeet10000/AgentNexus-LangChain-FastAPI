@@ -7,6 +7,7 @@ import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Final, Literal, assert_never, cast
+from uuid import uuid4
 
 from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain.tools import ToolRuntime
@@ -3185,7 +3186,13 @@ def make_finalization_node(  # noqa: PLR0915 — one readable gate + disclosure 
                 "The final report did not contain mechanically valid evidence citations.",
                 retryable=True,
             )
-        report = report.model_copy(update={"citations": final_citations})
+        report = report.model_copy(
+            update={
+                "citations": final_citations,
+                "finalization_provenance": "agent_saul_finalization_v1",
+                "finalization_id": str(uuid4()),
+            }
+        )
         log.info("finalization_completed", suggested_actions=len(report.suggested_actions))
 
         return {

@@ -20,7 +20,7 @@ class ProfileCode(StrEnum):
 
 class ProfileConflictError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[ProfileCode] = ProfileCode.CREDENTIAL_UNCHANGED
+    code: ClassVar[StrEnum] = ProfileCode.CREDENTIAL_UNCHANGED
     retryable: ClassVar[bool] = False
 
     operation: str
@@ -28,18 +28,18 @@ class ProfileConflictError(FeatureError):
 
 class ProfileAuthenticationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.AUTHENTICATION
-    code: ClassVar[ProfileCode] = ProfileCode.CURRENT_CREDENTIAL_INVALID
+    code: ClassVar[StrEnum] = ProfileCode.CURRENT_CREDENTIAL_INVALID
     retryable: ClassVar[bool] = False
 
 
 class ProfileValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[ProfileCode] = ProfileCode.AVATAR_UPLOAD_FAILED
+    code: ClassVar[StrEnum] = ProfileCode.AVATAR_UPLOAD_FAILED
 
 
 class ProfileInfrastructureError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[ProfileCode] = ProfileCode.PERSISTENCE_ERROR
+    code: ClassVar[StrEnum] = ProfileCode.PERSISTENCE_ERROR
     retryable: ClassVar[bool] = True
 
     operation: str
@@ -47,7 +47,7 @@ class ProfileInfrastructureError(FeatureError):
 
 class ProfileStorageError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[ProfileCode] = ProfileCode.STORAGE_UNAVAILABLE
+    code: ClassVar[StrEnum] = ProfileCode.STORAGE_UNAVAILABLE
     retryable: ClassVar[bool] = True
 
 

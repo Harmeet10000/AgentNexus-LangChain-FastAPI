@@ -106,6 +106,15 @@ def build_agent_saul_runtime(state: object) -> AgentSaulDeps:
     )
 
 
+def agent_saul_runtime_available(state: object) -> bool:
+    """Report whether the exact dependency bundle accepted for a run can be built."""
+    try:
+        build_agent_saul_runtime(state)
+    except ServiceUnavailableException:
+        return False
+    return True
+
+
 # ---------------------------------------------------------------------------
 # Session reads — fail-closed WS handshake core
 # ---------------------------------------------------------------------------

@@ -9,6 +9,7 @@ from app.features.auth.adapters.inbound.http.router import router as auth_router
 from app.features.auth.adapters.inbound.http.tenant_router import router as tenant_router
 from app.features.billing.credits.router import admin_router as credit_admin_router
 from app.features.billing.credits.router import internal_router as credit_internal_router
+from app.features.billing.credits.router import operator_router as credit_operator_router
 from app.features.billing.dunning.router import router as dunning_router
 from app.features.billing.invoices.router import router as invoices_router
 from app.features.billing.payments.router import router as payments_router
@@ -32,6 +33,7 @@ for _router in (
     dunning_router,
     credit_admin_router,
     credit_internal_router,
+    credit_operator_router,
 ):
     billing_router.include_router(_router)
 

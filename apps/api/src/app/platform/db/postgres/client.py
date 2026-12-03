@@ -1,6 +1,6 @@
 """Neon Postgres database configuration with SQLAlchemy."""
 
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Final, Literal
 from urllib.parse import (
@@ -31,7 +31,6 @@ if TYPE_CHECKING:
     from typing import Any
 
     from sqlalchemy.engine.cursor import CursorResult
-    from ty_extensions import Unknown
 
 settings: Settings = get_settings()
 
@@ -236,7 +235,7 @@ async def close_db_engine(engine: AsyncEngine | None) -> None:
 async def _verify_postgres_connection(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
         result: CursorResult[Any] = await conn.execute(text("SELECT version()"))
-        version: Unknown = result.scalar()
+        version: object = result.scalar()
         fields: DatabaseConnectionFields = get_database_fields()
         logger.info(
             "PostgreSQL connected",
@@ -249,7 +248,7 @@ async def _verify_postgres_connection(engine: AsyncEngine) -> None:
 @asynccontextmanager
 async def independent_session(
     session_factory: async_sessionmaker[AsyncSession],
-) -> AsyncIterator[AsyncSession]:
+) -> AsyncGenerator[AsyncSession, None]:
     """Give one unit of work an independent transaction."""
     async with session_factory() as session:
         try:

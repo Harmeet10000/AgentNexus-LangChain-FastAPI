@@ -19,7 +19,7 @@ class DunningCode(StrEnum):
 
 class DunningInfrastructureError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[DunningCode] = DunningCode.QUERY_FAILED
+    code: ClassVar[StrEnum] = DunningCode.QUERY_FAILED
     retryable: ClassVar[bool] = True
 
     operation: str
@@ -27,7 +27,7 @@ class DunningInfrastructureError(FeatureError):
 
 class DunningExternalServiceError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[DunningCode] = DunningCode.CHARGE_FAILED
+    code: ClassVar[StrEnum] = DunningCode.CHARGE_FAILED
     retryable: ClassVar[bool] = True
 
     operation: str

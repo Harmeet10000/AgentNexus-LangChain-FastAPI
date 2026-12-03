@@ -1042,9 +1042,7 @@ class SqlAlchemyLifecyclePersistence(SubscriptionRepository, LifecyclePersistenc
                 changes: dict[str, object]
                 if effect is None:
                     action = "subscription.lifecycle.staged"
-                    changes = cast(
-                        "dict[str, object]", {"command_idempotency_key": idempotency_key}
-                    )
+                    changes = {"command_idempotency_key": idempotency_key}
                 else:
                     action = f"subscription.lifecycle.{effect.operation}"[:64]
                     changes = _effect_payload(effect)
@@ -1552,8 +1550,10 @@ class SqlAlchemyLifecyclePersistence(SubscriptionRepository, LifecyclePersistenc
             add_database_error_note(exc, table="provider_operation_records", operation="finish")
             await self.session.rollback()
             existing = await self.find_command(idempotency_key)
-            if isinstance(existing, Success) and existing.unwrap() is not None:
-                return existing
+            if isinstance(existing, Success):
+                existing_outcome = existing.unwrap()
+                if existing_outcome is not None:
+                    return Success(existing_outcome)
             return Failure(
                 _coordinator_failure("finish", "Lifecycle command key already exists").failure()
             )
@@ -1934,7 +1934,7 @@ def _provider_error_from_payload(payload: object) -> ProviderError | None:
         return None
     try:
         operation_value = ProviderOperationKind(operation) if isinstance(operation, str) else None
-        kwargs: dict[str, object] = {
+        kwargs: dict[str, Any] = {
             "operation": operation_value,
             "correlation_id": correlation_id if isinstance(correlation_id, str) else None,
         }

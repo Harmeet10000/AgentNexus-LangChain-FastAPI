@@ -28,61 +28,61 @@ class DocumentCode(StrEnum):
 
 class DocumentNotFoundError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
-    code: ClassVar[DocumentCode] = DocumentCode.DOCUMENT_NOT_FOUND
+    code: ClassVar[StrEnum] = DocumentCode.DOCUMENT_NOT_FOUND
     retryable: ClassVar[bool] = False
 
 
 class DocumentStatusNotFoundError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
-    code: ClassVar[DocumentCode] = DocumentCode.STATUS_NOT_FOUND
+    code: ClassVar[StrEnum] = DocumentCode.STATUS_NOT_FOUND
     retryable: ClassVar[bool] = False
 
 
 class DocumentConflictError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[DocumentCode] = DocumentCode.DOCUMENT_CONFLICT
+    code: ClassVar[StrEnum] = DocumentCode.DOCUMENT_CONFLICT
     retryable: ClassVar[bool] = False
 
 
 class DocumentChunkConflictError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[DocumentCode] = DocumentCode.CHUNK_CONFLICT
+    code: ClassVar[StrEnum] = DocumentCode.CHUNK_CONFLICT
     retryable: ClassVar[bool] = False
 
 
 class DocumentValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[DocumentCode] = DocumentCode.INVALID_DOCUMENT
+    code: ClassVar[StrEnum] = DocumentCode.INVALID_DOCUMENT
     retryable: ClassVar[bool] = False
 
 
 class DocumentStorageError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[DocumentCode] = DocumentCode.STORAGE_UNAVAILABLE
+    code: ClassVar[StrEnum] = DocumentCode.STORAGE_UNAVAILABLE
     retryable: ClassVar[bool] = True
 
 
 class DocumentDatabaseError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[DocumentCode] = DocumentCode.DATABASE_ERROR
+    code: ClassVar[StrEnum] = DocumentCode.DATABASE_ERROR
     retryable: ClassVar[bool] = False
 
 
 class DocumentEmbeddingWidthError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[DocumentCode] = DocumentCode.EMBEDDING_WIDTH_MISMATCH
+    code: ClassVar[StrEnum] = DocumentCode.EMBEDDING_WIDTH_MISMATCH
     retryable: ClassVar[bool] = False
 
 
 class DocumentGraphWriteError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[DocumentCode] = DocumentCode.GRAPH_WRITE_FAILED
+    code: ClassVar[StrEnum] = DocumentCode.GRAPH_WRITE_FAILED
     retryable: ClassVar[bool] = True
 
 
 class DocumentIngestionCheckpointError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[DocumentCode] = DocumentCode.INGESTION_CHECKPOINT_FAILED
+    code: ClassVar[StrEnum] = DocumentCode.INGESTION_CHECKPOINT_FAILED
     retryable: ClassVar[bool] = True
 
 
@@ -96,7 +96,7 @@ class DeletionPolicyNotApprovedError(FeatureError):
     """
 
     kind: ClassVar[ErrorKind] = ErrorKind.AUTHORIZATION
-    code: ClassVar[DocumentCode] = DocumentCode.DELETION_POLICY_NOT_APPROVED
+    code: ClassVar[StrEnum] = DocumentCode.DELETION_POLICY_NOT_APPROVED
     retryable: ClassVar[bool] = False
 
 
@@ -104,7 +104,7 @@ class DocumentFeedbackAuthorizationError(FeatureError):
     """The current tenant role cannot review retrieval feedback."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.AUTHORIZATION
-    code: ClassVar[DocumentCode] = DocumentCode.RETRIEVAL_FEEDBACK_REVIEW_FORBIDDEN
+    code: ClassVar[StrEnum] = DocumentCode.RETRIEVAL_FEEDBACK_REVIEW_FORBIDDEN
     retryable: ClassVar[bool] = False
 
 
@@ -112,7 +112,7 @@ class DocumentRecoveryUnavailableError(FeatureError):
     """The requested deletion is outside its recoverable lifecycle state."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[DocumentCode] = DocumentCode.DELETION_RECOVERY_UNAVAILABLE
+    code: ClassVar[StrEnum] = DocumentCode.DELETION_RECOVERY_UNAVAILABLE
     retryable: ClassVar[bool] = False
 
 

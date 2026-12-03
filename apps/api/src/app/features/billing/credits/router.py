@@ -10,7 +10,12 @@ from returns.result import Failure, Success
 from app.features.auth.adapters.inbound.http.dependencies import CurrentVerifiedUser, require_role
 from app.features.auth.public import AuthorizationContext, UserRole
 from app.platform.http.result.render import APIResponse, render_result
+from app.platform.http.same_origin import (
+    require_console_cookie_origin,
+    require_console_cookie_read,
+)
 
+from .apply import CreditInvoiceTarget
 from .dependencies import ApplyCreditsToInvoiceDep, CreditServiceDep
 from .dto import (
     ConsumedCredit,
@@ -27,6 +32,7 @@ if TYPE_CHECKING:
     from .exceptions import CreditResult
 
 admin_router = APIRouter(prefix="/credits", tags=["credits"])
+operator_router = APIRouter(prefix="/admin/billing/credits", tags=["billing-admin"])
 
 
 @admin_router.post(
@@ -102,6 +108,74 @@ async def get_credit_history(
 
 
 internal_router = APIRouter(prefix="/credits", tags=["credits-internal"])
+
+
+@operator_router.get(
+    "/invoices/{invoice_id}",
+    dependencies=[Depends(require_console_cookie_read)],
+)
+async def get_admin_credit_invoice_target(
+    invoice_id: Annotated[UUID, Path()],
+    apply_op: ApplyCreditsToInvoiceDep,
+    authorization: Annotated[
+        AuthorizationContext,
+        Depends(require_role(UserRole.ADMIN)),
+    ],
+    response: Response,
+) -> APIResponse[CreditInvoiceTarget]:
+    """Return only the invoice facts needed for operator credit confirmation."""
+    _ = authorization
+    return render_result(
+        await apply_op.read_operator_invoice_target(invoice_id),
+        response,
+        message="Invoice credit target",
+    )
+
+
+@operator_router.post(
+    "/apply-to-invoice",
+    dependencies=[Depends(require_console_cookie_origin)],
+)
+async def admin_apply_credit_to_invoice(
+    apply_op: ApplyCreditsToInvoiceDep,
+    authorization: Annotated[
+        AuthorizationContext,
+        Depends(require_role(UserRole.ADMIN)),
+    ],
+    invoice_id: Annotated[UUID, Query()],
+    response: Response,
+) -> APIResponse[CreditConsumptionResult]:
+    """Apply an invoice owner's credits under current platform-admin authority."""
+    raw_result = await apply_op.execute_for_operator(
+        invoice_id=invoice_id, operator_user_id=authorization.user_id
+    )
+    if isinstance(raw_result, Failure):
+        failure_result: CreditResult[CreditConsumptionResult] = Failure(raw_result.failure())
+        return render_result(
+            failure_result, response, message="Administrative credit application failed"
+        )
+    application: CreditApplication = raw_result.unwrap()
+    return render_result(
+        Success(
+            CreditConsumptionResult(
+                credit_applied=application.credit_applied_paisa,
+                credit_applied_rupees=application.credit_applied_rupees,
+                cash_due=application.cash_due_paisa,
+                cash_due_rupees=application.cash_due_rupees,
+                credits_consumed=[
+                    ConsumedCredit(
+                        credit_id=credit.credit_id,
+                        consumed_amount=credit.consumed_amount,
+                        remaining_balance=credit.remaining_balance,
+                    )
+                    for credit in application.credits_consumed
+                ],
+                invoice_paid_in_full=application.invoice_paid_in_full,
+            )
+        ),
+        response,
+        message="Invoice credits applied",
+    )
 
 
 @internal_router.post("/apply-to-invoice")

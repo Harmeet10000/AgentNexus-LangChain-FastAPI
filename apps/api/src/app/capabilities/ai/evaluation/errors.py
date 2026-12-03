@@ -16,7 +16,7 @@ class MalformedGoldenRowError(FeatureError):
     """Expected failure for invalid JSON or schema in one golden-set row."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[EvaluationCode] = EvaluationCode.MALFORMED_GOLDEN_ROW
+    code: ClassVar[StrEnum] = EvaluationCode.MALFORMED_GOLDEN_ROW
     retryable: ClassVar[bool] = False
 
     row_index: int

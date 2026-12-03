@@ -8,6 +8,7 @@ separate from legal-workflow roles.  A tenant is the ownership boundary;
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import NamedTuple
 
 from app.kernel.tenancy import (
     personal_tenant_id,  # re-export: single canonical definition lives in the kernel
@@ -20,6 +21,14 @@ class LegalRole(StrEnum):
     ANALYST = "analyst"
     REVIEWER = "reviewer"
     CORPUS_ADMIN = "corpus_admin"
+
+
+class TenantChoice(NamedTuple):
+    """Tenant identity and the corpus-management capability for one membership."""
+
+    tenant_id: str
+    display_name: str
+    can_manage_corpus: bool
 
 
 # Note: the former ``ADMIN = "corpus_admin"`` enum alias is deliberately gone.
@@ -60,6 +69,7 @@ def normalize_legal_role(value: LegalRole | str) -> LegalRole:
 __all__ = [
     "LegalRole",
     "ProvisioningState",
+    "TenantChoice",
     "normalize_legal_role",
     "personal_tenant_id",
 ]

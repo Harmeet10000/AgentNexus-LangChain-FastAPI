@@ -205,7 +205,11 @@ async def _extract_raw_token(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_http_bearer)],
 ) -> str:
-    """Authorization: Bearer header takes priority; falls back to access_token cookie."""
+    """Console requests use their session cookie; API clients can use bearer auth."""
+    console = "x-agent-console" in request.headers
+    if console and "authorization" in request.headers:
+        msg = "Console requests require a session cookie"
+        raise UnauthorizedException(msg)
     if credentials is not None:
         return credentials.credentials
     cookie_token: str | None = request.cookies.get("access_token")
@@ -240,11 +244,16 @@ def extract_raw_token_from_connection(connection: HTTPConnection) -> str:
     raise UnauthorizedException(msg)
 
 
+def _requires_console_session(request: Request) -> bool:
+    return "x-agent-console" in request.headers
+
+
 async def get_token_claims(
     raw_token: Annotated[str, Depends(_extract_raw_token)],
     token_repo: Annotated[
         RefreshTokenRepository | None, Depends(get_optional_refresh_token_repository)
     ],
+    requires_console_session: Annotated[bool, Depends(_requires_console_session)] = False,
 ) -> TokenClaims:
     """Decode claims and verify the Redis-backed session before user hydration.
 
@@ -254,6 +263,9 @@ async def get_token_claims(
     claims: TokenClaims = decode_token(raw_token)
     if claims.token_type != _ACCESS_TOKEN_TYPE:
         msg = "Expected an access token"
+        raise UnauthorizedException(msg)
+    if requires_console_session and claims.sid is None:
+        msg = "Console requests require a revocable session"
         raise UnauthorizedException(msg)
     if claims.sid is not None:
         if token_repo is None:

@@ -176,18 +176,18 @@ class TavilyCode(StrEnum):
 
 class TavilyValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[TavilyCode] = TavilyCode.INVALID_INPUT
+    code: ClassVar[StrEnum] = TavilyCode.INVALID_INPUT
 
 
 class TavilyExternalError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[TavilyCode] = TavilyCode.REQUEST_FAILED
+    code: ClassVar[StrEnum] = TavilyCode.REQUEST_FAILED
     retryable: ClassVar[bool] = True
 
 
 class TavilyInvalidResponseError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[TavilyCode] = TavilyCode.INVALID_RESPONSE
+    code: ClassVar[StrEnum] = TavilyCode.INVALID_RESPONSE
 
 
 type TavilyError = TavilyValidationError | TavilyExternalError | TavilyInvalidResponseError

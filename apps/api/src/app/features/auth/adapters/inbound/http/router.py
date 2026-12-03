@@ -1,7 +1,10 @@
+import re
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import RedirectResponse, Response
+from pydantic import ValidationError
 from returns.result import Failure, Success
 
 from app.features.auth.adapters.outbound.mongodb.account_repository import (
@@ -23,6 +26,7 @@ from app.features.auth.adapters.outbound.security.tokens import (
     JwtAccessTokenIssuer,
     JwtRefreshTokenDecoder,
     JwtRefreshTokenIssuer,
+    decode_token,
 )
 from app.features.auth.application.dto.authentication import (
     LoginRequest,
@@ -40,7 +44,9 @@ from app.features.auth.domain.errors import AuthAuthenticationError, AuthValidat
 from app.platform.config import get_settings
 from app.platform.db.redis import get_redis
 from app.platform.http.result.render import APIResponse, http_response, render_result
+from app.platform.http.same_origin import has_same_origin
 from app.platform.resilience.rate_limit import get_rate_limiter
+from app.utils import ForbiddenException, UnauthorizedException
 
 from .dependencies import (
     AuthServiceDep,
@@ -58,12 +64,64 @@ from .dto import (
     RefreshRequest,
     ResendVerificationRequest,
     ResetPasswordRequest,
+    TenantChoiceResponse,
+    TenantChoicesResponse,
     VerifyEmailRequest,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 _ACCESS_TOKEN_COOKIE = "access_token"
+_CONSOLE_REFRESH_COOKIE = "__Secure-console_refresh"
+_CONSOLE_REFRESH_PATH = "/api/v2/auth"
+_OAUTH_RETURN_COOKIE = "__Secure-console_return"
+_CONSOLE_RETURN_PATH = re.compile(
+    r"/console/(?:|account|search|administration|retrieval-feedback|"
+    r"(?:documents|agent-saul|crawler|billing)(?:/[a-zA-Z0-9_:-][a-zA-Z0-9._:-]{0,254})?)"
+)
+
+
+def _console_return_path(path: str | None) -> str:
+    return path if path and _CONSOLE_RETURN_PATH.fullmatch(path) else "/console/"
+
+
+def _console_auth_request(request: Request) -> bool:
+    if "x-agent-console" not in request.headers:
+        return False
+    if not has_same_origin(request) or "authorization" in request.headers:
+        raise ForbiddenException(detail="A same-origin console cookie request is required")
+    return True
+
+
+def _set_auth_cookies(response: Response, tokens: TokenResponse, *, console: bool) -> None:
+    response.set_cookie(
+        _ACCESS_TOKEN_COOKIE,
+        tokens.access_token,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        max_age=tokens.expires_in,
+    )
+    if console:
+        response.set_cookie(
+            _CONSOLE_REFRESH_COOKIE,
+            tokens.refresh_token,
+            path=_CONSOLE_REFRESH_PATH,
+            httponly=True,
+            secure=True,
+            samesite="strict",
+            max_age=get_settings().REFRESH_TOKEN_EXPIRE_DAYS * 86_400,
+        )
+
+
+def _delete_console_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(
+        _CONSOLE_REFRESH_COOKIE,
+        path=_CONSOLE_REFRESH_PATH,
+        secure=True,
+        httponly=True,
+        samesite="strict",
+    )
 
 
 @router.get("/tenants")
@@ -71,16 +129,24 @@ async def list_tenant_choices(
     account: CurrentUser,
     service: TenantMembershipServiceDep,
     response: Response,
-) -> APIResponse[object]:
+) -> APIResponse[TenantChoicesResponse]:
     """List this principal's tenant choices for the console selector."""
     result = await service.list_tenant_choices_for_user(user_id=account.id)
     if isinstance(result, Failure):
-        return render_result(result, response, message="Tenant choices unavailable")
+        return render_result(
+            Failure(result.failure()), response, message="Tenant choices unavailable"
+        )
     tenants = [
-        {"tenantId": tenant_id, "displayName": display_name}
-        for tenant_id, display_name in result.unwrap()
+        TenantChoiceResponse(
+            tenant_id=choice.tenant_id,
+            display_name=choice.display_name,
+            can_manage_corpus=choice.can_manage_corpus,
+        )
+        for choice in result.unwrap()
     ]
-    return render_result(Success({"tenants": tenants}), response, message="Tenant choices loaded")
+    return render_result(
+        Success(TenantChoicesResponse(tenants=tenants)), response, message="Tenant choices loaded"
+    )
 
 
 def _delete_access_token_cookie(response: Response) -> None:
@@ -93,12 +159,14 @@ def _delete_access_token_cookie(response: Response) -> None:
     )
 
 
-def _defer_access_token_cookie_deletion(request: Request) -> None:
+def _defer_access_token_cookie_deletion(request: Request, *, console: bool = False) -> None:
     """Carry the deletion header through the global exception response."""
     cookie_response = Response()
     _delete_access_token_cookie(cookie_response)
+    if console:
+        _delete_console_refresh_cookie(cookie_response)
     request.state.deferred_response_headers = [
-        ("set-cookie", cookie_response.headers["set-cookie"])
+        ("set-cookie", value) for value in cookie_response.headers.getlist("set-cookie")
     ]
 
 
@@ -194,57 +262,89 @@ async def login(
     response: Response,
     service: AuthServiceDep,
 ) -> APIResponse[TokenResponse]:
+    console = _console_auth_request(request)
     ip: str | None = request.client.host if request.client else None
     user_agent: str | None = request.headers.get("user-agent")
 
     result = await service.login(body, ip=ip, user_agent=user_agent)
     if isinstance(result, Failure):
         return render_result(result, response, message="Login successful")
-    tokens = result.unwrap()
-    response.set_cookie(
-        _ACCESS_TOKEN_COOKIE,
-        tokens.access_token,
-        httponly=True,
-        secure=True,
-        samesite="lax",
-        max_age=tokens.expires_in,
-    )
+    _set_auth_cookies(response, result.unwrap(), console=console)
+    if console:
+        return http_response("Login successful")
     return render_result(result, response, message="Login successful")
+
+
+async def _revoke_legacy_console_session(
+    request: Request, response: Response, service: AuthService
+) -> APIResponse[None]:
+    """End sessions established before the separate console refresh cookie existed."""
+    access = request.cookies.get(_ACCESS_TOKEN_COOKIE)
+    if access:
+        try:
+            claims = decode_token(access)
+        except (UnauthorizedException, ValidationError, KeyError):
+            return http_response("Logged out successfully")
+        if claims.token_type == "access" and claims.sid:
+            result = await service.revoke_session(claims.sid, claims.sub)
+            return render_result(result, response, message="Logged out successfully")
+    return http_response("Logged out successfully")
 
 
 @router.post("/logout", response_model=APIResponse[None])
 async def logout(
-    body: LogoutRequest,
     request: Request,
     response: Response,
     service: AuthServiceDep,
+    body: LogoutRequest | None = None,
 ) -> APIResponse[None]:
-    # Clear before decoding/revocation: expired or malformed refresh tokens
-    # still must not leave a browser's access-token cookie usable.
+    console = _console_auth_request(request)
+    if console and body is not None:
+        raise ForbiddenException(detail="Console logout uses the session cookie")
     _delete_access_token_cookie(response)
-    _defer_access_token_cookie_deletion(request)
-    result = await service.logout(body.refresh_token)
+    if console:
+        _delete_console_refresh_cookie(response)
+    _defer_access_token_cookie_deletion(request, console=console)
+    token = (
+        request.cookies.get(_CONSOLE_REFRESH_COOKIE)
+        if console
+        else (body.refresh_token if body else None)
+    )
+    if not token:
+        if console:
+            return await _revoke_legacy_console_session(request, response, service)
+        raise ForbiddenException(detail="A refresh credential is required")
+    result = await service.logout(token)
     return render_result(result, response, message="Logged out successfully")
 
 
 @router.post("/refresh")
 async def refresh_token(
-    body: RefreshRequest,
+    request: Request,
     response: Response,
     service: AuthServiceDep,
+    body: RefreshRequest | None = None,
 ) -> APIResponse[TokenResponse]:
-    result = await service.refresh(body.refresh_token)
+    console = _console_auth_request(request)
+    if console and body is not None:
+        raise ForbiddenException(detail="Console refresh uses the session cookie")
+    token = (
+        request.cookies.get(_CONSOLE_REFRESH_COOKIE)
+        if console
+        else (body.refresh_token if body else None)
+    )
+    if not token:
+        return render_result(
+            Failure(AuthAuthenticationError(message="Sign in to continue")),
+            response,
+            message="Session unavailable",
+        )
+    result = await service.refresh(token)
     if isinstance(result, Failure):
         return render_result(result, response, message="Token refreshed")
-    tokens = result.unwrap()
-    response.set_cookie(
-        _ACCESS_TOKEN_COOKIE,
-        tokens.access_token,
-        httponly=True,
-        secure=True,
-        samesite="lax",
-        max_age=tokens.expires_in,
-    )
+    _set_auth_cookies(response, result.unwrap(), console=console)
+    if console:
+        return http_response("Session refreshed")
     return render_result(result, response, message="Token refreshed")
 
 
@@ -316,6 +416,7 @@ async def oauth_authorize(
     provider: Annotated[str, Path()],
     response: Response,
     service: AuthServiceDep,
+    return_to: Annotated[str | None, Query(max_length=300)] = None,
 ) -> APIResponse[OAuthAuthorizeResponse] | APIResponse[tuple[str, str]]:
     result = await service.oauth_get_authorization_url(provider)
     if isinstance(result, Failure):
@@ -331,6 +432,15 @@ async def oauth_authorize(
         samesite="lax",
         max_age=300,
     )
+    if return_to is not None:
+        response.set_cookie(
+            _OAUTH_RETURN_COOKIE,
+            _console_return_path(return_to),
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=300,
+        )
     return http_response(
         "Authorization URL generated",
         data=OAuthAuthorizeResponse(authorization_url=url, provider=provider),
@@ -368,6 +478,22 @@ async def oauth_link_authorize(
     )
 
 
+def _oauth_session_redirect(
+    frontend_url: str, tokens: TokenResponse, return_to: str | None
+) -> RedirectResponse:
+    console = return_to is not None or urlsplit(frontend_url).path.rstrip("/") == "/console"
+    callback_url = (
+        _console_return_path(return_to)
+        if console
+        else f"{frontend_url}/auth/callback#refresh_token={tokens.refresh_token}"
+    )
+    redirect = RedirectResponse(url=callback_url, status_code=302)
+    redirect.delete_cookie(OAUTH_STATE_COOKIE)
+    redirect.delete_cookie(_OAUTH_RETURN_COOKIE, secure=True, httponly=True, samesite="lax")
+    _set_auth_cookies(redirect, tokens, console=console)
+    return redirect
+
+
 @router.get("/oauth/{provider}/callback", response_model=None)
 async def oauth_callback(
     provider: Annotated[str, Path()],
@@ -382,6 +508,8 @@ async def oauth_callback(
     frontend_url = settings.FRONTEND_URL.rstrip("/")
 
     if error:
+        if _OAUTH_RETURN_COOKIE in request.cookies:
+            return RedirectResponse(url="/console/auth/error", status_code=302)
         return RedirectResponse(url=f"{frontend_url}/auth/error?reason={error}")
 
     if not code or not state:
@@ -453,23 +581,7 @@ async def oauth_callback(
         )
         redirect.delete_cookie(OAUTH_STATE_COOKIE)
         return redirect
-    tokens = payload
-
-    # Refresh token travels in the URL fragment — never hits the server, stays in browser memory
-    redirect = RedirectResponse(
-        url=f"{frontend_url}/auth/callback#refresh_token={tokens.refresh_token}",
-        status_code=302,
-    )
-    redirect.delete_cookie(OAUTH_STATE_COOKIE)
-    redirect.set_cookie(
-        _ACCESS_TOKEN_COOKIE,
-        tokens.access_token,
-        httponly=True,
-        secure=True,
-        samesite="lax",
-        max_age=tokens.expires_in,
-    )
-    return redirect
+    return _oauth_session_redirect(frontend_url, payload, request.cookies.get(_OAUTH_RETURN_COOKIE))
 
 
 @router.get("/oauth/link/{action_token}")

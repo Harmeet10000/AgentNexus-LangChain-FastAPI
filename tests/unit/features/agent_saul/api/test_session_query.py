@@ -4,24 +4,68 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
-from fastapi import Response
+from fastapi import Request, Response
 from returns.result import Success
 from sqlalchemy.dialects import postgresql
 
+from app.features.agent_saul.adapters.inbound.http.dto import CreateSessionRequest
 from app.features.agent_saul.adapters.inbound.http.router import (
     _decode_session_cursor,
     _encode_session_cursor,
     _session_filter_fingerprint,
+    create_session,
     list_agent_sessions,
 )
 from app.features.agent_saul.adapters.outbound.postgres.transcript_repository import (
     PostgresTranscriptRepository,
 )
+from app.features.agent_saul.application.ports.document_source import DocumentReadiness
 from app.features.agent_saul.application.transcript.errors import (
     TranscriptForbiddenError,
     TranscriptNotFoundError,
 )
 from app.features.agent_saul.application.transcript.models import SessionMeta
+
+
+async def test_session_preflight_returns_exact_persisted_authorized_scope() -> None:
+    async def ensure_document(**kwargs):
+        assert kwargs["doc_id"] == "permitted-doc"
+        return Success(None)
+
+    async def check_readiness(**kwargs):
+        assert kwargs["doc_id"] == "permitted-doc"
+        return Success(DocumentReadiness(status="completed"))
+
+    async def ensure_session(**kwargs):
+        assert kwargs["document_scope"] == ("permitted-doc",)
+        return Success(None)
+
+    result = await create_session(
+        body=CreateSessionRequest(
+            allowed_doc_ids=["unavailable-doc", "permitted-doc"],
+            primary_doc_id="unavailable-doc",
+            user_query="What should we review?",
+        ),
+        document_source=SimpleNamespace(
+            ensure_document=ensure_document, check_readiness=check_readiness
+        ),
+        authorization=SimpleNamespace(user_id="owner", tenant_id="tenant-1"),
+        document_authorization=SimpleNamespace(narrow_document_ids=lambda _ids: ("permitted-doc",)),
+        transcript_repository=SimpleNamespace(ensure_session=ensure_session),
+        request=Request(
+            {
+                "type": "http",
+                "scheme": "https",
+                "path": "/api/v2/agent-saul/sessions",
+                "headers": [(b"host", b"test")],
+            }
+        ),
+        response=Response(),
+    )
+
+    assert result.success
+    assert result.data.allowed_doc_ids == ("permitted-doc",)
+    assert result.data.primary_doc_id == "permitted-doc"
 
 
 def test_session_cursor_is_versioned_and_bound_to_filters() -> None:

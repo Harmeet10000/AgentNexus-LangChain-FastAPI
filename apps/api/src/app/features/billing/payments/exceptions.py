@@ -21,49 +21,49 @@ class PaymentCode(StrEnum):
 
 class PaymentConflictError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[PaymentCode] = PaymentCode.DUPLICATE
+    code: ClassVar[StrEnum] = PaymentCode.DUPLICATE
     retryable: ClassVar[bool] = False
 
 
 class PaymentNotFoundError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
-    code: ClassVar[PaymentCode] = PaymentCode.NOT_FOUND
+    code: ClassVar[StrEnum] = PaymentCode.NOT_FOUND
     retryable: ClassVar[bool] = False
 
 
 class PaymentValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[PaymentCode] = PaymentCode.INVALID
+    code: ClassVar[StrEnum] = PaymentCode.INVALID
     retryable: ClassVar[bool] = False
 
 
 class PaymentManualReviewError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[PaymentCode] = PaymentCode.PROVIDER_ERROR
+    code: ClassVar[StrEnum] = PaymentCode.PROVIDER_ERROR
     retryable: ClassVar[bool] = False
 
 
 class PaymentInfrastructureError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[PaymentCode] = PaymentCode.DATABASE_ERROR
+    code: ClassVar[StrEnum] = PaymentCode.DATABASE_ERROR
     retryable: ClassVar[bool] = False
 
 
 class PaymentProviderError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[PaymentCode] = PaymentCode.PROVIDER_ERROR
+    code: ClassVar[StrEnum] = PaymentCode.PROVIDER_ERROR
     retryable: ClassVar[bool] = False
 
 
 class PaymentProviderUnavailableError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[PaymentCode] = PaymentCode.PROVIDER_UNAVAILABLE
+    code: ClassVar[StrEnum] = PaymentCode.PROVIDER_UNAVAILABLE
     retryable: ClassVar[bool] = True
 
 
 class PaymentCollaboratorError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[PaymentCode] = PaymentCode.COLLABORATOR_ERROR
+    code: ClassVar[StrEnum] = PaymentCode.COLLABORATOR_ERROR
     retryable: ClassVar[bool] = False
 
 

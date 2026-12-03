@@ -599,6 +599,10 @@ class FinalReport(BaseModel, frozen=True):
     reviewer_id: str | None = None
     reviewer_role: str | None = None
     contract_indices: list[int] = Field(default_factory=list)
+    # Set only by finalization_node after its complete validation pipeline.
+    # None deliberately keeps reports from older checkpoints unprovable.
+    finalization_provenance: str | None = None
+    finalization_id: str | None = Field(default=None, min_length=36, max_length=36)
 
     @field_validator("citations")
     @classmethod

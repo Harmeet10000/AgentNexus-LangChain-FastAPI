@@ -4,8 +4,9 @@ import hmac
 import json
 from hashlib import sha256
 from typing import TYPE_CHECKING, Any
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import ValidationError
 from redis.exceptions import RedisError
 from returns.result import Failure, Success
@@ -13,17 +14,20 @@ from returns.result import Failure, Success
 from app.features.agent_saul.adapters.inbound.agui.dependencies import (
     admit_console_bootstrap,
     admit_console_origin,
+    admit_console_read,
 )
-from app.features.agent_saul.adapters.inbound.agui.dto import ConsoleBootstrap, RunAgentInput
+from app.features.agent_saul.adapters.inbound.agui.dto import (
+    ConsoleBootstrap,
+    ConsoleInterrupt,
+    ConsoleInterruptPage,
+    ConsolePrimaryDocument,
+    RunAgentInput,
+)
 from app.features.agent_saul.adapters.inbound.agui.stream import RunEventSourceResponse, SSERunSink
 from app.features.agent_saul.adapters.inbound.http.dependencies import (
     AgentSaulDepsAnnotated,
     DocumentContentSourceDep,
-    make_transcript_cancellation_uow_factory,
-    make_transcript_repository_factory,
-)
-from app.features.agent_saul.adapters.outbound.auth.live_authorization import (
-    AuthLiveAuthorizationReader,
+    make_agent_saul_service,
 )
 from app.features.agent_saul.application.dto import (
     ErrorEvent,
@@ -31,8 +35,10 @@ from app.features.agent_saul.application.dto import (
     ResumeCommand,
     StartSessionCommand,
 )
-from app.features.agent_saul.application.runtime import SaulThreadContext
-from app.features.agent_saul.application.service import AgentSaulService
+from app.features.agent_saul.application.runtime import (
+    SaulThreadContext,
+    agent_saul_runtime_available,
+)
 from app.features.agent_saul.application.thread_lock import ThreadLock
 from app.features.agent_saul.domain.errors import (
     AgentSaulInfrastructureError,
@@ -77,15 +83,88 @@ def _console_identity_epoch(authorization: CurrentAuthorizationContext) -> str:
     include_in_schema=get_settings().AGENT_CONSOLE_ENABLED,
 )
 async def console_bootstrap(
+    request: Request,
     authorization: CurrentAuthorizationContext,
     response: Response,
 ) -> APIResponse[ConsoleBootstrap]:
-    """Project only an opaque epoch used by the console to drop stale memory."""
+    """Project an opaque identity epoch and coarse run capability fact."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     response.headers["Vary"] = "Cookie, Authorization, X-Tenant-Id"
     return render_result(
-        Success(ConsoleBootstrap(identity_epoch=_console_identity_epoch(authorization))),
+        Success(
+            ConsoleBootstrap(
+                identity_epoch=_console_identity_epoch(authorization),
+                new_reviews_available=agent_saul_runtime_available(request.app.state),
+            )
+        ),
+        response,
+    )
+
+
+def _thread_context(
+    thread_id: str, authorization: StreamDocumentAuthorizationDep
+) -> SaulThreadContext:
+    return SaulThreadContext(
+        user_id=authorization.user_id,
+        tenant_id=authorization.tenant_id,
+        thread_id=thread_id,
+        legal_roles=authorization.legal_roles,
+        self_review_allowed=authorization.self_review_allowed,
+        role_revision=authorization.role_revision,
+        allowed_doc_ids=authorization.allowed_doc_ids,
+        allowed_operations=authorization.allowed_operations,
+        capabilities=authorization.capabilities,
+    )
+
+
+@router.get(
+    "/sessions/{thread_id}/interrupts",
+    dependencies=[Depends(admit_console_read)],
+    include_in_schema=get_settings().AGENT_CONSOLE_ENABLED,
+)
+async def read_console_interrupts(
+    thread_id: UUID,
+    response: Response,
+    *,
+    authorization: StreamDocumentAuthorizationDep,
+    deps: AgentSaulDepsAnnotated,
+    document_source: DocumentContentSourceDep,
+    tenant_membership_service: TenantMembershipServiceDep,
+) -> APIResponse[ConsoleInterruptPage]:
+    """Read current decision controls without acquiring a lease or starting a run."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Vary"] = "Cookie, Authorization, X-Tenant-Id"
+    context = _thread_context(str(thread_id), authorization)
+    service = make_agent_saul_service(
+        deps=deps,
+        context=context,
+        sink=SSERunSink(context.thread_id, str(uuid4())),
+        document_source=document_source,
+        tenant_membership_service=tenant_membership_service,
+        cancel_on_abort=True,
+    )
+    result = await service.read_current_session_review()
+    if isinstance(result, Failure):
+        safe_error = result.failure().model_copy(
+            update={"message": "The current decision could not be loaded.", "details": None}
+        )
+        return render_result(Failure(safe_error), response)
+    review = result.unwrap()
+    return render_result(
+        Success(
+            ConsoleInterruptPage(
+                interrupts=tuple(ConsoleInterrupt.from_event(event) for event in review.interrupts),
+                primary_document=(
+                    ConsolePrimaryDocument(
+                        document_id=review.primary_document_id,
+                        readiness_status=(review.primary_document_readiness or "unavailable"),
+                    )
+                    if review.primary_document_id is not None
+                    else None
+                ),
+            )
+        ),
         response,
     )
 
@@ -112,29 +191,14 @@ async def run_agent(
         error = AgentSaulValidationError(message="The run request is invalid.")
         return render_result(Failure(error), response)
     thread_id = str(command.thread_id)
-    context = SaulThreadContext(
-        user_id=authorization.user_id,
-        tenant_id=authorization.tenant_id,
-        thread_id=thread_id,
-        legal_roles=authorization.legal_roles,
-        self_review_allowed=authorization.self_review_allowed,
-        role_revision=authorization.role_revision,
-        allowed_doc_ids=authorization.allowed_doc_ids,
-        allowed_operations=authorization.allowed_operations,
-        capabilities=authorization.capabilities,
-    )
+    context = _thread_context(thread_id, authorization)
     sink = SSERunSink(thread_id, str(request.run_id))
-    service = AgentSaulService(
-        graph=deps.graph,
-        redis=deps.redis,
+    service = make_agent_saul_service(
+        deps=deps,
         context=context,
         sink=sink,
-        transcript_repository_factory=make_transcript_repository_factory(deps.session_factory),
-        transcript_cancellation_uow_factory=make_transcript_cancellation_uow_factory(
-            deps.session_factory
-        ),
         document_source=document_source,
-        live_authorization_reader=AuthLiveAuthorizationReader(tenant_membership_service),
+        tenant_membership_service=tenant_membership_service,
         cancel_on_abort=True,
     )
     if command.resume:

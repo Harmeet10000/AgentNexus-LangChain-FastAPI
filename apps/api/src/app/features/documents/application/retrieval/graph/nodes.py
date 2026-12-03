@@ -82,7 +82,13 @@ from .state import (  # noqa: TC001 — RetrievalState resolves at runtime for b
 )
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+    from collections.abc import (
+        AsyncGenerator,
+        Awaitable,
+        Callable,
+        Mapping,
+        Sequence,
+    )
     from typing import Any
 
     from app.capabilities.ai.generation import TextGenerationStructuredResult
@@ -170,7 +176,7 @@ async def _stage_span(
     stage: str,
     tracker: StageBudgetTracker | None = None,
     document_class: str = "unknown",
-) -> AsyncIterator[list[StageBudgetViolation]]:
+) -> AsyncGenerator[list[StageBudgetViolation], None]:
     """Emit one span attributed to a retrieval-graph stage, with its duration.
 
     The OpenTelemetry span carries the stage attribution; a structured

@@ -11,7 +11,7 @@ from app.features.documents.adapters.outbound.postgres.document_repository impor
 from app.platform.db.postgres import independent_session
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncGenerator
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -27,6 +27,6 @@ class PostgresDocumentGraphRetrievalRepositoryProvider:
         self._session_factory = session_factory
 
     @asynccontextmanager
-    async def open(self) -> AsyncIterator[DocumentGraphRetrievalRepository]:
+    async def open(self) -> AsyncGenerator[DocumentGraphRetrievalRepository, None]:
         async with independent_session(self._session_factory) as session:
             yield DocumentRepository(session)

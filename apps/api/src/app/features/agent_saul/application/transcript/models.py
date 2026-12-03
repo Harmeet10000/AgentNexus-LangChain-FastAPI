@@ -1,7 +1,7 @@
 """Persistence-neutral transcript models shared by application consumers."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -53,6 +53,15 @@ class TranscriptMessage(BaseModel):
     redacted: bool = False
     created_at: datetime | None = None
     extra_metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class FindingsReviewFact(BaseModel):
+    """Safe status of the durable findings-review audit fact."""
+
+    model_config = ConfigDict(frozen=True)
+
+    status: Literal["reviewed", "not_reviewed", "unavailable"]
+    reviewed_at: datetime | None = None
 
 
 class SessionMeta(BaseModel):

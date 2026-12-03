@@ -28,7 +28,7 @@ from app.features.auth.application.ports.tenancy_migration import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncGenerator
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
 
 @asynccontextmanager
-async def _translated() -> AsyncIterator[None]:
+async def _translated() -> AsyncGenerator[None, None]:
     """Translate SQL/coercion failures at the adapter boundary."""
     try:
         yield

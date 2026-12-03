@@ -20,7 +20,7 @@ class SearchValidationError(FeatureError):
     """The request or an identifier is malformed."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[SearchCode] = SearchCode.INVALID_REQUEST
+    code: ClassVar[StrEnum] = SearchCode.INVALID_REQUEST
     retryable: ClassVar[bool] = False
 
 
@@ -28,7 +28,7 @@ class SearchNotFoundError(FeatureError):
     """No tenant-visible document or ingest task matches the request."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
-    code: ClassVar[SearchCode] = SearchCode.DOCUMENT_NOT_FOUND
+    code: ClassVar[StrEnum] = SearchCode.DOCUMENT_NOT_FOUND
     retryable: ClassVar[bool] = False
 
 
@@ -36,7 +36,7 @@ class SearchConflictError(FeatureError):
     """A uniqueness constraint (content hash) rejected the write."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[SearchCode] = SearchCode.DOCUMENT_CONFLICT
+    code: ClassVar[StrEnum] = SearchCode.DOCUMENT_CONFLICT
     retryable: ClassVar[bool] = False
 
 
@@ -47,7 +47,7 @@ class SearchInfrastructureError(FeatureError):
     """
 
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[SearchCode] = SearchCode.INFRASTRUCTURE_ERROR
+    code: ClassVar[StrEnum] = SearchCode.INFRASTRUCTURE_ERROR
     retryable: ClassVar[bool] = True
 
 

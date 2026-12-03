@@ -323,8 +323,10 @@ class CreditRepository:
             add_database_error_note(exc, table="credit_notes")
             await self.session.rollback()
             existing = await self.find_credit_note_by_operation_key(note.operation_key)
-            if isinstance(existing, Success) and existing.unwrap() is not None:
-                return existing
+            if isinstance(existing, Success):
+                existing_note = existing.unwrap()
+                if existing_note is not None:
+                    return Success(existing_note)
             return Failure(
                 CreditConflictError(
                     message="Credit note operation has already been recorded",

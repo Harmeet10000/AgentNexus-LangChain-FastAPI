@@ -1,6 +1,6 @@
 """Neo4j database configuration with driver management."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi.requests import HTTPConnection
@@ -48,7 +48,7 @@ async def get_neo4j_driver(connection: HTTPConnection) -> AsyncDriver:
 async def get_neo4j_session(
     driver: AsyncDriver,
     database: str | None = None,
-) -> AsyncIterator[AsyncSession]:
+) -> AsyncGenerator[AsyncSession, None]:
     """Context manager for Neo4j sessions.
 
     Args:

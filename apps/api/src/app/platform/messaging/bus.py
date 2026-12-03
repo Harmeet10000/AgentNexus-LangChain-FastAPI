@@ -15,7 +15,6 @@ from app.platform.messaging.catalog import JobDefinition, get_job, registered_na
 from app.platform.messaging.payloads import CeleryTaskPayload
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
     from typing import Any, Self, TypeGuard
 
 
@@ -83,7 +82,7 @@ class TransactionScope(Protocol):
 
     # ``Any`` is confined to the third-party method boundary: SQLAlchemy's
     # overloaded ``execute`` result is deliberately not part of this seam.
-    execute: Callable[..., Awaitable[Any]]
+    async def execute(self, *args: Any, **kwargs: Any) -> Any: ...
 
 
 def is_transaction_scope(value: object) -> TypeGuard[TransactionScope]:

@@ -28,7 +28,7 @@ from app.features.auth.application.ports.session_index_repair import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Sequence
+    from collections.abc import AsyncGenerator, Sequence
 
     from redis.asyncio import Redis
 
@@ -85,7 +85,7 @@ return {1, current_ttl}
 
 
 @asynccontextmanager
-async def _translated(operation: str, *, cursor: int | None = None) -> AsyncIterator[None]:
+async def _translated(operation: str, *, cursor: int | None = None) -> AsyncGenerator[None, None]:
     """Translate Redis failures into an application-owned exception."""
     try:
         yield

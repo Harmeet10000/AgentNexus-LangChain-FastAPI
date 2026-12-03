@@ -197,7 +197,7 @@ async def extract_legal_metadata(
         if feedback is not None:
             messages.append(HumanMessage(content=_metadata_retry_feedback(feedback)))
         return await retry_immediate(
-            operation=lambda: structured_llm.ainvoke(messages),  # ty: ignore[unresolved-attribute]
+            operation=lambda: structured_llm.ainvoke(messages),  # ty: ignore[missing-attribute]
             label="documents_extract_legal_metadata",
         )
 

@@ -27,7 +27,7 @@ class SubscriptionCode(StrEnum):
 
 class SubscriptionNotFoundError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
-    code: ClassVar[SubscriptionCode] = SubscriptionCode.SUBSCRIPTION_NOT_FOUND
+    code: ClassVar[StrEnum] = SubscriptionCode.SUBSCRIPTION_NOT_FOUND
     retryable: ClassVar[bool] = False
 
     subscription_id: str | None = None
@@ -35,7 +35,7 @@ class SubscriptionNotFoundError(FeatureError):
 
 class SubscriptionDuplicateError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[SubscriptionCode] = SubscriptionCode.DUPLICATE_SUBSCRIPTION
+    code: ClassVar[StrEnum] = SubscriptionCode.DUPLICATE_SUBSCRIPTION
     retryable: ClassVar[bool] = False
 
     user_id: str | None = None
@@ -44,7 +44,7 @@ class SubscriptionDuplicateError(FeatureError):
 
 class SubscriptionVersionConflictError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[SubscriptionCode] = SubscriptionCode.VERSION_CONFLICT
+    code: ClassVar[StrEnum] = SubscriptionCode.VERSION_CONFLICT
     retryable: ClassVar[bool] = False
 
     subscription_id: str | None = None
@@ -53,7 +53,7 @@ class SubscriptionVersionConflictError(FeatureError):
 
 class SubscriptionInvalidTransitionError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[SubscriptionCode] = SubscriptionCode.INVALID_STATE_TRANSITION
+    code: ClassVar[StrEnum] = SubscriptionCode.INVALID_STATE_TRANSITION
     retryable: ClassVar[bool] = False
 
     subscription_id: str | None = None
@@ -63,7 +63,7 @@ class SubscriptionInvalidTransitionError(FeatureError):
 
 class SubscriptionPlanNotFoundError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
-    code: ClassVar[SubscriptionCode] = SubscriptionCode.PLAN_NOT_FOUND
+    code: ClassVar[StrEnum] = SubscriptionCode.PLAN_NOT_FOUND
     retryable: ClassVar[bool] = False
 
     plan_id: str | None = None
@@ -71,7 +71,7 @@ class SubscriptionPlanNotFoundError(FeatureError):
 
 class SubscriptionInfrastructureError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[SubscriptionCode] = SubscriptionCode.DATABASE_ERROR
+    code: ClassVar[StrEnum] = SubscriptionCode.DATABASE_ERROR
     retryable: ClassVar[bool] = False
 
     operation: str | None = None
@@ -79,7 +79,7 @@ class SubscriptionInfrastructureError(FeatureError):
 
 class SubscriptionTransientInfrastructureError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[SubscriptionCode] = SubscriptionCode.DATABASE_ERROR
+    code: ClassVar[StrEnum] = SubscriptionCode.DATABASE_ERROR
     retryable: ClassVar[bool] = True
 
     operation: str | None = None
@@ -87,7 +87,7 @@ class SubscriptionTransientInfrastructureError(FeatureError):
 
 class SubscriptionValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[SubscriptionCode] = SubscriptionCode.VALIDATION_ERROR
+    code: ClassVar[StrEnum] = SubscriptionCode.VALIDATION_ERROR
     retryable: ClassVar[bool] = False
 
 
@@ -95,7 +95,7 @@ class SubscriptionRefundError(FeatureError):
     """Cancellation succeeded locally but its economic refund is unresolved."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[SubscriptionCode] = SubscriptionCode.REFUND_RECONCILIATION_REQUIRED
+    code: ClassVar[StrEnum] = SubscriptionCode.REFUND_RECONCILIATION_REQUIRED
     retryable: ClassVar[bool] = False
 
 

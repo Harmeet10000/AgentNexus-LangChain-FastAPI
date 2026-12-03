@@ -4,6 +4,8 @@ import asyncio
 from typing import Any, override
 
 from langchain_core.tools import BaseTool
+from pydantic import BaseModel
+from pydantic.v1 import BaseModel as V1BaseModel
 
 
 class CrawlUrlInput(BaseTool):
@@ -24,7 +26,7 @@ class CrawlUrlTool(BaseTool):
     Use this when you have a specific URL to fetch content from.
     Returns markdown content, optionally with structured data extraction or summary.
     """
-    args_schema: type[CrawlUrlInput] = CrawlUrlInput
+    args_schema: type[BaseModel | V1BaseModel] | dict[str, Any] | None = CrawlUrlInput
 
     @override
     def _run(self, *args: Any, **kwargs: Any) -> str:

@@ -18,7 +18,7 @@ from app.platform.observability.logging import logger
 try:
     from langsmith import Client
 except Exception:  # noqa: BLE001 — pragma: no cover - optional dependency guard
-    Client = None  # ty: ignore[invalid-assignment]
+    Client = None
 
 if TYPE_CHECKING:
     from typing import Any

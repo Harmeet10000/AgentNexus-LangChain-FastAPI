@@ -20,37 +20,37 @@ class WebhookCode(StrEnum):
 
 class WebhookConflictError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[WebhookCode] = WebhookCode.DUPLICATE
+    code: ClassVar[StrEnum] = WebhookCode.DUPLICATE
     retryable: ClassVar[bool] = False
 
 
 class WebhookNotFoundError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
-    code: ClassVar[WebhookCode] = WebhookCode.NOT_FOUND
+    code: ClassVar[StrEnum] = WebhookCode.NOT_FOUND
     retryable: ClassVar[bool] = False
 
 
 class WebhookVerificationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.AUTHENTICATION
-    code: ClassVar[WebhookCode] = WebhookCode.VERIFICATION_FAILED
+    code: ClassVar[StrEnum] = WebhookCode.VERIFICATION_FAILED
     retryable: ClassVar[bool] = False
 
 
 class WebhookValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[WebhookCode] = WebhookCode.INVALID
+    code: ClassVar[StrEnum] = WebhookCode.INVALID
     retryable: ClassVar[bool] = False
 
 
 class WebhookInfrastructureError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[WebhookCode] = WebhookCode.DATABASE_ERROR
+    code: ClassVar[StrEnum] = WebhookCode.DATABASE_ERROR
     retryable: ClassVar[bool] = False
 
 
 class WebhookCollaboratorError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[WebhookCode] = WebhookCode.COLLABORATOR_ERROR
+    code: ClassVar[StrEnum] = WebhookCode.COLLABORATOR_ERROR
     retryable: ClassVar[bool] = False
 
 

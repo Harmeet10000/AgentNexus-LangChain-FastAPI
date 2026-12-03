@@ -32,12 +32,12 @@ class MailerCode(StrEnum):
 
 class MailerDeliveryError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[MailerCode] = MailerCode.DELIVERY_FAILED
+    code: ClassVar[StrEnum] = MailerCode.DELIVERY_FAILED
 
 
 class MailerUnavailableError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[MailerCode] = MailerCode.UNREACHABLE
+    code: ClassVar[StrEnum] = MailerCode.UNREACHABLE
     retryable: ClassVar[bool] = True
 
 

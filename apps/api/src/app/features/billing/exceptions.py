@@ -25,7 +25,7 @@ class CoordinatorCode(StrEnum):
 
 class LifecycleCoordinatorPersistenceError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[CoordinatorCode] = CoordinatorCode.PERSISTENCE_ERROR
+    code: ClassVar[StrEnum] = CoordinatorCode.PERSISTENCE_ERROR
     retryable: ClassVar[bool] = True
 
     operation: str | None = None
@@ -33,7 +33,7 @@ class LifecycleCoordinatorPersistenceError(FeatureError):
 
 class LifecycleCoordinatorProviderError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[CoordinatorCode] = CoordinatorCode.PROVIDER_ERROR
+    code: ClassVar[StrEnum] = CoordinatorCode.PROVIDER_ERROR
     retryable: ClassVar[bool] = False
 
     provider_code: ProviderErrorCode | None = None
@@ -50,13 +50,13 @@ class LifecycleCoordinatorTransientProviderError(LifecycleCoordinatorProviderErr
 
 class LifecycleCoordinatorValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[CoordinatorCode] = CoordinatorCode.VALIDATION_ERROR
+    code: ClassVar[StrEnum] = CoordinatorCode.VALIDATION_ERROR
     retryable: ClassVar[bool] = False
 
 
 class LifecycleCoordinatorVersionConflictError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[CoordinatorCode] = CoordinatorCode.VERSION_CONFLICT
+    code: ClassVar[StrEnum] = CoordinatorCode.VERSION_CONFLICT
     retryable: ClassVar[bool] = False
 
     subscription_id: str | None = None

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from returns.result import Failure
 from sqlalchemy import select
 
@@ -12,6 +14,21 @@ from app.features.billing.credits.repository import ConsumptionRepository, Credi
 from app.features.billing.credits.service import CreditService
 from app.platform.db.postgres import init_db
 from app.platform.observability.logging import logger
+
+if TYPE_CHECKING:
+    from typing import NoReturn
+
+    from app.features.billing.credits.exceptions import CreditError
+
+
+class CreditJobFailedError(RuntimeError):
+    """A non-retryable credit job failure surfaced to Celery."""
+
+
+def _raise_credit_failure(error: CreditError) -> NoReturn:
+    if error.retryable:
+        raise TimeoutError(error.message)
+    raise CreditJobFailedError(error.message)
 
 
 async def expire_credits_job() -> dict[str, int]:
@@ -24,14 +41,22 @@ async def expire_credits_job() -> dict[str, int]:
                 consumptions=ConsumptionRepository(session),
                 audit=build_audit_recorder(session),
             )
+            stage = "expire"
             try:
                 count = await service.expire_credits()
+                if isinstance(count, Failure):
+                    error = count.failure()
+                    logger.bind(operation="credits.expire", error=error.message).error(
+                        "Credit expiration failed"
+                    )
+                    _raise_credit_failure(error)
+                stage = "commit"
                 await session.commit()
             except Exception as exc:
-                exc.add_note("operation=credits.expire, stage=commit")
+                exc.add_note(f"operation=credits.expire, stage={stage}")
                 await session.rollback()
                 raise
-            return {"expired": count}
+            return {"expired": count.unwrap()}
     finally:
         await engine.dispose()
 

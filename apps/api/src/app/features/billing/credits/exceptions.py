@@ -24,55 +24,55 @@ class CreditCode(StrEnum):
 
 class CreditConflictError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[CreditCode] = CreditCode.CONFLICT
+    code: ClassVar[StrEnum] = CreditCode.CONFLICT
     retryable: ClassVar[bool] = False
 
 
 class CreditConsumptionConflictError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[CreditCode] = CreditCode.CONSUMPTION_CONFLICT
+    code: ClassVar[StrEnum] = CreditCode.CONSUMPTION_CONFLICT
     retryable: ClassVar[bool] = False
 
 
 class CreditNotFoundError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
-    code: ClassVar[CreditCode] = CreditCode.NOT_FOUND
+    code: ClassVar[StrEnum] = CreditCode.NOT_FOUND
     retryable: ClassVar[bool] = False
 
 
 class CreditAmountError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[CreditCode] = CreditCode.AMOUNT_MUST_BE_POSITIVE
+    code: ClassVar[StrEnum] = CreditCode.AMOUNT_MUST_BE_POSITIVE
     retryable: ClassVar[bool] = False
 
 
 class CreditMetadataError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[CreditCode] = CreditCode.METADATA_MISSING
+    code: ClassVar[StrEnum] = CreditCode.METADATA_MISSING
     retryable: ClassVar[bool] = False
 
 
 class CreditAuthorizationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.AUTHORIZATION
-    code: ClassVar[CreditCode] = CreditCode.FORBIDDEN
+    code: ClassVar[StrEnum] = CreditCode.FORBIDDEN
     retryable: ClassVar[bool] = False
 
 
 class CreditValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[CreditCode] = CreditCode.INVALID
+    code: ClassVar[StrEnum] = CreditCode.INVALID
     retryable: ClassVar[bool] = False
 
 
 class CreditInfrastructureError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[CreditCode] = CreditCode.DATABASE_ERROR
+    code: ClassVar[StrEnum] = CreditCode.DATABASE_ERROR
     retryable: ClassVar[bool] = False
 
 
 class CreditCollaboratorError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[CreditCode] = CreditCode.COLLABORATOR_ERROR
+    code: ClassVar[StrEnum] = CreditCode.COLLABORATOR_ERROR
     retryable: ClassVar[bool] = False
 
 
@@ -80,7 +80,7 @@ class CreditManualReviewError(FeatureError):
     """An economic record is incomplete and must not be guessed or applied."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[CreditCode] = CreditCode.MANUAL_REVIEW
+    code: ClassVar[StrEnum] = CreditCode.MANUAL_REVIEW
     retryable: ClassVar[bool] = False
 
 

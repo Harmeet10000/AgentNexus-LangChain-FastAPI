@@ -18,7 +18,7 @@ class PlanCode(StrEnum):
 
 class PlanNotFoundError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
-    code: ClassVar[PlanCode] = PlanCode.NOT_FOUND
+    code: ClassVar[StrEnum] = PlanCode.NOT_FOUND
     retryable: ClassVar[bool] = False
 
     plan_id: str
@@ -26,19 +26,19 @@ class PlanNotFoundError(FeatureError):
 
 class PlanConflictError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[PlanCode] = PlanCode.DUPLICATE
+    code: ClassVar[StrEnum] = PlanCode.DUPLICATE
     retryable: ClassVar[bool] = False
 
 
 class PlanValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[PlanCode] = PlanCode.INVALID_UPDATE
+    code: ClassVar[StrEnum] = PlanCode.INVALID_UPDATE
     retryable: ClassVar[bool] = False
 
 
 class PlanInfrastructureError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[PlanCode] = PlanCode.DATABASE_ERROR
+    code: ClassVar[StrEnum] = PlanCode.DATABASE_ERROR
     retryable: ClassVar[bool] = False
 
     operation: str

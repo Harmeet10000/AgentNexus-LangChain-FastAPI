@@ -1046,7 +1046,8 @@ class SubscriptionLifecycleCoordinator:
         if isinstance(duplicate, Failure):
             return duplicate
         if duplicate.unwrap() is not None:
-            return Success(duplicate.unwrap())
+            # ``unwrap`` does not carry narrowing across separate calls.
+            return Success(cast("LifecycleOutcome", duplicate.unwrap()))
 
         loaded = await self._persistence.load(request.subscription_id)
         if isinstance(loaded, Failure):

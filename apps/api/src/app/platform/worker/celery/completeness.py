@@ -431,8 +431,15 @@ def check_deployment_queue_coverage(
     else:
         routed = frozenset(routed_queues)
     ignored = frozenset(ignored_queues)
-    required = frozenset(required_queues if required_queues is not None else routed) - ignored
-    consumed = frozenset(consumed_queues) - ignored
+    required = (
+        frozenset(
+            queue
+            for queue in (required_queues if required_queues is not None else routed)
+            if queue is not None
+        )
+        - ignored
+    )
+    consumed = frozenset(queue for queue in consumed_queues if queue is not None) - ignored
     declared = (frozenset(declared_queues) if declared_queues is not None else routed) - ignored
     routed -= ignored
     return QueueCoverageDrift(

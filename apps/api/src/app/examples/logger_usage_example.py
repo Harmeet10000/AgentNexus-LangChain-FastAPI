@@ -50,12 +50,12 @@ class PaymentCode(StrEnum):
 
 class PaymentValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[PaymentCode] = PaymentCode.NEGATIVE_AMOUNT
+    code: ClassVar[StrEnum] = PaymentCode.NEGATIVE_AMOUNT
 
 
 class PaymentBackendError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[PaymentCode] = PaymentCode.BACKEND_DOWN
+    code: ClassVar[StrEnum] = PaymentCode.BACKEND_DOWN
     retryable: ClassVar[bool] = True
 
 

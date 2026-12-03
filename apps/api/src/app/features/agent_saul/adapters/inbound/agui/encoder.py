@@ -25,6 +25,7 @@ from ag_ui.core import (
     TextMessageStartEvent,
 )
 
+from app.features.agent_saul.adapters.inbound.agui.dto import ConsoleInterrupt
 from app.features.agent_saul.application.projection.events import (
     InterruptOpened,
     RunTerminal,
@@ -202,24 +203,9 @@ class RunEncoder:
                     outcome=RunFinishedInterruptOutcome.model_validate(
                         {
                             "interrupts": [
-                                {
-                                    "id": event.interrupt_id,
-                                    "reason": event.interrupt_type.value,
-                                    "message": event.message,
-                                    "responseSchema": event.response_schema,
-                                    "metadata": {
-                                        **event.metadata,
-                                        **(
-                                            {
-                                                "decisionContext": event.decision_context.model_dump(
-                                                    mode="json", by_alias=True
-                                                )
-                                            }
-                                            if event.decision_context is not None
-                                            else {}
-                                        ),
-                                    },
-                                }
+                                ConsoleInterrupt.from_event(event).model_dump(
+                                    mode="json", by_alias=True, exclude_none=True
+                                )
                             ]
                         }
                     ),

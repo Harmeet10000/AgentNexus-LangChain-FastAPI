@@ -14,7 +14,7 @@ LangGraph's ``checkpoints`` / ``checkpoint_blobs`` / ``checkpoint_writes`` /
 Autogenerate excludes them via ``env.include_object`` (reflected, no injected
 counterpart); this revision deliberately adds nothing that touches them either.
 
-Design: ``docs/agent-saul-chat-transcript-persistence.md`` §3, §11.
+Design: transcript persistence design §3, §11 (archived in git history).
 """
 
 from __future__ import annotations

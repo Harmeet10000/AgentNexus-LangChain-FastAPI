@@ -10,13 +10,14 @@ the interrupted node finally observes.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from langgraph.types import StateSnapshot
 from returns.result import Failure, Success
 
+from app.features.agent_saul.adapters.inbound.agui.dto import ConsoleInterrupt
 from app.features.agent_saul.adapters.inbound.http.dto import WSResumeMessage
 from app.features.agent_saul.application.ports.document_source import (
     DOCUMENT_SOURCE_CONFIG_KEY,
@@ -154,6 +155,63 @@ async def test_agui_resume_preflight_refuses_a_checkpoint_from_another_tenant() 
 
     result = await service.prepare_resume()
 
+    assert isinstance(result, Failure)
+    assert result.failure().code.value == "RUN_THREAD_NOT_FOUND"
+
+
+async def test_console_interrupt_read_projects_current_authorized_prompt() -> None:
+    snapshot = _snapshot()._replace(
+        tasks=(
+            SimpleNamespace(
+                interrupts=(
+                    {
+                        "id": "native-interrupt",
+                        "value": {
+                            "type": "clarification_needed",
+                            "message": "Which agreement applies?",
+                            "question": "Which agreement applies?",
+                            "private_state": "never expose raw execution payload",
+                        },
+                    },
+                )
+            ),
+        )
+    )
+    service = _service()
+    service._graph = _StaticGraph(snapshot)
+    service._document_source = _DocumentSource()
+
+    result = await service.read_current_interrupts()
+
+    assert isinstance(result, Success)
+    (current,) = result.unwrap()
+    wire = ConsoleInterrupt.from_event(current).model_dump(mode="json", by_alias=True)
+    assert wire["id"] == current.interrupt_id
+    assert wire["reason"] == "clarification_needed"
+    assert wire["message"] == "Which agreement applies?"
+    assert "feedback" in wire["responseSchema"]["properties"]
+    assert wire["metadata"]["decisionContext"]["responseMaxLength"] == 4096
+    assert "private_state" not in str(wire)
+
+
+async def test_console_interrupt_read_withholds_expired_closed_and_revoked_prompts() -> None:
+    current = _snapshot()
+    service = _service()
+    service._document_source = _DocumentSource()
+
+    for closed in (
+        _snapshot(created_at=datetime.now(tz=UTC) - timedelta(hours=25)),
+        current._replace(tasks=(), next=()),
+    ):
+        service._graph = _StaticGraph(closed)
+        result = await service.read_current_interrupts()
+        assert isinstance(result, Success)
+        assert result.unwrap() == ()
+
+    service._graph = _StaticGraph(
+        current._replace(values={**current.values, "allowed_doc_ids": ["revoked-document"]})
+    )
+    result = await service.read_current_interrupts()
     assert isinstance(result, Failure)
     assert result.failure().code.value == "RUN_THREAD_NOT_FOUND"
 

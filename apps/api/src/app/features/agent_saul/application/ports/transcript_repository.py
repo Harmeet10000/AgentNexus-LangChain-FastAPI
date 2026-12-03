@@ -15,6 +15,7 @@ from typing import Any, Protocol
 from app.features.agent_saul.application.transcript.errors import TranscriptError, TranscriptResult
 from app.features.agent_saul.application.transcript.models import (
     ApplyOutcome,
+    FindingsReviewFact,
     SessionMeta,
     TranscriptMessage,
     TranscriptTurnContext,
@@ -65,6 +66,7 @@ class TranscriptRepository(Protocol):
         session_id: str,
         user_id: str,
         action: str,
+        interrupt_type: str,
         reviewer_id: str,
         reviewer_role: str,
         self_reviewed: bool,
@@ -176,6 +178,10 @@ class TranscriptRepository(Protocol):
         after_ordinal: int | None = None,
         after_id: int | None = None,
     ) -> TranscriptResult[Sequence[TranscriptMessage]]: ...
+
+    async def get_findings_review_fact(
+        self, *, session_id: str, user_id: str, tenant_id: str
+    ) -> TranscriptResult[FindingsReviewFact]: ...
 
 
 class TranscriptRepositoryFactory(Protocol):

@@ -20,7 +20,7 @@ from app.features.documents.application.retrieval.graph.graph import build_retri
 from app.features.documents.application.retrieval.graph.state import RetrievalGraphContext
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Callable
+    from collections.abc import AsyncGenerator, Callable
     from typing import Any
 
     from langgraph.graph.state import CompiledStateGraph
@@ -63,11 +63,12 @@ class RetrievalEngine:
     @asynccontextmanager
     async def invocation(
         self,
-    ) -> AsyncIterator[
+    ) -> AsyncGenerator[
         tuple[
             CompiledStateGraph[Any, RetrievalGraphContext],
             RetrievalGraphContext,
-        ]
+        ],
+        None,
     ]:
         """One graph invocation's compiled graph and request-scoped context."""
         async with self._repository_provider.open() as repository:

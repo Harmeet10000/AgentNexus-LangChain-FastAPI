@@ -47,6 +47,7 @@ from app.features.agent_saul.application.transcript.errors import (
 )
 from app.features.agent_saul.application.transcript.models import (
     ApplyOutcome,
+    FindingsReviewFact,
     SessionMeta,
     TranscriptMessage,
     TranscriptTurnContext,
@@ -485,6 +486,7 @@ class PostgresTranscriptRepository:
         session_id: str,
         user_id: str,
         action: str,
+        interrupt_type: str,
         reviewer_id: str,
         reviewer_role: str,
         self_reviewed: bool,
@@ -493,6 +495,7 @@ class PostgresTranscriptRepository:
         """Append one idempotent, content-free review decision audit fact."""
         if (
             action not in {"approve", "reject", "modify"}
+            or interrupt_type not in {"plan_approval", "human_review_required", "unknown"}
             or not _REVIEWER_ID_RE.fullmatch(reviewer_id)
             or not reviewer_role
             or type(self_reviewed) is not bool
@@ -531,7 +534,7 @@ class PostgresTranscriptRepository:
                         )
                     )
                 ).scalar_one()
-                source_key = f"review:{turn_seq}:{action}:{reviewer_id}"
+                source_key = f"review:{turn_seq}:{interrupt_type}:{action}:{reviewer_id}"
                 result = await session.execute(
                     pg_insert(ChatMessage)
                     .values(
@@ -548,6 +551,7 @@ class PostgresTranscriptRepository:
                             "reviewer_id": reviewer_id,
                             "reviewer_role": reviewer_role,
                             "self_reviewed": self_reviewed,
+                            "interrupt_type": interrupt_type,
                         },
                     )
                     .on_conflict_do_nothing(
@@ -1642,6 +1646,87 @@ class PostgresTranscriptRepository:
                 )
         except SQLAlchemyError as exc:
             return _sanitize_db_error(exc, "read_transcript")
+
+    @trace_layer("repository")
+    async def get_findings_review_fact(
+        self, *, session_id: str, user_id: str, tenant_id: str
+    ) -> TranscriptResult[FindingsReviewFact]:
+        """Read only the latest content-free review fact; erased facts stay unknown."""
+        try:
+            async with self._session_factory() as session:
+                session_row = await _load_session(session, session_id, user_id)
+                if session_row is None:
+                    return Failure(
+                        TranscriptNotFoundError(
+                            message="transcript session not found", session_id=session_id
+                        )
+                    )
+                if session_row.tenant_id != tenant_id:
+                    return Failure(
+                        TranscriptNotFoundError(
+                            message="transcript session not found", session_id=session_id
+                        )
+                    )
+                version_failure = _schema_gate(
+                    session_row.schema_version,
+                    operation="get_findings_review_fact",
+                )
+                if version_failure is not None:
+                    return Failure(version_failure)
+                rows = (
+                    (
+                        await session.execute(
+                            select(ChatMessage)
+                            .where(
+                                ChatMessage.session_id == session_id,
+                                ChatMessage.user_id == user_id,
+                                ChatMessage.kind == "review_decision",
+                            )
+                            .order_by(
+                                ChatMessage.turn_seq.desc(),
+                                ChatMessage.ordinal.desc(),
+                                ChatMessage.id.desc(),
+                            )
+                            .limit(101)
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                if not rows:
+                    return Success(FindingsReviewFact(status="not_reviewed"))
+                if len(rows) > 100:
+                    return Success(FindingsReviewFact(status="unavailable"))
+                human_review_row = next(
+                    (
+                        row
+                        for row in rows
+                        if (row.extra_metadata or {}).get("interrupt_type")
+                        == "human_review_required"
+                    ),
+                    None,
+                )
+                if human_review_row is None:
+                    legacy_fact_exists = any(
+                        "interrupt_type" not in (row.extra_metadata or {}) for row in rows
+                    )
+                    return Success(
+                        FindingsReviewFact(
+                            status="unavailable" if legacy_fact_exists else "not_reviewed"
+                        )
+                    )
+                if (
+                    human_review_row.redacted_at is not None
+                    or human_review_row.content not in {"approve", "reject", "modify"}
+                    or not human_review_row.source_checkpoint_id
+                    or human_review_row.source_checkpoint_id == "review"
+                ):
+                    return Success(FindingsReviewFact(status="unavailable"))
+                return Success(
+                    FindingsReviewFact(status="reviewed", reviewed_at=human_review_row.created_at)
+                )
+        except SQLAlchemyError as exc:
+            return _sanitize_db_error(exc, "get_findings_review_fact")
 
     # ------------------------------------------------------------------
     # Error sanitization — driver detail never leaves this edge (§10)

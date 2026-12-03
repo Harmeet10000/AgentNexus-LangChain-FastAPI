@@ -49,6 +49,7 @@ def test_static_mount_uses_spa_fallback_and_precise_cache_security_headers(
     assert page.status_code == 200
     assert spa.text == page.text
     assert page.headers["cache-control"] == "no-cache, no-store, must-revalidate"
+    assert page.headers["referrer-policy"] == "no-referrer"
     assert page.headers["content-security-policy"] == (
         "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; "
         "img-src 'self'; font-src 'self'; object-src 'none'; "

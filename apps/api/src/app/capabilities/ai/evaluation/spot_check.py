@@ -379,6 +379,7 @@ def main(argv: list[str] | None = None) -> int:
             f"no fixtures found in {args.fixtures_dir} (expected at least one .json fixture)"
         )
     outputs: list[dict[str, object]] = []
+    failure_counts = {"error": 0, "warning": 0}
     for path in fixture_paths:
         payload = json.loads(path.read_text(encoding="utf-8"))
         sections, chunks, _claims = _fixture_output(path)
@@ -402,6 +403,12 @@ def main(argv: list[str] | None = None) -> int:
             }
         )
         results = [check.model_dump(mode="json") for check in checks]
+        failure_counts["error"] += sum(
+            not check.passed and check.severity == "error" for check in checks
+        )
+        failure_counts["warning"] += sum(
+            not check.passed and check.severity == "warning" for check in checks
+        )
         outputs.append(
             {
                 "file": path.name,
@@ -419,20 +426,18 @@ def main(argv: list[str] | None = None) -> int:
             }
         )
 
-    error_count = sum(output["error_count"] for output in outputs)
-    warning_count = sum(output["warning_count"] for output in outputs)
     report = {
         "generated_at": datetime.now(UTC).isoformat(),
         "total_outputs": len(outputs),
-        "error_count": error_count,
-        "warning_count": warning_count,
+        "error_count": failure_counts["error"],
+        "warning_count": failure_counts["warning"],
         "outputs": outputs,
     }
     args.report_path.parent.mkdir(parents=True, exist_ok=True)
     args.report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return int(
-        error_count >= args.max_errors
-        or (args.max_warnings is not None and warning_count >= args.max_warnings)
+        failure_counts["error"] >= args.max_errors
+        or (args.max_warnings is not None and failure_counts["warning"] >= args.max_warnings)
     )
 
 

@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from app.features.audit.public import AuditRecorder
-    from app.features.billing.credits.exceptions import CreditResult
+    from app.features.billing.credits.exceptions import CreditError, CreditResult
     from app.features.billing.credits.repository import ConsumptionRepository, CreditRepository
     from app.features.billing.invoices.repository import InvoiceRepository
 
@@ -48,7 +48,7 @@ class _CreditApplyAbortError(Exception):
     The exception never crosses the public method boundary.
     """
 
-    def __init__(self, error: object) -> None:
+    def __init__(self, error: CreditError) -> None:
         super().__init__(str(error))
         self.error = error
 
@@ -70,6 +70,19 @@ class CreditApplication(BaseModel):
     cash_due_rupees: float = Field(serialization_alias="cashDueRupees")
     credits_consumed: list[ConsumedCredit] = Field(serialization_alias="creditsConsumed")
     invoice_paid_in_full: bool = Field(serialization_alias="invoicePaidInFull")
+
+
+class CreditInvoiceTarget(BaseModel):
+    """Narrow invoice projection used to confirm a platform-admin credit action."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str
+    invoice_number: str = Field(serialization_alias="invoiceNumber")
+    status: InvoiceStatus
+    total_paisa: int = Field(serialization_alias="totalPaisa")
+    credit_applied_paisa: int = Field(serialization_alias="creditAppliedPaisa")
+    currency: str
 
 
 class CreditApplicationItem(BaseModel):
@@ -142,7 +155,7 @@ class ApplyCreditsToInvoice:
             async with session, session.begin():
                 return await self._prepare_with_session(session, invoice_id, user_id)
         except _CreditApplyAbortError as abort:
-            return Failure(abort.error)  # type: ignore[arg-type]
+            return Failure(abort.error)
 
     async def preview(self, invoice_id: UUID, user_id: str) -> CreditResult[CreditApplicationPlan]:
         """Named alias for callers that treat plans as read-only previews."""
@@ -239,7 +252,7 @@ class ApplyCreditsToInvoice:
                     raise _CreditApplyAbortError(applied.failure())  # noqa: TRY301
                 return applied
         except _CreditApplyAbortError as abort:
-            return Failure(abort.error)  # type: ignore[arg-type]
+            return Failure(abort.error)
 
     async def execute(self, invoice_id: UUID, user_id: str) -> CreditResult[CreditApplication]:
         session = self._session_factory()
@@ -248,13 +261,61 @@ class ApplyCreditsToInvoice:
                 return await self._execute_owned(session, invoice_id, user_id)
         except _CreditApplyAbortError as abort:
             # The transaction context has already performed the rollback.
-            return Failure(abort.error)  # type: ignore[arg-type]
+            return Failure(abort.error)
+
+    async def execute_for_operator(
+        self, invoice_id: UUID, operator_user_id: str
+    ) -> CreditResult[CreditApplication]:
+        """Apply credits after deriving the invoice owner under the row lock."""
+        session = self._session_factory()
+        try:
+            async with session:
+                return await self._execute_owned(
+                    session, invoice_id, None, operator_user_id=operator_user_id
+                )
+        except _CreditApplyAbortError as abort:
+            return Failure(abort.error)
+
+    async def read_operator_invoice_target(
+        self, invoice_id: UUID
+    ) -> CreditResult[CreditInvoiceTarget]:
+        """Read only the invoice facts needed for an authorized admin decision."""
+        session = self._session_factory()
+        async with session:
+            result = await self._invoices_factory(session).find_by_id(invoice_id)
+        if isinstance(result, Failure):
+            error = result.failure()
+            return Failure(CreditCollaboratorError(message=error.message, details=error.details))
+        invoice = result.unwrap()
+        if invoice is None:
+            return Failure(CreditNotFoundError(message="Invoice not found"))
+        try:
+            status = InvoiceStatus(invoice.status)
+        except ValueError:
+            return Failure(CreditCollaboratorError(message="Invoice status is invalid"))
+        return Success(
+            CreditInvoiceTarget(
+                id=str(invoice.id),
+                invoice_number=invoice.invoice_number,
+                status=status,
+                total_paisa=rupees_to_paisa(invoice.total),
+                credit_applied_paisa=rupees_to_paisa(invoice.credit_applied),
+                currency=invoice.currency,
+            )
+        )
 
     async def _execute_owned(
-        self, session: AsyncSession, invoice_id: UUID, user_id: str
+        self,
+        session: AsyncSession,
+        invoice_id: UUID,
+        user_id: str | None,
+        *,
+        operator_user_id: str | None = None,
     ) -> CreditResult[CreditApplication]:
         async with session.begin():
-            result = await self._execute_with_session(session, invoice_id, user_id)
+            result = await self._execute_with_session(
+                session, invoice_id, user_id, operator_user_id=operator_user_id
+            )
             if isinstance(result, Failure):
                 raise _CreditApplyAbortError(result.failure())
             return result
@@ -274,7 +335,7 @@ class ApplyCreditsToInvoice:
             return Failure(CreditNotFoundError(message="Invoice not found"))
         if invoice.user_id != user_id:
             return Failure(CreditAuthorizationError(message="Invoice not found"))
-        if invoice.status not in {InvoiceStatus.ISSUED.value, InvoiceStatus.PAID.value}:
+        if invoice.status not in {InvoiceStatus.ISSUED, InvoiceStatus.PAID}:
             return Failure(
                 CreditValidationError(
                     message=f"Cannot apply credits to invoice in status '{invoice.status}'"
@@ -427,8 +488,9 @@ class ApplyCreditsToInvoice:
         self,
         session: AsyncSession,
         invoice_id: UUID,
-        user_id: str,
+        user_id: str | None,
         *,
+        operator_user_id: str | None = None,
         razorpay_payment_id: str | None = None,
     ) -> CreditResult[CreditApplication]:
         credit_repo = self._credit_repo_factory(session)
@@ -442,9 +504,12 @@ class ApplyCreditsToInvoice:
         invoice = invoice_result.unwrap()
         if invoice is None:
             return Failure(CreditNotFoundError(message="Invoice not found"))
-        if invoice.user_id != user_id:
+        if user_id is not None and invoice.user_id != user_id:
             return Failure(CreditAuthorizationError(message="Invoice not found"))
-        if invoice.status not in {InvoiceStatus.ISSUED.value, InvoiceStatus.PAID.value}:
+        if user_id is None and operator_user_id is None:
+            return Failure(CreditAuthorizationError(message="Invoice not found"))
+        owner_user_id = invoice.user_id
+        if invoice.status not in {InvoiceStatus.ISSUED, InvoiceStatus.PAID}:
             return Failure(
                 CreditValidationError(
                     message=f"Cannot apply credits to invoice in status '{invoice.status}'"
@@ -465,12 +530,12 @@ class ApplyCreditsToInvoice:
             # twice.
             return _already_applied_application()
 
-        notes_result = await credit_repo.find_credit_notes_for_consumption(user_id)
+        notes_result = await credit_repo.find_credit_notes_for_consumption(owner_user_id)
         if isinstance(notes_result, Failure):
             return notes_result
         notes = notes_result.unwrap()
         projection_ids = {note.credit_id for note in notes if note.credit_id is not None}
-        credits_result = await credit_repo.find_available_for_consumption(user_id)
+        credits_result = await credit_repo.find_available_for_consumption(owner_user_id)
         if isinstance(credits_result, Failure):
             return credits_result
         all_credits = credits_result.unwrap()
@@ -546,7 +611,7 @@ class ApplyCreditsToInvoice:
             consumption_result = await consumptions.create(
                 CreditConsumption(
                     id=uuid4(),
-                    user_id=user_id,
+                    user_id=owner_user_id,
                     credit_id=projection.id,
                     invoice_id=invoice_id,
                     consumed_amount=amount,
@@ -582,7 +647,7 @@ class ApplyCreditsToInvoice:
             consumption_result = await consumptions.create(
                 CreditConsumption(
                     id=uuid4(),
-                    user_id=user_id,
+                    user_id=owner_user_id,
                     credit_id=credit.id,
                     invoice_id=invoice_id,
                     consumed_amount=amount,
@@ -601,12 +666,28 @@ class ApplyCreditsToInvoice:
             applied += amount
 
         if applied == 0:
+            if operator_user_id is not None:
+                audit_result = await audit.record(
+                    RecordAuditEntryInput(
+                        entity_type="invoice",
+                        entity_id=str(invoice_id),
+                        action="credit.no_available",
+                        user_id=owner_user_id,
+                        changes={"credit_applied_paisa": 0, "cash_due_paisa": gross_paisa},
+                        metadata_={"operator_user_id": operator_user_id},
+                    )
+                )
+                if isinstance(audit_result, Failure):
+                    error = audit_result.failure()
+                    return Failure(
+                        CreditCollaboratorError(message=error.message, details=error.details)
+                    )
             return _application(0, gross_paisa, [])
         cash_due = max(remaining, 0)
         values: dict[str, object] = {"credit_applied": paisa_to_rupees(applied)}
         status = invoice.status
-        if cash_due == 0 and status == InvoiceStatus.ISSUED.value:
-            status = InvoiceStatus.PAID.value
+        if cash_due == 0 and status == InvoiceStatus.ISSUED:
+            status = InvoiceStatus.PAID
             values["paid_at"] = datetime.now(tz=UTC)
         invoice_update = await invoices.update_status(invoice, status=status, extra_values=values)
         if isinstance(invoice_update, Failure):
@@ -617,8 +698,11 @@ class ApplyCreditsToInvoice:
                 entity_type="invoice",
                 entity_id=str(invoice_id),
                 action="credit.consumed",
-                user_id=user_id,
+                user_id=owner_user_id,
                 changes={"credit_applied_paisa": applied, "cash_due_paisa": cash_due},
+                metadata_=(
+                    {"operator_user_id": operator_user_id} if operator_user_id is not None else {}
+                ),
             )
         )
         if isinstance(audit_result, Failure):

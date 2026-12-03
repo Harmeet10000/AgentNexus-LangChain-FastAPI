@@ -25,6 +25,7 @@ from uuid import uuid4
 
 from langchain_core.tools import BaseTool
 from pydantic import BaseModel, Field, PrivateAttr
+from pydantic.v1 import BaseModel as V1BaseModel
 
 MAX_TOOL_CHARS = 4_000
 
@@ -120,7 +121,7 @@ class CrawlStartTool(_StoreMixin, BaseTool):
         "execution happens in a Celery worker. Poll crawl_status, then "
         "retrieve pages/chunks. Raw content is never returned here."
     )
-    args_schema: type[CrawlStartInput] = CrawlStartInput  # type: ignore[assignment]
+    args_schema: type[BaseModel | V1BaseModel] | dict[str, Any] | None = CrawlStartInput
 
     _job_store: Any = PrivateAttr(default=None)
     _owner: str = PrivateAttr(default="agent")
@@ -165,7 +166,7 @@ class CrawlStatusTool(_StoreMixin, BaseTool):
 
     name: str = "crawl_status"
     description: str = "Return status, page counts, truncation flag, and errors for a crawl_id."
-    args_schema: type[CrawlStatusInput] = CrawlStatusInput  # type: ignore[assignment]
+    args_schema: type[BaseModel | V1BaseModel] | dict[str, Any] | None = CrawlStatusInput
 
     _job_store: Any = PrivateAttr(default=None)
     _owner: str = PrivateAttr(default="agent")
@@ -199,7 +200,7 @@ class CrawlGetPageTool(_StoreMixin, BaseTool):
 
     name: str = "crawl_get_page"
     description: str = "Return paginated page metadata, summaries, and cursors for a crawl_id."
-    args_schema: type[CrawlGetPageInput] = CrawlGetPageInput  # type: ignore[assignment]
+    args_schema: type[BaseModel | V1BaseModel] | dict[str, Any] | None = CrawlGetPageInput
 
     _job_store: Any = PrivateAttr(default=None)
     _owner: str = PrivateAttr(default="agent")
@@ -235,7 +236,7 @@ class CrawlGetChunkTool(_StoreMixin, BaseTool):
 
     name: str = "crawl_get_chunk"
     description: str = "Return paginated chunk texts with page identity for a crawl_id."
-    args_schema: type[CrawlGetChunkInput] = CrawlGetChunkInput  # type: ignore[assignment]
+    args_schema: type[BaseModel | V1BaseModel] | dict[str, Any] | None = CrawlGetChunkInput
 
     _job_store: Any = PrivateAttr(default=None)
     _owner: str = PrivateAttr(default="agent")
@@ -270,7 +271,7 @@ class CrawlSearchChunksTool(_StoreMixin, BaseTool):
 
     name: str = "crawl_search_chunks"
     description: str = "Search persisted chunks for a crawl_id with a bounded match list."
-    args_schema: type[CrawlSearchChunksInput] = CrawlSearchChunksInput  # type: ignore[assignment]
+    args_schema: type[BaseModel | V1BaseModel] | dict[str, Any] | None = CrawlSearchChunksInput
 
     _job_store: Any = PrivateAttr(default=None)
     _owner: str = PrivateAttr(default="agent")
@@ -308,7 +309,7 @@ class CrawlCancelTool(_StoreMixin, BaseTool):
 
     name: str = "crawl_cancel"
     description: str = "Request cancellation of a queued or running crawl_id."
-    args_schema: type[CrawlCancelInput] = CrawlCancelInput  # type: ignore[assignment]
+    args_schema: type[BaseModel | V1BaseModel] | dict[str, Any] | None = CrawlCancelInput
 
     _job_store: Any = PrivateAttr(default=None)
     _owner: str = PrivateAttr(default="agent")

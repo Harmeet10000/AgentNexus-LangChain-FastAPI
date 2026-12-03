@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -87,4 +87,4 @@ def parse_mcp_http_transport(value: str) -> MCPHTTPTransport:
     if value not in allowed_values:
         msg = f"Unsupported MCP HTTP transport '{value}'. Expected one of: {', '.join(allowed_values)}"
         raise ValidationException(msg)
-    return cast("MCPHTTPTransport", value)
+    return value

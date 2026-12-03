@@ -119,7 +119,7 @@ def make_detect_graph_conflicts_tool(
                 step_id=authz.step_id,
             )
             return result.model_dump()
-        conflicts = await subgraph_expander.detect_conflicts(group_ids=group_ids)  # ty: ignore[unresolved-attribute]
+        conflicts = await subgraph_expander.detect_conflicts(group_ids=group_ids)  # ty: ignore[missing-attribute]
 
         result = ToolResult.ok(
             data={

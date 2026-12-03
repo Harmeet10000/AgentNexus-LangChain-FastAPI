@@ -350,4 +350,4 @@ class CrawlerService:
     async def close(self) -> None:
         """Close all connections."""
         if self._rate_limiter:
-            await self._rate_limiter.close()  # ty: ignore[unresolved-attribute]
+            await self._rate_limiter.close()  # ty: ignore[missing-attribute]

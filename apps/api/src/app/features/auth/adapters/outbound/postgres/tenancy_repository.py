@@ -22,7 +22,7 @@ from app.features.auth.domain.errors import (
     AuthInfrastructureError,
     AuthNotFoundError,
 )
-from app.features.auth.domain.tenancy import LegalRole, normalize_legal_role
+from app.features.auth.domain.tenancy import LegalRole, TenantChoice, normalize_legal_role
 from app.platform.observability.logging import logger
 
 if TYPE_CHECKING:
@@ -70,15 +70,22 @@ class TenantMembershipRepository:
         )
         return list(result.all())
 
-    async def list_tenant_choices_for_user(self, user_id: str) -> list[tuple[str, str]]:
-        """Return tenant ids and display names for the user's SQL memberships."""
+    async def list_tenant_choices_for_user(self, user_id: str) -> list[TenantChoice]:
+        """Return tenant choices and corpus-admin authority from SQL memberships."""
         result = await self._session.execute(
-            select(Tenant.id, Tenant.display_name)
+            select(Tenant.id, Tenant.display_name, TenantMembership.legal_roles)
             .join(TenantMembership, TenantMembership.tenant_id == Tenant.id)
             .where(TenantMembership.user_id == user_id)
             .order_by(Tenant.display_name, Tenant.id)
         )
-        return [(str(tenant_id), str(display_name)) for tenant_id, display_name in result.all()]
+        return [
+            TenantChoice(
+                tenant_id=str(tenant_id),
+                display_name=str(display_name),
+                can_manage_corpus=LegalRole.CORPUS_ADMIN in normalize_legal_roles(roles),
+            )
+            for tenant_id, display_name, roles in result.all()
+        ]
 
     async def ensure_tenant(self, tenant_id: str, *, display_name: str) -> Tenant:
         tenant = await self.get_tenant(tenant_id)
@@ -195,7 +202,7 @@ class TenantMembershipService:
 
     async def list_tenant_choices_for_user(
         self, *, user_id: str
-    ) -> AuthResult[tuple[tuple[str, str], ...]]:
+    ) -> AuthResult[tuple[TenantChoice, ...]]:
         """List only tenant contexts backed by the principal's SQL membership."""
         try:
             async with self._session_factory() as session:

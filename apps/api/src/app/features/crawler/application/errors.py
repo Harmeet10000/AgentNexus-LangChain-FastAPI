@@ -18,12 +18,12 @@ class CrawlerProcessingCode(StrEnum):
 
 class CrawlerProcessingValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[CrawlerProcessingCode] = CrawlerProcessingCode.INVALID_SHAPE
+    code: ClassVar[StrEnum] = CrawlerProcessingCode.INVALID_SHAPE
 
 
 class CrawlerProviderError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[CrawlerProcessingCode] = CrawlerProcessingCode.CRAWL_FAILED
+    code: ClassVar[StrEnum] = CrawlerProcessingCode.CRAWL_FAILED
     retryable: ClassVar[bool] = True
     url: str
 

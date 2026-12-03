@@ -20,37 +20,37 @@ class InvoiceCode(StrEnum):
 
 class InvoiceConflictError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.CONFLICT
-    code: ClassVar[InvoiceCode] = InvoiceCode.CONFLICT
+    code: ClassVar[StrEnum] = InvoiceCode.CONFLICT
     retryable: ClassVar[bool] = False
 
 
 class InvoiceNotFoundError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
-    code: ClassVar[InvoiceCode] = InvoiceCode.NOT_FOUND
+    code: ClassVar[StrEnum] = InvoiceCode.NOT_FOUND
     retryable: ClassVar[bool] = False
 
 
 class InvoiceValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[InvoiceCode] = InvoiceCode.INVALID
+    code: ClassVar[StrEnum] = InvoiceCode.INVALID
     retryable: ClassVar[bool] = False
 
 
 class InvoiceInfrastructureError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[InvoiceCode] = InvoiceCode.DATABASE_ERROR
+    code: ClassVar[StrEnum] = InvoiceCode.DATABASE_ERROR
     retryable: ClassVar[bool] = False
 
 
 class InvoiceCollaboratorError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[InvoiceCode] = InvoiceCode.COLLABORATOR_ERROR
+    code: ClassVar[StrEnum] = InvoiceCode.COLLABORATOR_ERROR
     retryable: ClassVar[bool] = False
 
 
 class InvoiceStorageError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[InvoiceCode] = InvoiceCode.STORAGE_ERROR
+    code: ClassVar[StrEnum] = InvoiceCode.STORAGE_ERROR
     retryable: ClassVar[bool] = True
 
 

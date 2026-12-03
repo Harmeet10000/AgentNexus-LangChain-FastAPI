@@ -18,7 +18,7 @@ from app.utils.cache import Redis
 from app.utils.json_serializer import from_json, to_json_str
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Callable, Coroutine
+    from collections.abc import AsyncGenerator, Callable, Coroutine
 
     from app.platform.config.settings import Settings
 
@@ -411,7 +411,7 @@ async def idempotency_manager(
     ttl_seconds: int = 86400,
     metadata: JsonMetadata | None = None,
     retryable_exceptions: tuple[type[Exception], ...] = (),
-) -> AsyncIterator[None]:
+) -> AsyncGenerator[None, None]:
     """Context manager for idempotency lock lifecycle."""
     acquired = await _resolve_redis_result(
         redis_client.set(

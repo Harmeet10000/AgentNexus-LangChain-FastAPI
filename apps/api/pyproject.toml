@@ -204,7 +204,7 @@ dev = [
     "pre-commit==4.3.0",
     "bandit>=1.8.6,<2.0.0",
     "safety>=3.6.2,<4.0.0",
-    "ty>=0.0.56",                    # Astral type checker
+    "ty==1.0.0",                     # Astral type checker
 ]
 test = [
     "pytest>=8.2.2,<9.0.0",

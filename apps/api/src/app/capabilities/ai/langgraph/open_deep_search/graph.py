@@ -75,7 +75,7 @@ async def clarify_with_user(
     """Ask a clarifying question when the requested research scope is unclear."""
     configurable: Configuration = Configuration.from_runnable_config(config)
     if not configurable.allow_clarification:
-        return Command(goto="write_research_brief")  # ty: ignore[invalid-return-type]
+        return Command(goto="write_research_brief")  # ty: ignore[invalid-explicit-return]
 
     clarification_model = (
         get_cached_model(configurable.research_model, configurable.research_model_max_tokens)
@@ -91,8 +91,8 @@ async def clarify_with_user(
     )
 
     if response.need_clarification:
-        return Command(goto="__end__", update={"messages": [AIMessage(content=response.question)]})  # ty: ignore[invalid-return-type]
-    return Command(  # ty: ignore[invalid-return-type]
+        return Command(goto="__end__", update={"messages": [AIMessage(content=response.question)]})  # ty: ignore[invalid-explicit-return]
+    return Command(  # ty: ignore[invalid-explicit-return]
         goto="write_research_brief",
         update={"messages": [AIMessage(content=response.verification)]},
     )
@@ -121,7 +121,7 @@ async def write_research_brief(
         max_concurrent_research_units=configurable.max_concurrent_research_units,
         max_researcher_iterations=configurable.max_researcher_iterations,
     )
-    return Command(  # ty: ignore[invalid-return-type]
+    return Command(  # ty: ignore[invalid-explicit-return]
         goto="research_supervisor",
         update={
             "research_brief": response.research_brief,
@@ -149,7 +149,7 @@ async def supervisor(
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
     )
     response = await research_model.ainvoke(state.get("supervisor_messages", []))
-    return Command(  # ty: ignore[invalid-return-type]
+    return Command(  # ty: ignore[invalid-explicit-return]
         goto="supervisor_tools",
         update={
             "supervisor_messages": [response],
@@ -174,7 +174,7 @@ async def supervisor_tools(
         tool_call["name"] == "ResearchComplete" for tool_call in most_recent_message.tool_calls
     )
     if exceeded_iterations or no_tool_calls or research_complete:
-        return Command(  # ty: ignore[invalid-return-type]
+        return Command(  # ty: ignore[invalid-explicit-return]
             goto="__end__",
             update={
                 "notes": get_notes_from_tool_calls(supervisor_messages),
@@ -224,7 +224,7 @@ async def supervisor_tools(
             logger.bind(operation="supervisor_tool", error=str(exc)).warning(
                 "deep_research_supervisor_tool_failed"
             )
-            return Command(  # ty: ignore[invalid-return-type]
+            return Command(  # ty: ignore[invalid-explicit-return]
                 goto="__end__",
                 update={
                     "notes": get_notes_from_tool_calls(supervisor_messages),
@@ -264,7 +264,7 @@ async def supervisor_tools(
             update_payload["raw_notes"] = [raw_notes_concat]
 
     update_payload["supervisor_messages"] = all_tool_messages
-    return Command(goto="supervisor", update=update_payload)  # ty: ignore[invalid-return-type]
+    return Command(goto="supervisor", update=update_payload)  # ty: ignore[invalid-explicit-return]
 
 
 supervisor_subgraph: Any | None = None
@@ -307,7 +307,7 @@ async def researcher(
     )
     messages = [SystemMessage(content=researcher_prompt), *state.get("researcher_messages", [])]
     response = await research_model.ainvoke(messages)
-    return Command(  # ty: ignore[invalid-return-type]
+    return Command(  # ty: ignore[invalid-explicit-return]
         update={
             "researcher_messages": [response],
             "tool_call_iterations": state.get("tool_call_iterations", 0) + 1,
@@ -347,7 +347,7 @@ async def researcher_tools(
     researcher_messages = state.get("researcher_messages", [])
     most_recent_message = cast("Any", researcher_messages[-1])
     if not most_recent_message.tool_calls:
-        return Command(goto="compress_research")  # ty: ignore[invalid-return-type]
+        return Command(goto="compress_research")  # ty: ignore[invalid-explicit-return]
 
     tools = await get_all_tools(config)
     tools_by_name = {tool_to_call.name: tool_to_call for tool_to_call in tools}
@@ -394,8 +394,8 @@ async def researcher_tools(
         tool_call["name"] == "ResearchComplete" for tool_call in allowed_tool_calls
     )
     if exceeded_iterations or research_complete:
-        return Command(goto="compress_research", update={"researcher_messages": tool_outputs})  # ty: ignore[invalid-return-type]
-    return Command(goto="researcher", update={"researcher_messages": tool_outputs})  # ty: ignore[invalid-return-type]
+        return Command(goto="compress_research", update={"researcher_messages": tool_outputs})  # ty: ignore[invalid-explicit-return]
+    return Command(goto="researcher", update={"researcher_messages": tool_outputs})  # ty: ignore[invalid-explicit-return]
 
 
 async def compress_research(

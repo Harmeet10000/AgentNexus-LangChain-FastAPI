@@ -22,11 +22,11 @@ from app.features.auth.application.ports.tenancy_migration import (
 from app.features.auth.domain.tenancy import LegalRole
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Iterable
+    from collections.abc import AsyncGenerator, AsyncIterator, Iterable
 
 
 @asynccontextmanager
-async def _translated() -> AsyncIterator[None]:
+async def _translated() -> AsyncGenerator[None, None]:
     """Translate Mongo/coercion failures at the adapter boundary."""
     try:
         yield

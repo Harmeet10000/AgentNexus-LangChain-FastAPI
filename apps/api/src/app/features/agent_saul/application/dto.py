@@ -74,6 +74,21 @@ class PingCommand(BaseModel, frozen=True):
 SessionCommand = StartSessionCommand | ResumeCommand | PingCommand
 
 
+class FindingsReviewRead(BaseModel, frozen=True):
+    status: Literal["reviewed", "not_reviewed", "unavailable"]
+    reviewed_at: str | None = None
+
+
+class FinalReportRead(BaseModel, frozen=True):
+    """Typed application result for an owner-authorized report read."""
+
+    status: Literal["absent", "available", "unavailable"]
+    findings_reviewed: FindingsReviewRead
+    report_finalized: Literal["verified", "unavailable"]
+    report_version: str | None
+    report: dict[str, object] | None
+
+
 # ---------------------------------------------------------------------------
 # Outbound events (application → transport)
 # ---------------------------------------------------------------------------

@@ -86,4 +86,4 @@ def build_retrieval_graph() -> CompiledStateGraph[Any, RetrievalGraphContext]:
         {"query_analyzer": "query_analyzer", "generate": "generate"},
     )
     graph.add_edge("generate", END)
-    return graph.compile()  # ty: ignore[invalid-return-type]
+    return graph.compile()

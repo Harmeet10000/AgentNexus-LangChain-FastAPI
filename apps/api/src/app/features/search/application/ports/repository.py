@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol
 
+from app.platform.messaging.bus import TransactionScope
+
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Sequence
+    from collections.abc import Sequence
     from typing import Any
 
     from app.capabilities.retrieval.fusion import RankedResultRow
@@ -13,10 +15,7 @@ if TYPE_CHECKING:
     from app.features.search.domain.models import SearchChunkUpsert, SearchDocument
 
 
-class SearchTransaction(Protocol):
-    """The single caller-owned transaction capability job staging needs."""
-
-    execute: Callable[..., Awaitable[Any]]
+type SearchTransaction = TransactionScope
 
 
 class SearchRepository(Protocol):

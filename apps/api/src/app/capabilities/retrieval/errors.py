@@ -16,7 +16,7 @@ class RagCode(StrEnum):
 
 class RagProviderError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[RagCode] = RagCode.PROVIDER_FAILURE
+    code: ClassVar[StrEnum] = RagCode.PROVIDER_FAILURE
     retryable: ClassVar[bool] = True
 
     model: str
@@ -25,13 +25,13 @@ class RagProviderError(FeatureError):
 
 class RagValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[RagCode] = RagCode.INVALID_INPUT
+    code: ClassVar[StrEnum] = RagCode.INVALID_INPUT
     retryable: ClassVar[bool] = False
 
 
 class RagServiceError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[RagCode] = RagCode.SERVICE_FAILURE
+    code: ClassVar[StrEnum] = RagCode.SERVICE_FAILURE
     retryable: ClassVar[bool] = True
 
     operation: str

@@ -128,7 +128,7 @@ def _class_row(
     ctx_rows = [with_context.rows[index] for index in indexes]
 
     def _mean(rows: Sequence[object], metric: str) -> float:
-        values = [getattr(row.metrics, metric) for row in rows]  # ty: ignore[unresolved-attribute]
+        values = [getattr(row.metrics, metric) for row in rows]  # ty: ignore[missing-attribute]
         return sum(values) / len(values) if values else 0.0
 
     return ClassComparison(

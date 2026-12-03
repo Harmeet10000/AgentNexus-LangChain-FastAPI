@@ -19,7 +19,7 @@ from collections.abc import AsyncIterator
 from datetime import datetime
 from hashlib import sha256
 from json import dumps, loads
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any, cast
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
@@ -27,23 +27,38 @@ from fastapi.responses import StreamingResponse
 from returns.result import Failure, Success
 
 from app.features.agent_saul.adapters.inbound.agui.dependencies import admit_console_read
+from app.features.agent_saul.adapters.inbound.agui.stream import SSERunSink
 from app.features.agent_saul.adapters.inbound.http.dependencies import (
+    AgentSaulDepsAnnotated,
     DocumentContentSourceDep,
+    EvidenceServiceDep,
     TranscriptExporterDep,
     TranscriptRepositoryDep,
+    make_agent_saul_service,
 )
 from app.features.agent_saul.adapters.inbound.http.dto import (
     CreateSessionRequest,
     CreateSessionResponse,
+    FinalReportReadResponse,
+    SessionEvidenceItemResponse,
+    SessionEvidenceReadResponse,
 )
+from app.features.agent_saul.application.runtime import SaulThreadContext
 from app.features.agent_saul.application.service import AgentSaulService
 from app.features.agent_saul.application.transcript.export import ExportTranscript
 from app.features.agent_saul.application.transcript.projection import SessionStatus
-from app.features.agent_saul.domain.errors import AgentSaulValidationError
+from app.features.agent_saul.domain.errors import (
+    AgentSaulDocumentNotFoundError,
+    AgentSaulValidationError,
+)
 from app.features.auth.adapters.inbound.http.dependencies import (
     CurrentAuthorizationContext,
+    TenantMembershipServiceDep,
 )
-from app.features.documents.adapters.inbound.http.dependencies import DocumentAuthorizationDep
+from app.features.documents.adapters.inbound.http.dependencies import (
+    DocumentAuthorizationDep,
+    StreamDocumentAuthorizationDep,
+)
 from app.platform.config import get_settings
 from app.platform.http.result.render import APIResponse, render_result
 from app.platform.observability.logging import logger
@@ -196,9 +211,20 @@ async def create_session(  # noqa: PLR0917 — FastAPI dependency injection boun
     # create-session request intersects against the context's empty default
     # and is reduced to an empty scope before preflight.
     scoped_doc_ids = document_authorization.narrow_document_ids(body.allowed_doc_ids)
+    if not scoped_doc_ids:
+        return render_result(
+            Failure(
+                AgentSaulDocumentNotFoundError(
+                    message="The requested documents were not found",
+                    doc_id=body.primary_doc_id or body.doc_id or "",
+                    user_id=authorization.user_id,
+                )
+            ),
+            response,
+        )
     primary_doc_id = body.primary_doc_id or body.doc_id
     if primary_doc_id not in scoped_doc_ids:
-        primary_doc_id = scoped_doc_ids[0] if scoped_doc_ids else ""
+        primary_doc_id = scoped_doc_ids[0]
 
     result = await AgentSaulService.create_session_for_document(
         websocket_url=ws_url,
@@ -228,6 +254,8 @@ async def create_session(  # noqa: PLR0917 — FastAPI dependency injection boun
         lambda created: CreateSessionResponse(
             thread_id=created.thread_id,
             ws_url=created.ws_url,
+            allowed_doc_ids=tuple(scoped_doc_ids),
+            primary_doc_id=primary_doc_id,
         )
     )
     return render_result(
@@ -429,6 +457,144 @@ async def read_session_transcript(  # noqa: PLR0917 — FastAPI dependency bound
         ),
         response,
         message="Transcript page loaded",
+    )
+
+
+@router.get(
+    "/sessions/{session_id}/evidence/{evidence_id}",
+    dependencies=[Depends(admit_console_read)],
+    response_model=None,
+    include_in_schema=get_settings().AGENT_CONSOLE_ENABLED,
+)
+async def read_session_evidence(  # noqa: PLR0917 — FastAPI dependency boundary
+    session_id: Annotated[str, Path(min_length=1, max_length=100)],
+    evidence_id: Annotated[str, Path(min_length=1, max_length=128)],
+    response: Response,
+    authorization: CurrentAuthorizationContext,
+    document_authorization: DocumentAuthorizationDep,
+    repository: TranscriptRepositoryDep,
+    evidence_service: EvidenceServiceDep,
+) -> APIResponse[SessionEvidenceReadResponse]:
+    """Read one run-issued evidence handle under the current session scope."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Vary"] = "Cookie, Authorization, X-Tenant-Id"
+    session_result = await repository.get_session_meta_for_tenant(
+        session_id=session_id,
+        user_id=authorization.user_id,
+        tenant_id=authorization.tenant_id,
+    )
+    if isinstance(session_result, Failure):
+        return cast(
+            "APIResponse[SessionEvidenceReadResponse]",
+            render_result(session_result, response, message="Evidence read failed"),
+        )
+
+    session_scope = session_result.unwrap().document_scope
+    authorized_scope = tuple(
+        document_id
+        for document_id in session_scope
+        if document_id in document_authorization.allowed_doc_ids
+    )
+    evidence_result = await evidence_service.read_evidence_for_thread(
+        evidence_id=evidence_id,
+        principal_id=authorization.user_id,
+        tenant_id=authorization.tenant_id,
+        allowed_doc_ids=authorized_scope,
+        thread_id=session_id,
+    )
+    return render_result(
+        Success(
+            SessionEvidenceReadResponse(
+                status=evidence_result.status,
+                evidence_policy=evidence_result.evidence_policy,
+                coverage=evidence_result.coverage,
+                retryable=evidence_result.retryable,
+                message=evidence_result.message,
+                items=[
+                    SessionEvidenceItemResponse(
+                        evidence_id=item.evidence.evidence_id,
+                        document_id=item.evidence.document_id,
+                        document_version=item.evidence.document_version,
+                        pipeline_version=item.evidence.pipeline_version,
+                        page_no=item.evidence.page_no,
+                        contract_index=item.evidence.contract_index,
+                        graph_indexed=item.evidence.graph_indexed,
+                        graph_indexed_at=item.evidence.graph_indexed_at,
+                        document_title=item.document_title,
+                        excerpt=item.content[:1200],
+                        excerpt_truncated=len(item.content) > 1200,
+                        preamble=item.preamble[:300],
+                    )
+                    for item in evidence_result.items[:1]
+                ],
+            )
+        ),
+        response,
+        message="Evidence read completed",
+    )
+
+
+@router.get(
+    "/sessions/{session_id}/report",
+    dependencies=[Depends(admit_console_read)],
+    response_model=None,
+    include_in_schema=get_settings().AGENT_CONSOLE_ENABLED,
+)
+async def read_session_report(  # noqa: PLR0917 — FastAPI dependency boundary
+    session_id: Annotated[str, Path(min_length=1, max_length=100)],
+    response: Response,
+    authorization: StreamDocumentAuthorizationDep,
+    deps: AgentSaulDepsAnnotated,
+    document_source: DocumentContentSourceDep,
+    tenant_membership_service: TenantMembershipServiceDep,
+) -> APIResponse[FinalReportReadResponse]:
+    """Read the exact durable report checkpoint and separate review evidence."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Vary"] = "Cookie, Authorization, X-Tenant-Id"
+    context = SaulThreadContext(
+        user_id=authorization.user_id,
+        tenant_id=authorization.tenant_id,
+        thread_id=session_id,
+        legal_roles=authorization.legal_roles,
+        self_review_allowed=authorization.self_review_allowed,
+        role_revision=authorization.role_revision,
+        allowed_doc_ids=authorization.allowed_doc_ids,
+        allowed_operations=authorization.allowed_operations,
+        capabilities=authorization.capabilities,
+    )
+    service = make_agent_saul_service(
+        deps=deps,
+        context=context,
+        sink=SSERunSink(session_id, str(uuid4())),
+        document_source=document_source,
+        tenant_membership_service=tenant_membership_service,
+        cancel_on_abort=False,
+    )
+    result = await service.read_final_report()
+    if isinstance(result, Failure):
+        safe_error = result.failure().model_copy(
+            update={"message": "The report is unavailable.", "details": None}
+        )
+        return render_result(Failure(safe_error), response, message="Report read failed")
+    return render_result(
+        result.map(
+            lambda read: FinalReportReadResponse(
+                status=read.status,
+                findings_reviewed={
+                    "status": read.findings_reviewed.status,
+                    **(
+                        {"reviewedAt": read.findings_reviewed.reviewed_at}
+                        if read.findings_reviewed.reviewed_at is not None
+                        else {}
+                    ),
+                },
+                report_finalized=read.report_finalized,
+                report_version=read.report_version,
+                report=read.report,
+            )
+        ),
+        response,
+        message="Report loaded",
     )
 
 

@@ -23,7 +23,7 @@ class CacheError(FeatureError):
     """A Redis/cache operation failed at the adapter boundary."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[CacheCode] = CacheCode.OPERATION_FAILED
+    code: ClassVar[StrEnum] = CacheCode.OPERATION_FAILED
     retryable: ClassVar[bool] = False
 
 

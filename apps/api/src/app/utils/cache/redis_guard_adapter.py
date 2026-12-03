@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -20,7 +20,7 @@ class RedisGuardAdapter:
         _ = agent_handler
 
     @asynccontextmanager
-    async def get_connection(self) -> AsyncIterator[Redis]:
+    async def get_connection(self) -> AsyncGenerator[Redis, None]:
         yield self._redis
 
     async def get_key(self, namespace: str, key: str) -> Any:

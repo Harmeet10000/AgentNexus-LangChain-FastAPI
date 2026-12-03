@@ -30,7 +30,7 @@ class TranscriptCode(StrEnum):
 
 class TranscriptNotFoundError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
-    code: ClassVar[TranscriptCode] = TranscriptCode.NOT_FOUND
+    code: ClassVar[StrEnum] = TranscriptCode.NOT_FOUND
     retryable: ClassVar[bool] = False
 
     session_id: str
@@ -40,7 +40,7 @@ class TranscriptForbiddenError(FeatureError):
     """Same-tenant session exists but caller is not its owner."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.AUTHORIZATION
-    code: ClassVar[TranscriptCode] = TranscriptCode.FORBIDDEN
+    code: ClassVar[StrEnum] = TranscriptCode.FORBIDDEN
     retryable: ClassVar[bool] = False
 
 
@@ -48,7 +48,7 @@ class TranscriptSchemaError(FeatureError):
     """Unknown transcript schema_version at a read boundary — fail closed (§9)."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[TranscriptCode] = TranscriptCode.SCHEMA_VERSION
+    code: ClassVar[StrEnum] = TranscriptCode.SCHEMA_VERSION
     retryable: ClassVar[bool] = False
 
     operation: str
@@ -60,7 +60,7 @@ class TranscriptInfrastructureError(FeatureError):
     """Driver errors mapped to this at the repository edge; sanitized payload only."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[TranscriptCode] = TranscriptCode.DATABASE_ERROR
+    code: ClassVar[StrEnum] = TranscriptCode.DATABASE_ERROR
     retryable: ClassVar[bool] = True
 
     operation: str

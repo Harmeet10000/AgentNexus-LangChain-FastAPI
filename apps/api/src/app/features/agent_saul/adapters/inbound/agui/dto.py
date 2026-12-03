@@ -8,7 +8,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, JsonValue, model_validator
 
+from app.features.agent_saul.application.interrupts import DecisionContext
 from app.features.agent_saul.domain.state import (
+    HITLInterruptType,
     IngestionDocumentStatus,
     PlanActionType,
     WorkflowStatus,
@@ -16,6 +18,8 @@ from app.features.agent_saul.domain.state import (
 
 if TYPE_CHECKING:
     from typing import Self
+
+    from app.features.agent_saul.application.projection.events import InterruptOpened
 
 
 class RunMessage(BaseModel, extra="forbid", frozen=True):
@@ -173,6 +177,53 @@ class RunCommand(BaseModel, extra="forbid", frozen=True):
 
 
 class ConsoleBootstrap(BaseModel, extra="forbid", frozen=True):
-    """Opaque authenticated-context epoch for client-side cache invalidation."""
+    """Authenticated console epoch and coarse Agent Saul capability facts."""
 
     identity_epoch: str = Field(min_length=64, max_length=64)
+    new_reviews_available: bool
+
+
+class ConsoleInterruptMetadata(BaseModel, frozen=True):
+    ui: str
+    decision_context: DecisionContext | None = Field(
+        default=None, serialization_alias="decisionContext"
+    )
+
+
+class ConsoleInterrupt(BaseModel, frozen=True):
+    """The public decision view shared by live and restored interrupts."""
+
+    id: str
+    reason: HITLInterruptType
+    message: str
+    response_schema: dict[str, JsonValue] = Field(serialization_alias="responseSchema")
+    metadata: ConsoleInterruptMetadata
+
+    @classmethod
+    def from_event(cls, event: InterruptOpened) -> ConsoleInterrupt:
+        return cls(
+            id=event.interrupt_id,
+            reason=event.interrupt_type,
+            message=event.message,
+            response_schema=event.response_schema,
+            metadata=ConsoleInterruptMetadata(
+                ui=str(event.metadata.get("ui", "")),
+                decision_context=event.decision_context,
+            ),
+        )
+
+
+class ConsolePrimaryDocument(BaseModel, extra="forbid", frozen=True):
+    """Current checkpoint identity plus live, owner-authorized readiness."""
+
+    document_id: str = Field(min_length=1, max_length=100, serialization_alias="documentId")
+    readiness_status: Literal[
+        "completed", "completed_with_warnings", "not_ready", "failed", "unavailable"
+    ] = Field(serialization_alias="readinessStatus")
+
+
+class ConsoleInterruptPage(BaseModel, frozen=True):
+    interrupts: tuple[ConsoleInterrupt, ...]
+    primary_document: ConsolePrimaryDocument | None = Field(
+        default=None, serialization_alias="primaryDocument"
+    )

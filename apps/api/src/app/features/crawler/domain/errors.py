@@ -19,12 +19,12 @@ class CrawlerCode(StrEnum):
 
 class CrawlerValidationError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[CrawlerCode] = CrawlerCode.INVALID_SEARCH
+    code: ClassVar[StrEnum] = CrawlerCode.INVALID_SEARCH
 
 
 class CrawlerSearchError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[CrawlerCode] = CrawlerCode.SEARCH_UNAVAILABLE
+    code: ClassVar[StrEnum] = CrawlerCode.SEARCH_UNAVAILABLE
     retryable: ClassVar[bool] = True
 
 
@@ -32,25 +32,25 @@ class CrawlerCrawlError(FeatureError):
     """The crawl provider could not complete the requested crawl."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[CrawlerCode] = CrawlerCode.CRAWL_UNAVAILABLE
+    code: ClassVar[StrEnum] = CrawlerCode.CRAWL_UNAVAILABLE
     retryable: ClassVar[bool] = True
 
 
 class CrawlerResultNotReadyError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[CrawlerCode] = CrawlerCode.RESULT_NOT_READY
+    code: ClassVar[StrEnum] = CrawlerCode.RESULT_NOT_READY
     retryable: ClassVar[bool] = True
 
 
 class CrawlerQueueUnavailableError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[CrawlerCode] = CrawlerCode.QUEUE_UNAVAILABLE
+    code: ClassVar[StrEnum] = CrawlerCode.QUEUE_UNAVAILABLE
     retryable: ClassVar[bool] = True
 
 
 class CrawlerJobNotFoundError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.NOT_FOUND
-    code: ClassVar[CrawlerCode] = CrawlerCode.JOB_NOT_FOUND
+    code: ClassVar[StrEnum] = CrawlerCode.JOB_NOT_FOUND
 
 
 type CrawlerError = (

@@ -94,9 +94,14 @@ class CredentialAccountPort(AccountReader, CredentialWriter, Protocol):
 
 
 class _Session(Protocol):
-    session_id: str
-    user_id: str
-    family_id: str | None
+    @property
+    def session_id(self) -> str: ...
+
+    @property
+    def user_id(self) -> str: ...
+
+    @property
+    def family_id(self) -> str | None: ...
 
 
 class SessionPort(Protocol):

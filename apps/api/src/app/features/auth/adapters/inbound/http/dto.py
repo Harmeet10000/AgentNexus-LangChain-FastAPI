@@ -65,6 +65,20 @@ class OAuthAuthorizeResponse(BaseModel):
     provider: str
 
 
+class TenantChoiceResponse(BaseModel):
+    model_config = ConfigDict(frozen=True, serialize_by_alias=True)
+
+    tenant_id: str = Field(serialization_alias="tenantId")
+    display_name: str = Field(serialization_alias="displayName")
+    can_manage_corpus: bool = Field(serialization_alias="canManageCorpus")
+
+
+class TenantChoicesResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    tenants: list[TenantChoiceResponse]
+
+
 class OAuthLinkConfirmRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

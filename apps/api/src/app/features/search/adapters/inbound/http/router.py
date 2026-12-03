@@ -78,7 +78,7 @@ async def hybrid_search(
 
 
 @router.post(
-    "/rag",
+    "/index/rag",
     dependencies=[Depends(limit_search)],
 )
 async def rag_search(

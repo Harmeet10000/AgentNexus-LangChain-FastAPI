@@ -45,7 +45,6 @@ class Settings(BaseSettings):
         # Case sensitivity is set to True for clarity, but False works too
         # since we are enforcing the case in the model now.
         case_sensitive=True,
-        slots=True,  # Faster attribute access  # ty:ignore[invalid-key]
         frozen=True,  # Immutable configuration
         extra="ignore",  # Prevents "pollution" from unknown env vars
     )

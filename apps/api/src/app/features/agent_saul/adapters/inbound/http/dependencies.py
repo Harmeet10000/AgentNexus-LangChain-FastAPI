@@ -14,7 +14,7 @@ every WS handshake keeps exactly the HTTP chain's auth semantics.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 from uuid import uuid4
@@ -27,6 +27,9 @@ from returns.result import Failure
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.features.agent_saul.adapters.outbound.auth.live_authorization import (
+    AuthLiveAuthorizationReader,
+)
 from app.features.agent_saul.adapters.outbound.documents.document_source import (
     PostgresDocumentContentSource,
 )
@@ -35,6 +38,7 @@ from app.features.agent_saul.adapters.outbound.postgres.transcript_repository im
     PostgresTranscriptRepository,
 )
 from app.features.agent_saul.application.ports.document_source import DocumentContentSource
+from app.features.agent_saul.application.ports.sink import RunSink
 from app.features.agent_saul.application.ports.transcript_repository import (
     TranscriptCancellationUnitOfWork,
     TranscriptCancellationUnitOfWorkFactory,
@@ -44,6 +48,7 @@ from app.features.agent_saul.application.ports.transcript_repository import (
 from app.features.agent_saul.application.runtime import (
     WS_SESSION_REJECTED_REASON,
     AgentSaulDeps,
+    SaulThreadContext,
     SessionStore,
     WsSessionRejection,
     build_agent_saul_runtime,
@@ -53,15 +58,18 @@ from app.features.agent_saul.application.runtime import (
     require_saul_redis,
     resolve_ws_session,
 )
+from app.features.agent_saul.application.service import AgentSaulService
 from app.features.agent_saul.application.transcript.export import TranscriptExporter
 from app.features.auth.adapters.inbound.http.dependencies import (
     WebSocketClaims,
     get_refresh_token_repository,
 )
+from app.features.auth.adapters.outbound.postgres.tenancy_repository import TenantMembershipService
 from app.features.auth.adapters.outbound.security.websocket import (
     WebSocketSecurityContext,
     WebSocketSecurityService,
 )
+from app.features.documents.application.evidence.service import EvidenceService
 from app.platform.observability.logging import logger
 
 # The `_ws` variants below are WS-scoped siblings of their HTTP twins, not
@@ -143,7 +151,7 @@ def make_transcript_cancellation_uow_factory(
     """Bind the caller-owned cancellation transaction to the runtime session maker."""
 
     @asynccontextmanager
-    async def build() -> AsyncIterator[TranscriptCancellationUnitOfWork]:
+    async def build() -> AsyncGenerator[TranscriptCancellationUnitOfWork, None]:
         async with session_factory() as session:
             transaction = await session.begin()
             unit_of_work = PostgresTranscriptCancellationUnitOfWork(session)
@@ -165,11 +173,41 @@ def make_transcript_cancellation_uow_factory(
     return build
 
 
+def make_agent_saul_service(
+    *,
+    deps: AgentSaulDeps,
+    context: SaulThreadContext,
+    sink: RunSink,
+    document_source: DocumentContentSource,
+    tenant_membership_service: TenantMembershipService,
+    cancel_on_abort: bool,
+) -> AgentSaulService:
+    """Compose the HTTP/AG-UI runtime service and its outbound adapters."""
+    return AgentSaulService(
+        graph=deps.graph,
+        redis=deps.redis,
+        context=context,
+        sink=sink,
+        transcript_repository_factory=make_transcript_repository_factory(deps.session_factory),
+        transcript_cancellation_uow_factory=make_transcript_cancellation_uow_factory(
+            deps.session_factory
+        ),
+        document_source=document_source,
+        live_authorization_reader=AuthLiveAuthorizationReader(tenant_membership_service),
+        cancel_on_abort=cancel_on_abort,
+    )
+
+
 async def get_transcript_exporter(
     repository: Annotated[TranscriptRepository, Depends(get_transcript_repository)],
 ) -> TranscriptExporter:
     """Deep transcript export operation — owns pagination, cursors, schema gating."""
     return TranscriptExporter(repository)
+
+
+async def get_evidence_service(request: Request) -> EvidenceService:
+    """Read the evidence service composed during application lifespan."""
+    return request.app.state.evidence_service
 
 
 # ---------------------------------------------------------------------------
@@ -249,6 +287,7 @@ AgentSaulWebSocketSecurityContextAnnotated = Annotated[
     Depends(get_agent_saul_ws_security_context),
 ]
 TranscriptExporterDep = Annotated[TranscriptExporter, Depends(get_transcript_exporter)]
+EvidenceServiceDep = Annotated[EvidenceService, Depends(get_evidence_service)]
 DocumentContentSourceDep = Annotated[DocumentContentSource, Depends(get_document_content_source)]
 DocumentContentSourceWsDep = Annotated[
     DocumentContentSource, Depends(get_document_content_source_ws)

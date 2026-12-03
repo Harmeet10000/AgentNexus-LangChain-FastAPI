@@ -455,7 +455,7 @@ class ProviderInvalidRequestError(BaseModel):
     operation: ProviderOperationKind | None = None
     correlation_id: str | None = None
 
-    code: ClassVar[ProviderErrorCode] = ProviderErrorCode.INVALID_REQUEST
+    code: ClassVar[StrEnum] = ProviderErrorCode.INVALID_REQUEST
     retryable: ClassVar[bool] = False
     requires_reconciliation: ClassVar[bool] = False
 
@@ -467,7 +467,7 @@ class ProviderAuthenticationError(BaseModel):
     operation: ProviderOperationKind | None = None
     correlation_id: str | None = None
 
-    code: ClassVar[ProviderErrorCode] = ProviderErrorCode.AUTHENTICATION
+    code: ClassVar[StrEnum] = ProviderErrorCode.AUTHENTICATION
     retryable: ClassVar[bool] = False
     requires_reconciliation: ClassVar[bool] = False
 
@@ -479,7 +479,7 @@ class ProviderRateLimitedError(BaseModel):
     operation: ProviderOperationKind | None = None
     correlation_id: str | None = None
 
-    code: ClassVar[ProviderErrorCode] = ProviderErrorCode.RATE_LIMITED
+    code: ClassVar[StrEnum] = ProviderErrorCode.RATE_LIMITED
     retryable: ClassVar[bool] = True
     requires_reconciliation: ClassVar[bool] = False
 
@@ -491,7 +491,7 @@ class ProviderUnavailableError(BaseModel):
     operation: ProviderOperationKind | None = None
     correlation_id: str | None = None
 
-    code: ClassVar[ProviderErrorCode] = ProviderErrorCode.UNAVAILABLE
+    code: ClassVar[StrEnum] = ProviderErrorCode.UNAVAILABLE
     retryable: ClassVar[bool] = True
     requires_reconciliation: ClassVar[bool] = False
 
@@ -503,7 +503,7 @@ class ProviderNotFoundError(BaseModel):
     operation: ProviderOperationKind | None = None
     correlation_id: str | None = None
 
-    code: ClassVar[ProviderErrorCode] = ProviderErrorCode.NOT_FOUND
+    code: ClassVar[StrEnum] = ProviderErrorCode.NOT_FOUND
     retryable: ClassVar[bool] = False
     requires_reconciliation: ClassVar[bool] = False
 
@@ -517,7 +517,7 @@ class ProviderOutcomeUnknownError(BaseModel):
     correlation_id: str
     message: str = "The provider outcome is unknown; reconcile before retrying"
 
-    code: ClassVar[ProviderErrorCode] = ProviderErrorCode.OUTCOME_UNKNOWN
+    code: ClassVar[StrEnum] = ProviderErrorCode.OUTCOME_UNKNOWN
     retryable: ClassVar[bool] = False
     requires_reconciliation: ClassVar[bool] = True
 
@@ -531,7 +531,7 @@ class ProviderManualReviewRequiredError(BaseModel):
     correlation_id: str
     message: str = "Provider correlation could not be resolved; manual review is required"
 
-    code: ClassVar[ProviderErrorCode] = ProviderErrorCode.MANUAL_REVIEW_REQUIRED
+    code: ClassVar[StrEnum] = ProviderErrorCode.MANUAL_REVIEW_REQUIRED
     retryable: ClassVar[bool] = False
     requires_reconciliation: ClassVar[bool] = True
 
@@ -545,7 +545,7 @@ class ProviderReconciliationRequiredError(BaseModel):
     correlation_id: str
     message: str = "Provider state requires reconciliation before continuing"
 
-    code: ClassVar[ProviderErrorCode] = ProviderErrorCode.RECONCILIATION_REQUIRED
+    code: ClassVar[StrEnum] = ProviderErrorCode.RECONCILIATION_REQUIRED
     retryable: ClassVar[bool] = False
     requires_reconciliation: ClassVar[bool] = True
 
@@ -557,7 +557,7 @@ class ProviderUnexpectedError(BaseModel):
     operation: ProviderOperationKind | None = None
     correlation_id: str | None = None
 
-    code: ClassVar[ProviderErrorCode] = ProviderErrorCode.UNEXPECTED
+    code: ClassVar[StrEnum] = ProviderErrorCode.UNEXPECTED
     retryable: ClassVar[bool] = False
     requires_reconciliation: ClassVar[bool] = False
 

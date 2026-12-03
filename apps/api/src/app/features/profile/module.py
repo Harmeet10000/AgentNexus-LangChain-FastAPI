@@ -10,6 +10,10 @@ from app.platform.module import Module
 if TYPE_CHECKING:
     from typing import Any
 
+    from returns.result import Result
+
+    from app.features.profile.application.ports.profile import AvatarStorage
+
 
 @dataclass(frozen=True, slots=True)
 class ProfileApplication:
@@ -74,28 +78,36 @@ async def build_profile_application(request: Any) -> ProfileApplication:
     storage = getattr(state, "object_store", None)
 
     class _AvatarStorage:
+        bucket: str
+
         def __init__(self, service: Any) -> None:
             self._service = service
-
-        @property
-        def bucket(self) -> str:
-            return self._service.bucket
+            self.bucket = service.bucket
 
         @staticmethod
-        def uri_to_location(uri: str) -> Any:
+        def uri_to_location(uri: str) -> Result[Any, Any]:
             return uri_to_location(uri)
 
-        async def put_object(self, **kwargs: Any) -> Any:
-            return await self._service.put_object(**kwargs)
+        async def put_object(
+            self,
+            *,
+            key: str,
+            data: bytes,
+            content_type: str,
+            metadata: dict[str, str],
+        ) -> Result[str, Any]:
+            return await self._service.put_object(
+                key=key, data=data, content_type=content_type, metadata=metadata
+            )
 
-        async def delete_object(self, **kwargs: Any) -> Any:
-            return await self._service.delete_object(**kwargs)
+        async def delete_object(self, *, key: str) -> Result[None, Any]:
+            return await self._service.delete_object(key=key)
 
-        async def get_signed_get_url(self, **kwargs: Any) -> Any:
-            return await self._service.get_signed_get_url(**kwargs)
+        async def get_signed_get_url(self, *, key: str) -> Result[str, Any]:
+            return await self._service.get_signed_get_url(key=key)
 
     repository = MongoProfileRepository(account_store)
-    storage_port = _AvatarStorage(storage) if storage is not None else None
+    storage_port: AvatarStorage | None = _AvatarStorage(storage) if storage is not None else None
     queries = GetProfileQueryHandler(repository, storage=storage_port)
     commands = UpdateProfileCommandHandler(
         repository,

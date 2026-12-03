@@ -151,16 +151,6 @@ def http_error(
     )
 
 
-class _ExceptionError:
-    kind = ErrorKind.INFRASTRUCTURE
-    code = "INTERNAL_SERVER_ERROR"
-    retryable = False
-
-    def __init__(self, message: str) -> None:
-        self.message = message
-        self.details = None
-
-
 def _error_code_value(code: StrEnum | str) -> str:
     return code.value if isinstance(code, StrEnum) else code
 
@@ -207,21 +197,20 @@ def render_exception(
     correlation_id: str | None = None,
 ) -> Response:
     response = Response(status_code=status_code, headers=headers)
-    payload = render_result(
-        Failure(_ExceptionError(message)),
-        response,
-        failure_status=status_code,
-        failure_code=error_code,
-        failure_data=data,
+    if not is_body_allowed_for_status_code(status_code):
+        return response
+    payload = http_error(
+        message=message,
+        status_code=status_code,
+        data=data,
+        error_code=_error_code_value(error_code),
         trace=trace,
         flow=flow,
         correlation_id=correlation_id,
     )
-    if not is_body_allowed_for_status_code(response.status_code):
-        return response
     return Response(
         content=payload.model_dump_json(),
-        status_code=response.status_code,
+        status_code=status_code,
         headers=headers,
         media_type="application/json",
     )

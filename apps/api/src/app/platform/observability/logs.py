@@ -77,11 +77,11 @@ def build_otel_log_record(record: Any) -> OTelLogRecord:
     """Build an OTEL log record from a redacted Loguru record."""
     span = otel_trace.get_current_span()
     span_context = span.get_span_context() if span is not None else None
-    trace_id = span_context.trace_id if span_context and span_context.is_valid else 0
-    span_id = span_context.span_id if span_context and span_context.is_valid else 0
+    trace_id = span_context.trace_id if span_context.is_valid else 0
+    span_id = span_context.span_id if span_context.is_valid else 0
     trace_flags = (
         TraceFlags.SAMPLED
-        if span_context and span_context.is_valid and span_context.trace_flags.sampled
+        if span_context.is_valid and span_context.trace_flags.sampled
         else TraceFlags.DEFAULT
     )
     attributes = normalize_otel_attributes(record.get("extra", {}))
@@ -134,11 +134,11 @@ def _patch_loguru_sink(logger_provider: SDKLoggerProvider) -> None:
         level=0,
         format="{message}",
     )
-    _patch_loguru_sink._sink_id = new_sink_id  # ty: ignore[unresolved-attribute]
+    _patch_loguru_sink._sink_id = new_sink_id  # ty: ignore[missing-attribute]
 
 
 def _remove_loguru_sink() -> None:
     sink_id = getattr(_patch_loguru_sink, "_sink_id", None)
     if sink_id is not None:
         logger.remove(sink_id)
-        _patch_loguru_sink._sink_id = None  # ty: ignore[unresolved-attribute]
+        _patch_loguru_sink._sink_id = None  # ty: ignore[missing-attribute]

@@ -153,8 +153,10 @@ class PostgresSearchRepository:
                 survivor = await self.get_document_by_content_hash(
                     tenant_id=tenant_id, content_hash=content_hash
                 )
-                if isinstance(survivor, Success) and survivor.unwrap() is not None:
-                    return Success(survivor.unwrap())
+                if isinstance(survivor, Success):
+                    survivor_document = survivor.unwrap()
+                    if survivor_document is not None:
+                        return Success(survivor_document)
                 # The winner vanished between the violation and the re-read
                 # (impossible under row-level timing, but never guess): report
                 # the conflict and let the caller retry the whole ingest.

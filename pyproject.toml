@@ -7,7 +7,7 @@ default-groups = ["dev", "test"]
 [dependency-groups]
 evaluation = ["honcho-ai>=2.0.1", "openevals>=0.2.0"]
 agui-copilotkit-spike = ["ag-ui-langgraph==0.0.48", "copilotkit==0.1.97"]
-dev = ["import-linter>=2.5,<3", "icecream>=2.1.10", "hypothesis>=6.151.9", "pre-commit>=4.3.0", "ruff>=0.15.20", "ty>=0.0.56", "pytest>=8.2.2,<9.0.0", "pytest-asyncio>=0.23.7,<1.0.0", "pytest-cov>=5.0.0,<6.0.0", "pytest-timeout>=2.4.0,<3.0.0", "httpx>=0.27.0,<1.0.0", "factory-boy>=3.3.0,<4.0.0", "fakeredis[lua]>=2.24.0,<3.0.0", "faker>=40.11.0", "schemathesis", "filelock>=3.25.2", "pyyaml>=6.0.3"]
+dev = ["import-linter>=2.5,<3", "icecream>=2.1.10", "hypothesis>=6.151.9", "pre-commit>=4.3.0", "ruff>=0.15.20", "ty==1.0.0", "pytest>=8.2.2,<9.0.0", "pytest-asyncio>=0.23.7,<1.0.0", "pytest-cov>=5.0.0,<6.0.0", "pytest-timeout>=2.4.0,<3.0.0", "httpx>=0.27.0,<1.0.0", "factory-boy>=3.3.0,<4.0.0", "fakeredis[lua]>=2.24.0,<3.0.0", "faker>=40.11.0", "schemathesis", "filelock>=3.25.2", "pyyaml>=6.0.3"]
 test = []
 
 # ────────────────────────────────────────
@@ -371,7 +371,7 @@ root = ["apps/api/src", "tests", "evals", "."]  # Matches your src layout; tests
 
 [tool.ty.rules]
 # --- Runtime error prevention (error level) ---
-unresolved-import = "error"
+import-not-found = "error"
 unresolved-reference = "error"
 invalid-assignment = "error"
 
@@ -380,26 +380,26 @@ unused-awaitable = "warn"                 # Catch forgotten awaits
 
 # --- Function call safety (error level) ---
 invalid-argument-type = "error"
-invalid-return-type = "error"
-call-non-callable = "error"
+invalid-explicit-return = "error"
+not-callable = "error"
 missing-argument = "error"
 no-matching-overload = "error"
 unknown-argument = "error"
 too-many-positional-arguments = "error"
 
 # --- Type system integrity (error level) ---
-invalid-method-override = "error"  # Liskov Substitution Principle
+incompatible-method-override = "error"  # Liskov Substitution Principle
 invalid-exception-caught = "error"
 invalid-raise = "error"
 
 # --- Collection/subscription safety (error level) ---
 not-iterable = "error"
 not-subscriptable = "error"
-invalid-key = "error"
+invalid-typed-dict-key = "error"
 missing-typed-dict-key = "error"
 
 # --- Code quality (error level) ---
-empty-body = "error" # Catch incomplete implementations
+invalid-implicit-return-in-function-with-stub-body = "error" # Catch incomplete implementations
 
 # --- Critical class/function definitions (error level) ---
 conflicting-declarations = "error"  # Variable declared as two conflicting types
@@ -407,11 +407,11 @@ conflicting-metaclass = "error"     # Metaclass conflicts (runtime error)
 duplicate-base = "error"            # Duplicate base classes (runtime error)
 invalid-context-manager = "error"   # with statement protocol violations
 invalid-parameter-default = "error" # Default values not assignable to param type
-dataclass-field-order = "error"     # Required fields before optional fields
+invalid-dataclass-field-order = "error"     # Required fields before optional fields
 invalid-dataclass = "error"         # @dataclass on NamedTuple/TypedDict/Enum/Protocol
 
 # --- Pydantic v2 and magic attribute handling (warn level, allows flexibility) ---
-unresolved-attribute = "warn"
+missing-attribute = "warn"
 redundant-cast = "warn"
 unused-ignore-comment = "warn"
 unsupported-dynamic-base = "warn"
@@ -441,7 +441,6 @@ parameter-already-assigned = "error"      # Catch duplicate keyword args (func(x
 positional-only-parameter-as-kwarg = "error"  # Catch kwarg on positional-only (def f(x, /): f(x=1))
 
 # --- NEW: Medium-impact rules (warn level) ---
-mismatched-type-name = "warn"             # TypeVar("U") assigned to T, TypedDict("Film") to Movie
 experimental-syntax = "warn"              # Flag A & B, ~A intersections/negations (non-standard)
 subclass-of-dataclass-with-order = "warn" # Guard LSP violation with @dataclass(order=True)
 useless-overload-body = "warn"            # @overload bodies are dead code
@@ -461,7 +460,6 @@ invalid-legacy-type-variable = "error"
 invalid-metaclass = "error"
 invalid-named-tuple = "error"
 invalid-type-checking-constant = "error"
-invalid-type-guard-call = "error"
 invalid-type-guard-definition = "error"
 non-callable-init-subclass = "error"
 override-of-final-variable = "error"
@@ -471,8 +469,7 @@ unsupported-bool-conversion = "error"
 static-assert-error = "error"
 
 # --- Additional guardrails (error level) ---
-call-abstract-method = "error"
-invalid-overload = "error"
+abstract-method-call = "error"
 invalid-yield = "error"
 invalid-typed-dict-field = "error"
 invalid-typed-dict-header = "error"
@@ -500,13 +497,13 @@ include = ["tests/**", "evals/ingestion/**"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"          # FakeRedis/_FakeApp/dict passed where protocols are declared
-unresolved-attribute = "ignore"           # Mock attributes (assert_awaited_once, fake call logs)
+missing-attribute = "ignore"              # Mock attributes (assert_awaited_once, fake call logs)
 missing-argument = "ignore"               # Pydantic Annotated[Field(default=...)] defaults misread as required
 not-subscriptable = "ignore"              # object-typed results from fakes
 unsupported-operator = "ignore"           # datetime | None comparisons in hypothesis properties
 too-many-positional-arguments = "ignore"  # Deliberate TypeError probes on public API
 unknown-argument = "ignore"               # Deliberate-typo state keys asserting ValidationError
-invalid-method-override = "ignore"        # Test doubles subclassing external bases
+incompatible-method-override = "ignore"   # Test doubles subclassing external bases
 missing-override-decorator = "ignore"     # Same test doubles
 invalid-assignment = "ignore"             # Monkeypatching module/class attributes
 invalid-type-form = "ignore"              # cast("any", ...) escape hatches for redis fakes
@@ -515,7 +512,7 @@ invalid-type-form = "ignore"              # cast("any", ...) escape hatches for 
 include = ["apps/api/src/alembic/**"]
 
 [tool.ty.overrides.rules]
-unresolved-import = "ignore"  # alembic.context/op are runtime-provided, not stubbed
+import-not-found = "ignore"  # alembic.context/op are runtime-provided, not stubbed
 
 [tool.ty.src]
 # Remove `build` from the excluded directories.

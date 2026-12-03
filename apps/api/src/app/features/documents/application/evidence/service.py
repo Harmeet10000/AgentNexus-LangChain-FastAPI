@@ -584,6 +584,77 @@ class EvidenceService:
             ),
         )
 
+    async def read_evidence_for_thread(
+        self,
+        *,
+        evidence_id: str,
+        principal_id: str,
+        tenant_id: str,
+        allowed_doc_ids: Sequence[str],
+        thread_id: str,
+        request_id: str | None = None,
+        evidence_policy: EvidencePolicy = "mechanically_verified",
+    ) -> EvidenceReadResponse:
+        """Read a stored handle using server-derived thread scope only.
+
+        The HTTP caller supplies neither run nor checkpoint authority. Those
+        values are taken from the opaque, server-issued handle after checking
+        its principal, tenant, thread, and exact document scope. The shared
+        read path then checks the current persisted chunk version again.
+        """
+        handle = await self.handle_store.resolve(evidence_id)
+        if handle is None:
+            return await self._read_evidence_by_id(
+                evidence_id=evidence_id,
+                principal_id=principal_id,
+                tenant_id=tenant_id,
+                allowed_doc_ids=allowed_doc_ids,
+                thread_id=thread_id,
+                run_id="unavailable",
+                request_id=request_id,
+                evidence_policy=evidence_policy,
+            )
+
+        current_scope = _normalized_scope(allowed_doc_ids)
+        if (
+            handle.principal_id != principal_id
+            or handle.tenant_id != tenant_id
+            or handle.thread_id != thread_id
+            or handle.allowed_doc_ids != current_scope
+            or handle.document_id not in current_scope
+        ):
+            response = EvidenceReadResponse(
+                status="unauthorized",
+                evidence_policy=evidence_policy,
+                request_id=request_id,
+                message="Evidence handle is outside the current authorization scope.",
+            )
+            return cast(
+                "EvidenceReadResponse",
+                await self._record_access(
+                    response,
+                    operation="evidence.read",
+                    principal_id=principal_id,
+                    tenant_id=tenant_id,
+                    requested_document_ids=current_scope,
+                    evidence_ids=(evidence_id,),
+                    thread_id=thread_id,
+                    evidence_policy=evidence_policy,
+                ),
+            )
+
+        return await self.read_evidence_by_id(
+            evidence_id=evidence_id,
+            principal_id=principal_id,
+            tenant_id=tenant_id,
+            allowed_doc_ids=current_scope,
+            thread_id=thread_id,
+            run_id=handle.run_id,
+            checkpoint_id=handle.checkpoint_id,
+            request_id=request_id,
+            evidence_policy=evidence_policy,
+        )
+
     async def _read_evidence_by_id(
         self,
         *,

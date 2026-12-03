@@ -14,7 +14,7 @@ class AuditCode(StrEnum):
 
 class AuditInfrastructureError(FeatureError):
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[AuditCode] = AuditCode.DATABASE_ERROR
+    code: ClassVar[StrEnum] = AuditCode.DATABASE_ERROR
     retryable: ClassVar[bool] = False
 
     operation: str

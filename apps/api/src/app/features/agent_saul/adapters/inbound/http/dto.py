@@ -9,6 +9,7 @@ Inbound:  wire frame → ``to_*_command`` → application command
 Outbound frames are encoded by the WebSocket adapter.
 """
 
+from datetime import datetime
 from typing import Annotated, Any, Literal, assert_never
 
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
@@ -24,6 +25,11 @@ from app.features.agent_saul.domain.state import (
     PlanStep,
     ReviewOverride,
     WorkflowStatus,
+)
+from app.features.documents.application.evidence.dto import (
+    EvidenceCoverage,
+    EvidencePolicy,
+    EvidenceStatus,
 )
 
 # ---------------------------------------------------------------------------
@@ -227,6 +233,42 @@ WSOutbound = (
 class CreateSessionResponse(BaseModel, frozen=True):
     thread_id: str
     ws_url: str = Field(description="Fully qualified WS endpoint the client should connect to")
+    allowed_doc_ids: tuple[str, ...] = Field(min_length=1)
+    primary_doc_id: str
+
+
+class FinalReportReadResponse(BaseModel, frozen=True):
+    status: Literal["absent", "available", "unavailable"]
+    findings_reviewed: dict[str, str] = Field(serialization_alias="findingsReviewed")
+    report_finalized: Literal["verified", "unavailable"] = Field(
+        serialization_alias="reportFinalized"
+    )
+    report_version: str | None = Field(serialization_alias="reportVersion")
+    report: dict[str, object] | None
+
+
+class SessionEvidenceItemResponse(BaseModel, frozen=True):
+    evidence_id: str = Field(serialization_alias="evidenceId")
+    document_id: str = Field(serialization_alias="documentId")
+    document_version: int = Field(serialization_alias="documentVersion")
+    pipeline_version: str | None = Field(serialization_alias="pipelineVersion")
+    page_no: int = Field(serialization_alias="pageNo")
+    contract_index: int | None = Field(serialization_alias="contractIndex")
+    graph_indexed: bool = Field(serialization_alias="graphIndexed")
+    graph_indexed_at: datetime | None = Field(serialization_alias="graphIndexedAt")
+    document_title: str = Field(serialization_alias="documentTitle")
+    excerpt: str
+    excerpt_truncated: bool = Field(serialization_alias="excerptTruncated")
+    preamble: str
+
+
+class SessionEvidenceReadResponse(BaseModel, frozen=True):
+    status: EvidenceStatus
+    evidence_policy: EvidencePolicy = Field(serialization_alias="evidencePolicy")
+    coverage: EvidenceCoverage
+    retryable: bool
+    message: str | None
+    items: list[SessionEvidenceItemResponse]
 
 
 # ---------------------------------------------------------------------------

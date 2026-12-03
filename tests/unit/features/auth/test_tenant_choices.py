@@ -18,10 +18,10 @@ if TYPE_CHECKING:
 
 
 class _Rows:
-    def __init__(self, rows: Sequence[tuple[str, str]] = ()) -> None:
+    def __init__(self, rows: Sequence[tuple[str, str, list[str]]] = ()) -> None:
         self._rows = rows
 
-    def all(self) -> list[tuple[str, str]]:
+    def all(self) -> list[tuple[str, str, list[str]]]:
         return list(self._rows)
 
 
@@ -36,7 +36,7 @@ class _MembershipRows:
 class _Session:
     def __init__(
         self,
-        choices: Sequence[tuple[str, str]] = (),
+        choices: Sequence[tuple[str, str, list[str]]] = (),
         member_tenant_ids: Sequence[str] = (),
     ) -> None:
         self.choices = choices
@@ -68,18 +68,21 @@ class _SessionFactory:
     [
         ([], ()),
         (
-            [("tenant-a", "Personal workspace")],
-            (("tenant-a", "Personal workspace"),),
+            [("tenant-a", "Personal workspace", ["analyst"])],
+            (("tenant-a", "Personal workspace", False),),
         ),
         (
-            [("tenant-a", "Personal workspace"), ("tenant-b", "Review team")],
-            (("tenant-a", "Personal workspace"), ("tenant-b", "Review team")),
+            [
+                ("tenant-a", "Personal workspace", ["analyst"]),
+                ("tenant-b", "Review team", ["corpus_admin"]),
+            ],
+            (("tenant-a", "Personal workspace", False), ("tenant-b", "Review team", True)),
         ),
     ],
     ids=["empty", "single-membership", "multiple-memberships"],
 )
 async def test_tenant_choices_follow_sql_membership_rows(
-    choices: Sequence[tuple[str, str]], expected: tuple[tuple[str, str], ...]
+    choices: Sequence[tuple[str, str, list[str]]], expected: tuple[tuple[str, str, bool], ...]
 ) -> None:
     service = TenantMembershipService(_SessionFactory(_Session(choices=choices)))  # type: ignore[arg-type]
 
@@ -106,9 +109,9 @@ async def test_choice_endpoint_uses_only_the_authenticated_principal() -> None:
 
         async def list_tenant_choices_for_user(
             self, *, user_id: str
-        ) -> Success[tuple[tuple[str, str], ...]]:
+        ) -> Success[tuple[tuple[str, str, bool], ...]]:
             self.user_id = user_id
-            return Success((("tenant-a", "Personal workspace"),))
+            return Success((("tenant-a", "Personal workspace", True),))
 
     service = Service()
     account = SimpleNamespace(id="principal-from-auth")
@@ -117,3 +120,8 @@ async def test_choice_endpoint_uses_only_the_authenticated_principal() -> None:
 
     assert service.user_id == account.id
     assert response.status_code == 200
+    assert response.data == {
+        "tenants": [
+            {"tenantId": "tenant-a", "displayName": "Personal workspace", "canManageCorpus": True}
+        ]
+    }

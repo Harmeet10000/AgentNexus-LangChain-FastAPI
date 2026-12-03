@@ -24,14 +24,14 @@ class StorageValidationError(FeatureError):
     """The caller supplied an object reference or plan this adapter rejects."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.VALIDATION
-    code: ClassVar[StorageCode] = StorageCode.INVALID_INPUT
+    code: ClassVar[StrEnum] = StorageCode.INVALID_INPUT
 
 
 class StorageUnavailableError(FeatureError):
     """The bucket or the network failed while serving a storage operation."""
 
     kind: ClassVar[ErrorKind] = ErrorKind.INFRASTRUCTURE
-    code: ClassVar[StorageCode] = StorageCode.UNAVAILABLE
+    code: ClassVar[StrEnum] = StorageCode.UNAVAILABLE
     retryable: ClassVar[bool] = True
     operation: str
 

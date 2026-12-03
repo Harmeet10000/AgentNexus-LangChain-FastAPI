@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from hashlib import sha256
 from typing import TYPE_CHECKING, assert_never, cast
 from uuid import uuid4
 
@@ -24,6 +25,8 @@ from returns.result import Failure, Success
 from app.features.agent_saul.application.dto import (
     CreateSessionResult,
     ErrorEvent,
+    FinalReportRead,
+    FindingsReviewRead,
     ResumeCommand,
     StartSessionCommand,
 )
@@ -70,6 +73,7 @@ from app.features.agent_saul.domain.errors import (
     AgentSaulValidationError,
 )
 from app.features.agent_saul.domain.state import (
+    FinalReport,
     HITLInterruptType,
     PlanStep,
     WorkflowStatus,
@@ -88,7 +92,7 @@ from app.platform.http.result.logging import log_expected_failure
 from app.platform.observability.logging import logger, trace_layer
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Callable
+    from collections.abc import AsyncGenerator, Callable
     from typing import Any
 
     from redis.asyncio import Redis
@@ -96,6 +100,7 @@ if TYPE_CHECKING:
     from app.features.agent_saul.application.ports.document_source import (
         DocumentContentResult,
         DocumentContentSource,
+        DocumentReadinessState,
         DocumentTextFailure,
     )
     from app.features.agent_saul.application.ports.live_authorization import LiveAuthorizationReader
@@ -107,6 +112,7 @@ if TYPE_CHECKING:
     from app.features.agent_saul.application.projection.events import StatePatch
     from app.features.agent_saul.application.runtime import SaulThreadContext
     from app.features.agent_saul.domain.errors import AgentSaulError, AgentSaulResult
+    from app.features.agent_saul.domain.state import Citation, EvidenceRef
 
 
 def _document_preflight_error(
@@ -221,6 +227,15 @@ class ActiveRun:
     transcript_ready: bool = False
     awaiting_resume: bool = False
     step: int = 0
+
+
+@dataclass(frozen=True)
+class CurrentSessionReview:
+    """One owner-authorized checkpoint projection for a selected review."""
+
+    interrupts: tuple[InterruptOpened, ...]
+    primary_document_id: str | None
+    primary_document_readiness: DocumentReadinessState | None
 
 
 class AgentSaulService:
@@ -349,6 +364,11 @@ class AgentSaulService:
 
     async def prepare_resume(self) -> AgentSaulResult[StatePatch]:
         """Read the owner-scoped checkpoint snapshot before opening an SSE resume."""
+        result = await self._authorized_resume_snapshot()
+        return result.map(lambda snapshot: project_state(snapshot.values))
+
+    async def _authorized_resume_snapshot(self) -> AgentSaulResult[StateSnapshot]:
+        """Load one checkpoint and authorize its persisted scope against current grants."""
         configuration = self._build_config(self._context.thread_id)
         try:
             snapshot = await self._graph.aget_state(configuration)
@@ -374,7 +394,255 @@ class AgentSaulService:
         )
         if scope_error is not None:
             return Failure(scope_error)
-        return Success(project_state(saved))
+        return Success(snapshot)
+
+    async def read_current_interrupts(self) -> AgentSaulResult[tuple[InterruptOpened, ...]]:
+        """Project only current, authorized interrupt decisions for this thread."""
+        result = await self._authorized_resume_snapshot()
+        if isinstance(result, Failure):
+            return Failure(result.failure())
+        snapshot = result.unwrap()
+        opened_at = _coerce_ts(snapshot.created_at)
+        if opened_at is None or (datetime.now(tz=UTC) - opened_at) > PAUSE_WINDOW:
+            return Success(())
+        try:
+            hydrate_state(dict(snapshot.values))
+        except StateSchemaVersionError:
+            return Failure(AgentSaulValidationError(message="Saved interrupt is unavailable"))
+        projected: list[InterruptOpened] = []
+        for index, interrupt in enumerate(self._interrupts_of(snapshot)):
+            value = (
+                interrupt.get("value", interrupt)
+                if isinstance(interrupt, Mapping)
+                else getattr(interrupt, "value", None)
+            )
+            if not isinstance(value, Mapping):
+                return Failure(AgentSaulValidationError(message="Saved interrupt is unavailable"))
+            projected_interrupt = _project_interrupt(
+                self._context.thread_id, snapshot, interrupt, index, dict(value)
+            )
+            if projected_interrupt is None:
+                return Failure(AgentSaulValidationError(message="Saved interrupt is unavailable"))
+            projected.append(projected_interrupt)
+        return Success(tuple(projected))
+
+    async def read_current_session_review(self) -> AgentSaulResult[CurrentSessionReview]:
+        """Read the selected session's current prompts and persisted primary doc.
+
+        The primary id is exposed only when it is present in the checkpoint,
+        inside the checkpoint's saved scope, still in the caller's live grants,
+        and confirmed by the document source. Readiness is a separate live read;
+        failure to read readiness leaves that fact unavailable without hiding
+        the independently authorized document identity.
+        """
+        configuration = self._build_config(self._context.thread_id)
+        try:
+            snapshot = await self._graph.aget_state(configuration)
+        except (PostgresError, RedisError, OSError) as exc:
+            exc.add_note(
+                f"thread_id={self._context.thread_id}, operation=read_current_session_review"
+            )
+            self._log.bind(error_type=type(exc).__name__).warning("saul_session_review_read_failed")
+            return Failure(AgentSaulInfrastructureError(message="Run state is unavailable"))
+
+        values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
+        if not _checkpoint_owned_by(values, self._context):
+            return Failure(AgentSaulRunThreadNotFoundError(message="Run thread was not found"))
+        saved_scope = _checkpoint_document_scope(values)
+        if not saved_scope or any(doc not in self._context.allowed_doc_ids for doc in saved_scope):
+            return Failure(AgentSaulRunThreadNotFoundError(message="Run thread was not found"))
+
+        primary_document_id, readiness_status = await self._read_primary_document(
+            values, saved_scope, configuration
+        )
+        interrupts_result = _project_current_interrupts(snapshot, self._context.thread_id, values)
+        if isinstance(interrupts_result, Failure):
+            return Failure(interrupts_result.failure())
+
+        return Success(
+            CurrentSessionReview(
+                interrupts=interrupts_result.unwrap(),
+                primary_document_id=primary_document_id,
+                primary_document_readiness=readiness_status,
+            )
+        )
+
+    async def read_final_report(  # noqa: PLR0914 — keep authorization and provenance checks explicit
+        self,
+    ) -> AgentSaulResult[FinalReportRead]:
+        """Read the exact persisted report snapshot and independent review audit fact."""
+        repository = self._transcript_repository_factory()
+        meta_result = await repository.get_session_meta_for_tenant(
+            session_id=self._context.thread_id,
+            user_id=self._context.user_id,
+            tenant_id=self._context.tenant_id,
+        )
+        if isinstance(meta_result, Failure):
+            return Failure(AgentSaulRunThreadNotFoundError(message="Run thread was not found"))
+        meta = meta_result.unwrap()
+        if not meta.document_scope or any(
+            document_id not in self._context.allowed_doc_ids for document_id in meta.document_scope
+        ):
+            return Failure(AgentSaulRunThreadNotFoundError(message="Run thread was not found"))
+
+        review_result = await repository.get_findings_review_fact(
+            session_id=self._context.thread_id,
+            user_id=self._context.user_id,
+            tenant_id=self._context.tenant_id,
+        )
+        if isinstance(review_result, Failure):
+            return Failure(AgentSaulInfrastructureError(message="Review status is unavailable"))
+        review_fact = review_result.unwrap()
+        findings_reviewed = FindingsReviewRead(
+            status=review_fact.status,
+            reviewed_at=(review_fact.reviewed_at.isoformat() if review_fact.reviewed_at else None),
+        )
+
+        configuration = self._build_config(self._context.thread_id)
+        try:
+            snapshot = await self._graph.aget_state(configuration)
+        except (PostgresError, RedisError, OSError) as exc:
+            exc.add_note(f"thread_id={self._context.thread_id}, operation=read_final_report")
+            self._log.bind(error_type=type(exc).__name__).warning(
+                "saul_final_report_checkpoint_unavailable"
+            )
+            return Failure(AgentSaulInfrastructureError(message="Report is unavailable"))
+
+        values = snapshot.values if isinstance(snapshot.values, Mapping) else {}
+        if not values:
+            return Success(
+                FinalReportRead(
+                    status="unavailable",
+                    findings_reviewed=findings_reviewed,
+                    report_finalized="unavailable",
+                    report_version=None,
+                    report=None,
+                )
+            )
+        saved_scope = _checkpoint_document_scope(values)
+        if (
+            not _checkpoint_owned_by(values, self._context)
+            or not saved_scope
+            or any(
+                document_id not in meta.document_scope
+                or document_id not in self._context.allowed_doc_ids
+                for document_id in saved_scope
+            )
+        ):
+            return Failure(AgentSaulRunThreadNotFoundError(message="Run thread was not found"))
+
+        raw_report = values.get("final_report")
+        if raw_report is None:
+            return Success(
+                FinalReportRead(
+                    status="absent",
+                    findings_reviewed=findings_reviewed,
+                    report_finalized="unavailable",
+                    report_version=None,
+                    report=None,
+                )
+            )
+        try:
+            report = (
+                raw_report
+                if isinstance(raw_report, FinalReport)
+                else FinalReport.model_validate(raw_report)
+            )
+        except (TypeError, ValueError):
+            return Success(
+                FinalReportRead(
+                    status="unavailable",
+                    findings_reviewed=findings_reviewed,
+                    report_finalized="unavailable",
+                    report_version=None,
+                    report=None,
+                )
+            )
+
+        checkpoint_id = _snapshot_checkpoint_id(snapshot)
+        evidence_ids = {
+            evidence.evidence_id
+            for finding in (*report.risk_findings, *report.compliance_findings)
+            for evidence in finding.evidence_refs
+        }
+        finalized = (
+            report.finalization_provenance == "agent_saul_finalization_v1"
+            and report.finalization_id is not None
+            and bool(checkpoint_id)
+            and report.document_id in meta.document_scope
+            and report.document_id in self._context.allowed_doc_ids
+            and all(
+                evidence.document_id in meta.document_scope
+                and evidence.document_id in self._context.allowed_doc_ids
+                for finding in (*report.risk_findings, *report.compliance_findings)
+                for evidence in finding.evidence_refs
+            )
+            and all(
+                citation.evidence_id is None or citation.evidence_id in evidence_ids
+                for citation in (
+                    *report.citations,
+                    *(item for finding in report.risk_findings for item in finding.citations),
+                    *(item for finding in report.compliance_findings for item in finding.citations),
+                )
+            )
+        )
+        if not finalized:
+            return Success(
+                FinalReportRead(
+                    status="unavailable",
+                    findings_reviewed=findings_reviewed,
+                    report_finalized="unavailable",
+                    report_version=None,
+                    report=None,
+                )
+            )
+        report_version = sha256(
+            f"{self._context.thread_id}:{report.finalization_id}".encode()
+        ).hexdigest()[:24]
+        return Success(
+            FinalReportRead(
+                status="available",
+                findings_reviewed=findings_reviewed,
+                report_finalized="verified",
+                report_version=report_version,
+                report=_bounded_report_projection(report),
+            )
+        )
+
+    async def _read_primary_document(
+        self,
+        values: Mapping[str, Any],
+        saved_scope: tuple[str, ...],
+        configuration: RunnableConfig,
+    ) -> tuple[str | None, DocumentReadinessState | None]:
+        candidate = values.get("primary_doc_id")
+        if (
+            not isinstance(candidate, str)
+            or not candidate
+            or len(candidate) > 100
+            or candidate not in saved_scope
+        ):
+            return None, None
+        source = document_content_source_from_config(configuration)
+        if source is None:
+            return None, None
+        presence_kwargs: dict[str, str] = {
+            "user_id": self._context.user_id,
+            "doc_id": candidate,
+        }
+        if self._context.tenant_id:
+            presence_kwargs["tenant_id"] = self._context.tenant_id
+        presence = await source.ensure_document(**presence_kwargs)
+        if isinstance(presence, Failure):
+            return None, None
+        readiness = await _source_readiness(
+            source,
+            user_id=self._context.user_id,
+            doc_id=candidate,
+            tenant_id=self._context.tenant_id or None,
+        )
+        readiness_status = readiness.unwrap().status if isinstance(readiness, Success) else None
+        return candidate, readiness_status
 
     @trace_layer("service")
     async def start_run(
@@ -417,7 +685,7 @@ class AgentSaulService:
         return result
 
     @contextlib.asynccontextmanager
-    async def run_scope(self) -> AsyncIterator[ActiveRun | None]:
+    async def run_scope(self) -> AsyncGenerator[ActiveRun | None, None]:
         """Keep the thread lease through an interactive client's reply wait.
 
         A single-phase caller can omit the scope to release its lease as soon
@@ -1311,20 +1579,13 @@ class AgentSaulService:
         client). Returns False when the pre-wait expiry check already closed
         the turn and put SESSION_PAUSE_EXPIRED on the wire (§8).
         """
-        interrupt_type_raw = interrupt_value.get("type")
-        try:
-            interrupt_type = HITLInterruptType(interrupt_type_raw)
-        except ValueError:
-            await self._send_error(
-                node=None,
-                code="INVALID_INTERRUPT",
-                message="Saved interrupt type is not supported",
-                retryable=False,
-            )
-            return False
-
         interrupts = self._interrupts_of(state_snapshot)
-        if not interrupts:
+        projected = (
+            _project_interrupt(thread_id, state_snapshot, interrupts[0], 0, interrupt_value)
+            if interrupts
+            else None
+        )
+        if projected is None:
             await self._send_error(
                 node=None,
                 code="INVALID_INTERRUPT",
@@ -1332,43 +1593,7 @@ class AgentSaulService:
                 retryable=False,
             )
             return False
-        first_interrupt = interrupts[0]
-        native_id = _native_interrupt_id(first_interrupt)
-        metadata = getattr(state_snapshot, "metadata", None)
-        raw_checkpoint_step = metadata.get("step") if isinstance(metadata, Mapping) else None
-        if not native_id and type(raw_checkpoint_step) is not int:
-            # D3's step/index fallback requires a persisted checkpoint step.
-            await self._send_error(
-                node=None,
-                code="INVALID_INTERRUPT",
-                message="Saved interrupt identity is unavailable",
-                retryable=False,
-            )
-            return False
-        checkpoint_step = raw_checkpoint_step if type(raw_checkpoint_step) is int else 0
-        identifier = public_interrupt_id(
-            thread_id,
-            checkpoint_step=checkpoint_step,
-            interrupt_index=0,
-            native_id=native_id,
-        )
-
-        await self._sink.emit(
-            InterruptOpened(
-                thread_id=thread_id,
-                interrupt_type=interrupt_type,
-                interrupt_id=identifier,
-                payload=interrupt_value,
-                message=interrupt_value.get("message", "Human input required"),
-                response_schema=response_schema(interrupt_type),
-                metadata=interrupt_metadata(interrupt_type),
-                decision_context=decision_context(
-                    interrupt_type,
-                    interrupt_value,
-                    dict(state_snapshot.values),
-                ),
-            )
-        )
+        await self._sink.emit(projected)
         if not await self._persist_budget_pause(
             config=config, state_snapshot=state_snapshot, thread_id=thread_id
         ):
@@ -1393,7 +1618,7 @@ class AgentSaulService:
                 thread_id=thread_id,
                 tenant_id=self._context.tenant_id,
                 correlation_id=self._correlation_id,
-                interrupt_type=interrupt_type,
+                interrupt_type=projected.interrupt_type,
             ).info("saul_agui_interrupt")
         return True
 
@@ -1681,6 +1906,7 @@ class AgentSaulService:
                 return None
             audit_result = await audit(
                 action=command.action,
+                interrupt_type=(interrupt_type.value if interrupt_type is not None else "unknown"),
                 reviewer_id=session_context.user_id,
                 reviewer_role=LegalRole.REVIEWER.value,
                 self_reviewed=str(session_context.user_id) == str(fresh_values.get("user_id")),
@@ -1968,6 +2194,84 @@ def _coerce_ts(raw: object) -> datetime | None:
     return None
 
 
+def _checkpoint_owned_by(values: Mapping[str, Any], context: SaulThreadContext) -> bool:
+    return bool(values) and (
+        values.get("user_id") == context.user_id and values.get("tenant_id") == context.tenant_id
+    )
+
+
+def _checkpoint_document_scope(values: Mapping[str, Any]) -> tuple[str, ...]:
+    raw_scope = values.get("allowed_doc_ids")
+    if isinstance(raw_scope, list) and raw_scope:
+        if any(not isinstance(doc, str) or not doc for doc in raw_scope):
+            return ()
+        return tuple(doc for doc in raw_scope if isinstance(doc, str))
+    legacy_doc_id = values.get("doc_id")
+    return (legacy_doc_id,) if isinstance(legacy_doc_id, str) and legacy_doc_id else ()
+
+
+def _project_current_interrupts(
+    snapshot: StateSnapshot,
+    thread_id: str,
+    values: Mapping[str, Any],
+) -> AgentSaulResult[tuple[InterruptOpened, ...]]:
+    opened_at = _coerce_ts(snapshot.created_at)
+    if opened_at is None or datetime.now(tz=UTC) - opened_at > PAUSE_WINDOW:
+        return Success(())
+    try:
+        hydrate_state(dict(values))
+    except StateSchemaVersionError:
+        return Failure(AgentSaulValidationError(message="Saved interrupt is unavailable"))
+    projected: list[InterruptOpened] = []
+    for index, interrupt in enumerate(AgentSaulService._interrupts_of(snapshot)):
+        value = (
+            interrupt.get("value", interrupt)
+            if isinstance(interrupt, Mapping)
+            else getattr(interrupt, "value", None)
+        )
+        if not isinstance(value, Mapping):
+            return Failure(AgentSaulValidationError(message="Saved interrupt is unavailable"))
+        projected_interrupt = _project_interrupt(thread_id, snapshot, interrupt, index, dict(value))
+        if projected_interrupt is None:
+            return Failure(AgentSaulValidationError(message="Saved interrupt is unavailable"))
+        projected.append(projected_interrupt)
+    return Success(tuple(projected))
+
+
+def _project_interrupt(
+    thread_id: str,
+    snapshot: StateSnapshot,
+    interrupt: object,
+    index: int,
+    value: dict[str, Any],
+) -> InterruptOpened | None:
+    try:
+        interrupt_type = HITLInterruptType(value.get("type"))
+    except (TypeError, ValueError):
+        return None
+    native_id = _native_interrupt_id(interrupt)
+    metadata = getattr(snapshot, "metadata", None)
+    step = metadata.get("step") if isinstance(metadata, Mapping) else None
+    if not native_id and type(step) is not int:
+        return None
+    message = value.get("message")
+    return InterruptOpened(
+        thread_id=thread_id,
+        interrupt_type=interrupt_type,
+        interrupt_id=public_interrupt_id(
+            thread_id,
+            checkpoint_step=step if type(step) is int else 0,
+            interrupt_index=index,
+            native_id=native_id,
+        ),
+        payload=value,
+        message=message[:4096] if isinstance(message, str) else "Human input required",
+        response_schema=response_schema(interrupt_type),
+        metadata=interrupt_metadata(interrupt_type),
+        decision_context=decision_context(interrupt_type, value, dict(snapshot.values)),
+    )
+
+
 def _legacy_planner_proposal(snapshot: StateSnapshot) -> tuple[list[PlanStep] | None, str | None]:
     """Recover a proposal from an old combined planner checkpoint.
 
@@ -2050,6 +2354,106 @@ def _snapshot_checkpoint_id(snapshot: StateSnapshot) -> str:
     )
     checkpoint_id = configurable.get("checkpoint_id") if isinstance(configurable, dict) else None
     return checkpoint_id if isinstance(checkpoint_id, str) else ""
+
+
+def _bounded_report_projection(report: FinalReport) -> dict[str, object]:
+    """Keep the stable report read bounded and free of graph/checkpoint internals."""
+
+    def clip(value: str | None, maximum: int) -> str | None:
+        return value[:maximum] if value is not None else None
+
+    evidence_ids = {
+        evidence.evidence_id
+        for finding in (*report.risk_findings, *report.compliance_findings)
+        for evidence in finding.evidence_refs
+    }
+
+    def citation(item: Citation) -> dict[str, object]:
+        return {
+            "claim": clip(item.claim, 800) or "",
+            "source": clip(item.source, 240) or "",
+            "confidence": item.confidence,
+            "evidenceId": (
+                clip(item.evidence_id, 128) if item.evidence_id in evidence_ids else None
+            ),
+            "contractIndex": item.contract_index,
+        }
+
+    def evidence_ref(item: EvidenceRef) -> dict[str, object]:
+        return {
+            "evidenceId": clip(item.evidence_id, 128) or "",
+            "documentId": clip(item.document_id, 100) or "",
+            "documentVersion": item.document_version,
+            "contractIndex": item.contract_index,
+            "pipelineVersion": clip(item.pipeline_version, 100),
+            "pageNo": item.page_no,
+            "graphIndexed": item.graph_indexed,
+        }
+
+    risk_findings = [
+        {
+            "findingId": clip(item.risk_id, 128) or "",
+            "clauseId": clip(item.clause_id, 128) or "",
+            "label": item.label.value,
+            "title": clip(item.title, 300) or "",
+            "explanation": clip(item.explanation, 2000) or "",
+            "suggestedRevision": clip(item.suggested_revision, 2000),
+            "supportStatus": item.support_status.value,
+            "contractIndex": item.contract_index,
+            "citations": [citation(entry) for entry in item.citations[:4]],
+            "evidence": [evidence_ref(entry) for entry in item.evidence_refs[:4]],
+        }
+        for item in report.risk_findings[:50]
+    ]
+    compliance_findings = [
+        {
+            "findingId": clip(item.finding_id, 128) or "",
+            "clauseId": clip(item.clause_id, 128) or "",
+            "statute": clip(item.statute, 300) or "",
+            "isCompliant": item.is_compliant,
+            "explanation": clip(item.explanation, 2000) or "",
+            "insufficientBasis": item.insufficient_basis,
+            "supportStatus": item.support_status.value,
+            "contractIndex": item.contract_index,
+            "citations": [citation(entry) for entry in item.citations[:4]],
+            "evidence": [evidence_ref(entry) for entry in item.evidence_refs[:4]],
+        }
+        for item in report.compliance_findings[:50]
+    ]
+    overrides = [
+        {
+            "clauseId": clip(item.clause_id, 128) or "",
+            "originalLabel": clip(item.original_label, 100) or "",
+            "overrideLabel": clip(item.override_label, 100) or "",
+            "reasonCode": clip(item.reason_code, 100) or "",
+            "comment": clip(item.comment, 1200),
+            "contractIndex": item.contract_index,
+        }
+        for item in report.human_overrides[:50]
+    ]
+    return {
+        "documentId": report.document_id,
+        "summary": report.summary[:8000],
+        "riskFindings": risk_findings,
+        "complianceFindings": compliance_findings,
+        "humanOverrides": overrides,
+        "suggestedActions": [item[:1000] for item in report.suggested_actions[:50]],
+        "citations": [citation(item) for item in report.citations[:50]],
+        "complianceStatus": report.compliance_status.value,
+        "groundingStatus": report.grounding_status.value,
+        "evidencePolicy": report.evidence_policy[:100],
+        "coverage": {
+            str(key)[:100]: value
+            for key, value in list(report.coverage.items())[:100]
+            if isinstance(value, int) and value >= 0
+        },
+        "unresolvedClaims": [item[:1000] for item in report.unresolved_claims[:50]],
+        "notAssessableReasons": [item[:200] for item in report.not_assessable_reasons[:25]],
+        "ingestionWarnings": [item[:500] for item in report.ingestion_warnings[:25]],
+        "selfReviewed": report.self_reviewed,
+        "reviewerRole": clip(report.reviewer_role, 100),
+        "contractIndices": report.contract_indices[:100],
+    }
 
 
 def _is_plan_approval_interrupt(interrupt: object) -> bool:

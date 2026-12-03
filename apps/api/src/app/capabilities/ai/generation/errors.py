@@ -24,7 +24,7 @@ class TextGenerationUnavailableError(FeatureError):
     source: Literal["text_generation"] = "text_generation"
 
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[TextGenerationCode] = TextGenerationCode.UNAVAILABLE
+    code: ClassVar[StrEnum] = TextGenerationCode.UNAVAILABLE
     retryable: ClassVar[bool] = True
 
 
@@ -38,7 +38,7 @@ class TextGenerationRejectedError(FeatureError):
     source: Literal["text_generation"] = "text_generation"
 
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[TextGenerationCode] = TextGenerationCode.REJECTED
+    code: ClassVar[StrEnum] = TextGenerationCode.REJECTED
     retryable: ClassVar[bool] = False
 
 
@@ -52,7 +52,7 @@ class TextGenerationProtocolError(FeatureError):
     source: Literal["text_generation"] = "text_generation"
 
     kind: ClassVar[ErrorKind] = ErrorKind.EXTERNAL_SERVICE
-    code: ClassVar[TextGenerationCode] = TextGenerationCode.PROTOCOL_ERROR
+    code: ClassVar[StrEnum] = TextGenerationCode.PROTOCOL_ERROR
     retryable: ClassVar[bool] = False
 
 

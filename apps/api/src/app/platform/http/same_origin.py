@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 
 from fastapi import Request
 
+from app.utils import ForbiddenException
+
 _DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
 
 
@@ -24,6 +26,34 @@ def has_same_origin(request: Request, *, origin_required: bool = True) -> bool:
     received = _canonical_origin(origins[0], serialized_origin=True)
     expected = _canonical_origin(str(request.url), serialized_origin=False)
     return received is not None and received == expected
+
+
+def require_console_cookie_origin(request: Request) -> None:
+    """Require the marked same-origin cookie transport for console mutations."""
+    if (
+        not request.headers.get("x-agent-console", "").strip()
+        or "authorization" in request.headers
+        or not has_same_origin(request)
+    ):
+        raise ForbiddenException(detail="A same-origin console cookie request is required")
+
+
+def require_console_cookie_read(request: Request) -> None:
+    """Require the marked cookie transport while allowing Origin-less safe reads."""
+    fetch_site = request.headers.get("sec-fetch-site")
+    origin_present = bool(request.headers.getlist("origin"))
+    marked_cookie_request = bool(request.headers.get("x-agent-console", "").strip()) and (
+        "authorization" not in request.headers
+    )
+    fetch_site_is_same_origin = fetch_site is None or fetch_site == "same-origin"
+    browser_origin_is_proven = origin_present or fetch_site == "same-origin"
+    if (
+        not marked_cookie_request
+        or not has_same_origin(request, origin_required=False)
+        or not fetch_site_is_same_origin
+        or not browser_origin_is_proven
+    ):
+        raise ForbiddenException(detail="A same-origin console cookie request is required")
 
 
 def _canonical_origin(value: str, *, serialized_origin: bool) -> tuple[str, str, int | None] | None:

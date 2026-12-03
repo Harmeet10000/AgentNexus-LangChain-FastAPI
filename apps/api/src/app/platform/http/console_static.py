@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 
 from app.utils import NotFoundException
 
@@ -16,6 +16,17 @@ if TYPE_CHECKING:
 
 _HASHED_ASSET = re.compile(r"-[A-Za-z0-9_-]{8,}\.")
 _CONSOLE_ASSET_RESOURCE = "Console asset"
+_CAPABILITY_PLACEHOLDER = "__CONSOLE_CAPABILITIES__"
+_ACCOUNT_HANDOFFS = frozenset(
+    {
+        "account",
+        "auth/callback",
+        "auth/error",
+        "auth/link/confirm",
+        "reset-password",
+        "verify-email",
+    }
+)
 _CONSOLE_CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; "
     "connect-src 'self'; img-src 'self'; font-src 'self'; "
@@ -45,7 +56,15 @@ def mount_agent_console(
             or not index.is_file()
         ):
             return False
-    except OSError:
+        enabled_surfaces: list[str] = []
+        if enabled:
+            enabled_surfaces.append("workspace")
+        if retrieval_feedback_enabled:
+            enabled_surfaces.append("feedback")
+        index_content = index.read_text(encoding="utf-8").replace(
+            _CAPABILITY_PLACEHOLDER, ",".join(enabled_surfaces)
+        )
+    except (OSError, UnicodeError):
         return False
 
     async def console_root() -> RedirectResponse:
@@ -61,6 +80,7 @@ def mount_agent_console(
         if (
             not enabled
             and not asset_path.startswith("assets/")
+            and asset_path.rstrip("/") not in _ACCOUNT_HANDOFFS
             and not (
                 asset_path == "retrieval-feedback" or asset_path.startswith("retrieval-feedback/")
             )
@@ -85,11 +105,12 @@ def mount_agent_console(
             if file_path != index and _HASHED_ASSET.search(file_path.name)
             else "no-cache, no-store, must-revalidate"
         )
-        response = FileResponse(file_path)
+        response = HTMLResponse(index_content) if file_path == index else FileResponse(file_path)
         response.headers["Cache-Control"] = cache_control
         response.headers["Content-Security-Policy"] = _CONSOLE_CSP
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+        response.headers["Referrer-Policy"] = "no-referrer"
         return response
 
     app.add_api_route("/console", console_root, methods=["GET"], include_in_schema=False)
