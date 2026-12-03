@@ -6,7 +6,8 @@ from decimal import Decimal
 from functools import cache
 from typing import Final, Literal, override
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from joserfc.jwk import RSAKey
+from pydantic import Field, PrivateAttr, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PRODUCTION_SECRET_FIELDS: dict[str, list[str]] = {
@@ -26,6 +27,32 @@ PRODUCTION_SECRET_FIELDS: dict[str, list[str]] = {
     "LANGEXTRACT_API_KEY": ["empty-langextract-api-key"],
 }
 
+_JWT_RSA_MIN_BITS = 2048
+
+
+def _load_jwt_rsa_key_pair(private_material: str, public_material: str) -> tuple[RSAKey, RSAKey]:
+    """Parse and validate RSA keys without exposing secret material in errors."""
+    try:
+        private_key = RSAKey.import_key(private_material.replace("\\n", "\n"))
+        public_key = RSAKey.import_key(public_material.replace("\\n", "\n"))
+    except Exception as exc:
+        message = "Invalid JWT RSA key configuration"
+        raise RuntimeError(message) from exc
+
+    valid_roles = private_key.is_private and not public_key.is_private
+    valid_size = (
+        private_key.private_key is not None
+        and private_key.private_key.key_size >= _JWT_RSA_MIN_BITS
+        and public_key.public_key.key_size >= _JWT_RSA_MIN_BITS
+    )
+    matching_pair = (
+        private_key.public_key.public_numbers() == public_key.public_key.public_numbers()
+    )
+    if not valid_roles or not valid_size or not matching_pair:
+        message = "Invalid JWT RSA key configuration"
+        raise RuntimeError(message)
+    return private_key, public_key
+
 
 #: The width ``search_chunks.embedding`` is created with — pinned here (the
 #: single home of the value) because the vector column is concrete for the life
@@ -36,6 +63,9 @@ SEARCH_EMBEDDING_DIM: Final[int] = 768
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
+
+    _jwt_private_rsa_key: RSAKey | None = PrivateAttr(default=None)
+    _jwt_public_rsa_key: RSAKey | None = PrivateAttr(default=None)
 
     # Pydantic will now automatically look for the exact UPPERCASE name
     # defined in the class (e.g., Settings.APP_NAME will look for the APP_NAME env var).
@@ -655,6 +685,14 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_ROTATION_GRACE_SECONDS: int = Field(default=10, ge=0, le=60)
     PASSWORD_RESET_EXPIRE_MINUTES: int = Field(default=30)
 
+    @property
+    def jwt_private_rsa_key(self) -> RSAKey | None:
+        return self._jwt_private_rsa_key
+
+    @property
+    def jwt_public_rsa_key(self) -> RSAKey | None:
+        return self._jwt_public_rsa_key
+
     # --- OAuth Configuration ---
     OAUTH_STATE_SECRET: SecretStr = Field(default=SecretStr("your-oauth-state-secret"))
     GOOGLE_CLIENT_ID: str = Field(default="")
@@ -837,7 +875,19 @@ class Settings(BaseSettings):
             if missing_key_fields:
                 missing = ", ".join(missing_key_fields)
                 message = f"{self.JWT_ALGORITHM} requires configured RSA key material: {missing}"
-                raise ValueError(message)
+                raise RuntimeError(message)
+
+            private_material = self.JWT_PRIVATE_KEY
+            public_material = self.JWT_PUBLIC_KEY
+            if private_material is None or public_material is None:
+                message = f"{self.JWT_ALGORITHM} requires configured RSA key material"
+                raise RuntimeError(message)
+            private_key, public_key = _load_jwt_rsa_key_pair(
+                private_material.get_secret_value(),
+                public_material.get_secret_value(),
+            )
+            self._jwt_private_rsa_key = private_key
+            self._jwt_public_rsa_key = public_key
 
         if self.ENVIRONMENT == "production" and bad_fields:
             error_lines = "\n".join(f"  - {f}" for f in bad_fields)

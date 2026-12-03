@@ -22,7 +22,7 @@ from uuid import uuid4
 
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from joserfc.errors import ExpiredTokenError, JoseError
-from joserfc.jwk import OctKey, RSAKey
+from joserfc.jwk import OctKey
 from joserfc.jwt import JWTClaimsRegistry
 from joserfc.jwt import decode as jwt_decode
 from joserfc.jwt import encode as jwt_encode
@@ -42,6 +42,8 @@ from app.utils import UnauthorizedException
 if TYPE_CHECKING:
     from typing import Any
 
+    from joserfc.jwk import RSAKey
+
     from app.features.auth.application.ports.session_tokens import DecodedRefreshToken
 
 _DEFAULT_ROLE = "user"
@@ -58,33 +60,24 @@ def _jwt_oct_key() -> OctKey:
     return OctKey(k, k)
 
 
-def _jwt_key_material(value: str) -> str:
-    """Accept PEM keys from environment variables and secret managers."""
-    return value.replace("\\n", "\n")
-
-
-def _jwt_rsa_key(*, private: bool) -> RSAKey:
-    settings = get_settings()
-    material = settings.JWT_PRIVATE_KEY if private else settings.JWT_PUBLIC_KEY
-    if material is None or not material.get_secret_value().strip():
-        kind = "private" if private else "public"
-        message = f"JWT {kind} RSA key is not configured"
-        raise RuntimeError(message)
-    return RSAKey.import_key(_jwt_key_material(material.get_secret_value()))
-
-
 def _jwt_signing_key() -> OctKey | RSAKey:
     settings = get_settings()
     if settings.JWT_ALGORITHM == "HS256":
         return _jwt_oct_key()
-    return _jwt_rsa_key(private=True)
+    if settings.jwt_private_rsa_key is None:
+        message = "JWT private RSA key is not available"
+        raise RuntimeError(message)
+    return settings.jwt_private_rsa_key
 
 
 def _jwt_verification_key() -> OctKey | RSAKey:
     settings = get_settings()
     if settings.JWT_ALGORITHM == "HS256":
         return _jwt_oct_key()
-    return _jwt_rsa_key(private=False)
+    if settings.jwt_public_rsa_key is None:
+        message = "JWT public RSA key is not available"
+        raise RuntimeError(message)
+    return settings.jwt_public_rsa_key
 
 
 def _jwt_header() -> dict[str, str]:
@@ -298,7 +291,7 @@ def _verify_oauth_state(
 
 
 class JwtAccessTokenIssuer(AccessTokenIssuer):
-    """Concrete HS256 access-token issuer."""
+    """Concrete issuer for the configured JWT signing algorithm."""
 
     @override
     def issue(
@@ -322,7 +315,7 @@ class JwtAccessTokenIssuer(AccessTokenIssuer):
 
 
 class JwtRefreshTokenIssuer(RefreshTokenIssuer):
-    """Concrete HS256 refresh-token issuer."""
+    """Concrete refresh-token issuer for the configured JWT algorithm."""
 
     @override
     def issue(
