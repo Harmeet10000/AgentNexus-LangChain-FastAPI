@@ -78,19 +78,35 @@ Verify readiness: `curl http://127.0.0.1:5000/health` → **200** (it is `/healt
 fixture seam for browser acceptance on the local development/test database.
 It refuses to run outside `ENVIRONMENT=development` or `ENVIRONMENT=test`,
 and also requires `--i-understand-dev-only`. The seed is one transaction and
-uses only user/tenant IDs from `.testing-credentials.json`; it creates a
-run-scoped synthetic team tenant, ready document/chunk evidence using the
-registered `SYN-01` source ID, and bounded transcript history. Its private
+uses only user/tenant IDs from `.testing-credentials.json`; it creates the
+fixed `agui_accept_syn_01_v1` synthetic team tenant, ready document/chunk
+evidence using the registered `SYN-01` source ID, and bounded transcript
+history. Before seeding, it verifies that `SYN-01` is registered in
+`fixtures.deterministic_source_ids`, that the acquisition record marks it
+synthetic-owned, and that the source artifact hash still matches. Stable row
+IDs derive from this source identity and fixture labels. Reuse the namespace
+only after exact cleanup: seeding refuses an existing manifest or existing
+derived row identities and does not resume or clean a collision. Its private
 mode-0600 manifest records exact fixture IDs before commit. It does not call
-hosted models or create object-store, vector, or graph-provider identities.
+hosted models or create object-store or vector-provider identities by default.
+The optional `--include-graphiti-edge --graphiti-target development` path adds
+one typed `DEFINES` episode to the root team document's canonical tenant,
+document, version, and contract group. It requires both the explicit target
+selection and the configured `ENVIRONMENT=development`, checks the deterministic
+episode UUID is absent, and writes with Graphiti's `EpisodicNode.save` primitive
+without extraction or embeddings. The private manifest binds cleanup to a
+fingerprint of the configured Neo4j URI/database and records the exact UUID,
+group ID, and source metadata before writing.
 
 Seed with `ENVIRONMENT=development uv run python
 tools/operations/live_measurement/agui_browser_fixtures.py seed
 --i-understand-dev-only`; clean with the same command and `cleanup`. Keep the
 manifest path returned by the runner until cleanup succeeds. Cleanup deletes
 only the manifest's rows, exact thread checkpoint IDs, and exact Redis lease
-keys. Preserve the original database baseline and the mode-0600 identity
-registry.
+keys. For a Graphiti-enabled seed, pass `--graphiti-target development` to
+cleanup; it deletes and verifies absence of only the manifest's exact episode
+UUID plus group and source metadata predicates. Preserve the original database
+baseline and the mode-0600 identity registry.
 
 For browser streaming, `tools/operations/live_measurement/agui_browser_server.py`
 is a separate guarded local launcher. It wraps the normal FastAPI lifespan and
@@ -99,6 +115,18 @@ graph; HTTP auth, document scope/readiness, transcript persistence, checkpoint,
 Redis lease, and SSE remain on production paths. It has no production setting
 or endpoint and refuses to launch without the same explicit dev-only
 acknowledgment.
+
+The guarded ASGI bridge records each successful API-generated session
+`thread_id` in the same private manifest before forwarding the response to the
+browser. If a session request loses its response during commit, first perform a
+read-only query scoped to the exact fixture tenant and principal, identify one
+unambiguous newly created session, then add that exact API-generated or
+authoritatively recovered ID with `ENVIRONMENT=development uv run python
+tools/operations/live_measurement/agui_browser_fixtures.py track-session
+--i-understand-dev-only --manifest /tmp/agui_browser_fixture_manifest.json
+--session-id <uuid>`. Do not guess an ID or track a user session. Exact cleanup
+includes these application-created session IDs even when no run or SSE phase
+began.
 
 ## Flags (all default-off in apps/api/src/app/config/settings.py — restore after runs)
 
@@ -170,10 +198,8 @@ LISTEN shutdown after the Postgres drop was the same pressure event.
 
 ## Subagent tooling directive (standing)
 
-Every subagent working in this repo MUST follow `.opencode/skills/orient/SKILL.md`
-routing: `codegraph_explore` (MCP) for symbol/concept questions, `codegraph`
-CLI (`query/node/impact/affected`) for symbol edges and blast radius, `rg`
-only as a discoverer, `ast-grep` for shapes. Include the directive verbatim in
-every subagent prompt: "Search via codegraph per .opencode/skills/orient/SKILL.md
-— codegraph_explore for concepts, codegraph node/impact for symbol edges, rg
-only as a last-resort string discoverer."
+Every subagent working in this repo MUST use CodeGraph for symbol, concept, and
+relationship searches; use `rg` for literal-string discovery and `ast-grep` for
+structural patterns. Include this directive in every subagent prompt:
+"Use CodeGraph for symbol/concept/relationship searches, rg for literal-string
+discovery, and ast-grep for structural patterns."

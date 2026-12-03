@@ -3,8 +3,8 @@
 This module serves the *real built console* and the public HTTP/SSE/auth/tenant/
 session/interrupt contracts it consumes. It is intentionally standalone: no
 PostgreSQL, Neo4j, Redis, object storage, feature code, or external provider is
-imported or contacted. It exists so task 6.11 can be accepted as a presentation
-boundary without depending on cloud-service availability.
+imported or contacted. It exists to check browser presentation behavior without
+depending on cloud-service availability.
 
 Scope: deterministic production-console *accessibility* acceptance. Backend
 lifecycle acceptance is covered separately by tasks 6.9 and the guarded rollout
@@ -17,6 +17,7 @@ import argparse
 import asyncio
 import json
 import mimetypes
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -51,9 +52,19 @@ SAFE_TERMINAL_CODE = "FINAL_REPORT_MISSING"
 SAFE_TERMINAL_EXPLANATION = (
     "This run stopped with FINAL_REPORT_MISSING. It will not be retried automatically."
 )
+_HASHED_ASSET = re.compile(r"-[A-Za-z0-9_-]{8,}\.")
+_CONSOLE_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; "
+    "connect-src 'self'; img-src 'self'; font-src 'self'; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+)
 
 SCENARIO_PLAN = "plan"
 SCENARIO_REVIEW = "review"
+SCENARIO_CLARIFICATION = "clarification"
+SCENARIO_OCR = "ocr"
+SCENARIO_LATE_EVENT = "late_event"
+SCENARIO_UNKNOWN_EVENT = "unknown_event"
 SCENARIO_RETRY = "retry"
 SCENARIO_ERROR = "error"
 SCENARIO_DECISION_ERROR = "decision_error"
@@ -62,6 +73,10 @@ DECISION_SUBMISSION_ERROR_CODE = "DECISION_REFUSED"
 _SCENARIO_TOKENS = (
     ("A11YDECISIONERROR", SCENARIO_DECISION_ERROR),
     ("A11YERROR", SCENARIO_ERROR),
+    ("A11YOCR", SCENARIO_OCR),
+    ("A11YCLARIFICATION", SCENARIO_CLARIFICATION),
+    ("A11YLATEEVENT", SCENARIO_LATE_EVENT),
+    ("A11YUNKNOWN", SCENARIO_UNKNOWN_EVENT),
     ("A11YRETRY", SCENARIO_RETRY),
     ("A11YREVIEW", SCENARIO_REVIEW),
     ("A11YPLAN", SCENARIO_PLAN),
@@ -178,6 +193,45 @@ def _review_interrupt() -> dict[str, Any]:
     }
 
 
+def _clarification_interrupt(index: int = 1) -> dict[str, Any]:
+    question = f"Which date range should synthetic review prompt {index} cover?"
+    return {
+        "id": f"a11y-clarification-interrupt-{index}",
+        "reason": "clarification_needed",
+        "message": question,
+        "responseSchema": {
+            "type": "object",
+            "required": ["feedback"],
+            "properties": {"feedback": {"type": "string", "maxLength": 4096}},
+        },
+        "metadata": {
+            "ui": "clarification",
+            "decisionContext": {
+                "type": "clarification_needed",
+                "question": question,
+                "responseMaxLength": 4096,
+            },
+        },
+    }
+
+
+def _ocr_interrupt() -> dict[str, Any]:
+    return {
+        "id": "a11y-ocr-interrupt",
+        "reason": "ocr_reupload",
+        "message": "The synthetic scan needs a clearer source document.",
+        "responseSchema": {"type": "object"},
+        "metadata": {
+            "ui": "ocr_reupload",
+            "decisionContext": {
+                "type": "ocr_reupload",
+                "operation": "replace_document_source",
+                "destination": None,
+            },
+        },
+    }
+
+
 def _run_finish_interrupt(interrupt: dict[str, Any], **header: object) -> dict[str, Any]:
     return _agui(
         "RUN_FINISHED",
@@ -261,6 +315,34 @@ def run_events(*, scenario: str, phase: int, thread_id: str, run_id: str) -> lis
             end,
             (_run_finish_interrupt(_plan_interrupt(), **header), 0.0),
         ]
+    if scenario == SCENARIO_CLARIFICATION and phase == 0:
+        return [
+            *lead,
+            *common,
+            text,
+            *chunks,
+            end,
+            (
+                _agui(
+                    "RUN_FINISHED",
+                    outcome={
+                        "type": "interrupt",
+                        "interrupts": [_clarification_interrupt(index) for index in (1, 2, 3)],
+                    },
+                    **header,
+                ),
+                0.0,
+            ),
+        ]
+    if scenario == SCENARIO_OCR and phase == 0:
+        return [
+            *lead,
+            *common,
+            text,
+            *chunks,
+            end,
+            (_run_finish_interrupt(_ocr_interrupt(), **header), 0.0),
+        ]
     if scenario in {SCENARIO_PLAN, SCENARIO_REVIEW} and phase == 1:
         if scenario == SCENARIO_PLAN:
             return [
@@ -295,6 +377,45 @@ def run_events(*, scenario: str, phase: int, thread_id: str, run_id: str) -> lis
             end,
             (_run_finish_interrupt(_review_interrupt(), **header), 0.0),
         ]
+    if scenario == SCENARIO_UNKNOWN_EVENT and phase == 0:
+        return [
+            *lead,
+            *common,
+            (_agui("FUTURE_GRAPH_NODE", nodeName="credentialed_secret_node", **header), _SSE_DELAY),
+            (
+                _agui(
+                    "STEP_STARTED",
+                    stepName="credentialed_secret_node",
+                    stepId="unknown",
+                    threadId="stale-thread",
+                    runId="stale-run",
+                ),
+                _SSE_DELAY,
+            ),
+            text,
+            *chunks,
+            end,
+            (_agui("RUN_FINISHED", outcome={"type": "success"}, **header), 0.0),
+        ]
+    if scenario == SCENARIO_LATE_EVENT and phase == 0:
+        return [
+            *lead,
+            *common,
+            text,
+            *chunks,
+            end,
+            (_agui("RUN_FINISHED", outcome={"type": "success"}, **header), 0.0),
+            (_agui("RUN_FINISHED", outcome={"type": "success"}, **header), _SSE_DELAY),
+            (
+                _agui(
+                    "TEXT_MESSAGE_CONTENT",
+                    messageId=f"msg-{run_id}",
+                    delta="LATE_EVENT_MUST_NOT_APPEAR",
+                    **header,
+                ),
+                _SSE_DELAY,
+            ),
+        ]
     return [
         *lead,
         *common,
@@ -313,6 +434,7 @@ class A11yContract:
         self.phases: dict[str, int] = {}
         self.requests: list[dict[str, Any]] = []
         self.thread_sequence = 0
+        self.interrupt_kind: str | None = None
 
     def next_thread_id(self) -> str:
         self.thread_sequence += 1
@@ -346,7 +468,17 @@ def build_app(  # noqa: PLR0915 — flat contract routes stay together for revie
         body = json.loads(await request.body() or b"{}")
         if isinstance(body, dict) and isinstance(body.get("offline"), bool):
             contract.offline = bool(body["offline"])
-        return JSONResponse({"offline": contract.offline})
+        interrupt_kind = body.get("interrupt_kind") if isinstance(body, dict) else None
+        if interrupt_kind in {
+            "clarification_needed",
+            "ocr_reupload",
+            "human_review_required",
+            "resolved",
+        }:
+            contract.interrupt_kind = None if interrupt_kind == "resolved" else interrupt_kind
+        return JSONResponse(
+            {"offline": contract.offline, "interrupt_kind": contract.interrupt_kind}
+        )
 
     async def bridge_page(request: Request) -> Response:  # noqa: ARG001 — ASGI signature
         html = (
@@ -371,6 +503,8 @@ def build_app(  # noqa: PLR0915 — flat contract routes stay together for revie
                         "scenario": scenario_from_body(item.get("body", {}))
                         if item.get("kind") == "run"
                         else None,
+                        "event_types": item.get("event_types", []),
+                        "late_event_sent": item.get("late_event_sent", False),
                     }
                     for item in contract.requests
                 ]
@@ -385,13 +519,38 @@ def build_app(  # noqa: PLR0915 — flat contract routes stay together for revie
             return JSONResponse(_error("Console is disabled", "CONSOLE_DISABLED"), 404)
         if not authorized(request):
             return JSONResponse(_error("Sign in required", "UNAUTHORIZED"), 401)
-        return JSONResponse(_envelope({"identity_epoch": "a11y-epoch-1"}))
+        return JSONResponse(
+            _envelope(
+                {
+                    "identity_epoch": "a11y-epoch-1",
+                    "new_reviews_available": True,
+                }
+            )
+        )
+
+    async def identity(request: Request) -> Response:
+        if not authorized(request):
+            return JSONResponse(_error("Sign in required", "UNAUTHORIZED"), 401)
+        return JSONResponse(
+            _envelope(
+                {
+                    "id": SYNTHETIC_USER_ID,
+                    "role": "reviewer",
+                    "email": "reviewer@example.invalid",
+                    "full_name": "Synthetic Reviewer",
+                }
+            )
+        )
 
     async def tenants(request: Request) -> Response:
         if not authorized(request):
             return JSONResponse(_error("Sign in required", "UNAUTHORIZED"), 401)
         options = [
-            {"tenantId": tenant_id, "displayName": TENANT_DISPLAY_NAMES[tenant_id]}
+            {
+                "tenantId": tenant_id,
+                "displayName": TENANT_DISPLAY_NAMES[tenant_id],
+                "canManageCorpus": True,
+            }
             for tenant_id in SYNTHETIC_TENANT_IDS
         ]
         return JSONResponse(_envelope({"tenants": options}))
@@ -420,6 +579,8 @@ def build_app(  # noqa: PLR0915 — flat contract routes stay together for revie
                 {
                     "thread_id": contract.next_thread_id(),
                     "ws_url": "wss://localhost/agent-saul/ws",
+                    "allowed_doc_ids": body.get("allowed_doc_ids", []),
+                    "primary_doc_id": body.get("primary_doc_id", ""),
                 }
             )
         )
@@ -478,6 +639,95 @@ def build_app(  # noqa: PLR0915 — flat contract routes stay together for revie
         ]
         return JSONResponse(_envelope({"rows": rows, "nextCursor": None, "hasMore": False}))
 
+    async def report(request: Request) -> Response:
+        if not authorized(request):
+            return JSONResponse(_error("Sign in required", "UNAUTHORIZED"), 401)
+        return JSONResponse(
+            _envelope(
+                {
+                    "status": "unavailable",
+                    "findingsReviewed": {"status": "unavailable"},
+                    "reportFinalized": "unavailable",
+                    "reportVersion": None,
+                    "report": None,
+                }
+            )
+        )
+
+    async def interrupts(request: Request) -> Response:
+        if not authorized(request):
+            return JSONResponse(_error("Sign in required", "UNAUTHORIZED"), 401)
+        interrupts_for_session = (
+            [_ocr_interrupt()]
+            if contract.interrupt_kind == "ocr_reupload"
+            else [_clarification_interrupt(index) for index in (1, 2, 3)]
+            if contract.interrupt_kind == "clarification_needed"
+            else [_review_interrupt()]
+            if contract.interrupt_kind == "human_review_required"
+            else []
+        )
+        return JSONResponse(
+            _envelope({"interrupts": interrupts_for_session, "primaryDocument": None})
+        )
+
+    async def evidence(request: Request) -> Response:
+        if not authorized(request):
+            return JSONResponse(_error("Sign in required", "UNAUTHORIZED"), 401)
+        evidence_id = request.path_params["evidence_id"]
+        return JSONResponse(
+            _envelope(
+                {
+                    "status": "ok",
+                    "evidencePolicy": "mechanically_verified",
+                    "coverage": {
+                        "documents_requested": 1,
+                        "documents_ready": 1,
+                        "documents_with_warnings": 0,
+                        "documents_failed": 0,
+                        "documents_not_ready": 0,
+                        "graph_indexed_documents": 0,
+                        "graph_unavailable_documents": 1,
+                    },
+                    "retryable": False,
+                    "message": None,
+                    "items": [
+                        {
+                            "evidenceId": evidence_id,
+                            "documentId": SYNTHETIC_DOCUMENT_ID,
+                            "documentVersion": 1,
+                            "pipelineVersion": None,
+                            "pageNo": 1,
+                            "contractIndex": None,
+                            "graphIndexed": False,
+                            "graphIndexedAt": None,
+                            "documentTitle": SYNTHETIC_DOCUMENT_TITLE,
+                            "excerpt": "Synthetic excerpt for browser presentation acceptance.",
+                            "excerptTruncated": False,
+                            "preamble": "Synthetic source page 1",
+                        }
+                    ],
+                }
+            )
+        )
+
+    async def export(request: Request) -> Response:
+        if not authorized(request):
+            return JSONResponse(_error("Sign in required", "UNAUTHORIZED"), 401)
+        row = {
+            "type": "transcript_row",
+            "row_id": 1,
+            "turn_seq": 1,
+            "ordinal": 1,
+            "kind": "message",
+            "role": "assistant",
+            "content": "Synthetic transcript export.",
+        }
+        return Response(
+            json.dumps(row, separators=(",", ":")) + "\n",
+            media_type="application/x-ndjson",
+            headers={"cache-control": "no-store"},
+        )
+
     async def runs(request: Request) -> Response:
         if not authorized(request):
             return JSONResponse(_error("Sign in required", "UNAUTHORIZED"), 401)
@@ -488,12 +738,27 @@ def build_app(  # noqa: PLR0915 — flat contract routes stay together for revie
         thread_id = str(body.get("threadId") or body.get("thread_id") or "a11y-thread-1")
         run_id = str(body.get("runId") or body.get("run_id") or "a11y-run-1")
         scenario = scenario_from_body(body)
+        contract.interrupt_kind = (
+            "clarification_needed"
+            if scenario == SCENARIO_CLARIFICATION
+            else "ocr_reupload"
+            if scenario == SCENARIO_OCR
+            else "human_review_required"
+            if scenario == SCENARIO_REVIEW
+            else "clarification_needed"
+            if scenario in {SCENARIO_PLAN, SCENARIO_DECISION_ERROR}
+            else None
+        )
         phase = contract.next_phase(thread_id)
         if scenario == SCENARIO_DECISION_ERROR and phase > 0:
             return JSONResponse(
                 _error(DECISION_SUBMISSION_ERROR_MESSAGE, DECISION_SUBMISSION_ERROR_CODE), 409
             )
         events = run_events(scenario=scenario, phase=phase, thread_id=thread_id, run_id=run_id)
+        contract.requests[-1]["event_types"] = [event.get("type") for event, _ in events]
+        contract.requests[-1]["late_event_sent"] = any(
+            event.get("delta") == "LATE_EVENT_MUST_NOT_APPEAR" for event, _ in events
+        )
 
         async def stream() -> AsyncIterator[bytes]:
             for event, delay in events:
@@ -519,11 +784,30 @@ def build_app(  # noqa: PLR0915 — flat contract routes stay together for revie
         candidate = (dist / path).resolve()
         if candidate.is_file() and dist.resolve() in candidate.parents:  # noqa: ASYNC240 — local harness static serving
             content_type = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
-            return FileResponse(candidate, media_type=content_type)
+            cache_control = (
+                "public, max-age=31536000, immutable"
+                if _HASHED_ASSET.search(candidate.name)
+                else "no-cache, no-store, must-revalidate"
+            )
+            return FileResponse(
+                candidate,
+                media_type=content_type,
+                headers={
+                    "Content-Security-Policy": _CONSOLE_CSP,
+                    "Cache-Control": cache_control,
+                },
+            )
         index = dist / "index.html"
         if not index.is_file():
             return JSONResponse(_error("Console build is missing", "CONSOLE_BUILD_MISSING"), 503)
-        return FileResponse(index, media_type="text/html")
+        return FileResponse(
+            index,
+            media_type="text/html",
+            headers={
+                "Content-Security-Policy": _CONSOLE_CSP,
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+            },
+        )
 
     routes = [
         Route(SESSION_PATH, session, methods=["GET"]),
@@ -534,11 +818,22 @@ def build_app(  # noqa: PLR0915 — flat contract routes stay together for revie
         Route("/console", console, methods=["GET"]),
         Route("/console/{path:path}", console, methods=["GET"]),
         Route("/api/v2/agent-saul/agui/bootstrap", bootstrap, methods=["GET"]),
+        Route("/api/v2/auth/me", identity, methods=["GET"]),
         Route("/api/v2/auth/tenants", tenants, methods=["GET"]),
         Route("/api/v2/documents/{document_id}/status", document_status, methods=["GET"]),
         Route("/api/v2/agent-saul/sessions", preflight, methods=["POST"]),
         Route("/api/v2/agent-saul/sessions", sessions, methods=["GET"]),
         Route("/api/v2/agent-saul/sessions/{session_id}/transcript", transcript, methods=["GET"]),
+        Route("/api/v2/agent-saul/sessions/{session_id}/report", report, methods=["GET"]),
+        Route("/api/v2/agent-saul/sessions/{session_id}/export", export, methods=["GET"]),
+        Route(
+            "/api/v2/agent-saul/sessions/{session_id}/evidence/{evidence_id}",
+            evidence,
+            methods=["GET"],
+        ),
+        Route(
+            "/api/v2/agent-saul/agui/sessions/{session_id}/interrupts", interrupts, methods=["GET"]
+        ),
         Route("/api/v2/agent-saul/agui/runs", runs, methods=["POST"]),
     ]
     return Starlette(routes=routes)

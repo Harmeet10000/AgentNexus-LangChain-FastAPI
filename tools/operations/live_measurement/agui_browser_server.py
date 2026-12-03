@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 _DEFAULT_MANIFEST = Path(tempfile.gettempdir()) / "agui_browser_fixture_manifest.json"
 _BRIDGE_SESSION_PATH = "/__acceptance/session"
 _BRIDGE_TRACK_PATH = "/__acceptance/track"
+_SESSION_CREATE_PATH = "/api/v2/agent-saul/sessions"
 _AGUI_RUN_PATH = "/api/v2/agent-saul/agui/runs"
 
 
@@ -191,7 +192,8 @@ def _build_acceptance_graph(checkpointer: Any, redis: Any) -> Any:  # noqa: PLR0
             model = AcceptanceChatModel(
                 tokens=(
                     "Synthetic evidence for SYN-01. ",
-                    "The notice period is thirty days in this test fixture.",
+                    "The court may allow a further thirty days after the three-month period, "
+                    "but not thereafter.",
                 )
             )
         content = await _collect_tokens(model, "synthetic acceptance analysis")
@@ -223,7 +225,9 @@ def _build_acceptance_graph(checkpointer: Any, redis: Any) -> Any:  # noqa: PLR0
 
     async def finish(state: dict[str, Any]) -> dict[str, Any]:
         document_id = state["doc_id"]
-        summary = "The sample notice period is thirty days in SYN-01."
+        summary = (
+            "SYN-01 permits a further thirty days after the three-month period, but not thereafter."
+        )
         return {
             "final_report": FinalReport(
                 document_id=document_id,
@@ -232,7 +236,9 @@ def _build_acceptance_graph(checkpointer: Any, redis: Any) -> Any:  # noqa: PLR0
                 compliance_findings=[],
                 human_overrides=[],
                 suggested_actions=[],
-                citations=[Citation(claim=summary, source="SYN-01", evidence_id=document_id, confidence=1)],
+                citations=[
+                    Citation(claim=summary, source="SYN-01", evidence_id=document_id, confidence=1)
+                ],
             ),
         }
 
@@ -271,10 +277,68 @@ class _BrowserAcceptanceBridge:
         if path == _BRIDGE_TRACK_PATH and method == "POST":
             await self._track_run(receive, send)
             return
+        if path == _SESSION_CREATE_PATH and method == "POST":
+            await self._track_created_session(scope, receive, send)
+            return
         if path == _AGUI_RUN_PATH and method == "POST":
             await self._track_and_forward_run(scope, receive, send)
             return
         await self._application(scope, receive, send)
+
+    async def _track_created_session(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        messages: list[dict[str, Any]] = []
+
+        async def capture(message: dict[str, Any]) -> None:
+            messages.append(message)
+
+        await self._application(scope, receive, capture)
+        status = next(
+            (
+                message.get("status", 0)
+                for message in messages
+                if message["type"] == "http.response.start"
+            ),
+            0,
+        )
+        body = b"".join(
+            message.get("body", b"")
+            for message in messages
+            if message["type"] == "http.response.body"
+        )
+        if 200 <= status < 300 and len(body) <= 65536:
+            try:
+                payload = json.loads(body)
+            except (UnicodeDecodeError, ValueError):
+                payload = None
+            thread_ids = self._thread_ids(payload)
+            if len(thread_ids) == 1:
+                from tools.operations.live_measurement.agui_browser_fixtures import (  # noqa: PLC0415 — guarded bridge path
+                    _record_application_session,
+                )
+
+                async with self._tracking_lock:
+                    _record_application_session(self._manifest_path, thread_ids[0])
+        for message in messages:
+            await send(message)
+
+    @staticmethod
+    def _thread_ids(value: Any) -> list[str]:
+        if isinstance(value, dict):
+            found = [
+                value["thread_id"]
+                for key in ("thread_id", "threadId")
+                if isinstance(value.get(key), str)
+            ]
+            for child in value.values():
+                found.extend(_BrowserAcceptanceBridge._thread_ids(child))
+            return list(dict.fromkeys(found))
+        if isinstance(value, list):
+            return [
+                thread_id
+                for child in value
+                for thread_id in _BrowserAcceptanceBridge._thread_ids(child)
+            ]
+        return []
 
     async def _track_and_forward_run(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         body = bytearray()

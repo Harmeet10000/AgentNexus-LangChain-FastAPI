@@ -1,0 +1,93 @@
+asyncapi: 3.0.0
+info:
+  title: Console workflow observations
+  version: 1.0.0
+  description: >
+    Browser-side observations normalized from existing SSE and HTTP contracts.
+    Channel addresses identify observation sources. Payloads describe console
+    projections, and the underlying wire responses retain their existing formats.
+channels:
+  agent:
+    address: /api/v2/agent-saul/agui/runs
+    description: Agent phase ended scenario. Source is a correlated SSE terminal outcome. Session reconciliation is a separate authorized read.
+    messages:
+      ended:
+        $ref: '#/components/messages/agentEnded'
+  crawl:
+    address: /api/v2/crawler/crawl/{crawl_id}
+    description: Crawl status observed scenario. Source is an authorized status read.
+    parameters:
+      crawl_id:
+        description: Stable identifier returned by crawl creation.
+    messages:
+      observed:
+        $ref: '#/components/messages/crawlObserved'
+  billing:
+    address: /api/v2/subscriptions/{subscription_id}
+    description: Billing status reconciled scenario. Enrich with authorized payment reads when a payment ID is available.
+    parameters:
+      subscription_id:
+        description: Stable subscription identifier from the authorized billing workflow.
+    messages:
+      reconciled:
+        $ref: '#/components/messages/billingReconciled'
+operations:
+  observeAgent:
+    action: receive
+    channel:
+      $ref: '#/channels/agent'
+  observeCrawl:
+    action: receive
+    channel:
+      $ref: '#/channels/crawl'
+  reconcileBilling:
+    action: receive
+    channel:
+      $ref: '#/channels/billing'
+components:
+  messages:
+    agentEnded:
+      name: AgentPhaseEnded
+      payload:
+        type: object
+        required: [threadId, runId, outcome]
+        properties:
+          threadId: {type: string}
+          runId: {type: string}
+          outcome: {type: string, enum: [success, failed, cancelled, interrupted]}
+          interruptIds:
+            type: array
+            minItems: 1
+            uniqueItems: true
+            items: {type: string}
+        allOf:
+          - if:
+              properties:
+                outcome: {const: interrupted}
+            then:
+              required: [interruptIds]
+            else:
+              not:
+                required: [interruptIds]
+    crawlObserved:
+      name: CrawlStatusObserved
+      payload:
+        type: object
+        required: [crawlId, status]
+        properties:
+          crawlId: {type: string}
+          status:
+            type: string
+            enum: [pending, running, completed, partial, failed, cancelling, cancelled]
+    billingReconciled:
+      name: BillingStatusReconciled
+      payload:
+        type: object
+        required: [subscriptionId, subscriptionStatus]
+        properties:
+          subscriptionId: {type: string}
+          subscriptionStatus: {type: string}
+          paymentId: {type: string}
+          paymentStatus: {type: string}
+        dependencies:
+          paymentStatus: [paymentId]

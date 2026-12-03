@@ -22,18 +22,48 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 from uuid import NAMESPACE_URL, UUID, uuid5
 
+import anyio
+
 if TYPE_CHECKING:
     from typing import Any
 
-_NAMESPACE_RE = re.compile(r"agui_accept_[0-9]{8}_[0-9a-f]{16}")
+_NAMESPACE_RE = re.compile(r"agui_accept_[a-z0-9][a-z0-9_-]{0,63}")
 _MANIFEST_VERSION = 1
 _DEFAULT_MANIFEST = Path(tempfile.gettempdir()) / "agui_browser_fixture_manifest.json"
+_CORPUS_METADATA = Path(__file__).resolve().parents[3] / "evals/corpus/acquisition/SYN-01.json"
+_CORPUS_ARTIFACT = (
+    Path(__file__).resolve().parents[3] / "evals/corpus/artifacts/SYN-01/original.txt"
+)
 _FIXTURE_SOURCE_ID = "SYN-01"
+_FIXTURE_NAMESPACE = "agui_accept_syn_01_v1"
 _FIXTURE_TEXT = (
-    "Synthetic acceptance corpus SYN-01. This fixture contains no real client data. "
-    "The sample notice period is thirty days for retrieval display only."
+    "Provided that if the Court is satisfied that the applicant was prevented by sufficient cause "
+    "from making the application within the said period of three months, it may "
+    "entertain the application within a further period of thirty days, but not thereafter."
 )
 _ID_NAMESPACE = uuid5(NAMESPACE_URL, "langchain-fastapi-production/agui-acceptance/v1")
+_GRAPH_EDGE_DELETE_CYPHER = """
+MATCH (e:Episodic {
+    uuid: $episode_uuid,
+    group_id: $group_id,
+    source_description: $source_description
+})
+WITH collect(e) AS episodes
+UNWIND episodes AS episode
+DETACH DELETE episode
+RETURN count(episode) AS deleted
+"""
+_GRAPH_EPISODE_BY_UUID_CYPHER = """
+MATCH (e:Episodic {uuid: $episode_uuid})
+RETURN e.group_id AS group_id, e.source_description AS source_description
+"""
+_GRAPH_IDENTITY_KEYS = frozenset(
+    {
+        "episode_uuid",
+        "group_id",
+        "source_description",
+    }
+)
 
 
 def _guard(environment: str, acknowledged: bool) -> None:
@@ -47,6 +77,15 @@ def _guard(environment: str, acknowledged: bool) -> None:
 def _refuse(message: str) -> None:
     msg = message
     raise SystemExit(msg)
+
+
+class _FixtureCollisionError(RuntimeError):
+    """A deterministic fixture identity already belongs to an unknown record."""
+
+
+def _collision(message: str) -> None:
+    msg = message
+    raise _FixtureCollisionError(msg)
 
 
 def _invalid_fixture(message: str) -> None:
@@ -65,6 +104,15 @@ def _new_namespace(*, day: str | None = None, entropy: str | None = None) -> str
     if _NAMESPACE_RE.fullmatch(namespace) is None:
         _invalid_fixture("acceptance namespace is malformed")
     return namespace
+
+
+def _fixture_namespace(source_id: str = _FIXTURE_SOURCE_ID) -> str:
+    """Return the fixed identity namespace registered for the synthetic corpus fixture."""
+    if source_id != _FIXTURE_SOURCE_ID:
+        _invalid_fixture("acceptance corpus identity is not registered")
+    if _NAMESPACE_RE.fullmatch(_FIXTURE_NAMESPACE) is None:
+        _invalid_fixture("acceptance namespace is malformed")
+    return _FIXTURE_NAMESPACE
 
 
 def _fixture_uuid(namespace: str, label: str) -> UUID:
@@ -94,6 +142,22 @@ def _synthetic_embedding(namespace: str, label: str, dimension: int) -> list[flo
 def _read_principals(path: Path) -> dict[str, dict[str, str]]:
     """Read registry IDs only; never return or copy credential/session fields."""
     raw = json.loads(path.read_text(encoding="utf-8"))
+    registered_source_ids = raw.get("fixtures", {}).get("deterministic_source_ids")
+    corpus_metadata = json.loads(_CORPUS_METADATA.read_text(encoding="utf-8"))
+    artifact_digest = hashlib.sha256(_CORPUS_ARTIFACT.read_bytes()).hexdigest()
+    if (
+        not isinstance(registered_source_ids, list)
+        or _FIXTURE_SOURCE_ID not in registered_source_ids
+        or not all(
+            (
+                corpus_metadata.get("source_id") == _FIXTURE_SOURCE_ID,
+                corpus_metadata.get("source_type") == "synthetic",
+                corpus_metadata.get("permission_status") == "synthetic_owned",
+                corpus_metadata.get("sha256") == artifact_digest,
+            )
+        )
+    ):
+        _invalid_fixture("registered synthetic corpus identity is unavailable or changed")
     sources: dict[str, object] = {
         "root": raw,
         "viewer": raw.get("personas", {}).get("viewer"),
@@ -148,6 +212,7 @@ def _build_manifest(namespace: str, principals: Mapping[str, Mapping[str, str]])
         "documents": documents,
         "chunks": chunks,
         "history_sessions": history_sessions,
+        "application_sessions": [],
         "run_threads": run_threads,
         "run_message_ids": run_message_ids,
         "object_keys": [],
@@ -177,6 +242,18 @@ def _write_manifest(path: Path, manifest: Mapping[str, Any]) -> None:
     path.chmod(0o600)
 
 
+def _create_manifest(path: Path, manifest: Mapping[str, Any]) -> None:
+    """Create the run manifest exclusively; never replace unknown material."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x", encoding="utf-8") as handle:
+            handle.write(json.dumps(manifest, sort_keys=True, indent=2))
+            handle.write("\n")
+        path.chmod(0o600)
+    except FileExistsError:
+        _refuse("refused: fixture manifest already exists; clean it first")
+
+
 def _load_manifest(path: Path) -> dict[str, Any]:
     manifest = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict) or manifest.get("version") != _MANIFEST_VERSION:
@@ -189,9 +266,266 @@ def _load_manifest(path: Path) -> dict[str, Any]:
         _invalid_fixture("fixture manifest identities are invalid")
     if not isinstance(manifest.get("history_sessions"), list):
         _invalid_fixture("fixture manifest identities are invalid")
-    if manifest.get("object_keys") != [] or manifest.get("graph_identities") != []:
+    application_sessions = manifest.setdefault("application_sessions", [])
+    if not isinstance(application_sessions, list):
+        _invalid_fixture("fixture manifest application sessions are invalid")
+    try:
+        normalized_sessions = [str(UUID(str(value))) for value in application_sessions]
+    except ValueError as exc:
+        msg = "fixture manifest application session identity is invalid"
+        raise ValueError(msg) from exc
+    if len(set(normalized_sessions)) != len(normalized_sessions):
+        _invalid_fixture("fixture manifest application sessions are duplicated")
+    manifest["application_sessions"] = normalized_sessions
+    if manifest.get("object_keys") != []:
         _invalid_fixture("fixture manifest contains unsupported external identities")
+    graph_identities = manifest.get("graph_identities")
+    if not isinstance(graph_identities, list) or len(graph_identities) > 1:
+        _invalid_fixture("fixture manifest Graphiti identities are invalid")
+    target_fingerprint = manifest.get("graph_target_fingerprint")
+    if graph_identities:
+        identity = graph_identities[0]
+        if (
+            not isinstance(identity, dict)
+            or frozenset(identity) != _GRAPH_IDENTITY_KEYS
+            or any(not isinstance(value, str) or not value for value in identity.values())
+            or not isinstance(target_fingerprint, str)
+            or re.fullmatch(r"[0-9a-f]{64}", target_fingerprint) is None
+        ):
+            _invalid_fixture("fixture manifest Graphiti identities are invalid")
+    elif target_fingerprint is not None:
+        _invalid_fixture("fixture manifest Graphiti target is invalid")
     return manifest
+
+
+def _graph_target_fingerprint(settings: Any) -> str:
+    """Bind a fixture manifest to the configured Neo4j URI and database, without storing them."""
+    if settings.ENVIRONMENT != "development" or os.environ.get("ENVIRONMENT") != "development":
+        _refuse("refused: Graphiti fixtures require the configured development environment")
+    if not settings.NEO4J_URI or not settings.NEO4J_DATABASE:
+        _refuse("refused: configured development Graphiti target is incomplete")
+    target = f"{settings.NEO4J_URI}\0{settings.NEO4J_DATABASE}"
+    return hashlib.sha256(target.encode("utf-8")).hexdigest()
+
+
+def _graph_edge_spec(manifest: Mapping[str, Any]) -> tuple[Any, dict[str, str]]:  # noqa: PLR0914 — edge payload and storage identity must stay coupled
+    """Build the production-shaped typed edge identity for the root team document."""
+    from app.capabilities.retrieval.graphiti.grouping import (  # noqa: PLC0415 — guarded CLI path
+        build_graphiti_group_id,
+    )
+    from app.capabilities.retrieval.graphiti.schemas import (  # noqa: PLC0415 — guarded CLI path
+        LegalEdgeInput,
+        RelationshipType,
+    )
+
+    namespace = str(manifest["namespace"])
+    tenant_id = str(manifest["team_tenant_id"])
+    document_id = str(manifest["documents"]["root_team"])
+    user_id = str(manifest["principals"]["root"]["user_id"])
+    edge_id = f"{namespace}:root-team:synthetic-edge"
+    clause_id = f"{namespace}:root-team:synthetic-clause"
+    from_entity = "extension limit"
+    to_entity = "a further period of thirty days"
+    relationship = RelationshipType.DEFINES.value
+    span_start = _FIXTURE_TEXT.index("a further period of thirty days")
+    span_end = span_start + len("a further period of thirty days")
+    edge = LegalEdgeInput(
+        edge_id=edge_id,
+        from_entity=from_entity,
+        relationship=relationship,
+        to_entity=to_entity,
+        clause_id=clause_id,
+        doc_id=document_id,
+        tenant_id=tenant_id,
+        document_version=1,
+        contract_index=0,
+        user_id=user_id,
+        thread_id=_fixture_thread_id(namespace, "graph-edge"),
+        citation_source=_FIXTURE_SOURCE_ID,
+        confidence=1.0,
+        char_start=span_start,
+        char_end=span_end,
+    )
+    episode_name = (
+        f"edge:{edge.tenant_id}:{edge.doc_id}:v{edge.document_version}:c{edge.contract_index}:"
+        f"{edge.clause_id}:{edge.from_entity}:{edge.relationship}:{edge.to_entity}"
+        f":{edge.edge_id or ''}"
+    )
+    episode_uuid = str(uuid5(NAMESPACE_URL, f"agentnexus:{episode_name}"))
+    source_description = json.dumps(
+        {
+            "type": "relationship_edge",
+            "doc_id": edge.doc_id,
+            "clause_id": edge.clause_id,
+            "user_id": edge.user_id,
+            "thread_id": edge.thread_id,
+            "confidence": edge.confidence,
+            "edge_id": edge.edge_id,
+            "from_entity": edge.from_entity,
+            "relationship": edge.relationship,
+            "to_entity": edge.to_entity,
+            "contract_index": edge.contract_index,
+            "document_version": edge.document_version,
+        }
+    )
+    group_id = build_graphiti_group_id(
+        tenant_id=edge.tenant_id,
+        document_id=edge.doc_id,
+        document_version=edge.document_version,
+        contract_index=edge.contract_index,
+    )
+    return edge, {
+        "episode_uuid": episode_uuid,
+        "group_id": group_id,
+        "source_description": source_description,
+    }
+
+
+async def _write_graph_identity(
+    manifest: dict[str, Any], manifest_path: Path, settings: Any
+) -> None:
+    """Persist only the typed episode record; Graphiti extraction and model clients are bypassed."""
+    from graphiti_core.nodes import EpisodeType, EpisodicNode  # noqa: PLC0415 — guarded CLI path
+
+    from app.platform.graph.graphiti import setup_graphiti  # noqa: PLC0415 — guarded CLI path
+
+    target_fingerprint = _graph_target_fingerprint(settings)
+    edge, identity = _graph_edge_spec(manifest)
+    graphiti = await setup_graphiti(
+        neo4j_uri=settings.NEO4J_URI,
+        neo4j_user=settings.NEO4J_USERNAME,
+        neo4j_password=settings.NEO4J_PASSWORD.get_secret_value(),
+        neo4j_database=settings.NEO4J_DATABASE,
+    )
+    try:
+        existing, _, _ = await graphiti.driver.execute_query(
+            _GRAPH_EPISODE_BY_UUID_CYPHER,
+            episode_uuid=identity["episode_uuid"],
+        )
+        if existing:
+            _collision("refused: deterministic Graphiti episode identity already exists")
+        # Persist the exact identity and target binding before the first graph write so
+        # interruption or an ambiguous driver error can be rolled back by exact scope.
+        manifest["graph_target_fingerprint"] = target_fingerprint
+        manifest["graph_identities"] = [identity]
+        _write_manifest(manifest_path, manifest)
+        episode_name = (
+            f"edge:{edge.tenant_id}:{edge.doc_id}:v{edge.document_version}:c{edge.contract_index}:"
+            f"{edge.clause_id}:{edge.from_entity}:{edge.relationship}:{edge.to_entity}"
+            f":{edge.edge_id or ''}"
+        )
+        episode = EpisodicNode(
+            uuid=identity["episode_uuid"],
+            name=episode_name,
+            group_id=identity["group_id"],
+            source=EpisodeType.text,
+            source_description=identity["source_description"],
+            content=edge.to_episode_body(),
+            valid_at=datetime.now(UTC),
+        )
+        # EpisodicNode.save is Graphiti's graph write primitive and performs no extraction,
+        # embedding, summarization, or LLM/encoder call.
+        await episode.save(graphiti.driver)
+        records, _, _ = await graphiti.driver.execute_query(
+            _GRAPH_EPISODE_BY_UUID_CYPHER,
+            episode_uuid=identity["episode_uuid"],
+        )
+        if len(records) != 1 or any(
+            records[0].get(field) != identity[field] for field in ("group_id", "source_description")
+        ):
+            _invalid_fixture("Graphiti episode write could not be verified in its exact scope")
+    finally:
+        await graphiti.close()
+
+
+def _selected_graphiti_settings(args: argparse.Namespace) -> Any | None:
+    if args.include_graphiti_edge and args.graphiti_target != "development":
+        _refuse("refused: Graphiti edge seeding requires --graphiti-target development")
+    if args.graphiti_target is not None and not args.include_graphiti_edge:
+        _refuse("refused: --graphiti-target requires --include-graphiti-edge")
+    if not args.include_graphiti_edge:
+        return None
+
+    from app.platform.config import get_settings  # noqa: PLC0415 — guarded CLI path
+
+    settings = get_settings()
+    # Validate the configured target before any database/fixture write.
+    _graph_target_fingerprint(settings)
+    return settings
+
+
+async def _seed_fixture(
+    manifest: dict[str, Any], manifest_path: Path, graphiti_settings: Any | None
+) -> dict[str, int]:
+    if graphiti_settings is not None:
+        await _assert_graph_identity_available(manifest, graphiti_settings)
+    counts = await _seed(manifest, manifest_path)
+    if graphiti_settings is not None:
+        await _write_graph_identity(manifest, manifest_path, graphiti_settings)
+        counts["graph_edges"] = 1
+    return counts
+
+
+async def _assert_graph_identity_available(manifest: Mapping[str, Any], settings: Any) -> None:
+    """Check the exact Graphiti identity before any SQL fixture writes."""
+    from app.platform.graph.graphiti import setup_graphiti  # noqa: PLC0415 — guarded CLI path
+
+    _graph_target_fingerprint(settings)
+    _, identity = _graph_edge_spec(manifest)
+    graphiti = await setup_graphiti(
+        neo4j_uri=settings.NEO4J_URI,
+        neo4j_user=settings.NEO4J_USERNAME,
+        neo4j_password=settings.NEO4J_PASSWORD.get_secret_value(),
+        neo4j_database=settings.NEO4J_DATABASE,
+    )
+    try:
+        existing, _, _ = await graphiti.driver.execute_query(
+            _GRAPH_EPISODE_BY_UUID_CYPHER,
+            episode_uuid=identity["episode_uuid"],
+        )
+        if existing:
+            _collision("refused: deterministic Graphiti episode identity already exists")
+    finally:
+        await graphiti.close()
+
+
+async def _cleanup_graph_identities(manifest: Mapping[str, Any], settings: Any) -> int:
+    graph_identities = manifest["graph_identities"]
+    if not graph_identities:
+        return 0
+    if _graph_target_fingerprint(settings) != manifest.get("graph_target_fingerprint"):
+        _refuse("refused: configured Graphiti target differs from the seeded development target")
+    _, expected_identity = _graph_edge_spec(manifest)
+    if graph_identities != [expected_identity]:
+        _invalid_fixture(
+            "fixture manifest Graphiti identity does not match its namespace and scope"
+        )
+
+    from app.platform.graph.graphiti import setup_graphiti  # noqa: PLC0415 — guarded CLI path
+
+    graphiti = await setup_graphiti(
+        neo4j_uri=settings.NEO4J_URI,
+        neo4j_user=settings.NEO4J_USERNAME,
+        neo4j_password=settings.NEO4J_PASSWORD.get_secret_value(),
+        neo4j_database=settings.NEO4J_DATABASE,
+    )
+    identity = expected_identity
+    try:
+        deleted, _, _ = await graphiti.driver.execute_query(
+            _GRAPH_EDGE_DELETE_CYPHER,
+            episode_uuid=identity["episode_uuid"],
+            group_id=identity["group_id"],
+            source_description=identity["source_description"],
+        )
+        remaining, _, _ = await graphiti.driver.execute_query(
+            _GRAPH_EPISODE_BY_UUID_CYPHER,
+            episode_uuid=identity["episode_uuid"],
+        )
+        if remaining:
+            _invalid_fixture("exact Graphiti episode cleanup left an episode identity behind")
+        return int(deleted[0]["deleted"]) if deleted else 0
+    finally:
+        await graphiti.close()
 
 
 async def _assert_public_revision(engine: Any) -> None:
@@ -207,6 +541,51 @@ async def _assert_public_revision(engine: Any) -> None:
     if schema != "public" or revisions != ["0039"]:
         msg = "acceptance fixtures require public at revision 0039"
         raise RuntimeError(msg)
+
+
+async def _assert_sql_fixture_ids_absent(
+    session: Any, manifest: Mapping[str, Any], tenant_repo: Any
+) -> None:
+    from sqlalchemy import select  # noqa: PLC0415 — deferred until after environment guard
+
+    from app.features.agent_saul.adapters.outbound.postgres.models import (  # noqa: PLC0415 — deferred behind guard
+        ChatMessage,
+        ChatSession,
+    )
+    from app.features.documents.adapters.outbound.postgres.models import (  # noqa: PLC0415 — deferred behind guard
+        UnifiedChunk,
+        UnifiedDocument,
+    )
+
+    team_tenant_id = str(manifest["team_tenant_id"])
+    if await tenant_repo.get_tenant(team_tenant_id) is not None:
+        _collision("refused: deterministic fixture tenant identity already exists")
+
+    document_ids = [UUID(value) for value in manifest["documents"].values()]
+    chunk_ids = [UUID(value) for value in manifest["chunks"].values()]
+    history_sessions = manifest["history_sessions"]
+    collisions = (
+        await session.execute(
+            select(UnifiedDocument.id).where(UnifiedDocument.id.in_(document_ids))
+        )
+    ).all()
+    chunk_collisions = (
+        await session.execute(select(UnifiedChunk.id).where(UnifiedChunk.id.in_(chunk_ids)))
+    ).all()
+    session_collisions = (
+        await session.execute(
+            select(ChatSession.session_id).where(ChatSession.session_id.in_(history_sessions))
+        )
+    ).all()
+    message_collisions = (
+        await session.execute(
+            select(ChatMessage.session_id)
+            .where(ChatMessage.session_id.in_(history_sessions))
+            .limit(1)
+        )
+    ).all()
+    if collisions or chunk_collisions or session_collisions or message_collisions:
+        _collision("refused: deterministic fixture row identity already exists")
 
 
 async def _seed(manifest: dict[str, Any], manifest_path: Path) -> dict[str, int]:
@@ -239,8 +618,10 @@ async def _seed(manifest: dict[str, Any], manifest_path: Path) -> dict[str, int]
         await _assert_public_revision(engine)
         async with session_factory.begin() as session:
             tenant_repo = TenantMembershipRepository(session)
-            if await tenant_repo.get_tenant(team_tenant_id) is None:
-                manifest["created_tenant_ids"].append(team_tenant_id)
+            await _assert_sql_fixture_ids_absent(session, manifest, tenant_repo)
+            docs = manifest["documents"]
+            chunks = manifest["chunks"]
+            manifest["created_tenant_ids"].append(team_tenant_id)
             await tenant_repo.ensure_tenant(team_tenant_id, display_name="AG-UI acceptance tenant")
             team_members = (
                 ("root", LegalRole.REVIEWER),
@@ -248,13 +629,9 @@ async def _seed(manifest: dict[str, Any], manifest_path: Path) -> dict[str, int]
             )
             for principal_name, role in team_members:
                 user_id = str(principals[principal_name]["user_id"])
-                if await tenant_repo.get_membership(team_tenant_id, user_id) is None:
-                    manifest["created_memberships"].append([team_tenant_id, user_id])
+                manifest["created_memberships"].append([team_tenant_id, user_id])
                 await tenant_repo.ensure_membership(
-                    team_tenant_id,
-                    user_id,
-                    legal_roles=(role,),
-                    role_revision=1,
+                    team_tenant_id, user_id, legal_roles=(role,), role_revision=1
                 )
 
             for principal_name in ("root", "viewer", "cross_tenant"):
@@ -263,23 +640,21 @@ async def _seed(manifest: dict[str, Any], manifest_path: Path) -> dict[str, int]
                 user_id = str(principal["user_id"])
                 if await tenant_repo.get_tenant(tenant_id) is None:
                     manifest["created_tenant_ids"].append(tenant_id)
-                await tenant_repo.ensure_tenant(
-                    tenant_id, display_name=f"Registered {principal_name} test tenant"
-                )
+                    await tenant_repo.ensure_tenant(
+                        tenant_id, display_name=f"Registered {principal_name} test tenant"
+                    )
                 # Existing SQL authority is retained. A missing registry-backed row is
                 # created with the least role needed for the selected browser journey.
                 role = LegalRole.REVIEWER if principal_name == "root" else LegalRole.ANALYST
                 if await tenant_repo.get_membership(tenant_id, user_id) is None:
                     manifest["created_memberships"].append([tenant_id, user_id])
-                await tenant_repo.ensure_membership(
-                    tenant_id,
-                    user_id,
-                    legal_roles=(role,),
-                    role_revision=1,
-                )
+                    await tenant_repo.ensure_membership(
+                        tenant_id,
+                        user_id,
+                        legal_roles=(role,),
+                        role_revision=1,
+                    )
 
-            docs = manifest["documents"]
-            chunks = manifest["chunks"]
             document_specs = (
                 ("root_team", principals["root"], team_tenant_id),
                 ("root_personal", principals["root"], str(principals["root"]["tenant_id"])),
@@ -552,6 +927,21 @@ def _record_browser_run(path: Path, thread_id: str, message_id: str) -> int:
     return len(manifest["run_threads"])
 
 
+def _record_application_session(path: Path, session_id: str) -> int:
+    """Record an exact session identity returned by the guarded local API."""
+    manifest = _load_manifest(path)
+    try:
+        session_uuid = str(UUID(session_id))
+    except ValueError as exc:
+        msg = "application session identity must be a UUID"
+        raise ValueError(msg) from exc
+    sessions = manifest["application_sessions"]
+    if session_uuid not in sessions:
+        sessions.append(session_uuid)
+        _write_manifest(path, manifest)
+    return len(sessions)
+
+
 async def _cleanup(manifest: Mapping[str, Any]) -> dict[str, int]:  # noqa: PLR0914 — explicit teardown resources
     from sqlalchemy import delete  # noqa: PLC0415 — import only after the environment guard
     from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: PLC0415 — import only after guard
@@ -581,7 +971,11 @@ async def _cleanup(manifest: Mapping[str, Any]) -> dict[str, int]:  # noqa: PLR0
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     docs = [UUID(str(value)) for value in manifest["documents"].values()]
     run_threads = [str(value) for value in manifest["run_threads"].values()]
-    sessions = list(dict.fromkeys([*manifest["history_sessions"], *run_threads]))
+    sessions = list(
+        dict.fromkeys(
+            [*manifest["history_sessions"], *manifest["application_sessions"], *run_threads]
+        )
+    )
     redis_keys = _redis_lock_keys(manifest)
     created_memberships = [tuple(pair) for pair in manifest["created_memberships"]]
     created_tenants = [str(value) for value in manifest["created_tenant_ids"]]
@@ -628,6 +1022,7 @@ async def _cleanup(manifest: Mapping[str, Any]) -> dict[str, int]:  # noqa: PLR0
         redis_removed = int(await redis.delete(*redis_keys))
         redis_presence = [int(await redis.exists(key)) for key in redis_keys]
         redis_remaining = sum(redis_presence)
+        graph_edges_removed = await _cleanup_graph_identities(manifest, get_settings())
         return {
             "documents": int(document_result.rowcount or 0),
             "chunks": int(chunk_result.rowcount or 0),
@@ -640,6 +1035,8 @@ async def _cleanup(manifest: Mapping[str, Any]) -> dict[str, int]:  # noqa: PLR0
             "redis_keys_removed": redis_removed,
             "redis_keys_remaining": redis_remaining,
             "object_keys_removed": len(manifest["object_keys"]),
+            "graph_edges_removed": graph_edges_removed,
+            "graph_edges_remaining": 0,
         }
     finally:
         if redis is not None:
@@ -651,13 +1048,48 @@ async def _cleanup(manifest: Mapping[str, Any]) -> dict[str, int]:  # noqa: PLR0
 
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("seed", "cleanup", "extend-history", "track"))
+    parser.add_argument(
+        "action", choices=("seed", "cleanup", "extend-history", "track", "track-session")
+    )
     parser.add_argument("--i-understand-dev-only", action="store_true")
     parser.add_argument("--manifest", type=Path, default=_DEFAULT_MANIFEST)
     parser.add_argument("--history-total", type=int, default=40)
     parser.add_argument("--thread-id")
     parser.add_argument("--message-id")
+    parser.add_argument("--session-id")
+    parser.add_argument(
+        "--include-graphiti-edge",
+        action="store_true",
+        help="also seed one exact typed Graphiti edge in the configured development target",
+    )
+    parser.add_argument(
+        "--graphiti-target",
+        choices=("development",),
+        help="explicitly select the user-approved development Graphiti target",
+    )
     return parser.parse_args()
+
+
+async def _seed_with_cleanup(
+    manifest: dict[str, Any], manifest_path: Path, graphiti_settings: Any | None
+) -> dict[str, int]:
+    _create_manifest(manifest_path, manifest)
+    try:
+        counts = await _seed_fixture(manifest, manifest_path, graphiti_settings)
+        _write_manifest(manifest_path, manifest)
+    except _FixtureCollisionError:
+        # A collision proves the deterministic ID is not ours. Remove only the
+        # manifest created for this failed attempt; never run fixture cleanup.
+        await anyio.Path(str(manifest_path)).unlink(missing_ok=True)
+        raise
+    except BaseException:
+        # The manifest is private and exact, so failure recovery can remove
+        # only this run's rows. Preserve it if cleanup itself fails.
+        await _cleanup(manifest)
+        await anyio.Path(str(manifest_path)).unlink(missing_ok=True)
+        raise
+    else:
+        return counts
 
 
 async def _run() -> int:
@@ -676,17 +1108,9 @@ async def _run() -> int:
         if args.manifest.exists():
             _refuse("refused: fixture manifest already exists; clean it first")
         principals = _read_principals(Path(".testing-credentials.json"))
-        manifest = _build_manifest(_new_namespace(), principals)
-        _write_manifest(args.manifest, manifest)
-        try:
-            counts = await _seed(manifest, args.manifest)
-            _write_manifest(args.manifest, manifest)
-        except BaseException:
-            # The manifest is private and exact, so failure recovery can remove
-            # only this run's rows. Preserve it if cleanup itself fails.
-            await _cleanup(manifest)
-            args.manifest.unlink(missing_ok=True)
-            raise
+        manifest = _build_manifest(_fixture_namespace(), principals)
+        graphiti_settings = _selected_graphiti_settings(args)
+        counts = await _seed_with_cleanup(manifest, args.manifest, graphiti_settings)
         _emit_status({"status": "seeded", "namespace": manifest["namespace"], "counts": counts})
         return 0
 
@@ -720,7 +1144,18 @@ async def _run() -> int:
         _emit_status({"status": "tracked", "run_count": count})
         return 0
 
+    if args.action == "track-session":
+        if args.session_id is None:
+            _refuse("refused: track-session requires an exact API-generated session ID")
+        count = _record_application_session(args.manifest, args.session_id)
+        _emit_status({"status": "tracked", "application_session_count": count})
+        return 0
+
     manifest = _load_manifest(args.manifest)
+    if manifest["graph_identities"] and args.graphiti_target != "development":
+        _refuse("refused: Graphiti cleanup requires --graphiti-target development")
+    if args.graphiti_target is not None and not manifest["graph_identities"]:
+        _refuse("refused: manifest has no Graphiti identity to clean")
     counts = await _cleanup(manifest)
     args.manifest.unlink(missing_ok=True)
     _emit_status({"status": "cleaned", "namespace": manifest["namespace"], "counts": counts})
