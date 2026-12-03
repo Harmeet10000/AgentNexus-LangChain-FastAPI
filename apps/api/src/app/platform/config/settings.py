@@ -646,7 +646,10 @@ class Settings(BaseSettings):
     # --- JWT Authentication ---
     JWT_SECRET_KEY: SecretStr = Field(default=SecretStr("super-secret-change-this-in-production"))
     JWT_ISSUER: str = Field(default="your-app")
-    JWT_ALGORITHM: str = Field(default="HS256")
+    JWT_ALGORITHM: Literal["HS256", "RS256", "PS256"] = Field(default="HS256")
+    JWT_KEY_ID: str = Field(default="primary", min_length=1, max_length=128)
+    JWT_PRIVATE_KEY: SecretStr | None = Field(default=None)
+    JWT_PUBLIC_KEY: SecretStr | None = Field(default=None)
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15)
     REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=30)
     REFRESH_TOKEN_ROTATION_GRACE_SECONDS: int = Field(default=10, ge=0, le=60)
@@ -821,6 +824,20 @@ class Settings(BaseSettings):
             value = raw.get_secret_value() if isinstance(raw, SecretStr) else str(raw)
             if value in bad_defaults:
                 bad_fields.append(field_name)
+
+        if self.JWT_ALGORITHM in {"RS256", "PS256"}:
+            missing_key_fields = [
+                field_name
+                for field_name, value in (
+                    ("JWT_PRIVATE_KEY", self.JWT_PRIVATE_KEY),
+                    ("JWT_PUBLIC_KEY", self.JWT_PUBLIC_KEY),
+                )
+                if value is None or not value.get_secret_value().strip()
+            ]
+            if missing_key_fields:
+                missing = ", ".join(missing_key_fields)
+                message = f"{self.JWT_ALGORITHM} requires configured RSA key material: {missing}"
+                raise ValueError(message)
 
         if self.ENVIRONMENT == "production" and bad_fields:
             error_lines = "\n".join(f"  - {f}" for f in bad_fields)

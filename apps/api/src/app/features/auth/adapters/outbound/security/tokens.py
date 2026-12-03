@@ -21,8 +21,8 @@ from typing import TYPE_CHECKING, override
 from uuid import uuid4
 
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-from joserfc._rfc7518.oct_key import OctKey  # noqa: PLC2701
 from joserfc.errors import ExpiredTokenError, JoseError
+from joserfc.jwk import OctKey, RSAKey
 from joserfc.jwt import JWTClaimsRegistry
 from joserfc.jwt import decode as jwt_decode
 from joserfc.jwt import encode as jwt_encode
@@ -44,8 +44,6 @@ if TYPE_CHECKING:
 
     from app.features.auth.application.ports.session_tokens import DecodedRefreshToken
 
-_JWT_HEADER: dict[str, str] = {"alg": "HS256"}
-
 _DEFAULT_ROLE = "user"
 
 OAUTH_STATE_COOKIE = "oauth_state"
@@ -58,6 +56,50 @@ def _jwt_key() -> bytes:
 def _jwt_oct_key() -> OctKey:
     k = _jwt_key()
     return OctKey(k, k)
+
+
+def _jwt_key_material(value: str) -> str:
+    """Accept PEM keys from environment variables and secret managers."""
+    return value.replace("\\n", "\n")
+
+
+def _jwt_rsa_key(*, private: bool) -> RSAKey:
+    settings = get_settings()
+    material = settings.JWT_PRIVATE_KEY if private else settings.JWT_PUBLIC_KEY
+    if material is None or not material.get_secret_value().strip():
+        kind = "private" if private else "public"
+        message = f"JWT {kind} RSA key is not configured"
+        raise RuntimeError(message)
+    return RSAKey.import_key(_jwt_key_material(material.get_secret_value()))
+
+
+def _jwt_signing_key() -> OctKey | RSAKey:
+    settings = get_settings()
+    if settings.JWT_ALGORITHM == "HS256":
+        return _jwt_oct_key()
+    return _jwt_rsa_key(private=True)
+
+
+def _jwt_verification_key() -> OctKey | RSAKey:
+    settings = get_settings()
+    if settings.JWT_ALGORITHM == "HS256":
+        return _jwt_oct_key()
+    return _jwt_rsa_key(private=False)
+
+
+def _jwt_header() -> dict[str, str]:
+    settings = get_settings()
+    return {"alg": settings.JWT_ALGORITHM, "kid": settings.JWT_KEY_ID}
+
+
+def _jwt_encode(claims: dict[str, Any]) -> str:
+    settings = get_settings()
+    return jwt_encode(
+        _jwt_header(),
+        claims,
+        _jwt_signing_key(),
+        algorithms=[settings.JWT_ALGORITHM],
+    )
 
 
 def _issue_access_token(
@@ -87,7 +129,7 @@ def _issue_access_token(
         "aud": "auth",
         "type": "access",
     }
-    token = jwt_encode(_JWT_HEADER, claims, _jwt_oct_key())
+    token = _jwt_encode(claims)
     return token, expire_secs
 
 
@@ -131,7 +173,7 @@ def _issue_refresh_token(
                 "authz_revision": authz_revision,
             }
         )
-    token = jwt_encode(_JWT_HEADER, claims, _jwt_oct_key())
+    token = _jwt_encode(claims)
     return token, expire_secs
 
 
@@ -145,7 +187,12 @@ def _derive_refresh_material(family_id: str, generation: int) -> tuple[str, str]
 
 def _decode_token(token: str) -> TokenClaims:
     try:
-        token_obj = jwt_decode(token, _jwt_oct_key())
+        settings = get_settings()
+        token_obj = jwt_decode(
+            token,
+            _jwt_verification_key(),
+            algorithms=[settings.JWT_ALGORITHM],
+        )
         JWTClaimsRegistry().validate(token_obj.claims)
     except ExpiredTokenError as exc:
         msg = "Token has expired"
@@ -225,7 +272,7 @@ def create_impersonation_token(
         "type": "access",
         "impersonated_by": admin_user_id,
     }
-    token = jwt_encode(_JWT_HEADER, claims, _jwt_oct_key())
+    token = _jwt_encode(claims)
     return token, expire_secs
 
 
