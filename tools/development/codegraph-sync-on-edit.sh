@@ -7,7 +7,7 @@
 # current — but WHICH symbols it selects comes from the index, which lags by the
 # watcher's ~1s. Mid-turn, that yields byte-perfect source for a stale symbol
 # set, and nothing in the output marks it. `codegraph sync -q .` costs ~0.7s and
-# closes the window. See .opencode/skills/orient/SKILL.md "Deep Internals" #3.
+# closes the window caused by index lag during source edits.
 #
 # Only source edits pay the 0.7s — a markdown or JSON write exits immediately.
 # Contract: hook JSON on stdin; exit 0 always so a failed sync never blocks Edit.

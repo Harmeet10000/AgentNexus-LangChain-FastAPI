@@ -1,6 +1,6 @@
 ## Search strategy
 
-Use the `orient` skill (`.opencode/skills/orient/`) for all codebase and external context search — the escalation: codegraph → ast-grep → grep for local code, Context7 → firecrawl for external. Reach before grep/rg.
+Use CodeGraph for symbol, concept, and relationship searches; use `rg` for literal strings and `ast-grep` for structural patterns. Use Context7 for library documentation and Firecrawl for other external research.
 
 After modifying code, run `codegraph sync .` to keep the index current.
 

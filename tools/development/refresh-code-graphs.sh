@@ -10,7 +10,6 @@ cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}" 
 CODEGRAPH="${CODEGRAPH_BIN:-/home/harmeet/.local/bin/codegraph}"
 [[ -x "$CODEGRAPH" ]] || CODEGRAPH="$(command -v codegraph 2>/dev/null || true)"
 
-# codegraph — cheap, and closes the stale-symbol-selection window described in
-#    orient/SKILL.md "Deep Internals".
+# codegraph — cheap, and closes the stale-symbol-selection window.
 [[ -n "$CODEGRAPH" && -d .codegraph ]] && timeout 120 "$CODEGRAPH" sync -q . >/dev/null 2>&1
 exit 0
