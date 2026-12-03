@@ -1,0 +1,67 @@
+AGENT SAUL | RÉSUMÉ AND LINKEDIN COPY
+
+RÉSUMÉ — PROJECT ENTRY
+
+Agent Saul | Solo project | Python, FastAPI, LangGraph, PostgreSQL, pgvector, Celery
+Code: https://github.com/Harmeet10000/AgentNexus-LangChain-FastAPI
+
+• Built a legal contract-review application that ingests PDFs, retrieves clauses with BM25 and vector search, and returns findings with source quotes reviewers can inspect.
+• Designed tenant-scoped evidence access and resumable human review. The server issues evidence handles, validates citations before findings advance, and rechecks permissions when a paused run resumes.
+• Built CI gates for retrieval quality, citation grounding, and tenant isolation. Versioned a 105-case legal retrieval corpus with 64 release-tier cases and used retrieval experiments to decide which search branches to serve.
+
+Short version for a crowded résumé
+
+• Built Agent Saul, a solo legal-AI application with hybrid contract retrieval, source-backed findings, tenant-scoped evidence, and resumable human review.
+• Versioned a 105-case retrieval corpus and added CI checks for ranking, grounded citations, and tenant isolation.
+
+
+LINKEDIN — HEADLINE
+
+Applied AI & Backend Engineering | RAG, LLM Evaluation & Python | Built Agent Saul
+
+
+LINKEDIN — ABOUT
+
+I build AI and backend systems for questions that need an answer someone can verify.
+
+I built Agent Saul, a solo legal contract-review project. It ingests PDFs, finds relevant clauses with hybrid search, and links its findings to source text. The analysis pauses for human review, and the server rechecks access when the reviewer resumes it.
+
+The work I enjoyed most was deciding what to trust and what to measure. I built tenant-scoped evidence access, grounding checks, and a versioned evaluation corpus. I also measured the retrieval branches before deciding what to keep in the served query path.
+
+I'm interested in applied AI and backend engineering roles focused on retrieval, LLM evaluation, and reliable workflow design.
+
+Agent Saul: https://github.com/Harmeet10000/AgentNexus-LangChain-FastAPI
+
+
+LINKEDIN FEATURED / GITHUB PORTFOLIO CARD
+
+Title: Agent Saul | Contract review with verifiable citations
+
+Description: A solo-built legal AI application that retrieves relevant contract clauses, links findings to source quotes, and supports human approval. The repository includes versioned evaluations and the design behind scoped evidence access and safe resume.
+
+Link: https://github.com/Harmeet10000/AgentNexus-LangChain-FastAPI
+
+
+REFERRAL OR RECRUITER MESSAGE
+
+Hi [Name], I’m interested in the [Role] opening on [Team], especially the work on [specific problem]. I built Agent Saul, a solo contract-review application with hybrid retrieval, verifiable citations, and CI evaluation. One design decision I can walk through is how the system rechecks document access when a paused analysis resumes. Would you be open to a brief conversation about the role?
+
+Project: https://github.com/Harmeet10000/AgentNexus-LangChain-FastAPI
+
+
+30-SECOND INTERVIEW INTRO
+
+I built Agent Saul to make contract review easier to verify. The system takes a PDF, retrieves relevant clauses, and produces findings with source quotes a reviewer can inspect. My focus was what happens when a run pauses or the evidence changes. The server owns access decisions, rechecks permissions on resume, and validates citations before findings advance. I also built a versioned retrieval evaluation and used it to decide which search branches were worth keeping.
+
+
+INTERVIEW FOLLOW-UP — A DECISION I CAN DEFEND
+
+I measured the individual retrieval branches and the fused ranking, then removed trigram from the served fusion while keeping it available for experiments. The comparison exposed a recall-versus-ranking tradeoff. I can show the experiment, explain which metric drove the decision, and describe what result would make me revisit it.
+
+Evidence to have open: openspec/specs/hybrid-retrieval-ranking/spec.md and evals/reports/e4_trigram_only_legal_retrieval_v2.json in the Agent Saul repository.
+
+
+PRIVATE CLAIM NOTES — FOR EDITING THE COPY
+
+• The README reports 105 legal retrieval cases, including 64 release-tier cases. The remaining 41 await qualified expert adjudication. Use the corpus size as a coverage claim.
+• The repository documents CI checks and recorded verification. Use a measured baseline and describe its scope if adding a performance claim.
