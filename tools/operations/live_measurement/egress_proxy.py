@@ -5,6 +5,13 @@ resolves from the repo root deterministically (the console script's
 importer lost the PYTHONPATH context).  Contract: public destinations
 forward; loopback/private destinations are denied with the marker body the
 crawler's egress preflight requires.
+
+Run with the project interpreter (Python 3.12+) and the proxy.py package::
+
+    uv run --with proxy.py python tools/operations/live_measurement/egress_proxy.py
+
+``typing.override`` is 3.12+; a bare ``uvx`` may select an older interpreter
+and fail before the plugin loads.
 """
 
 from __future__ import annotations

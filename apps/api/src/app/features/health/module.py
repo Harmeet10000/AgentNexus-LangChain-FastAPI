@@ -5,6 +5,8 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
+from starlette.requests import Request  # noqa: TC002 — FastAPI resolves Request at runtime
+
 from app.platform.module import Module
 
 if TYPE_CHECKING:
@@ -24,7 +26,7 @@ def _routes() -> tuple[Any, ...]:
     return (router, deep_health_router)
 
 
-def get_health_service(request: Any) -> Any:
+def get_health_service(request: Request) -> Any:
     """Build the application service from startup-owned app state.
 
     Driver imports intentionally live inside this factory. Importing the
