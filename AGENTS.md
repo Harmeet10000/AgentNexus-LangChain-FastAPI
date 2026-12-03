@@ -116,3 +116,18 @@ Full project rules live in `.opencode/instructions/`. Open this directory and re
 | `REFERENCE-MAP.md` | Key source files, Context7 |
 | `AGENTIC-PRACTICES.md` | Cited evidence behind this agent setup — read before changing the autonomy harness or adding tooling |
 
+
+## Frontend TypeScript state conventions
+
+- Use string literal unions for type-only state sets. When a runtime lookup or
+  list is needed, use an `as const` object or tuple and derive the union
+  (`(typeof Values)[keyof typeof Values]` or `(typeof values)[number]`).
+- Avoid TypeScript `enum` and `const enum` declarations in the console. Keep
+  `erasableSyntaxOnly` enabled in both console TypeScript projects.
+- Model workflow variants that carry different data as discriminated unions.
+  Use Effect `Data.TaggedEnum` where it fits existing Effect code, and handle
+  every variant exhaustively. Keep API state values in one source of truth and
+  validate them at the boundary with Effect Schema.
+
+References: [Matt Pocock's enum guidance](https://www.youtube.com/watch?v=jjMbPt_H3RQ)
+and [TypeScript's objects versus enums guidance](https://www.typescriptlang.org/docs/handbook/enums.html#objects-vs-enums).

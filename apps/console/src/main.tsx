@@ -1,25 +1,9 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import App from "./App";
-import FeedbackApp from "./FeedbackApp";
-import { RunProvider } from "./RunProvider";
-import { TenantIdentityProvider, TenantSelector } from "./TenantSelector";
-import "./styles.css";
+import { z } from "zod/v4";
 
-const isFeedbackRoute =
-  window.location.pathname.replace(/\/$/, "") === "/console/retrieval-feedback";
+// @ag-ui/client uses Zod schemas. Its default CSP probe calls Function(),
+// which emits a securitypolicyviolation even when the call is caught. Configure
+// Zod's non-JIT path before loading any app module that depends on AG-UI.
+z.config({ jitless: true });
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <TenantIdentityProvider>
-      <TenantSelector />
-      {isFeedbackRoute ? (
-        <FeedbackApp />
-      ) : (
-        <RunProvider>
-          <App />
-        </RunProvider>
-      )}
-    </TenantIdentityProvider>
-  </StrictMode>,
-);
+// Keep the Zod configuration ahead of the transitive @ag-ui/client import.
+void import("./bootstrap");

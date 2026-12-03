@@ -7,38 +7,32 @@ export type RunStatus =
   | "completed"
   | "waiting"
   | "failed"
-  | "cancelled";
+  | "cancelled"
+  | "cancelling"
+  | "unconfirmed";
 
 export type ProgressState = {
-  activeNode: string | null;
-  completedSteps: string[];
-  activities: string[];
+  activeStage:
+    | "preparing"
+    | "reviewing"
+    | "waiting"
+    | "checking"
+    | "complete"
+    | "failed"
+    | "cancelled";
+  completedStepCount: number;
+  activityObserved: boolean;
+  unknownEventCount: number;
   status: RunStatus;
 };
 
 export const initialProgress: ProgressState = {
-  activeNode: null,
-  completedSteps: [],
-  activities: [],
+  activeStage: "preparing",
+  completedStepCount: 0,
+  activityObserved: false,
+  unknownEventCount: 0,
   status: "ready",
 };
-
-function unique(values: string[]): string[] {
-  return [...new Set(values)];
-}
-
-function eventName(event: BaseEvent): string | null {
-  const data = event as BaseEvent & {
-    stepName?: string;
-    stepId?: string;
-    activityType?: string;
-    activityId?: string;
-    status?: string;
-  };
-  return (
-    data.stepName ?? data.stepId ?? data.activityType ?? data.activityId ?? null
-  );
-}
 
 function stateStatus(value: unknown): RunStatus | null {
   if (typeof value !== "string") return null;
@@ -69,27 +63,21 @@ export function reduceProgress(
   state: ProgressState,
   event: BaseEvent,
 ): ProgressState {
-  const name = eventName(event);
   switch (event.type) {
     case "RUN_STARTED":
-      return { ...state, status: "running" };
+      return { ...state, activeStage: "reviewing", status: "running" };
     case "STEP_STARTED":
-      return { ...state, status: "running", activeNode: name };
+      return { ...state, activeStage: "reviewing", status: "running" };
     case "STEP_FINISHED":
       return {
         ...state,
-        activeNode: state.activeNode === name ? null : state.activeNode,
-        completedSteps: name
-          ? unique([...state.completedSteps, name])
-          : state.completedSteps,
+        completedStepCount: state.completedStepCount + 1,
       };
     case "ACTIVITY_DELTA":
     case "ACTIVITY_SNAPSHOT":
       return {
         ...state,
-        activities: name
-          ? unique([...state.activities, name])
-          : state.activities,
+        activityObserved: true,
       };
     case "STATE_SNAPSHOT": {
       const snapshot = (
@@ -97,7 +85,7 @@ export function reduceProgress(
       ).snapshot;
       return {
         ...state,
-        status: stateStatus(snapshot?.status) ?? state.status,
+        ...statusProgress(stateStatus(snapshot?.status), state),
       };
     }
     case "STATE_DELTA": {
@@ -109,7 +97,7 @@ export function reduceProgress(
         ).delta ?? [];
       const operation = operations.find((item) => item.path === "/status");
       return operation
-        ? { ...state, status: stateStatus(operation.value) ?? state.status }
+        ? { ...state, ...statusProgress(stateStatus(operation.value), state) }
         : state;
     }
     case "RUN_FINISHED": {
@@ -117,21 +105,51 @@ export function reduceProgress(
         .outcome?.type;
       return {
         ...state,
-        activeNode: null,
-        activities: [],
         status:
           outcome === "interrupt"
             ? "waiting"
             : outcome === "success"
               ? "completed"
               : "cancelled",
+        activeStage:
+          outcome === "interrupt"
+            ? "waiting"
+            : outcome === "success"
+              ? "complete"
+              : "cancelled",
       };
     }
     case "RUN_ERROR":
-      return { ...state, activeNode: null, activities: [], status: "failed" };
+      return { ...state, activeStage: "failed", status: "failed" };
     default:
-      return state;
+      if (
+        [
+          "TEXT_MESSAGE_START",
+          "TEXT_MESSAGE_CONTENT",
+          "TEXT_MESSAGE_END",
+          "MESSAGES_SNAPSHOT",
+          "RAW",
+          "CUSTOM",
+          "STEP_FINISHED",
+        ].includes(event.type)
+      )
+        return state;
+      return { ...state, unknownEventCount: state.unknownEventCount + 1 };
   }
+}
+
+function statusProgress(
+  status: RunStatus | null,
+  state: ProgressState,
+): Pick<ProgressState, "activeStage" | "status"> {
+  if (status === null)
+    return { activeStage: state.activeStage, status: state.status };
+  if (status === "waiting") return { activeStage: "waiting", status };
+  if (status === "completed")
+    return { activeStage: state.activeStage, status: state.status };
+  if (status === "failed") return { activeStage: "failed", status };
+  if (status === "cancelled") return { activeStage: "cancelled", status };
+  return { activeStage: "reviewing", status };
 }
 
 export function safeStatusLabel(status: RunStatus): string {
@@ -142,15 +160,22 @@ export function safeStatusLabel(status: RunStatus): string {
     completed: "Run complete",
     waiting: "Waiting for reviewer",
     failed: "Run needs attention",
-    cancelled: "Run paused",
+    cancelled: "Run cancelled",
+    cancelling: "Cancellation requested",
+    unconfirmed: "Run outcome unconfirmed",
   };
   return labels[status];
 }
 
-export function humanizeNode(node: string | null): string {
-  return node
-    ? node
-        .replaceAll("_", " ")
-        .replace(/\b\w/g, (letter) => letter.toUpperCase())
-    : "Preparing next step";
+export function safeStageLabel(stage: ProgressState["activeStage"]): string {
+  const labels: Record<ProgressState["activeStage"], string> = {
+    preparing: "Preparing review",
+    reviewing: "Review in progress",
+    waiting: "Waiting for reviewer input",
+    checking: "Checking run status",
+    complete: "Run completed",
+    failed: "Run needs attention",
+    cancelled: "Run cancelled",
+  };
+  return labels[stage];
 }

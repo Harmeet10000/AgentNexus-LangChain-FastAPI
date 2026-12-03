@@ -236,8 +236,11 @@ missing checksums, unadjudicated release-quality cases, multi-contract cases wit
 
 ## Quickstart
 
-Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/), Docker (for local
-infrastructure).
+Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/), and configured
+development services. Docker is optional for the local RabbitMQ and PostgreSQL
+services shown below. With existing development services, use the
+[console development guide](apps/console/README.md) to start FastAPI with uv
+and run Vite. Start the worker for a feature when that workflow needs it.
 
 ```bash
 git clone https://github.com/Harmeet10000/AgentNexus-LangChain-FastAPI.git

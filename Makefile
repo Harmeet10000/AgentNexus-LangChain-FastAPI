@@ -1,8 +1,17 @@
 .PHONY: help backend check-imports lint format type-check precommit test test-e2e coverage context smoke perf-gate selfcheck migrate-create migrate-up migrate-down migrate-current migrate-history celery celery-ingestion celery-crawler celery-beat celery-command celery-completeness image-build image-build-prod image-push image-tag
+.PHONY: console-install console-dev console-build console-check console-check-routes console-lint console-format-check console-format
 
 help:
 	@echo "Available commands:"
 	@echo "  make backend        - Start the FastAPI backend (override BACKEND_HOST/BACKEND_PORT)"
+	@echo "  make console-install      - Install pinned console dependencies and apply patches"
+	@echo "  make console-dev          - Start Vite with hot reload on port 5173"
+	@echo "  make console-build        - Generate the route tree and build console assets into dist/"
+	@echo "  make console-check        - Verify route freshness and type-check app and tooling"
+	@echo "  make console-check-routes - Check the generated TanStack route tree for drift"
+	@echo "  make console-lint         - Run console ESLint with zero warnings allowed"
+	@echo "  make console-format-check - Check console formatting"
+	@echo "  make console-format       - Format console files in place"
 	@echo "  make lint           - Run ruff linter with auto-fix"
 	@echo "  make format         - Format code with ruff"
 	@echo "  make type-check     - Run ty type checker"
@@ -41,6 +50,33 @@ BACKEND_CMD := .venv/bin/uvicorn app.main:app --host $(BACKEND_HOST) --port $(BA
 
 backend:
 	$(BACKEND_CMD)
+
+# Frontend
+CONSOLE_DIR := apps/console
+
+console-install:
+	cd $(CONSOLE_DIR) && bun install --frozen-lockfile
+
+console-dev:
+	cd $(CONSOLE_DIR) && bun run dev
+
+console-build:
+	cd $(CONSOLE_DIR) && bun run build
+
+console-check:
+	cd $(CONSOLE_DIR) && bun run check
+
+console-check-routes:
+	cd $(CONSOLE_DIR) && bun run check:routes
+
+console-lint:
+	cd $(CONSOLE_DIR) && bun run lint
+
+console-format-check:
+	cd $(CONSOLE_DIR) && bun run format:check
+
+console-format:
+	cd $(CONSOLE_DIR) && bun run format
 
 # Code Quality
 check-imports:

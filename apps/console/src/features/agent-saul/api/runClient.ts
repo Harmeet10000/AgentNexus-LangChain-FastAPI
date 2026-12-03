@@ -1,5 +1,7 @@
 import { HttpAgent } from "@ag-ui/client";
-import { getActiveTenantId } from "./api";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
+import { getActiveTenantId } from "../../../lib/http/consoleApi";
 
 export const AGUI_RUN_ENDPOINT = "/api/v2/agent-saul/agui/runs";
 
@@ -53,12 +55,11 @@ export type DecisionPayload =
 
 function translateResumePayload(requestInit: RequestInit): RequestInit {
   if (typeof requestInit.body !== "string") return requestInit;
-  let input: unknown;
-  try {
-    input = JSON.parse(requestInit.body);
-  } catch {
-    return requestInit;
-  }
+  const decoded = Schema.decodeUnknownResult(
+    Schema.fromJsonString(Schema.Unknown),
+  )(requestInit.body);
+  if (Result.isFailure(decoded)) return requestInit;
+  const input = decoded.success;
   if (!input || typeof input !== "object" || !("resume" in input))
     return requestInit;
   const run = input as { resume?: unknown[] };
@@ -67,8 +68,8 @@ function translateResumePayload(requestInit: RequestInit): RequestInit {
     if (!entry || typeof entry !== "object") return entry;
     const answer = entry as Record<string, unknown>;
     return {
-      interruptId: answer.interruptId,
-      value: answer.payload,
+      interruptId: answer["interruptId"],
+      value: answer["payload"],
     };
   });
   return { ...requestInit, body: JSON.stringify({ ...run, resume }) };
@@ -81,12 +82,15 @@ export function createRunAgent(): HttpAgent {
     fetch: async (url, requestInit) => {
       const translated = translateResumePayload(requestInit);
       const headers = new Headers(translated.headers);
+      headers.delete("Authorization");
+      headers.delete("X-Tenant-Id");
+      headers.set("X-Agent-Console", "1");
       const tenantId = getActiveTenantId();
       if (tenantId) headers.set("X-Tenant-Id", tenantId);
       const response = await fetch(url, {
         ...translated,
         headers,
-        credentials: "include",
+        credentials: "same-origin",
       });
       if (response.status === 401)
         window.dispatchEvent(new Event("auth:expired"));

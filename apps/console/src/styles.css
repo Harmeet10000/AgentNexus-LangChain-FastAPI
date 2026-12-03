@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  scrollbar-gutter: stable;
+}
+
+html:has([data-slot="dialog-overlay"][data-state="open"]) {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 :root {
   font-family:
     Inter,
@@ -20,6 +29,95 @@
 body {
   margin: 0;
   min-width: 320px;
+}
+
+.ws-loading-placeholder {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.875rem 0;
+}
+
+.ws-loading-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #53625c;
+  font-size: 0.875rem;
+}
+
+.ws-loading-lines {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.ws-loading-line {
+  position: relative;
+  display: block;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e8ebe6;
+}
+
+.ws-loading-line::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, #f7f8f6, transparent);
+  content: "";
+  animation: ws-loading-shimmer 1.6s ease-in-out infinite;
+}
+
+html[data-theme="dark"] .ws-loading-label {
+  color: #b6c2bb;
+}
+
+html[data-theme="dark"] .ws-loading-line {
+  background: rgb(231 236 232 / 12%);
+}
+
+html[data-theme="dark"] .ws-loading-line::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(231 236 232 / 12%),
+    transparent
+  );
+}
+
+.ws-motion-enter {
+  animation: ws-content-enter 180ms ease-out both;
+}
+
+@keyframes ws-loading-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ws-content-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer base {
+  select,
+  input[type="checkbox"],
+  input[type="checkbox"]:checked,
+  input[type="checkbox"]:indeterminate,
+  input[type="radio"],
+  input[type="radio"]:checked {
+    appearance: auto;
+    background-image: none;
+  }
 }
 button,
 input,
@@ -62,10 +160,6 @@ textarea {
   background: #245c4a;
 }
 
-.workspace-backdrop {
-  display: none;
-}
-
 @media (min-width: 1024px) {
   .review-layout {
     grid-template-columns: minmax(0, 1fr) var(--workspace-sidebar-width, 320px);
@@ -102,17 +196,6 @@ textarea {
     background: #f5f4f0;
     box-shadow: -16px 0 48px rgb(18 35 29 / 22%);
   }
-
-  .workspace-backdrop {
-    position: fixed;
-    z-index: 40;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    border: 0;
-    background: rgb(15 24 21 / 54%);
-  }
 }
 
 html[data-theme="dark"] body,
@@ -120,6 +203,18 @@ html[data-theme="dark"] main,
 html[data-theme="dark"] header,
 html[data-theme="dark"]
   .workspace-sidebar[data-drawer]:not([data-drawer="closed"]) {
+  color: #e7ece8;
+  background: #18221f;
+}
+
+html[data-theme="dark"] [data-slot="dialog-content"],
+html[data-theme="dark"] [data-slot="sheet-content"] {
+  color: #e7ece8;
+  background-color: #202d29;
+  border-color: #52635b;
+}
+
+html[data-theme="dark"] .ws-mobile-sheet .ws-sidebar {
   color: #e7ece8;
   background: #18221f;
 }
@@ -161,5 +256,6 @@ html[data-reduced-motion="true"] *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

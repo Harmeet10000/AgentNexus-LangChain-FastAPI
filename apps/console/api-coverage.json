@@ -1,0 +1,1339 @@
+[
+  {
+    "method": "GET",
+    "path": "/",
+    "handler": "root",
+    "disposition": "Infrastructure \u00b7 service metadata",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api-docs",
+    "handler": "swagger_ui_html",
+    "disposition": "Tooling \u00b7 API docs",
+    "protocol": "http"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api-docs",
+    "handler": "swagger_ui_html",
+    "disposition": "Tooling \u00b7 API docs",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api-redoc",
+    "handler": "redoc_html",
+    "disposition": "Tooling \u00b7 API docs",
+    "protocol": "http"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api-redoc",
+    "handler": "redoc_html",
+    "disposition": "Tooling \u00b7 API docs",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/agent-saul/sessions",
+    "handler": "list_agent_sessions",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/agent-saul/sessions",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/agent-saul/sessions",
+    "handler": "create_session",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/agent-saul/sessions",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/agent-saul/sessions/{session_id}/export",
+    "handler": "export_session_transcript",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/agent-saul/sessions/{session_id}/export",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/agent-saul/sessions/{session_id}/transcript",
+    "handler": "read_session_transcript",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/agent-saul/sessions/{session_id}/transcript",
+    "protocol": "http"
+  },
+  {
+    "method": "WS",
+    "path": "/api/v1/agent-saul/ws/{thread_id}",
+    "handler": "saul_ws_endpoint",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/agent-saul/ws/{thread_id}",
+    "protocol": "websocket"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/forgot-password",
+    "handler": "forgot_password",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/forgot-password",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/login",
+    "handler": "login",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/login",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/logout",
+    "handler": "logout",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/logout",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/me",
+    "handler": "get_me",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/me",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/oauth/link/{action_token}",
+    "handler": "oauth_link_preview",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/oauth/link/{action_token}",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/oauth/link/{action_token}/confirm",
+    "handler": "oauth_link_confirm",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/oauth/link/{action_token}/confirm",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/oauth/{provider}/authorize",
+    "handler": "oauth_authorize",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/oauth/{provider}/authorize",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/oauth/{provider}/callback",
+    "handler": "oauth_callback",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/oauth/{provider}/callback",
+    "protocol": "http"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/auth/oauth/{provider}/link",
+    "handler": "oauth_unlink",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/oauth/{provider}/link",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/oauth/{provider}/link/authorize",
+    "handler": "oauth_link_authorize",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/oauth/{provider}/link/authorize",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/refresh",
+    "handler": "refresh_token",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/refresh",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/register",
+    "handler": "register",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/register",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/resend-verification",
+    "handler": "resend_verification",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/resend-verification",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/reset-password",
+    "handler": "reset_password",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/reset-password",
+    "protocol": "http"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/auth/sessions",
+    "handler": "revoke_all_sessions",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/sessions",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/sessions",
+    "handler": "list_sessions",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/sessions",
+    "protocol": "http"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/auth/sessions/{session_id}",
+    "handler": "revoke_session",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/sessions/{session_id}",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/tenants",
+    "handler": "list_tenant_choices",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/tenants",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/auth/verify-email",
+    "handler": "verify_email",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/auth/verify-email",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/crawler/crawl",
+    "handler": "crawl_url",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/crawler/crawl",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/crawler/crawl/{crawl_id}",
+    "handler": "crawl_status",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/crawler/crawl/{crawl_id}",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/crawler/crawl/{crawl_id}/cancel",
+    "handler": "cancel_crawl",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/crawler/crawl/{crawl_id}/cancel",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/crawler/crawl/{crawl_id}/chunks",
+    "handler": "crawl_chunks",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/crawler/crawl/{crawl_id}/chunks",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/crawler/crawl/{crawl_id}/chunks/search",
+    "handler": "crawl_search_chunks",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/crawler/crawl/{crawl_id}/chunks/search",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/crawler/crawl/{crawl_id}/pages",
+    "handler": "crawl_pages",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/crawler/crawl/{crawl_id}/pages",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/crawler/rate-limit",
+    "handler": "get_rate_limit_info",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/crawler/rate-limit",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/crawler/search",
+    "handler": "search_web",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/crawler/search",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/documents/upload",
+    "handler": "upload_document",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/documents/upload",
+    "protocol": "http"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/documents/{doc_id}",
+    "handler": "delete_document",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/documents/{doc_id}",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/documents/{doc_id}/deletion-status",
+    "handler": "get_document_deletion_status",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/documents/{doc_id}/deletion-status",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/documents/{doc_id}/recover",
+    "handler": "recover_document",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/documents/{doc_id}/recover",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/documents/{doc_id}/status",
+    "handler": "get_document_status",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/documents/{doc_id}/status",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/health/",
+    "handler": "get_health",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/health/",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/health/live",
+    "handler": "get_self",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/health/live",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/health/ready",
+    "handler": "get_health",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/health/ready",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/health/self",
+    "handler": "get_self",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/health/self",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/legal/ask",
+    "handler": "ask_legal",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/legal/ask",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/profile/",
+    "handler": "get_profile",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/profile/",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/profile/",
+    "handler": "update_profile",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/profile/",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/profile/avatar",
+    "handler": "upload_avatar",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/profile/avatar",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/profile/change-password",
+    "handler": "change_password",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/profile/change-password",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/search",
+    "handler": "unified_search",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/search",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/search/ask",
+    "handler": "ask_corpus",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/search/ask",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/search/feedback",
+    "handler": "capture_retrieval_feedback",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/search/feedback",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/search/feedback/queue",
+    "handler": "list_retrieval_feedback_queue",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/search/feedback/queue",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/search/feedback/review",
+    "handler": "review_retrieval_feedback",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/search/feedback/review",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/search/rag",
+    "handler": "unified_rag",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/search/rag",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/tenants/{tenant_id}/members/{user_id}/legal-roles",
+    "handler": "update_tenant_member_roles",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/tenants/{tenant_id}/members/{user_id}/legal-roles",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/tenants/{tenant_id}/settings/self-review",
+    "handler": "update_tenant_self_review",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/tenants/{tenant_id}/settings/self-review",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/users/",
+    "handler": "list_users",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/users/",
+    "protocol": "http"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/users/{user_id}",
+    "handler": "delete_user",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/users/{user_id}",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/users/{user_id}",
+    "handler": "get_user",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/users/{user_id}",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/users/{user_id}/activate",
+    "handler": "activate_user",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/users/{user_id}/activate",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/users/{user_id}/deactivate",
+    "handler": "deactivate_user",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/users/{user_id}/deactivate",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/users/{user_id}/impersonate",
+    "handler": "impersonate_user",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/users/{user_id}/impersonate",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/users/{user_id}/role",
+    "handler": "update_user_role",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/users/{user_id}/role",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/admin/billing/credits/apply-to-invoice",
+    "handler": "admin_apply_credit_to_invoice",
+    "disposition": "Billing \u00b7 platform-admin invoice credit application",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/admin/billing/credits/invoices/{invoice_id}",
+    "handler": "get_admin_credit_invoice_target",
+    "disposition": "Billing \u00b7 platform-admin invoice credit lookup",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/admin/billing/dunning",
+    "handler": "get_dunning_config",
+    "disposition": "Billing \u00b7 get dunning config",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/admin/billing/dunning/run",
+    "handler": "run_dunning_now",
+    "disposition": "Billing \u00b7 run dunning now",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/admin/billing/webhooks/{event_id}/replay",
+    "handler": "replay_webhook",
+    "disposition": "Billing \u00b7 replay webhook",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/agent-saul/agui/bootstrap",
+    "handler": "console_bootstrap",
+    "disposition": "Agent Saul \u00b7 console bootstrap",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/agent-saul/agui/runs",
+    "handler": "run_agent",
+    "disposition": "Agent Saul \u00b7 run agent",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/agent-saul/agui/sessions/{thread_id}/interrupts",
+    "handler": "read_console_interrupts",
+    "disposition": "Agent Saul \u00b7 read console interrupts",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/agent-saul/sessions",
+    "handler": "list_agent_sessions",
+    "disposition": "Agent Saul \u00b7 list agent sessions",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/agent-saul/sessions",
+    "handler": "create_session",
+    "disposition": "Agent Saul \u00b7 create session",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/agent-saul/sessions/{session_id}/export",
+    "handler": "export_session_transcript",
+    "disposition": "Handoff \u00b7 authorized NDJSON download",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/agent-saul/sessions/{session_id}/transcript",
+    "handler": "read_session_transcript",
+    "disposition": "Agent Saul \u00b7 read session transcript",
+    "protocol": "http"
+  },
+  {
+    "method": "WS",
+    "path": "/api/v2/agent-saul/ws/{thread_id}",
+    "handler": "saul_ws_endpoint",
+    "disposition": "Compatibility \u00b7 existing WebSocket clients",
+    "protocol": "websocket"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/auth/forgot-password",
+    "handler": "forgot_password",
+    "disposition": "Account \u00b7 forgot password",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/auth/login",
+    "handler": "login",
+    "disposition": "Account \u00b7 login",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/auth/logout",
+    "handler": "logout",
+    "disposition": "Account \u00b7 logout",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/auth/me",
+    "handler": "get_me",
+    "disposition": "Account \u00b7 get me",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/auth/oauth/link/{action_token}",
+    "handler": "oauth_link_preview",
+    "disposition": "Account \u00b7 oauth link preview",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/auth/oauth/link/{action_token}/confirm",
+    "handler": "oauth_link_confirm",
+    "disposition": "Account \u00b7 oauth link confirm",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/auth/oauth/{provider}/authorize",
+    "handler": "oauth_authorize",
+    "disposition": "Handoff \u00b7 OAuth sign-in",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/auth/oauth/{provider}/callback",
+    "handler": "oauth_callback",
+    "disposition": "Handoff \u00b7 OAuth provider redirect",
+    "protocol": "http"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/auth/oauth/{provider}/link",
+    "handler": "oauth_unlink",
+    "disposition": "Account \u00b7 oauth unlink",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/auth/oauth/{provider}/link/authorize",
+    "handler": "oauth_link_authorize",
+    "disposition": "Handoff \u00b7 OAuth account linking",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/auth/refresh",
+    "handler": "refresh_token",
+    "disposition": "Account \u00b7 refresh token",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/auth/register",
+    "handler": "register",
+    "disposition": "Account \u00b7 register",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/auth/resend-verification",
+    "handler": "resend_verification",
+    "disposition": "Account \u00b7 resend verification",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/auth/reset-password",
+    "handler": "reset_password",
+    "disposition": "Account \u00b7 reset password",
+    "protocol": "http"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/auth/sessions",
+    "handler": "revoke_all_sessions",
+    "disposition": "Account \u00b7 revoke all sessions",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/auth/sessions",
+    "handler": "list_sessions",
+    "disposition": "Account \u00b7 list sessions",
+    "protocol": "http"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/auth/sessions/{session_id}",
+    "handler": "revoke_session",
+    "disposition": "Account \u00b7 revoke session",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/auth/tenants",
+    "handler": "list_tenant_choices",
+    "disposition": "Account \u00b7 list tenant choices",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/auth/verify-email",
+    "handler": "verify_email",
+    "disposition": "Account \u00b7 verify email",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/crawler/crawl",
+    "handler": "crawl_url",
+    "disposition": "Crawler \u00b7 crawl url",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/crawler/crawl/{crawl_id}",
+    "handler": "crawl_status",
+    "disposition": "Crawler \u00b7 crawl status",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/crawler/crawl/{crawl_id}/cancel",
+    "handler": "cancel_crawl",
+    "disposition": "Crawler \u00b7 cancel crawl",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/crawler/crawl/{crawl_id}/chunks",
+    "handler": "crawl_chunks",
+    "disposition": "Crawler \u00b7 crawl chunks",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/crawler/crawl/{crawl_id}/chunks/search",
+    "handler": "crawl_search_chunks",
+    "disposition": "Crawler \u00b7 crawl search chunks",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/crawler/crawl/{crawl_id}/pages",
+    "handler": "crawl_pages",
+    "disposition": "Crawler \u00b7 crawl pages",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/crawler/rate-limit",
+    "handler": "get_rate_limit_info",
+    "disposition": "Crawler \u00b7 get rate limit info",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/crawler/search",
+    "handler": "search_web",
+    "disposition": "Crawler \u00b7 search web",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/credits",
+    "handler": "grant_credit",
+    "disposition": "Billing \u00b7 grant credit",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/credits/apply-to-invoice",
+    "handler": "apply_credit_to_invoice",
+    "disposition": "Service \u00b7 internal invoice credit command",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/credits/balance/{user_id}",
+    "handler": "get_credit_balance",
+    "disposition": "Billing \u00b7 get credit balance",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/credits/history/{user_id}",
+    "handler": "get_credit_history",
+    "disposition": "Billing \u00b7 get credit history",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/documents/upload",
+    "handler": "upload_document",
+    "disposition": "Documents \u00b7 upload document",
+    "protocol": "http"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/documents/{doc_id}",
+    "handler": "delete_document",
+    "disposition": "Documents \u00b7 delete document",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/documents/{doc_id}/deletion-status",
+    "handler": "get_document_deletion_status",
+    "disposition": "Documents \u00b7 get document deletion status",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/documents/{doc_id}/recover",
+    "handler": "recover_document",
+    "disposition": "Documents \u00b7 recover document",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/documents/{doc_id}/status",
+    "handler": "get_document_status",
+    "disposition": "Documents \u00b7 get document status",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/health/",
+    "handler": "get_health",
+    "disposition": "Alias \u00b7 GET /api/v2/health/ready",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/health/live",
+    "handler": "get_self",
+    "disposition": "Infrastructure \u00b7 liveness",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/health/ready",
+    "handler": "get_health",
+    "disposition": "Infrastructure \u00b7 readiness",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/health/self",
+    "handler": "get_self",
+    "disposition": "Alias \u00b7 GET /api/v2/health/live",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/invoices",
+    "handler": "list_invoices",
+    "disposition": "Billing \u00b7 list invoices",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/invoices/{invoice_id}",
+    "handler": "get_invoice",
+    "disposition": "Billing \u00b7 get invoice",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/invoices/{invoice_id}/void",
+    "handler": "void_invoice",
+    "disposition": "Billing \u00b7 void invoice",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/legal/ask",
+    "handler": "ask_legal",
+    "disposition": "Search \u00b7 ask legal",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/payments/{payment_id}",
+    "handler": "get_payment",
+    "disposition": "Billing \u00b7 get payment",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/payments/{payment_id}/refund",
+    "handler": "refund_payment",
+    "disposition": "Billing \u00b7 refund payment",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/plans",
+    "handler": "list_plans",
+    "disposition": "Billing \u00b7 list plans",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/plans",
+    "handler": "create_plan",
+    "disposition": "Billing \u00b7 create plan",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/plans/{plan_id}",
+    "handler": "get_plan",
+    "disposition": "Billing \u00b7 get plan",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/plans/{plan_id}",
+    "handler": "update_plan",
+    "disposition": "Billing \u00b7 update plan",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/plans/{plan_id}/archive",
+    "handler": "archive_plan",
+    "disposition": "Billing \u00b7 archive plan",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/profile/",
+    "handler": "get_profile",
+    "disposition": "Account \u00b7 get profile",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/profile/",
+    "handler": "update_profile",
+    "disposition": "Account \u00b7 update profile",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/profile/avatar",
+    "handler": "upload_avatar",
+    "disposition": "Account \u00b7 upload avatar",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/profile/change-password",
+    "handler": "change_password",
+    "disposition": "Account \u00b7 change password",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/search",
+    "handler": "unified_search",
+    "disposition": "Search \u00b7 unified search",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/search/ask",
+    "handler": "ask_corpus",
+    "disposition": "Search \u00b7 ask corpus",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/search/feedback",
+    "handler": "capture_retrieval_feedback",
+    "disposition": "Retrieval feedback \u00b7 capture retrieval feedback",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/search/feedback/queue",
+    "handler": "list_retrieval_feedback_queue",
+    "disposition": "Retrieval feedback \u00b7 list retrieval feedback queue",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/search/feedback/review",
+    "handler": "review_retrieval_feedback",
+    "disposition": "Retrieval feedback \u00b7 review retrieval feedback",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/search/hybrid",
+    "handler": "hybrid_search",
+    "disposition": "Search \u00b7 hybrid search",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/search/index/rag",
+    "handler": "rag_search",
+    "disposition": "Search \u00b7 rag search",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/search/ingest",
+    "handler": "ingest_document",
+    "disposition": "Search \u00b7 ingest document",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/search/ingest/{task_id}",
+    "handler": "get_ingest_status",
+    "disposition": "Search \u00b7 get ingest status",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/search/rag",
+    "handler": "unified_rag",
+    "disposition": "Search \u00b7 unified rag",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/subscriptions",
+    "handler": "list_subscriptions",
+    "disposition": "Billing \u00b7 list subscriptions",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/subscriptions",
+    "handler": "create_subscription",
+    "disposition": "Billing \u00b7 create subscription",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/subscriptions/{subscription_id}",
+    "handler": "get_subscription",
+    "disposition": "Billing \u00b7 get subscription",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/subscriptions/{subscription_id}/cancel",
+    "handler": "cancel_subscription",
+    "disposition": "Billing \u00b7 cancel subscription",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/subscriptions/{subscription_id}/change-plan",
+    "handler": "change_plan",
+    "disposition": "Billing \u00b7 change plan",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/subscriptions/{subscription_id}/change-preview",
+    "handler": "change_preview",
+    "disposition": "Billing \u00b7 change preview",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/subscriptions/{subscription_id}/pause",
+    "handler": "pause_subscription",
+    "disposition": "Billing \u00b7 pause subscription",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/subscriptions/{subscription_id}/payments",
+    "handler": "list_payments",
+    "disposition": "Billing \u00b7 list payments",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/subscriptions/{subscription_id}/resume",
+    "handler": "resume_subscription",
+    "disposition": "Billing \u00b7 resume subscription",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/subscriptions/{subscription_id}/trial-extension",
+    "handler": "request_trial_extension",
+    "disposition": "Billing \u00b7 request trial extension",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/tenants/{tenant_id}/members/{user_id}/legal-roles",
+    "handler": "update_tenant_member_roles",
+    "disposition": "Administration \u00b7 update tenant member roles",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/tenants/{tenant_id}/settings/self-review",
+    "handler": "update_tenant_self_review",
+    "disposition": "Administration \u00b7 update tenant self review",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/users/",
+    "handler": "list_users",
+    "disposition": "Administration \u00b7 list users",
+    "protocol": "http"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/users/{user_id}",
+    "handler": "delete_user",
+    "disposition": "Administration \u00b7 delete user",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/users/{user_id}",
+    "handler": "get_user",
+    "disposition": "Administration \u00b7 get user",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/users/{user_id}/activate",
+    "handler": "activate_user",
+    "disposition": "Administration \u00b7 activate user",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/users/{user_id}/deactivate",
+    "handler": "deactivate_user",
+    "disposition": "Administration \u00b7 deactivate user",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/users/{user_id}/impersonate",
+    "handler": "impersonate_user",
+    "disposition": "Handoff \u00b7 authorized, ephemeral token issuance",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/users/{user_id}/role",
+    "handler": "update_user_role",
+    "disposition": "Administration \u00b7 update user role",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/webhooks/razorpay",
+    "handler": "razorpay_webhook",
+    "disposition": "Service \u00b7 Razorpay callback",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/console",
+    "handler": "console_root",
+    "disposition": "Mount \u00b7 console redirect when bundle and flags allow",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/console/{asset_path:path}",
+    "handler": "console_file",
+    "disposition": "Mount \u00b7 console SPA or asset when bundle and flags allow",
+    "protocol": "http"
+  },
+  {
+    "method": "HEAD",
+    "path": "/console/{asset_path:path}",
+    "handler": "console_file",
+    "disposition": "Mount \u00b7 console SPA or asset when bundle and flags allow",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/docs/oauth2-redirect",
+    "handler": "swagger_ui_redirect",
+    "disposition": "Tooling \u00b7 API docs OAuth redirect",
+    "protocol": "http"
+  },
+  {
+    "method": "HEAD",
+    "path": "/docs/oauth2-redirect",
+    "handler": "swagger_ui_redirect",
+    "disposition": "Tooling \u00b7 API docs OAuth redirect",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/health",
+    "handler": "get_deep_health",
+    "disposition": "Infrastructure \u00b7 dependency health",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/metrics",
+    "handler": "metrics",
+    "disposition": "Infrastructure \u00b7 metrics collector",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/swagger.json",
+    "handler": "openapi",
+    "disposition": "Tooling \u00b7 API schema",
+    "protocol": "http"
+  },
+  {
+    "method": "HEAD",
+    "path": "/swagger.json",
+    "handler": "openapi",
+    "disposition": "Tooling \u00b7 API schema",
+    "protocol": "http"
+  },
+  {
+    "method": "DELETE",
+    "path": "/{path_name:path}",
+    "handler": "catch_all",
+    "disposition": "Infrastructure \u00b7 fallback dispatcher",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/{path_name:path}",
+    "handler": "catch_all",
+    "disposition": "Infrastructure \u00b7 fallback dispatcher",
+    "protocol": "http"
+  },
+  {
+    "method": "PATCH",
+    "path": "/{path_name:path}",
+    "handler": "catch_all",
+    "disposition": "Infrastructure \u00b7 fallback dispatcher",
+    "protocol": "http"
+  },
+  {
+    "method": "POST",
+    "path": "/{path_name:path}",
+    "handler": "catch_all",
+    "disposition": "Infrastructure \u00b7 fallback dispatcher",
+    "protocol": "http"
+  },
+  {
+    "method": "PUT",
+    "path": "/{path_name:path}",
+    "handler": "catch_all",
+    "disposition": "Infrastructure \u00b7 fallback dispatcher",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/agent-saul/sessions/{session_id}/evidence/{evidence_id}",
+    "handler": "read_session_evidence",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/agent-saul/sessions/{session_id}/evidence/{evidence_id}",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/agent-saul/sessions/{session_id}/evidence/{evidence_id}",
+    "handler": "read_session_evidence",
+    "disposition": "Agent Saul \u00b7 owner-authorized evidence excerpt",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/agent-saul/sessions/{session_id}/report",
+    "handler": "read_session_report",
+    "disposition": "Compatibility alias",
+    "canonical": "/api/v2/agent-saul/sessions/{session_id}/report",
+    "protocol": "http"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/agent-saul/sessions/{session_id}/report",
+    "handler": "read_session_report",
+    "disposition": "Agent Saul \u00b7 owner-authorized finalized report",
+    "protocol": "http"
+  }
+]

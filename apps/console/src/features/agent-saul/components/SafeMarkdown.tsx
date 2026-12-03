@@ -30,7 +30,7 @@ function inline(text: string, linkBudget: { count: number }): ReactNode[] {
       );
     } else {
       const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
-      const href = link ? safeHref(link[2]) : null;
+      const href = link?.[2] ? safeHref(link[2]) : null;
       if (link && href && linkBudget.count < MAX_LINKS) {
         linkBudget.count += 1;
         pieces.push(
