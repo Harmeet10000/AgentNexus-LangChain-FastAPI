@@ -341,6 +341,42 @@ retrieval-feedback, hardening, or repository-reorganization programs:
 Do not treat their presence as unfinished work from this session. Do not mark
 their tasks complete based on adjacent implementation.
 
+### 8. Carry-over from the deleted `docs/fresh-environment.md` review
+
+`docs/fresh-environment.md` was a stale transcript (old `src/` checkout at
+`1d22741`, duplicated architecture section) and has been deleted. These
+findings from it were re-verified on 2026-11-30 and remain open; they are not
+part of any completed program:
+
+1. **Rate limiter trusts `X-Forwarded-For` unconditionally.** The shared
+   limiter takes the first forwarded value
+   (`apps/api/src/app/platform/resilience/rate_limit/adapters/redis/dependencies.py:78`)
+   and a unit test codifies it
+   (`tests/unit/features/auth/test_rate_limit_dependencies.py:127`). The
+   crawler router already uses a trusted-proxy chain; auth register/login do
+   not. Decide whether to gate XFF behind configured trusted proxies.
+2. **`open_deep_search` still violates compile-once.** Models are built inside
+   nodes and subgraphs are compiled inside builder functions
+   (`apps/api/src/app/capabilities/ai/langgraph/open_deep_search/graph.py:84,111,150,289,306,408,463,473,549`).
+3. **Dead dependencies remain declared.** `apps/api/pyproject.toml` still pins
+   `passlib[bcrypt]`, `python-jose[cryptography]`, `fastapi-limiter`, and
+   `gepa`; `joserfc` is the live JWT library. `headroom-ai`/`zensical` appear
+   unused in `apps/api/src` but may serve tooling — verify before removing.
+4. **Coverage and test-scratch debt.** `fail_under = 50` in the root
+   `pyproject.toml`; `tests/e2e/` contains only `__init__.py`;
+   `tests/performance/todo.md` is a stale scratch list with old `src/` paths.
+5. **Crawler ownership is IP-based.** The HTTP surface is unauthenticated and
+   keys jobs by client IP (`features/crawler/adapters/inbound/http/`). Confirm
+   this is the intended public surface or add authentication.
+6. **`PLC0415` suppressions remain.** About two dozen entries in
+   `apps/api/pyproject.toml` (import-linter contracts pass; the suppressions
+   themselves are the debt).
+
+Fixed since the review: the `shell_tool` RCE (now deny-by-default with
+capability grants + workspace jail), per-request retrieval graph compilation
+(now compiled once at provisioning), and the `shared/ ↔ features` retrieval
+cycle (retrieval moved under `features/documents`; 22 contracts kept).
+
 ## Safe resume procedure
 
 At the beginning of the next session:
