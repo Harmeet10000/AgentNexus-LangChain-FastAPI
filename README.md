@@ -343,9 +343,8 @@ docs/                    # diagrams, runbooks, smoke-test findings
 apps/docs/               # Mintlify documentation site
 ```
 
-The modular-monolith / hexagonal-slice standard — dependency rule, the five
-import-linter contracts, per-feature disposition — is recorded in
-[`AGENTS.md`](AGENTS.md#architecture).
+For the system overview and architecture deep dives, see the
+[Architecture documentation](apps/docs/architecture/overview.mdx).
 
 ## Documentation
 
