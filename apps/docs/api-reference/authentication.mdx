@@ -12,7 +12,11 @@ Two JWTs are issued at login:
 | Access token | Authenticates every API call | 15 min (`ACCESS_TOKEN_EXPIRE_MINUTES`) | `access_token` cookie or `Authorization: Bearer` header |
 | Refresh token | Mints new access tokens | 30 days (`REFRESH_TOKEN_EXPIRE_DAYS`) | Request body only — never a cookie |
 
-Signing algorithm is HS256 (`JWT_ALGORITHM`) with `JWT_SECRET_KEY`. Both lifetimes are configurable via environment variables.
+Signing uses the configured `JWT_ALGORITHM` (HS256 by default; RS256 and PS256
+are explicit alternatives). HS256 uses `JWT_SECRET_KEY`; RSA modes require the
+validated `JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY` pair. Both lifetimes are
+configurable via environment variables. See the [cryptographic inventory](/resources/cryptographic-inventory)
+before changing signing algorithms or keys.
 
 <Note>
 Access tokens are short-lived by design. Never store the refresh token in browser `localStorage`; the server sets it in request/response bodies only, and the OAuth callback delivers it in a URL fragment so it never reaches the server.

@@ -7,6 +7,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, ConfigDict
 
+from app.capabilities.ai.memory.prefetch import make_prefetch_memory_node
 from app.capabilities.ai.tools.registry import (
     get_tool_registry,
     register_deep_research_tool,
@@ -102,6 +103,7 @@ class SaulGraphNodes(BaseModel):
 
     gateway: Any
     qna: Any
+    prefetch_memory: Any
     orchestrator: Any
     planner_generate: Any
     planner: Any
@@ -330,6 +332,7 @@ def _build_graph_nodes(
         # grounded answering engine (mount-retrieval-graph 3.x) — a node-
         # internal invocation, never a tool; no toolset below changes.
         qna=make_qna_node(registry.qna_llm, retrieval_engine=retrieval_engine),
+        prefetch_memory=make_prefetch_memory_node(memory_service),
         orchestrator=make_orchestrator_node(
             cast(
                 "Runnable[list[Any], OrchestratorAction]",

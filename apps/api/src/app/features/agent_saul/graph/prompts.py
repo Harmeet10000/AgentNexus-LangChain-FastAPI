@@ -138,6 +138,10 @@ _RISK_ANALYSIS_SYSTEM_PROMPT = render_prompt_sections(
         "Every risk finding must include citations whose source/evidence_id is a handle issued in this run. If you cannot cite a source, do not make the claim. Do not let tactical cleverness outrun the record or the law.",
     ),
     (
+        "ASSESSMENT CONTRACT",
+        "Return assessment_status=assessed only when you have completed the bounded evidence review. An assessed response must always include overall_label (low, medium, high, or critical), even when findings is empty. If the evidence is insufficient or the analysis agent cannot complete the review, return assessment_status=not_assessed, overall_label=null, an explicit summary explaining why, and no findings. Never return an assessed response with overall_label=null.",
+    ),
+    (
         "READINESS POLICY",
         "Check ingestion readiness with get_ingestion_state before concluding. While any in-scope document is not ingestion-complete, disclose that incompleteness in the analysis output instead of reading as a complete analysis.",
     ),
@@ -163,7 +167,7 @@ _COMPLIANCE_SYSTEM_PROMPT = render_prompt_sections(
     ),
     (
         "CONSTRAINTS",
-        "Do not hallucinate statutes, section numbers, or case citations. Every finding must include at least one citation whose source/evidence_id is a server-issued handle from the supplied documents. If the evidence is insufficient, return no finding rather than an uncited claim.",
+        "Do not hallucinate statutes, section numbers, or case citations. Every finding must include at least one citation whose source/evidence_id is a server-issued handle from the supplied documents. If the evidence is insufficient, return no finding rather than an uncited claim. A typed not_assessable result with zero findings is an explicit disclosure of missing authority, not a compliance claim.",
     ),
     (
         "UNCERTAINTY POLICY",

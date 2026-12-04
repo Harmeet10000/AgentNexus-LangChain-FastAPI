@@ -354,6 +354,7 @@ GRAPH_NODE_NAMES: frozenset[str] = frozenset(
     {
         "gateway",
         "qna",
+        "prefetch_memory",
         "orchestrator",
         "planner_generate",
         "planner",

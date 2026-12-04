@@ -16,6 +16,7 @@ from app.features.agent_saul.application.dto import (
     PingCommand,
     PongEvent,
     ResumeCommand,
+    StartSessionCommand,
 )
 from app.features.agent_saul.application.ports.sink import RunCloseReason
 from app.features.auth.adapters.outbound.security.websocket import (
@@ -103,7 +104,7 @@ class WebSocketSessionTransport:
                     )
                 )
                 continue
-            except (ValueError, TypeError) as exc:
+            except (IndexError, ValueError, TypeError) as exc:
                 logger.warning("saul_ws_receive_failed", error=str(exc), thread_id=thread_id)
                 return None
 
@@ -128,6 +129,56 @@ class WebSocketSessionTransport:
                         node=None,
                         code="THREAD_ID_MISMATCH",
                         message="Resume message thread_id does not match active session",
+                        retryable=False,
+                    )
+                )
+                return None
+
+            return command
+
+    async def wait_for_next_turn(self, thread_id: str) -> StartSessionCommand | None:
+        """Wait for the next chat turn while preserving this socket session."""
+        while True:
+            try:
+                command = await self._receive_command()
+            except _InvalidCommandError as exc:
+                await self.emit(
+                    ErrorEvent(
+                        node=None,
+                        code="INVALID_FRAME",
+                        message=f"Frame parse error: {exc}",
+                        retryable=True,
+                    )
+                )
+                continue
+            except _PausedSocketIdleTimeoutError:
+                logger.info("saul_ws_chat_idle_timeout", thread_id=thread_id)
+                return None
+            except (IndexError, ValueError, TypeError) as exc:
+                logger.warning("saul_ws_receive_failed", error=str(exc), thread_id=thread_id)
+                return None
+
+            if isinstance(command, PingCommand):
+                await self.emit(PongEvent())
+                continue
+
+            if not isinstance(command, StartSessionCommand):
+                await self.emit(
+                    ErrorEvent(
+                        node=None,
+                        code="EXPECTED_START",
+                        message=f"Expected 'start' message, got '{command.kind}'",
+                        retryable=True,
+                    )
+                )
+                continue
+
+            if command.thread_id is not None and command.thread_id != thread_id:
+                await self.emit(
+                    ErrorEvent(
+                        node=None,
+                        code="THREAD_ID_MISMATCH",
+                        message="Start message thread_id does not match active session",
                         retryable=False,
                     )
                 )

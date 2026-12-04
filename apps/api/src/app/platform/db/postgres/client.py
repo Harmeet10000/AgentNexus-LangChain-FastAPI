@@ -182,29 +182,19 @@ async def init_db() -> tuple[AsyncEngine, async_sessionmaker[AsyncSession]]:
         pool_size=settings.POSTGRES_POOL_SIZE,
         max_overflow=settings.POSTGRES_MAX_OVERFLOW,
         pool_pre_ping=True,
-        pool_timeout=30,
-        pool_recycle=3600,
+        pool_timeout=settings.POSTGRES_POOL_TIMEOUT_SECONDS,
+        pool_recycle=settings.POSTGRES_POOL_RECYCLE_SECONDS,
         connect_args={
-            # Timeouts are critical when managing your own pool directly
+            # These are connection-level guardrails. Retrieval itself uses
+            # operation-scoped sessions so a remote model call cannot leave a
+            # transaction idle while holding a pooled connection.
             "server_settings": {
-                "statement_timeout": "10000",
-                "idle_in_transaction_session_timeout": "10000",
+                "statement_timeout": str(settings.POSTGRES_STATEMENT_TIMEOUT_MS),
+                "idle_in_transaction_session_timeout": str(
+                    settings.POSTGRES_IDLE_IN_TRANSACTION_TIMEOUT_MS
+                ),
             }
         },
-        # if using Pg-Bouncer, set poolclass to NullPool to disable connection pooling at the SQLAlchemy level
-        # Disable SQLAlchemy's pool, let PgBouncer handle concurrency.
-        # Alternatively, keep poolclass default but set pool_size to something very small (e.g., 2 to 5).
-        # poolclass=NullPool,
-        # connect_args={
-        #     # CRITICAL: Disables prepared statements to prevent PgBouncer transaction errors
-        #     "prepared_statement_cache_size": 0,
-        #     "statement_cache_size": 0,
-        #     # Prevent bad queries from hanging connections forever (value in milliseconds)
-        #     "server_settings": {
-        #         "statement_timeout": "10000",
-        #         "idle_in_transaction_session_timeout": "10000"
-        #     }
-        # }
     )
 
     session_local: async_sessionmaker[AsyncSession] = async_sessionmaker(

@@ -5,11 +5,15 @@ description: "Auth flows, RBAC, rate limiting, guard middleware, secret manageme
 
 ## Authentication
 
-- **JWT access + refresh**: access tokens live 15 minutes, refresh tokens 30 days, signed HS256 with `JWT_SECRET_KEY`. Refresh tokens are stored server-side (Redis) and revocable per session.
+- **JWT access + refresh**: access tokens live 15 minutes, refresh tokens 30 days, signed with the configured `JWT_ALGORITHM` (HS256 by default; RS256/PS256 are explicit alternatives). Refresh tokens are stored server-side (Redis) and revocable per session.
 - **Transport**: the `Authorization: Bearer` header takes priority; browsers fall back to an HttpOnly, Secure, SameSite=Lax `access_token` cookie set by login/refresh/OAuth.
 - **OAuth2**: Google and GitHub via authorization-code flow with a signed, HttpOnly state cookie (5-minute TTL). The refresh token returns in a URL fragment so it never touches server logs.
 
 Details and examples: [Authentication](/api-reference/authentication).
+
+See the [cryptographic inventory](/resources/cryptographic-inventory) for
+the source-backed algorithm, credential, rotation, and TLS verification
+inventory.
 
 ## Authorization
 

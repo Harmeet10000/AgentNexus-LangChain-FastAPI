@@ -81,7 +81,10 @@
       },
       { "group": "Deployment", "pages": ["deployment/index"] },
       { "group": "Development", "pages": ["development/index"] },
-      { "group": "Resources", "pages": ["resources/security", "resources/faq"] }
+      {
+        "group": "Resources",
+        "pages": ["resources/security", "resources/cryptographic-inventory", "resources/faq"]
+      }
     ]
   },
   "topbarLinks": [

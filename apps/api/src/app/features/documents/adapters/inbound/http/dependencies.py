@@ -221,6 +221,13 @@ async def get_document_session_factory_ws(
     return websocket.app.state.db_session_local
 
 
+async def get_document_session_factory(
+    request: Request,
+) -> async_sessionmaker[AsyncSession]:
+    """Return the lifespan-owned session maker without opening a transaction."""
+    return request.app.state.db_session_local
+
+
 async def _tenant_document_ids(repo: DocumentRepository, tenant_id: str) -> tuple[str, ...]:
     """Load the tenant's complete document allowlist from the repository."""
     result = await repo.list_document_ids_for_tenant(tenant_id=tenant_id)
@@ -244,7 +251,9 @@ async def _tenant_document_ids_from_factory(
 
 async def get_document_authorization(
     context: CurrentAuthorizationContext,
-    repo: Annotated[DocumentRepository, Depends(get_document_repository)],
+    session_factory: Annotated[
+        async_sessionmaker[AsyncSession], Depends(get_document_session_factory)
+    ],
 ) -> AuthorizationContext:
     """Expose a complete server-derived capability to document handlers.
 
@@ -252,8 +261,10 @@ async def get_document_authorization(
     from a tenant-scoped SQL query, so forged IDs can never widen authority.
     """
     thread_id = context.thread_id or f"http:{context.session_id or context.user_id}"
+    async with independent_session(session_factory) as session:
+        allowed_doc_ids = await _tenant_document_ids(DocumentRepository(session), context.tenant_id)
     return context.for_thread(thread_id).model_copy(
-        update={"allowed_doc_ids": await _tenant_document_ids(repo, context.tenant_id)},
+        update={"allowed_doc_ids": allowed_doc_ids},
     )
 
 
@@ -262,7 +273,14 @@ async def get_stream_document_authorization(
     session: Annotated[AsyncSession, Depends(get_postgres_db, scope="function")],
 ) -> AuthorizationContext:
     """Finish the allowlist transaction before sending any streaming response."""
-    return await get_document_authorization(context, DocumentRepository(session))
+    thread_id = context.thread_id or f"http:{context.session_id or context.user_id}"
+    return context.for_thread(thread_id).model_copy(
+        update={
+            "allowed_doc_ids": await _tenant_document_ids(
+                DocumentRepository(session), context.tenant_id
+            )
+        }
+    )
 
 
 async def get_document_authorization_ws(

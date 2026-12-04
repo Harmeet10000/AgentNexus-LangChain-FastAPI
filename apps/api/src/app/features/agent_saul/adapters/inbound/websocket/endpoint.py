@@ -51,6 +51,40 @@ from app.features.documents.adapters.inbound.http.dependencies import (
 from app.platform.observability.logging import logger
 from app.utils import ErrorCode, ValidationException
 
+_TRANSIENT_PROVIDER_STATUS_CODES = frozenset({408, 429, 500, 502, 503, 504})
+
+
+def _is_transient_provider_error(error: BaseException) -> bool:
+    """Recognise retryable model-service outages without naming one vendor.
+
+    Provider SDKs do not share an exception type: some expose ``status_code``,
+    others expose ``code``, and wrapped clients put the useful error in a cause
+    chain. Walk that chain and use status metadata first, with a narrow message
+    fallback for SDKs such as Gemini that only expose ``503 UNAVAILABLE`` in
+    their string representation.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        for attribute in ("status_code", "http_status", "code"):
+            value = getattr(current, attribute, None)
+            if isinstance(value, int) and value in _TRANSIENT_PROVIDER_STATUS_CODES:
+                return True
+        message = str(current).lower()
+        if any(
+            marker in message
+            for marker in (
+                "503 unavailable",
+                "service unavailable",
+                "temporarily unavailable",
+                "high demand",
+            )
+        ):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
 
 @router.websocket("/ws/{thread_id}")
 async def saul_ws_endpoint(  # noqa: PLR0915, PLR0917 — connection lifecycle is intentionally explicit
@@ -63,7 +97,7 @@ async def saul_ws_endpoint(  # noqa: PLR0915, PLR0917 — connection lifecycle i
     document_source: DocumentContentSourceWsDep,
     tenant_membership_service: TenantMembershipServiceDep,
 ) -> None:
-    """Drive start or resume phases until the socket no longer has a paused turn."""
+    """Drive multiple chat turns and resume phases on one authenticated socket."""
     # ONE thread-context construction: identity and correlation are built
     # here (runtime.SaulThreadContext) and consumed by logs and the service.
     context = SaulThreadContext(
@@ -151,11 +185,18 @@ async def saul_ws_endpoint(  # noqa: PLR0915, PLR0917 — connection lifecycle i
                 paused = await service.start_run(command, active=active)
             else:
                 paused = await service.resume_run(command, active=active)
-            while paused:
-                reply = await transport.wait_for_resume(thread_id)
-                if reply is None:
+            while True:
+                while paused:
+                    reply = await transport.wait_for_resume(thread_id)
+                    if reply is None:
+                        return
+                    paused = await service.resume_run(reply, active=active)
+
+                next_turn = await transport.wait_for_next_turn(thread_id)
+                if next_turn is None:
                     return
-                paused = await service.resume_run(reply, active=active)
+                log.info("saul_ws_turn_received")
+                paused = await service.start_run(next_turn, active=active)
 
     try:
         await _handle_ws_session()
@@ -184,8 +225,16 @@ async def saul_ws_endpoint(  # noqa: PLR0915, PLR0917 — connection lifecycle i
             await transport.emit(
                 ErrorEvent(
                     node=None,
-                    code="INTERNAL_ERROR",
-                    message="An unexpected error occurred",
+                    code=(
+                        "MODEL_PROVIDER_UNAVAILABLE"
+                        if _is_transient_provider_error(exc)
+                        else "INTERNAL_ERROR"
+                    ),
+                    message=(
+                        "The model provider is temporarily unavailable; retry this run"
+                        if _is_transient_provider_error(exc)
+                        else "An unexpected error occurred"
+                    ),
                     retryable=True,
                 ),
             )

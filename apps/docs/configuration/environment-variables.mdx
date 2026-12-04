@@ -6,7 +6,7 @@ description: "Complete settings reference: every env var, its type, default, and
 All configuration lives in `Settings` (`apps/api/src/app/config/settings.py`), a frozen Pydantic Settings model loaded from `.env.development` or the process environment. Names are **case-sensitive**. Secret-valued fields are `SecretStr` — automatically redacted in logs, reprs, and dumps.
 
 <Note>
-Production guardrail: when `ENVIRONMENT=production`, startup fails if any secret field still holds its documented default (`JWT_SECRET_KEY`, `NEO4J_PASSWORD`, `GEMINI_API_KEY`, `POSTGRES_PASSWORD`, `RABBITMQ_DEFAULT_PASS`, OAuth/S3/Tavily/Pinecone keys). Outside production the same condition logs a warning.
+Production guardrail: when `ENVIRONMENT=production`, startup fails if any secret field still holds its documented default (`JWT_SECRET_KEY`, `NEO4J_PASSWORD`, `GEMINI_API_KEY`, `POSTGRES_PASSWORD`, `RABBITMQ_DEFAULT_PASS`, OAuth/S3/Tavily/Pinecone keys). `JWT_SECRET_KEY` must also contain at least 32 UTF-8 bytes; use a cryptographic secret generator because length alone does not prove entropy. Outside production the default-value condition logs a warning.
 </Note>
 
 ## App
@@ -50,9 +50,12 @@ Production guardrail: when `ENVIRONMENT=production`, startup fails if any secret
 
 | Variable | Type | Default | Description |
 | --- | --- | --- | --- |
-| `JWT_SECRET_KEY` | SecretStr | `super-secret-change-this-in-production` | HS256 signing key |
+| `JWT_SECRET_KEY` | SecretStr | `super-secret-change-this-in-production` | HS256 signing key, refresh-family derivation secret, and Agent Saul console identity-epoch key; generate with `openssl rand -hex 32` and provide at least 32 UTF-8 bytes in production |
 | `JWT_ISSUER` | str | `your-app` | Token `iss` claim |
-| `JWT_ALGORITHM` | str | `HS256` | Signing algorithm |
+| `JWT_ALGORITHM` | `Literal["HS256", "RS256", "PS256"]` | `HS256` | Explicit signing and verification algorithm |
+| `JWT_KEY_ID` | str | `primary` | `kid` label emitted on issued tokens; current verification has one configured key |
+| `JWT_PRIVATE_KEY` | SecretStr \| null | — | RSA private key required by RS256/PS256; validated at startup and never exposed to verifiers |
+| `JWT_PUBLIC_KEY` | SecretStr \| null | — | RSA public key required by RS256/PS256; must match the private key and be at least 2048 bits |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | int | `15` | Access token lifetime |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | int | `30` | Refresh token lifetime |
 | `PASSWORD_RESET_EXPIRE_MINUTES` | int | `30` | Reset link validity |
@@ -63,6 +66,10 @@ Production guardrail: when `ENVIRONMENT=production`, startup fails if any secret
 | `GITHUB_CLIENT_SECRET` | SecretStr | — | GitHub OAuth secret |
 | `BACKEND_URL` | str | `http://localhost:5000` | Public API URL (OAuth callbacks) |
 | `FRONTEND_URL` | str | `http://localhost:3000` | OAuth redirect target |
+
+See the [cryptographic inventory](/resources/cryptographic-inventory) for
+rotation requirements and the distinction between JWT signing, refresh-family
+derivation, OAuth state signing, and transport encryption.
 
 ## Gemini
 
@@ -174,6 +181,7 @@ Credit-system cron schedules ride on Celery beat: `CREDIT_EXPIRATION_CRON_HOUR`/
 | `TAVILY_BASE_URL` | str | `https://api.tavily.com` | Tavily API endpoint |
 | `TAVILY_MAX_RESULTS_LIMIT` | int | `20` | Hard cap on search results |
 | `TAVILY_TIMEOUT_SECONDS` | float | `30.0` | Search timeout |
+
 ## OpenTelemetry
 
 | Variable | Type | Default | Description |

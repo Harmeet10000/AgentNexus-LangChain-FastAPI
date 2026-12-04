@@ -73,8 +73,9 @@ def wire_saul_topology(graph: Any, node_for: Callable[[str], Any]) -> None:
     graph.add_conditional_edges(
         "qna",
         route_after_qna,
-        {"qna": "qna", "orchestrator": "orchestrator"},
+        {"qna": "qna", "prefetch_memory": "prefetch_memory"},
     )
+    graph.add_edge("prefetch_memory", "orchestrator")
     graph.add_conditional_edges(
         "orchestrator",
         route_from_orchestrator,

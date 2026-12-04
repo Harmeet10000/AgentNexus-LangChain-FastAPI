@@ -246,6 +246,7 @@ and run Vite. Start the worker for a feature when that workflow needs it.
 git clone https://github.com/Harmeet10000/AgentNexus-LangChain-FastAPI.git
 cd AgentNexus-LangChain-FastAPI
 cp .env.example .env.development        # fill in providers + infra credentials
+# Recommended: replace the marked local JWT value with: openssl rand -hex 32
 
 docker compose up -d rabbitmq timescale # local RabbitMQ + PostgreSQL/Timescale
 uv sync --extra dev

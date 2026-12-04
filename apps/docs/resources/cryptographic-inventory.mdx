@@ -1,0 +1,119 @@
+---
+title: "Cryptographic Inventory"
+description: "Evidence-backed inventory of application cryptography, credential boundaries, and rotation decisions."
+---
+
+This page is the canonical inventory for cryptography in the application. It
+separates behavior proven by source from deployment facts that still require
+operator evidence. A configuration template is not proof of the live
+cryptographic posture.
+
+## Application inventory
+
+| Surface | Issuer or producer | Verifier or consumer | Primitive / protocol | Credential source | Lifetime | Rotation, revocation, and compromise impact | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Access JWT | Auth security adapter | HTTP dependencies verify and check Redis-backed session state; MCP middleware verifies JWT claims without an HTTP session lookup; browsers and API clients present the token | `HS256` by default; `RS256` and `PS256` are explicit alternatives | `JWT_SECRET_KEY`, or validated `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY` in RSA mode | `ACCESS_TOKEN_EXPIRE_MINUTES` (15 minutes by default) | HTTP revocation is session-aware; MCP accepts the cryptographically valid claims within its authorization policy. Replacing the configured algorithm or signing key requires a coordinated cutover under the current single-key verifier. | `tokens.py:_jwt_encode`, `tokens.py:_decode_token`, HTTP dependencies, MCP middleware, `settings.py:model_post_init` |
+| Refresh JWT | Auth security adapter | Auth security adapter and MCP middleware; MCP's authentication boundary validates signed claims but does not check token type or Redis session state | Same configured JWT algorithm | JWT signing key plus `JWT_SECRET_KEY` for refresh-family derivation | `REFRESH_TOKEN_EXPIRE_DAYS` (30 days by default) | Refresh records are revocable at the HTTP refresh path. `JWT_SECRET_KEY` must remain identical across replicas because it derives successor material even in RSA mode. Do not treat MCP's claim-only boundary as refresh-session revocation. | `tokens.py:_issue_refresh_token`, `tokens.py:_derive_refresh_material`, `service.py:refresh`, `mcp/server/middleware.py` |
+| Impersonation JWT | Auth security adapter | Auth authorization dependencies | Same configured JWT algorithm with an impersonation claim set | JWT signing configuration | 15 minutes by default; no refresh token or Redis session | The TTL is the normal revocation boundary. During compromise, remove trust in the old signing key immediately and investigate tokens issued during the affected interval. | `tokens.py:create_impersonation_token` |
+| OAuth state | OAuth security adapter | OAuth callback | ItsDangerous signed serializer | `OAUTH_STATE_SECRET` | Five minutes | Replace the secret and invalidate outstanding OAuth attempts. Provider client credentials are separate from state signing. | `tokens.py:_state_signer`, `tokens.py:_verify_oauth_state` |
+| Retrieval-feedback cursor | Document retrieval adapter | Retrieval-feedback endpoints | HMAC-SHA256 signed cursor | `OAUTH_STATE_SECRET` | No cryptographic TTL is enforced by the cursor decoder; endpoint/application bounds only | Replace the secret and invalidate outstanding cursors. This is separate from OAuth state signing despite sharing the configured secret today. Do not claim cursor expiry unless the endpoint enforces it. | `retrieval_feedback_queue.py` |
+| Feedback capture token | Document HTTP adapter | Feedback capture endpoint | HMAC-SHA256 signed token | `OAUTH_STATE_SECRET` | 30 minutes | Replace the secret and invalidate outstanding capture tokens. | `feedback_capture_context.py` |
+| OAuth client credentials | OAuth provider client | Google or GitHub authorization endpoints and callback exchange | Provider-defined TLS and authorization-code protocol | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Provider and operator controlled | Rotate at the provider and application together; compromise permits OAuth client misuse, not JWT forgery by itself. | `application/oauth.py` |
+| Passwords | Auth service | Auth password adapter | Argon2id | Per-account salted password hashes in the database | Until password change or rehash | Reset or rehash affected credentials. Passwords are never reversible. | `security/passwords.py:Argon2PasswordHasher` |
+| One-time tokens | Auth service | Auth repositories and service | SHA-256 digest for stored lookup material | No raw token is stored after issuance | Token-specific expiry | Invalidate the stored digest or expire the record. SHA-256 here is a lookup digest, not a password hash or JWT signature. | `security/passwords.py:Sha256OneTimeTokenDigester` |
+| Razorpay webhooks | Razorpay | Billing webhook service | HMAC-SHA256 over the raw request body | `RAZORPAY_WEBHOOK_SECRET` | Provider-defined delivery window | Rotate at Razorpay and in the application together. Preserve webhook idempotency records during rotation. | `billing/webhooks/service.py:verify_signature` |
+
+## Deployment and transport inventory
+
+The repository contains evidence for some transport settings, but the
+negotiated production cryptography remains an operational fact to verify.
+
+| Surface | Checked-in evidence | Status requiring operator confirmation |
+| --- | --- | --- |
+| Public edge and production Compose | `docker-compose.prod.yml` publishes `5000:5000` and mounts the HTTP Caddyfile; direct backend reachability can bypass the edge | The OVHcloud design owns the replacement edge. Confirm that production exposes only the load balancer, that backend port 5000 is private, and that live TLS version, certificate chain, cipher suite, key-exchange group, and hybrid post-quantum negotiation are as intended. |
+| Cloud Run and Cloud SQL | Cloud Run and Terraform are a legacy deployment path; Terraform sets `sslmode=require` and Cloud SQL requires SSL. The checked-in Cloud Run service wires database and Redis secrets but does not map `JWT_SECRET_KEY`. | Confirm whether this path is active. A production instance needs JWT secret injection from a separate source before startup. `sslmode=require` does not by itself establish server identity verification; verify the live client and server TLS parameters and certificate validation behavior. |
+| Legacy GCP Redis | Terraform enables Redis server authentication and transit encryption, but the generated client URL is `redis://` | Confirm whether this path is active and, if so, prove the client negotiates TLS and validates the managed Redis server. |
+| Crawler Redis relay | HAProxy configuration requires TLS and client certificates for the relay and verifies the managed Redis upstream | Confirm certificate issuance, trust roots, expiry monitoring, and rotation ownership. |
+| Redis, RabbitMQ, MongoDB, Neo4j, object storage, SMTP, and payment APIs | Connection settings and provider URLs are present in application and deployment configuration | Confirm encryption in transit, certificate verification, endpoint ownership, and active secret versions in each environment. |
+| CI, deployment, and SSH keys | Container images are digest-pinned in selected Dockerfiles; deployment scripts and Terraform are checked in | Inventory active signing, deploy, and operator keys outside the repository and record their owners and rotation dates. |
+
+Do not infer post-quantum readiness from a provider default or from a product
+name. Capture a live handshake or provider control-plane evidence for every
+path whose protection matters.
+
+## Coordinated JWT cutover
+
+The current verifier loads one configured key pair and does not select keys by
+`kid`. A planned algorithm or signing-key change therefore requires a
+coordinated cutover:
+
+1. Generate the new secret or RSA pair and store it under a new, auditable
+   secret-manager version.
+2. Pin the same `JWT_SECRET_KEY` version across every API, worker, WebSocket,
+   and MCP process. This remains necessary in RSA mode because refresh-family
+   material and the console identity epoch use the HMAC secret.
+3. Stop the old issuer: drain the old revision and block it from issuing new
+   tokens. Do not leave old and new issuers active during the cutover.
+4. If only the RSA deployment's shared HMAC secret changes, revoke all
+   sessions and refresh families while the old issuer is drained, before
+   opening traffic to the new revision. This is mandatory because old RSA
+   access signatures may still verify even though refresh derivation and the
+   console identity epoch change. If the goal is to reject old RSA access
+   tokens as well, rotate the RSA signing pair at the same time.
+5. Activate the new secret or key pair and open traffic together. Do not run
+   replicas that issue or verify different algorithms or signing keys. For an
+   algorithm or JWT signing-key change, expect old access and refresh tokens
+   to fail verification and require a fresh login; refresh-token rotation
+   cannot bridge a signing-key change.
+6. Confirm fresh login, refresh, logout, session revocation, WebSocket
+   authorization, and MCP authorization after the cutover.
+7. During a key compromise, remove trust in the old signing key immediately;
+   do not wait for token expiration.
+
+The acceptance check must include a token issued before the cutover and prove
+that it is rejected when forced reauthentication is required. It must also
+prove that a fresh login and refresh succeed after the new secret or key pair
+is active.
+
+For a future overlapping rotation, retire the previous verification key only
+after the latest expiration among every token type the verifier accepts,
+including refresh-token lifetime and rotation grace.
+
+## JWT operating rules
+
+1. Keep `HS256` when one trust domain both issues and verifies the tokens.
+2. Use RSA only when independent verifiers need public-key-only access. RSA
+   3072 is a classical interim choice, not a post-quantum signature.
+3. `JWT_ALGORITHM` is an allow-listed literal and verification is pinned to the
+   selected value. Do not accept the algorithm advertised by an untrusted
+   token without comparing it to configuration.
+4. `JWT_KEY_ID` is currently an issuance label. It is not yet a key-ring
+   selector because verification loads one configured key pair.
+5. Before independent services verify RSA tokens, add JWKS or an equivalent
+   authenticated public-key distribution mechanism with current and previous
+   verification keys.
+6. Keep a previous verification key until every token signed with it has
+   expired, including the longest refresh-token lifetime and grace period.
+7. Do not introduce a proprietary post-quantum JWT format. Revisit standardized
+   interoperable schemes when the ecosystem and all consumers support them.
+
+## Evidence checklist
+
+- [ ] `JWT_SECRET_KEY` is generated by a cryptographic secret generator and is
+  stored in the production secret manager. Production startup also rejects
+  values shorter than 32 UTF-8 bytes; length is a floor, not proof of entropy.
+- [ ] Production provisioning uses `openssl rand -hex 32` or an equivalent
+  cryptographic generator; surrounding whitespace is not part of the secret's
+  validated length, while the configured bytes remain unchanged at runtime.
+- [ ] Every production secret has an owner, active version, rotation interval,
+  and emergency-revocation procedure.
+- [ ] A signing-key rotation rehearsal has been completed in a disposable
+  environment.
+- [ ] RSA signing and verification were exercised with the production key size
+  if RSA is enabled.
+- [ ] Access-token, refresh-token, and session-revocation behavior during a
+  coordinated cutover is known.
+- [ ] Live TLS negotiation was checked at each managed edge and internal hop.
+- [ ] Hybrid post-quantum key exchange support was verified rather than inferred
+  from a product default.
+- [ ] Emergency key-compromise contacts and procedures are documented.

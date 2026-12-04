@@ -241,6 +241,11 @@ class AgentMemoryService:
                 results = await self._recall(
                     query_text=query_text,
                     session_id=conversation_id,
+                    # A conversation-scoped prefetch is intentionally a cache
+                    # read. Omitting the scope makes Cognee fall through to
+                    # graph search after an empty session, which is both
+                    # wasteful and invalid before a report dataset exists.
+                    scope=["session"],
                     top_k=top_k,
                 )
             else:

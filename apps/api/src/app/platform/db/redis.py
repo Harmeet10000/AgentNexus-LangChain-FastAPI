@@ -89,9 +89,11 @@ def create_redis_client(
         url,
         db=0,
         # Connection & command timeouts
-        # Keep an unavailable Redis from pinning request workers for minutes.
-        socket_connect_timeout=5.0,  # connectTimeout (ms → sec)
-        socket_timeout=5.0,  # commandTimeout (ms → sec)
+        # Keep these provider-configurable: hosted Redis can need a longer
+        # connect/command grace period than loopback Redis, especially while a
+        # long-lived WebSocket renews its lease or listens for revocations.
+        socket_connect_timeout=get_settings().REDIS_SOCKET_CONNECT_TIMEOUT,
+        socket_timeout=get_settings().REDIS_SOCKET_TIMEOUT,
         # TCP keepalive
         socket_keepalive=True,
         socket_keepalive_options=_tcp_keepalive_options(),

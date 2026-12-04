@@ -5,10 +5,14 @@ description: "JWT auth, claims-based RBAC, OAuth2, rate limiting, FastAPI Guard,
 
 ## JWT authentication
 
-- **Access tokens**: short-lived (15 min, `ACCESS_TOKEN_EXPIRE_MINUTES`), HS256-signed with `JWT_SECRET_KEY`, issuer `JWT_ISSUER`.
+- **Access tokens**: short-lived (15 min, `ACCESS_TOKEN_EXPIRE_MINUTES`), signed with the configured `JWT_ALGORITHM` (HS256 by default; RS256/PS256 are explicit alternatives), issuer `JWT_ISSUER`.
 - **Refresh tokens**: 30 days (`REFRESH_TOKEN_EXPIRE_DAYS`), stored as session records in Redis — revocation is immediate and global.
 - **Transport**: the browser flow uses an `access_token` cookie; API clients may send `Authorization: Bearer <token>` instead.
 - Password reset links expire in 30 minutes. Full flows in [Authentication](/api-reference/authentication).
+
+See the [cryptographic inventory](/resources/cryptographic-inventory) for
+key ownership, rotation boundaries, and deployment facts that still require
+live verification.
 
 ## RBAC: zero database hits per request
 

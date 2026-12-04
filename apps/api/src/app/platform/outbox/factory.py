@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 async def create_outbox_relay(
     publisher: DirectPublicationAdapter | JobBus | Celery,
     session_factory: async_sessionmaker[AsyncSession],
+    *,
+    listener_notification_timeout_seconds: float = 30.0,
 ) -> OutboxRelay:
     """Build the relay and run its startup scan.
 
@@ -41,6 +43,7 @@ async def create_outbox_relay(
         database_url=dsn,
         publisher=resolved_publisher,
         session_factory=session_factory,
+        listener_notification_timeout_seconds=listener_notification_timeout_seconds,
     )
     await relay.run_startup_scan()
     logger.info("Outbox relay started")

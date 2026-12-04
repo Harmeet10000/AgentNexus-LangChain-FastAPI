@@ -1,10 +1,9 @@
-"""Band F group 8: the read seam — speculative by construction (D17, NG10).
+"""Band F group 8: the read seam for Agent Saul memory.
 
-Nothing here is wired into the mounted graph: the prefetch node exists as a
-node factory with no caller inside ``build_saul_graph``, and the deeper-retrieval
-operation is a service method awaiting change 3's tool registration. Node
-reachability is NOT claimed by this module; its proofs are import-, type- and
-unit-level only.
+The prefetch node is mounted immediately after Q&A. It is deliberately
+fail-open: memory is useful context, never a prerequisite for the current-run
+document/evidence path. The deeper-retrieval operation remains restricted to
+the risk-analysis and compliance roles.
 """
 
 from __future__ import annotations
@@ -53,13 +52,17 @@ def make_prefetch_memory_node(
         )
 
         memory_context = ""
+        memory_status = "empty"
+        bounded_results: list[str] = []
         try:
             results = await memory_service.recall(
                 query_text=query,
                 tenant_id=tenant_id,
                 conversation_id=str(conversation_id) if conversation_id else None,
             )
-            memory_context = "\n".join(str(item.get("text", "")) for item in results[:5])
+            bounded_results = [str(item.get("text", ""))[:2_000] for item in results[:5]]
+            memory_context = "\n".join(item for item in bounded_results if item)
+            memory_status = "available" if memory_context else "empty"
         except AgentMemoryError as exc:
             # Named caller error (bad partition identity, missing
             # conversation): fail open per 8.3, continuing on current-run
@@ -68,11 +71,13 @@ def make_prefetch_memory_node(
             logger.bind(node="prefetch_memory", error=str(exc)).warning(
                 "agent_memory_prefetch_refused"
             )
+            memory_status = "degraded"
         except Exception as exc:  # noqa: BLE001 — fail-open read path (8.3)
             exc.add_note("node=prefetch_memory")
             logger.bind(node="prefetch_memory", error=str(exc)).warning(
                 "agent_memory_prefetch_failed"
             )
+            memory_status = "degraded"
 
         supplement = ""
         if task in _SUPPLEMENT_ELIGIBLE_TASKS and graphiti_search is not None:
@@ -90,10 +95,18 @@ def make_prefetch_memory_node(
                 )
 
         working_memory = {**(state.get("working_memory") or {})}
+        working_memory["memory_prefetch_status"] = memory_status
         if memory_context or supplement:
             working_memory["prefetched_context"] = "\n".join(
                 part for part in (memory_context, supplement) if part
             )
+        logger.bind(node="prefetch_memory").info(
+            "agent_memory_prefetch_completed",
+            status=memory_status,
+            result_count=len(bounded_results),
+            context_chars=len(memory_context),
+            supplement_used=bool(supplement),
+        )
         return {"working_memory": working_memory}
 
     return prefetch_memory_node

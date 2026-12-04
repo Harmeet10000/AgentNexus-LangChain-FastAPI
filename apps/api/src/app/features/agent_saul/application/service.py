@@ -219,13 +219,14 @@ async def _source_readiness(
 
 @dataclass(slots=True)
 class ActiveRun:
-    """Lease and recorder shared by successive phases on one connection."""
+    """Lease and recorder shared by successive turns on one connection."""
 
     lock: ThreadLock
     config: RunnableConfig
     recorder: TurnRecorder
     transcript_ready: bool = False
     awaiting_resume: bool = False
+    awaiting_turn: bool = False
     step: int = 0
 
 
@@ -802,6 +803,23 @@ class AgentSaulService:
                 recorder=active.recorder,
                 config=active.config,
             )
+        elif active.awaiting_turn and isinstance(command, StartSessionCommand):
+            # A completed turn leaves the connection's lease and recorder
+            # alive. Feed only the new turn delta into LangGraph; its message
+            # reducer preserves the conversation while the initial-state
+            # channels reset the workflow for the new question.
+            active.awaiting_turn = False
+            active.step = 0
+            current_input = await self._start_input(
+                command,
+                config=active.config,
+                thread_id=thread_id,
+                user_id=self._context.user_id,
+            )
+            if current_input is None:
+                # Keep the socket usable when a subsequent turn is rejected by
+                # a transient document/readiness check.
+                active.awaiting_turn = True
         else:
             return False
         if current_input is None:
@@ -816,6 +834,7 @@ class AgentSaulService:
             ).info("saul_agui_run_resumed")
         if isinstance(command, StartSessionCommand):
             self._run_started = True
+            self._terminal_logged = False
             self._log.bind(
                 thread_id=thread_id,
                 tenant_id=self._context.tenant_id,
@@ -834,6 +853,10 @@ class AgentSaulService:
             recorder=active.recorder, thread_id=thread_id, config=active.config
         )
         if snapshot is None:
+            # ``_assess_round`` has emitted either a successful terminal event
+            # or a typed terminal error. Keep this connection available for a
+            # follow-up user turn; the caller decides whether to wait for it.
+            active.awaiting_turn = True
             return False
         if isinstance(snapshot.metadata, dict):
             active.step = int(snapshot.metadata.get("step", active.step))
@@ -844,6 +867,7 @@ class AgentSaulService:
             snapshot,
             config=active.config,
         )
+        active.awaiting_turn = not active.awaiting_resume
         return active.awaiting_resume
 
     async def _prepare_first_phase(
@@ -1227,11 +1251,44 @@ class AgentSaulService:
             final_state = state_snapshot.values
             final_report = final_state.get("final_report")
             if final_report is None:
+                graph_errors = final_state.get("errors") or []
+                terminal_error = next(
+                    (
+                        item
+                        for item in reversed(graph_errors)
+                        if (isinstance(item, Mapping) and item.get("node") and item.get("code"))
+                        or (getattr(item, "node", None) and getattr(item, "code", None))
+                    ),
+                    None,
+                )
+                if isinstance(terminal_error, Mapping):
+                    error_node = str(terminal_error.get("node") or "finalization")
+                    error_code = str(terminal_error.get("code") or "FINAL_REPORT_MISSING")
+                    error_message = str(
+                        terminal_error.get("message")
+                        or "The run reached its terminal state without a final report"
+                    )
+                    error_retryable = bool(terminal_error.get("retryable", False))
+                elif terminal_error is not None:
+                    error_node = str(getattr(terminal_error, "node", None) or "finalization")
+                    error_code = str(
+                        getattr(terminal_error, "code", None) or "FINAL_REPORT_MISSING"
+                    )
+                    error_message = str(
+                        getattr(terminal_error, "message", None)
+                        or "The run reached its terminal state without a final report"
+                    )
+                    error_retryable = bool(getattr(terminal_error, "retryable", False))
+                else:
+                    error_node = "finalization"
+                    error_code = "FINAL_REPORT_MISSING"
+                    error_message = "The run reached its terminal state without a final report"
+                    error_retryable = False
                 await self._send_error(
-                    node="finalization",
-                    code="FINAL_REPORT_MISSING",
-                    message="The run reached its terminal state without a final report",
-                    retryable=False,
+                    node=error_node,
+                    code=error_code,
+                    message=error_message,
+                    retryable=error_retryable,
                 )
                 # The graph reached END, but this is not a successful terminal
                 # state. Project the same snapshot the transcript projector
@@ -1894,7 +1951,15 @@ class AgentSaulService:
             ),
             "reviewer_id": session_context.user_id if session_context is not None else None,
         }
-        if command.action in {"approve", "reject", "modify"} and session_context is not None:
+        review_interrupt = interrupt_type in {
+            HITLInterruptType.PLAN_APPROVAL,
+            HITLInterruptType.HUMAN_REVIEW_REQUIRED,
+        }
+        if (
+            review_interrupt
+            and command.action in {"approve", "reject", "modify"}
+            and session_context is not None
+        ):
             audit = getattr(recorder, "record_review_decision", None)
             if not callable(audit):
                 await self._send_error(

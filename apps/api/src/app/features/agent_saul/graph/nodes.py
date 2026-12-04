@@ -108,6 +108,10 @@ _VALID_WORKER_NODES = GRAPH_NODE_NAMES - frozenset(
     {
         "gateway",
         "qna",
+        # Memory prefetch is an automatic post-Q&A seam, not a model-selected
+        # worker. Keeping it out of this set also keeps operation-policy
+        # coverage total for every orchestrator dispatch target.
+        "prefetch_memory",
         "orchestrator",
         "planner",
         "planner_generate",
@@ -712,6 +716,26 @@ def _qna_engine_query(state: LegalAgentState) -> str:
     return state.get("user_query", "")
 
 
+def _qna_clarification_answered(state: LegalAgentState) -> bool:
+    """Return whether the current tagged turn already has a clarification reply.
+
+    ``interrupt()`` resumes the node from its beginning.  The clarification
+    reply is added to the message channel only after the interrupted node
+    returns, so the next Q&A pass must recognize that untagged human message
+    as the answer for the latest ``saul_kind=query`` message.  Looking only
+    after the latest tagged query keeps an older turn's clarification from
+    suppressing clarification for a new chat turn.
+    """
+    for message in reversed(state.get("messages", [])):
+        if not isinstance(message, HumanMessage):
+            continue
+        if message.additional_kwargs.get("saul_kind") == "query":
+            return False
+        if isinstance(message.content, str) and message.content.strip():
+            return True
+    return False
+
+
 def _retrieval_state_from_agent(state: LegalAgentState, *, query: str) -> dict[str, Any]:
     """Map ``LegalAgentState`` → ``RetrievalState``. The only entry crossing.
 
@@ -905,7 +929,7 @@ def make_qna_node(
 
         log.info("qna_scored", confidence=result.confidence, intent=result.intent)
 
-        if result.confidence < _CLARIFICATION_THRESHOLD:
+        if result.confidence < _CLARIFICATION_THRESHOLD and not _qna_clarification_answered(state):
             user_answer: dict[str, Any] = interrupt(
                 {
                     "type": HITLInterruptType.CLARIFICATION_NEEDED,
@@ -975,7 +999,7 @@ def make_qna_node(
 def route_after_qna(state: LegalAgentState) -> str:
     if state["status"] == WorkflowStatus.QNA_CLARIFICATION:
         return "qna"
-    return "orchestrator"
+    return "prefetch_memory"
 
 
 def _orchestrator_capability_context(
@@ -1086,8 +1110,8 @@ def make_orchestrator_node(
 
         messages = [
             SystemMessage(content=_ORCHESTRATOR_SYSTEM_PROMPT),
-            HumanMessage(content=json.dumps(context, ensure_ascii=False)),
             *state["messages"],
+            HumanMessage(content=json.dumps(context, ensure_ascii=False)),
         ]
         action: OrchestratorAction = await orchestrator_llm.ainvoke(messages)
         ledger, blocked = _charge_model_result(ledger, action)
@@ -1191,23 +1215,19 @@ def make_plan_generation_node(planner_llm: Runnable[list[Any], PlannerOutput]) -
         if blocked is not None:
             return {**blocked, "budget_ledger": ledger}
 
-        messages = [
-            SystemMessage(content=_PLANNER_SYSTEM_PROMPT),
-        ]
+        messages = [SystemMessage(content=_PLANNER_SYSTEM_PROMPT), *state["messages"]]
         rejection_feedback = state.get("plan_rejection_feedback")
         if rejection_feedback:
             # The feedback is an ephemeral planning input: it is deliberately
             # sent to this LLM call without adding it to transcript messages
             # or logging its content.
-            messages.append(
-                HumanMessage(
-                    content=(
-                        "The reviewer rejected the previous plan. Address this feedback "
-                        f"when generating the replacement plan:\n{rejection_feedback}"
-                    )
-                )
+            planning_request = (
+                "The reviewer rejected the previous plan. Address this feedback when "
+                f"generating the replacement plan:\n{rejection_feedback}"
             )
-        messages.extend(state["messages"])
+        else:
+            planning_request = "Generate the ordered execution plan from the clarified intent now."
+        messages.append(HumanMessage(content=planning_request))
         result: PlannerOutput = await planner_llm.ainvoke(messages)
         ledger, blocked = _charge_model_result(ledger, result)
         if blocked is not None:
@@ -1687,7 +1707,18 @@ def make_entity_extraction_node(
             SystemMessage(content=_ENTITY_EXTRACTION_SYSTEM_PROMPT),
             HumanMessage(content=prompt),
         ]
-        result: EntityExtractionOutput = await entity_llm.ainvoke(messages)
+        result: EntityExtractionOutput | None = await entity_llm.ainvoke(messages)
+        if result is None:
+            # Provider adapters are expected to return the typed output model,
+            # but a few structured-output wrappers can yield ``None`` after a
+            # recoverable refusal. Never let that leak as an AttributeError;
+            # preserve the graph's typed failure/continuation contract.
+            return _fail(
+                "entity_extraction",
+                "MODEL_OUTPUT_INVALID",
+                "Entity extraction returned no structured output",
+                retryable=True,
+            )
         log.info("entity_extraction_done", entity_count=len(result.entities))
         entities = [
             entity.model_copy(
@@ -1880,8 +1911,8 @@ def make_risk_analysis_node(risk_agent: Any) -> StateNode:
                 {
                     "messages": [
                         SystemMessage(content=_RISK_ANALYSIS_SYSTEM_PROMPT),
-                        HumanMessage(content=context),
                         *state["messages"],
+                        HumanMessage(content=context),
                     ]
                 },
                 context=_analysis_tool_context(state, role="risk"),
@@ -1933,6 +1964,8 @@ def make_risk_analysis_node(risk_agent: Any) -> StateNode:
             "risk_analysis_completed",
             finding_count=len(risk_output.findings),
             overall_label=risk_output.overall_label,
+            assessment_status=risk_output.assessment_status,
+            citation_count=sum(len(finding.citations) for finding in risk_output.findings),
         )
         delegation_messages = [
             message for pair in delegation_pairs_from(_agent_messages(result)) for message in pair
@@ -1970,7 +2003,9 @@ def _build_analysis_context(state: LegalAgentState) -> str:
         f"(clause: {r.clause_id}, contract: {r.contract_index})"
         for r in state["relationships"]
     )
-    return f"CLAUSES:\n{clauses}\n\nENTITIES:\n{entities}\n\nRELATIONSHIPS:\n{relationships}"
+    memory_context = str((state.get("working_memory") or {}).get("prefetched_context", ""))
+    memory_section = f"\n\nPREFETCHED MEMORY CONTEXT:\n{memory_context}" if memory_context else ""
+    return f"CLAUSES:\n{clauses}\n\nENTITIES:\n{entities}\n\nRELATIONSHIPS:\n{relationships}{memory_section}"
 
 
 def _not_assessed_risk_output(reason: str) -> RiskAnalysisOutput:
@@ -2000,8 +2035,8 @@ def make_compliance_node(compliance_agent: Any) -> StateNode:
                 {
                     "messages": [
                         SystemMessage(content=_COMPLIANCE_SYSTEM_PROMPT),
-                        HumanMessage(content=context),
                         *state["messages"],
+                        HumanMessage(content=context),
                     ]
                 },
                 context=_analysis_tool_context(state, role="compliance"),
@@ -2376,6 +2411,12 @@ def make_grounding_verification_node(
             status=result.status,
             validation_decision=outcome.decision.value,
             validation_reason=outcome.reason.value,
+            evidence_handle_count=len(state.get("evidence_registry", {})),
+            risk_finding_count=len(risk_analysis.findings if risk_analysis else []),
+            compliance_finding_count=len(compliance_result.findings if compliance_result else []),
+            structural_issue_count=len(_structural_grounding_issues(state)),
+            quote_issue_count=len(quote_issues),
+            verifier_claim_count=len(result.unverified_claims),
         )
 
         return {
@@ -2415,12 +2456,16 @@ def _structural_grounding_issues(state: LegalAgentState) -> list[str]:
             "Risk analysis has no overall label; no risk conclusion may be presented as verified."
         )
     compliance_result = state.get("compliance_result")
-    if (
-        compliance_result is None
-        or compliance_result.compliance_status == ComplianceStatus.NOT_ASSESSABLE
-    ):
+    if compliance_result is None:
         issues.append(
             "Compliance is not assessable; no compliance conclusion may be presented as compliant."
+        )
+    elif (
+        compliance_result.compliance_status == ComplianceStatus.NOT_ASSESSABLE
+        and compliance_result.findings
+    ):
+        issues.append(
+            "Compliance contains findings that are not assessable; no compliance conclusion may be presented as compliant."
         )
     elif compliance_result.compliance_status == ComplianceStatus.COMPLIANT and any(
         finding.insufficient_basis for finding in compliance_result.findings
@@ -2461,7 +2506,8 @@ def _finding_evidence_issues(  # noqa: PLR0912 — closes handle, scope, quote, 
     allowed = set(state.get("allowed_doc_ids", ())) or {state.get("doc_id", "")}
     issues: list[str] = []
     for citation in citations:
-        evidence_id = citation.evidence_id or (
+        explicit_evidence_id = citation.evidence_id
+        evidence_id = explicit_evidence_id or (
             citation.source if citation.source in registry else None
         )
         if not evidence_id:
@@ -2471,7 +2517,13 @@ def _finding_evidence_issues(  # noqa: PLR0912 — closes handle, scope, quote, 
         if ref is None:
             issues.append(f"Finding {finding_id} cites an unknown or forged evidence handle.")
             continue
-        if citation.source not in {evidence_id, ref.chunk_id}:
+        # ``source`` is a human-readable document/section label when the model
+        # also returns the server-issued evidence handle.  Only legacy
+        # citations without ``evidence_id`` use ``source`` as the handle, so
+        # only that branch needs the exact handle/chunk identity check. Treating
+        # a descriptive source label as a forged handle rejects valid findings
+        # even though their authoritative evidence_id is fully scoped below.
+        if explicit_evidence_id is None and citation.source not in {evidence_id, ref.chunk_id}:
             issues.append(f"Finding {finding_id} carries a forged citation source.")
         if ref.document_id not in allowed:
             issues.append(f"Finding {finding_id} cites evidence outside the authorized scope.")
@@ -2971,7 +3023,7 @@ def make_human_review_entry() -> tuple[HumanReviewSink, StateNode]:
 def make_finalization_node(  # noqa: PLR0915 — one readable gate + disclosure assembly
     finalization_llm: Runnable[list[Any], FinalReport],
 ) -> StateNode:
-    async def finalization_node(state: LegalAgentState) -> dict[str, Any]:  # noqa: PLR0912 — fail-closed gates then disclosure assembly
+    async def finalization_node(state: LegalAgentState) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 — fail-closed gates then disclosure assembly
         log = logger.bind(node="finalization", doc_id=state["doc_id"])
         ledger, blocked = _budget_gate(state, BudgetDimension.MODEL_CALLS)
         if blocked is not None:
@@ -2992,15 +3044,27 @@ def make_finalization_node(  # noqa: PLR0915 — one readable gate + disclosure 
                 "Finalization is blocked until all material findings pass grounding verification.",
                 retryable=True,
             )
-        if (
-            compliance_result is None
-            or compliance_result.compliance_status == ComplianceStatus.NOT_ASSESSABLE
-        ):
+        if compliance_result is None:
             log.warning("finalization_blocked_by_compliance_status")
             return _fail(
                 "finalization",
                 "COMPLIANCE_NOT_ASSESSABLE",
                 "Finalization is blocked because compliance could not be assessed.",
+                retryable=True,
+            )
+        if (
+            compliance_result.compliance_status == ComplianceStatus.NOT_ASSESSABLE
+            and compliance_result.findings
+        ):
+            log.warning(
+                "finalization_blocked_by_compliance_status",
+                finding_count=len(compliance_result.findings),
+                reason_count=len(compliance_result.not_assessable_reasons),
+            )
+            return _fail(
+                "finalization",
+                "COMPLIANCE_NOT_ASSESSABLE",
+                "Finalization is blocked because compliance findings could not be assessed.",
                 retryable=True,
             )
         if human_review is None or not human_review.approved:

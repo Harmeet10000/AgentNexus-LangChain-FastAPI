@@ -6,12 +6,17 @@ from decimal import Decimal
 from functools import cache
 from typing import Final, Literal, override
 
+from cryptography.exceptions import UnsupportedAlgorithm
+from joserfc.errors import JoseError
 from joserfc.jwk import RSAKey
 from pydantic import Field, PrivateAttr, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PRODUCTION_SECRET_FIELDS: dict[str, list[str]] = {
-    "JWT_SECRET_KEY": ["super-secret-change-this-in-production"],
+    "JWT_SECRET_KEY": [
+        "super-secret-change-this-in-production",
+        "local-development-only-jwt-key-do-not-use-in-production",
+    ],
     "NEO4J_PASSWORD": ["password"],
     "GEMINI_API_KEY": [""],
     "RESEND_API_KEY": [""],
@@ -28,6 +33,7 @@ PRODUCTION_SECRET_FIELDS: dict[str, list[str]] = {
 }
 
 _JWT_RSA_MIN_BITS = 2048
+_JWT_SECRET_MIN_BYTES = 32
 
 
 def _load_jwt_rsa_key_pair(private_material: str, public_material: str) -> tuple[RSAKey, RSAKey]:
@@ -35,7 +41,8 @@ def _load_jwt_rsa_key_pair(private_material: str, public_material: str) -> tuple
     try:
         private_key = RSAKey.import_key(private_material.replace("\\n", "\n"))
         public_key = RSAKey.import_key(public_material.replace("\\n", "\n"))
-    except Exception as exc:
+    except (JoseError, TypeError, ValueError, UnsupportedAlgorithm) as exc:
+        exc.add_note("operation=import_jwt_rsa_key_pair")
         message = "Invalid JWT RSA key configuration"
         raise RuntimeError(message) from exc
 
@@ -77,6 +84,7 @@ class Settings(BaseSettings):
         case_sensitive=True,
         frozen=True,  # Immutable configuration
         extra="ignore",  # Prevents "pollution" from unknown env vars
+        hide_input_in_errors=True,
     )
 
     @field_validator("UVICORN_FORWARDED_ALLOW_IPS")
@@ -260,6 +268,15 @@ class Settings(BaseSettings):
     POSTGRES_DB_NAME: str = Field(default="db", min_length=1)
     POSTGRES_MAX_OVERFLOW: int = Field(default=10)  # Added this missing field
     POSTGRES_POOL_SIZE: int = Field(default=5)  # Added this missing field
+    POSTGRES_POOL_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0)
+    POSTGRES_POOL_RECYCLE_SECONDS: int = Field(default=3600, gt=0)
+    # PostgreSQL applies these per connection.  Keep the idle-in-transaction
+    # deadline finite: a leaked transaction must still be reclaimed, while
+    # retrieval is free to spend time in remote model/reranker calls because
+    # those calls no longer hold a database session.
+    POSTGRES_STATEMENT_TIMEOUT_MS: int = Field(default=30000, ge=0)
+    POSTGRES_IDLE_IN_TRANSACTION_TIMEOUT_MS: int = Field(default=120000, ge=0)
+    POSTGRES_LISTENER_NOTIFICATION_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0)
 
     # --- Neo4j Database ---
     NEO4J_URI: str = Field(default="bolt://localhost:7687")
@@ -273,6 +290,8 @@ class Settings(BaseSettings):
     REDIS_PORT: int = Field(default=6379)
     REDIS_USERNAME: str = Field(default="default")
     REDIS_PASSWORD: SecretStr | None = Field(default=None)
+    REDIS_SOCKET_TIMEOUT: float = Field(default=30.0, gt=0)
+    REDIS_SOCKET_CONNECT_TIMEOUT: float = Field(default=120.0, gt=0)
 
     # Note: REDIS_DB and CACHE_TTL were not in your ENV, so they remain as defaults
     REDIS_DB: int = Field(default=0)
@@ -373,6 +392,15 @@ class Settings(BaseSettings):
         default="0", description="Day of week for reconciliation (0=Sunday)"
     )
 
+    # --- Provider-neutral chat model selection ---
+    # Gemini remains the backwards-compatible default. Other LangChain
+    # providers can be selected without graph changes using AI_MODEL_PROVIDER
+    # and the corresponding tier model fields.
+    AI_MODEL_PROVIDER: str = Field(default="google_genai", min_length=1)
+    AI_FAST_MODEL: str | None = Field(default=None)
+    AI_REASONING_MODEL: str | None = Field(default=None)
+    AI_VISION_MODEL: str | None = Field(default=None)
+
     # --- Google Gemini API ---
     GEMINI_API_KEY: SecretStr = Field(default=SecretStr(""))
     GEMINI_FLASH_MODEL: str = Field(default="gemini-3.1-flash")
@@ -384,6 +412,15 @@ class Settings(BaseSettings):
     GEMINI_TOP_K: int = Field(default=20, gt=0)
     GEMINI_MAX_TOKENS: int = Field(default=2048)
     GEMINI_CONTEXT_CACHE_TTL: str = Field(default="3600s", min_length=1)
+    # Provider-specific credentials and defaults used when the selected
+    # provider is not Google. Explicit fields prevent accidental routing to a
+    # provider with the wrong credential or model family.
+    OPENAI_API_KEY: SecretStr = Field(default=SecretStr(""))
+    OPENAI_SMALL_MODEL: str = Field(default="gpt-4o-mini", min_length=1)
+    OPENAI_LARGE_MODEL: str = Field(default="gpt-4o", min_length=1)
+    ANTHROPIC_API_KEY: SecretStr = Field(default=SecretStr(""))
+    ANTHROPIC_SMALL_MODEL: str = Field(default="claude-3-5-haiku-latest", min_length=1)
+    ANTHROPIC_LARGE_MODEL: str = Field(default="claude-3-5-sonnet-latest", min_length=1)
     LANGEXTRACT_API_KEY: SecretStr = Field(default=SecretStr("empty-langextract-api-key"))
     # LangExtract's model_id is provider-routed; keep this exact and validated
     # so stale settings cannot silently downgrade document extraction.
@@ -855,12 +892,30 @@ class Settings(BaseSettings):
     @override
     def model_post_init(self, __context: object) -> None:
         bad_fields: list[str] = []
+        active_provider = self.AI_MODEL_PROVIDER.lower()
+        provider_for_secret = {
+            "OPENAI_API_KEY": "openai",
+            "ANTHROPIC_API_KEY": "anthropic",
+        }
         for field_name, bad_defaults in PRODUCTION_SECRET_FIELDS.items():
             raw = getattr(self, field_name, None)
             if raw is None:
                 continue
             value = raw.get_secret_value() if isinstance(raw, SecretStr) else str(raw)
-            if value in bad_defaults:
+            normalized_value = value.strip()
+            if value in bad_defaults or (
+                field_name == "JWT_SECRET_KEY"
+                and (
+                    normalized_value in bad_defaults
+                    or len(normalized_value.encode("utf-8")) < _JWT_SECRET_MIN_BYTES
+                )
+            ):
+                bad_fields.append(field_name)
+        for field_name, provider in provider_for_secret.items():
+            if active_provider != provider:
+                continue
+            value = getattr(self, field_name).get_secret_value()
+            if not value.strip():
                 bad_fields.append(field_name)
 
         if self.JWT_ALGORITHM in {"RS256", "PS256"}:

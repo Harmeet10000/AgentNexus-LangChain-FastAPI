@@ -25,8 +25,11 @@ from __future__ import annotations
 
 import os
 from typing import TYPE_CHECKING
+from urllib.parse import urlparse
 
 import cognee
+from cognee.infrastructure.databases.cache.config import get_cache_config
+from cognee.infrastructure.databases.cache.get_cache_engine import create_cache_engine
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.platform.db.postgres import get_database_fields as _database_fields
@@ -91,6 +94,40 @@ def _export_cognee_subprocess_env(
     )
 
 
+def _configure_cognee_runtime_environment(settings: Settings) -> None:
+    """Point Cognee's cache and migration switches at the platform contract.
+
+    Cognee's session cache defaults to a local SQLite/filesystem path. In this
+    application that path is empty because the relational database is supplied
+    by the platform, so session recall fails with ``FileNotFoundError`` before
+    it can reach the graph. The application already owns a bounded Upstash
+    Redis client configuration; export only its non-secret connection fields
+    to Cognee's own Redis adapter.
+
+    Cognee also ships a separate Alembic chain. Its migration ledger cannot
+    share the application's public ``alembic_version`` table, so the app
+    migration ``0040`` owns the small additive ``pipeline_runs`` compatibility
+    surface and Cognee's automatic migration runner must stay disabled here.
+    """
+    redis_scheme = urlparse(settings.REDIS_URL).scheme.lower()
+    os.environ["CACHE_BACKEND"] = "redis"
+    os.environ["CACHE_HOST"] = settings.REDIS_HOST
+    os.environ["CACHE_PORT"] = str(settings.REDIS_PORT)
+    os.environ["CACHE_USERNAME"] = settings.REDIS_USERNAME
+    os.environ["CACHE_PASSWORD"] = (
+        settings.REDIS_PASSWORD.get_secret_value() if settings.REDIS_PASSWORD is not None else ""
+    )
+    os.environ["CACHE_SSL"] = "true" if redis_scheme == "rediss" else "false"
+    os.environ["ENABLE_AUTO_MIGRATIONS"] = "false"
+
+    # Cognee's cache settings are lru-cached and some of its model imports
+    # resolve them before the application lifespan has configured the platform
+    # environment. Clear only those factories after exporting the values; this
+    # is safe before the first request and makes startup order-independent.
+    get_cache_config.cache_clear()
+    create_cache_engine.cache_clear()
+
+
 class CogneeSetupError(RuntimeError):
     """Named configuration failure — the memory subsystem cannot start as configured."""
 
@@ -128,6 +165,7 @@ async def setup_cognee(settings: Settings) -> CogneeSetupConfig:
     # so agent memory and the application pool cannot disagree silently.
     database_fields = _database_fields()
     _export_cognee_subprocess_env(settings, database_fields)
+    _configure_cognee_runtime_environment(settings)
 
     if (
         database_fields.host in _PLACEHOLDER_VALUES

@@ -45,7 +45,7 @@ from app.platform.resilience.idempotency import (
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
-    from typing import Any
+    from typing import Any, Literal
 
     from graphiti_core import Graphiti
     from langchain_core.language_models import BaseChatModel
@@ -62,6 +62,20 @@ if TYPE_CHECKING:
     from app.utils.storage import StorageService
 
     type IngestDocumentFn = Callable[..., Awaitable[Any]]
+
+
+def _chat_model_selection(settings: Settings, tier: Literal["fast", "reasoning"]) -> dict[str, Any]:
+    """Return the modern tier selection, with a legacy-settings adapter.
+
+    A few embedding applications construct a narrow settings test double from
+    the pre-provider-neutral contract. Keeping that compatibility here avoids
+    making the shared model factory know about test-only object shapes.
+    """
+
+    if hasattr(settings, "AI_MODEL_PROVIDER"):
+        return {"model_tier": tier}
+    legacy_field = "GEMINI_FLASH_MODEL" if tier == "fast" else "GEMINI_PRO_MODEL"
+    return {"model_name": getattr(settings, legacy_field)}
 
 
 async def provide_langgraph_checkpointer(database_url: str) -> AsyncPostgresSaver:
@@ -124,7 +138,7 @@ def provide_document_ingestion_graph(
     add an ``embedding_fn`` argument from older revisions.
     """
     llm: BaseChatModel = build_chat_model(
-        model_name=settings.GEMINI_FLASH_MODEL,
+        **_chat_model_selection(settings, "fast"),
         temperature=0.1,
         implementation="generic",
     )
@@ -179,8 +193,8 @@ async def provide_saul_graph(
         idempotency=idempotency,
         evidence_service=evidence_service,
     )
-    pro_llm = build_chat_model(model_name=settings.GEMINI_PRO_MODEL)
-    flash_llm = build_chat_model(model_name=settings.GEMINI_FLASH_MODEL)
+    pro_llm = build_chat_model(**_chat_model_selection(settings, "reasoning"))
+    flash_llm = build_chat_model(**_chat_model_selection(settings, "fast"))
     try:
         probe = await traversal_gate_probe(graphiti, session_factory)
     except Exception as exc:  # noqa: BLE001 — degrade-gracefully: never block boot

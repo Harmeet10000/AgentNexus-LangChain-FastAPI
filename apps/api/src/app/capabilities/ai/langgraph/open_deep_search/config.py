@@ -9,6 +9,7 @@ from fastapi import Request
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.capabilities.ai.llm import default_model_name
 from app.platform.config import get_settings
 
 from .execution import get_research_execution_gate
@@ -38,17 +39,17 @@ class Configuration(BaseModel):
     max_tool_calls_per_turn: int = Field(default=10, ge=1, le=30)
     max_react_tool_calls: int = Field(default=10, ge=1, le=30)
 
-    summarization_model: str = Field(default_factory=lambda: get_settings().GEMINI_FLASH_MODEL)
+    summarization_model: str = Field(default_factory=lambda: default_model_name("fast"))
     summarization_model_max_tokens: int = Field(default=8192, ge=1)
     max_content_length: int = Field(default=50_000, ge=1_000, le=200_000)
 
-    research_model: str = Field(default_factory=lambda: get_settings().GEMINI_PRO_MODEL)
+    research_model: str = Field(default_factory=lambda: default_model_name("reasoning"))
     research_model_max_tokens: int = Field(default=10_000, ge=1)
 
-    compression_model: str = Field(default_factory=lambda: get_settings().GEMINI_PRO_MODEL)
+    compression_model: str = Field(default_factory=lambda: default_model_name("reasoning"))
     compression_model_max_tokens: int = Field(default=8192, ge=1)
 
-    final_report_model: str = Field(default_factory=lambda: get_settings().GEMINI_PRO_MODEL)
+    final_report_model: str = Field(default_factory=lambda: default_model_name("reasoning"))
     final_report_model_max_tokens: int = Field(default=10_000, ge=1)
 
     @classmethod

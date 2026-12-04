@@ -180,11 +180,17 @@ def _dev_environment(settings: Any) -> bool:
     return environment != "production"
 
 
-async def _init_outbox_relay(app: FastAPI, publisher: DirectPublicationAdapter) -> None:
-    relay = await create_outbox_relay(
-        publisher,
-        app.state.db_session_local,
-    )
+async def _init_outbox_relay(
+    app: FastAPI,
+    publisher: DirectPublicationAdapter,
+    listener_notification_timeout_seconds: float | None,
+) -> None:
+    relay_kwargs: dict[str, float] = {}
+    if listener_notification_timeout_seconds is not None:
+        relay_kwargs["listener_notification_timeout_seconds"] = (
+            listener_notification_timeout_seconds
+        )
+    relay = await create_outbox_relay(publisher, app.state.db_session_local, **relay_kwargs)
     app.state.outbox_relay_task = asyncio.create_task(coro=relay.run_listener())
     app.state.outbox_relay = relay
 
@@ -302,7 +308,7 @@ def _setup_text_generator_state(app: FastAPI, settings: Any) -> None:
     try:
         breaker = CircuitBreakerService(RedisCircuitBreakerStore(redis_client))
         app.state.text_generator = LangChainTextGenerator(
-            model=build_chat_model(model_name=settings.GEMINI_PRO_MODEL),
+            model=build_chat_model(model_tier="reasoning"),
             breaker=breaker,
             # Request-level temperature/model overrides (e.g. a grader pinning
             # temperature) rebuild a model here; the unbound default model above
@@ -353,13 +359,17 @@ async def _setup_celery_state(app: FastAPI, _settings: Any) -> None:
         app.state.job_bus = JobBus(adapter, PostgresOutboxAdapter())
 
 
-async def _setup_outbox_relay_state(app: FastAPI, _settings: Any) -> None:
+async def _setup_outbox_relay_state(app: FastAPI, settings: Any) -> None:
     """Start the outbox relay listener on the existing session factory."""
     publisher = getattr(app.state, "direct_publication_adapter", None)
     if publisher is None:
         app.state.outbox_relay = None
         return
-    await _init_outbox_relay(app, publisher)
+    await _init_outbox_relay(
+        app,
+        publisher,
+        getattr(settings, "POSTGRES_LISTENER_NOTIFICATION_TIMEOUT_SECONDS", None),
+    )
 
 
 async def _setup_checkpointer_state(app: FastAPI, _settings: Any) -> None:

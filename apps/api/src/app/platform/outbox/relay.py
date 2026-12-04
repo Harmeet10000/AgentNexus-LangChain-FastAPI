@@ -33,6 +33,7 @@ _LISTENER_BACKOFF_INITIAL_SECONDS: Final[float] = 0.5
 _LISTENER_BACKOFF_MAX_SECONDS: Final[float] = 30.0
 _LISTENER_BACKOFF_JITTER_SECONDS: Final[float] = 0.5
 _LISTENER_CLOSE_TIMEOUT_SECONDS: Final[float] = 5.0
+_LISTENER_NOTIFICATION_TIMEOUT_SECONDS: Final[float] = 30.0
 _JITTER_SOURCE = SystemRandom()
 
 
@@ -49,6 +50,7 @@ class OutboxRelay:
         publisher: DirectPublicationAdapter | JobBus,
         *,
         session_factory: async_sessionmaker[AsyncSession],
+        listener_notification_timeout_seconds: float = _LISTENER_NOTIFICATION_TIMEOUT_SECONDS,
     ) -> None:
         """Store the relay's collaborators.
 
@@ -65,6 +67,7 @@ class OutboxRelay:
         self._database_url = database_url
         self._publisher = publisher
         self._session_factory = session_factory
+        self._listener_notification_timeout_seconds = listener_notification_timeout_seconds
         self._accepting_notifications = True
         self._in_flight = 0
         self._drained = asyncio.Event()
@@ -130,7 +133,11 @@ class OutboxRelay:
                     await listener.run(
                         handler_per_channel={"outbox_channel": self._handle_notification},
                         policy=asyncpg_listen.ListenPolicy.ALL,
-                        notification_timeout=asyncpg_listen.NO_TIMEOUT,
+                        # A finite timeout gives asyncpg-listen a keepalive
+                        # budget of timeout / 3.  NO_TIMEOUT unexpectedly
+                        # collapses that budget to one second, which is too
+                        # aggressive for hosted Postgres connections.
+                        notification_timeout=self._listener_notification_timeout_seconds,
                     )
                 except Exception as exc:  # noqa: BLE001 — listener loop is a survivable degradation boundary
                     failures += 1
