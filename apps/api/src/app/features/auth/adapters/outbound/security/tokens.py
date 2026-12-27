@@ -250,6 +250,15 @@ def _derive_refresh_material(family_id: str, generation: int) -> tuple[str, str]
     return token_id, secret
 
 
+def _accepted_issuers(settings: Any) -> set[str]:
+    """Current issuer plus the previous one during an issuer-rotation overlap."""
+    issuers = {settings.JWT_ISSUER}
+    previous_issuer = settings.JWT_PREVIOUS_ISSUER.strip()
+    if previous_issuer:
+        issuers.add(previous_issuer)
+    return issuers
+
+
 def _decode_token(token: str) -> TokenClaims:
     """Verify signature (keyring by ``kid``) and require the standard claims.
 
@@ -264,7 +273,9 @@ def _decode_token(token: str) -> TokenClaims:
     try:
         token_obj = _decode_with_keyring(token, settings)
         registry = JWTClaimsRegistry(
-            iss={"essential": True, "value": settings.JWT_ISSUER},
+            # Issuer value is checked manually below so a previous issuer
+            # (rotation overlap) also verifies; presence stays essential.
+            iss={"essential": True},
             aud={"essential": True, "value": settings.JWT_AUDIENCE},
             exp={"essential": True},
             iat={"essential": True},
@@ -281,7 +292,7 @@ def _decode_token(token: str) -> TokenClaims:
         raise UnauthorizedException(msg) from exc
 
     claims_dict = token_obj.claims
-    if claims_dict.get("iss") != settings.JWT_ISSUER or claims_dict.get("aud") != (
+    if claims_dict.get("iss") not in _accepted_issuers(settings) or claims_dict.get("aud") != (
         settings.JWT_AUDIENCE
     ):
         msg = "Invalid token issuer or audience"
