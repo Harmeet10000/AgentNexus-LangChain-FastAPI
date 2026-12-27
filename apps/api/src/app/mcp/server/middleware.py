@@ -11,6 +11,7 @@ from starlette.middleware import Middleware
 from app.features.auth.adapters.outbound.security.tokens import decode_token
 from app.features.auth.domain.errors import AuthInfrastructureError
 from app.platform.config import get_settings
+from app.platform.observability.logging import logger
 from app.platform.resilience.rate_limit import RateLimitService
 from app.utils import UnauthorizedException
 
@@ -151,13 +152,17 @@ class MCPAuthMiddleware:
             token_repo = (
                 self._session_token_repo_getter() if self._session_token_repo_getter else None
             )
-        except Exception:  # noqa: BLE001 — store failure closes auth, never opens it
+        except Exception as exc:  # noqa: BLE001 — store failure closes auth, never opens it
+            exc.add_note("operation=session_repo_getter")
+            logger.bind(operation="session_repo_getter").exception("MCP session store unavailable")
             return None, True
         if token_repo is None:
             return None, True
         try:
             session_result = await token_repo.get_session(sid)
-        except Exception:  # noqa: BLE001 — store failure closes auth, never opens it
+        except Exception as exc:  # noqa: BLE001 — store failure closes auth, never opens it
+            exc.add_note("operation=get_session")
+            logger.bind(operation="get_session").exception("MCP session store unavailable")
             return None, True
         if isinstance(session_result, Failure):
             if isinstance(session_result.failure(), AuthInfrastructureError):

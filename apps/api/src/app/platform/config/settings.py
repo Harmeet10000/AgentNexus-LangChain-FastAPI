@@ -725,6 +725,9 @@ class Settings(BaseSettings):
     # --- JWT Authentication ---
     JWT_SECRET_KEY: SecretStr = Field(default=SecretStr("super-secret-change-this-in-production"))
     JWT_ISSUER: str = Field(default="your-app")
+    # Issuer-rotation overlap: tokens carrying this previous issuer still
+    # verify (never issued) until it is retired after the longest lifetime.
+    JWT_PREVIOUS_ISSUER: str = Field(default="", max_length=512)
     JWT_AUDIENCE: str = Field(default="auth", min_length=1, max_length=128)
     JWT_ALGORITHM: Literal["HS256", "RS256", "PS256"] = Field(default="HS256")
     JWT_KEY_ID: str = Field(default="primary", min_length=1, max_length=128)
@@ -920,6 +923,11 @@ class Settings(BaseSettings):
 
         def _present(value: SecretStr | None) -> bool:
             return value is not None and bool(value.get_secret_value().strip())
+
+        previous_issuer = self.JWT_PREVIOUS_ISSUER.strip()
+        if previous_issuer and previous_issuer == self.JWT_ISSUER.strip():
+            message = "JWT_PREVIOUS_ISSUER must differ from JWT_ISSUER"
+            raise RuntimeError(message)
 
         has_secret = _present(self.JWT_PREVIOUS_SECRET_KEY)
         has_private = _present(self.JWT_PREVIOUS_PRIVATE_KEY)
