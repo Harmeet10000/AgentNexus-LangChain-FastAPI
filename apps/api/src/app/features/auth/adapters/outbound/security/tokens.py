@@ -13,9 +13,7 @@ the same internal validator as `JwtRefreshTokenDecoder`.
 
 from __future__ import annotations
 
-import base64
 import hmac
-import json
 import time
 from datetime import timedelta
 from hashlib import sha256
@@ -27,6 +25,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from joserfc.errors import DecodeError, ExpiredTokenError, JoseError
 from joserfc.jwk import OctKey
+from joserfc.jws import extract_compact
 from joserfc.jwt import JWTClaimsRegistry
 from joserfc.jwt import decode as jwt_decode
 from joserfc.jwt import encode as jwt_encode
@@ -124,12 +123,10 @@ def _jwt_encode(claims: dict[str, Any]) -> str:
 def _peek_kid(token: str) -> str | None:
     """Read the unverified ``kid`` for key selection only; signature still enforced."""
     try:
-        first_segment = token.split(".", 1)[0]
-        padded = first_segment + "=" * (-len(first_segment) % 4)
-        header = json.loads(base64.urlsafe_b64decode(padded))
+        header = extract_compact(token.encode()).protected
     except Exception:  # noqa: BLE001 — malformed tokens fall through to signature failure
         return None
-    kid = header.get("kid") if isinstance(header, dict) else None
+    kid = header.get("kid")
     return kid if isinstance(kid, str) else None
 
 
