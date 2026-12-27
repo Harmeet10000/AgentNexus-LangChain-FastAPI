@@ -13,15 +13,19 @@ the same internal validator as `JwtRefreshTokenDecoder`.
 
 from __future__ import annotations
 
+import base64
 import hmac
+import json
 import time
 from datetime import timedelta
 from hashlib import sha256
 from typing import TYPE_CHECKING, override
 from uuid import uuid4
 
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-from joserfc.errors import ExpiredTokenError, JoseError
+from joserfc.errors import DecodeError, ExpiredTokenError, JoseError
 from joserfc.jwk import OctKey
 from joserfc.jwt import JWTClaimsRegistry
 from joserfc.jwt import decode as jwt_decode
@@ -47,6 +51,7 @@ if TYPE_CHECKING:
     from app.features.auth.application.ports.session_tokens import DecodedRefreshToken
 
 _DEFAULT_ROLE = "user"
+_ACCESS_TOKEN_TYPE = "access"  # noqa: S105 — JWT type discriminator, not a credential
 
 OAUTH_STATE_COOKIE = "oauth_state"
 
@@ -80,19 +85,78 @@ def _jwt_verification_key() -> OctKey | RSAKey:
     return settings.jwt_public_rsa_key
 
 
-def _jwt_header() -> dict[str, str]:
+def _jwt_verification_keyring() -> list[tuple[str | None, OctKey | RSAKey]]:
+    """Current key first, previous rotation key second (verify-only)."""
     settings = get_settings()
-    return {"alg": settings.JWT_ALGORITHM, "kid": settings.JWT_KEY_ID}
+    ring: list[tuple[str | None, OctKey | RSAKey]] = [
+        (settings.JWT_KEY_ID, _jwt_verification_key())
+    ]
+    previous_secret = settings.JWT_PREVIOUS_SECRET_KEY
+    if (
+        previous_secret is not None
+        and previous_secret.get_secret_value().strip()
+        and settings.JWT_ALGORITHM == "HS256"
+    ):
+        previous = previous_secret.get_secret_value().encode()
+        ring.append((settings.JWT_PREVIOUS_KEY_ID, OctKey(previous, previous)))
+    elif settings.jwt_previous_public_rsa_key is not None:
+        ring.append((settings.JWT_PREVIOUS_KEY_ID, settings.jwt_previous_public_rsa_key))
+    return ring
+
+
+def _jwt_header(claims: dict[str, Any] | None = None) -> dict[str, str]:
+    settings = get_settings()
+    token_type = (claims or {}).get("type", "access")
+    typ = {"access": "at+jwt", "refresh": "rt+jwt"}.get(str(token_type), "JWT")
+    return {"alg": settings.JWT_ALGORITHM, "kid": settings.JWT_KEY_ID, "typ": typ}
 
 
 def _jwt_encode(claims: dict[str, Any]) -> str:
     settings = get_settings()
     return jwt_encode(
-        _jwt_header(),
+        _jwt_header(claims),
         claims,
         _jwt_signing_key(),
         algorithms=[settings.JWT_ALGORITHM],
     )
+
+
+def _peek_kid(token: str) -> str | None:
+    """Read the unverified ``kid`` for key selection only; signature still enforced."""
+    try:
+        first_segment = token.split(".", 1)[0]
+        padded = first_segment + "=" * (-len(first_segment) % 4)
+        header = json.loads(base64.urlsafe_b64decode(padded))
+    except Exception:  # noqa: BLE001 — malformed tokens fall through to signature failure
+        return None
+    kid = header.get("kid") if isinstance(header, dict) else None
+    return kid if isinstance(kid, str) else None
+
+
+def _decode_with_keyring(token: str, settings: Any) -> Any:
+    ring = _jwt_verification_keyring()
+    kid = _peek_kid(token)
+    if kid is not None:
+        # A presented kid selects exactly one key; unknown kids fail closed
+        # instead of falling back to trying every key in the ring.
+        ordered = [entry for entry in ring if entry[0] == kid]
+        if not ordered:
+            message = "Unknown token key id"
+            raise DecodeError(message)
+    else:
+        ordered = ring
+    last_error: JoseError | None = None
+    for _entry_kid, key in ordered:
+        try:
+            return jwt_decode(token, key, algorithms=[settings.JWT_ALGORITHM])
+        except ExpiredTokenError:
+            raise
+        except JoseError as exc:
+            last_error = exc
+    if last_error is not None:
+        raise last_error
+    message = "No JWT verification key available"
+    raise RuntimeError(message)
 
 
 def _issue_access_token(
@@ -118,8 +182,9 @@ def _issue_access_token(
         "sid": session_id,  # session_id for /sessions listing without a DB hit
         "role": role,
         "permissions": list(permissions),
+        "scope": " ".join(sorted(permissions)),
         "authz_revision": authz_revision,
-        "aud": "auth",
+        "aud": settings.JWT_AUDIENCE,
         "type": "access",
     }
     token = _jwt_encode(claims)
@@ -153,7 +218,7 @@ def _issue_refresh_token(
         "jti": token_id or session_id,
         "sid": session_id if family_id is not None else None,
         "device_id": device_id,
-        "aud": "auth",
+        "aud": settings.JWT_AUDIENCE,
         "type": "refresh",
     }
     if family_id is not None:
@@ -170,8 +235,18 @@ def _issue_refresh_token(
     return token, expire_secs
 
 
+def _refresh_material_key() -> bytes:
+    """Purpose-separated key so refresh derivation never reuses the signing secret raw."""
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=None,
+        info=b"auth:refresh-token-material:v1",
+    ).derive(_jwt_key())
+
+
 def _derive_refresh_material(family_id: str, generation: int) -> tuple[str, str]:
-    key = _jwt_key()
+    key = _refresh_material_key()
     context = f"refresh-family:{family_id}:{generation}".encode()
     secret = hmac.new(key, context, sha256).hexdigest()
     token_id = hmac.new(key, b"id:" + context, sha256).hexdigest()
@@ -179,14 +254,28 @@ def _derive_refresh_material(family_id: str, generation: int) -> tuple[str, str]
 
 
 def _decode_token(token: str) -> TokenClaims:
+    """Verify signature (keyring by ``kid``) and require the standard claims.
+
+    Fail-closed: a token missing ``iss``/``aud``/``exp``/``iat``/``sub``/``jti``/
+    ``type`` is rejected, never defaulted. A present ``typ`` must be the
+    ``at+jwt``/``rt+jwt`` value matching the ``type`` claim, except the legacy
+    library-default ``JWT`` typ (pre-``typ`` tokens), which the required
+    ``type`` claim still separates. Token lifetime (``exp - iat``) is capped
+    regardless of issuer-side overrides.
+    """
+    settings = get_settings()
     try:
-        settings = get_settings()
-        token_obj = jwt_decode(
-            token,
-            _jwt_verification_key(),
-            algorithms=[settings.JWT_ALGORITHM],
+        token_obj = _decode_with_keyring(token, settings)
+        registry = JWTClaimsRegistry(
+            iss={"essential": True, "value": settings.JWT_ISSUER},
+            aud={"essential": True, "value": settings.JWT_AUDIENCE},
+            exp={"essential": True},
+            iat={"essential": True},
+            sub={"essential": True},
+            jti={"essential": True},
+            type={"essential": True, "values": [_ACCESS_TOKEN_TYPE, "refresh"]},
         )
-        JWTClaimsRegistry().validate(token_obj.claims)
+        registry.validate(token_obj.claims)
     except ExpiredTokenError as exc:
         msg = "Token has expired"
         raise UnauthorizedException(msg) from exc
@@ -194,31 +283,65 @@ def _decode_token(token: str) -> TokenClaims:
         msg = "Invalid token"
         raise UnauthorizedException(msg) from exc
 
-    settings = get_settings()
-    if token_obj.claims.get("iss") != settings.JWT_ISSUER:
-        issuer_error = "Invalid token issuer"
-        raise UnauthorizedException(issuer_error)
-    audience = token_obj.claims.get("aud")
-    if audience is not None and audience != "auth":
-        audience_error = "Invalid token audience"
-        raise UnauthorizedException(audience_error)
+    claims_dict = token_obj.claims
+    if claims_dict.get("iss") != settings.JWT_ISSUER or claims_dict.get("aud") != (
+        settings.JWT_AUDIENCE
+    ):
+        msg = "Invalid token issuer or audience"
+        raise UnauthorizedException(msg)
+    token_type = claims_dict["type"]
+    header_typ = token_obj.header.get("typ") if isinstance(token_obj.header, dict) else None
+    if header_typ is not None and header_typ != "JWT":
+        expected_typ = "at+jwt" if token_type == _ACCESS_TOKEN_TYPE else "rt+jwt"
+        if header_typ != expected_typ:
+            msg = "Invalid token type header"
+            raise UnauthorizedException(msg)
+    try:
+        lifetime = int(claims_dict["exp"]) - int(claims_dict["iat"])
+    except (KeyError, TypeError, ValueError) as exc:
+        msg = "Invalid token claims"
+        raise UnauthorizedException(msg) from exc
+    max_lifetime = 3600 if token_type == _ACCESS_TOKEN_TYPE else 90 * 86_400
+    if lifetime <= 0 or lifetime > max_lifetime:
+        msg = "Invalid token lifetime"
+        raise UnauthorizedException(msg)
 
-    return TokenClaims(
-        sub=token_obj.claims["sub"],
-        jti=token_obj.claims["jti"],
-        sid=token_obj.claims.get("sid"),
-        role=token_obj.claims.get("role", _DEFAULT_ROLE),
-        permissions=token_obj.claims.get("permissions", []),
-        token_type=token_obj.claims.get("type", "access"),
-        authz_revision=token_obj.claims.get("authz_revision"),
-        device_id=token_obj.claims.get("device_id"),
-        impersonated_by=token_obj.claims.get("impersonated_by"),  # ← new
-        audience=audience,
-        family_id=token_obj.claims.get("family_id"),
-        parent_jti=token_obj.claims.get("parent_jti"),
-        refresh_generation=token_obj.claims.get("refresh_generation"),
-        refresh_secret=token_obj.claims.get("refresh_secret"),
-    )
+    permissions = claims_dict.get("permissions", [])
+    if not isinstance(permissions, list) or not all(
+        isinstance(permission, str) for permission in permissions
+    ):
+        msg = "Invalid token permissions"
+        raise UnauthorizedException(msg)
+    scope_claim = claims_dict.get("scope")
+    if scope_claim is not None and not isinstance(scope_claim, str):
+        msg = "Invalid token scope"
+        raise UnauthorizedException(msg)
+    if scope_claim and set(scope_claim.split()) != set(permissions):
+        msg = "Token scope does not match permissions"
+        raise UnauthorizedException(msg)
+    scope = scope_claim or " ".join(permissions)
+    audience = claims_dict.get("aud")
+    try:
+        return TokenClaims(
+            sub=claims_dict["sub"],
+            jti=claims_dict["jti"],
+            sid=claims_dict.get("sid"),
+            role=claims_dict.get("role", _DEFAULT_ROLE),
+            permissions=permissions,
+            token_type=token_type,
+            scope=scope,
+            authz_revision=claims_dict.get("authz_revision"),
+            device_id=claims_dict.get("device_id"),
+            impersonated_by=claims_dict.get("impersonated_by"),
+            audience=audience if isinstance(audience, str) else None,
+            family_id=claims_dict.get("family_id"),
+            parent_jti=claims_dict.get("parent_jti"),
+            refresh_generation=claims_dict.get("refresh_generation"),
+            refresh_secret=claims_dict.get("refresh_secret"),
+        )
+    except (KeyError, ValidationError, TypeError) as exc:
+        msg = "Invalid token claims"
+        raise UnauthorizedException(msg) from exc
 
 
 def decode_token(token: str) -> TokenClaims:
@@ -262,6 +385,8 @@ def create_impersonation_token(
         "sid": None,
         "role": target_role,
         "permissions": list(target_permissions),
+        "scope": " ".join(sorted(target_permissions)),
+        "aud": settings.JWT_AUDIENCE,
         "type": "access",
         "impersonated_by": admin_user_id,
     }
