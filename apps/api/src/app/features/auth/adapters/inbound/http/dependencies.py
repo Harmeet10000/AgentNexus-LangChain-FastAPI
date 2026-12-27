@@ -267,48 +267,69 @@ async def get_token_claims(
     if requires_console_session and claims.sid is None:
         msg = "Console requests require a revocable session"
         raise UnauthorizedException(msg)
-    if claims.sid is not None:
-        if token_repo is None:
-            raise InfrastructureException(
-                detail="Session store unavailable",
-                retryable=True,
-                data={"operation": "session_verification"},
-            )
-        session_result = await token_repo.get_session(claims.sid)
-        if isinstance(session_result, Failure):
-            error = session_result.failure()
-            if isinstance(error, AuthInfrastructureError):
-                raise InfrastructureException(
-                    detail="Session store unavailable",
-                    error_code=error.code,
-                    retryable=error.retryable,
-                    data=error.details,
-                )
-            msg = "Unable to verify session"
-            raise UnauthorizedException(msg)
-        session = session_result.unwrap()
-        if (
-            session is None
-            or session.user_id != claims.sub
-            or session.expires_at <= datetime.now(UTC)
-            or (
-                claims.authz_revision is not None
-                and session.authz_revision != claims.authz_revision
-            )
-        ):
-            msg = "Session expired or revoked"
-            raise UnauthorizedException(msg)
+    await _verify_access_session(claims, token_repo)
     set_request_actor(claims.sub)
     return claims
 
 
-async def get_websocket_token_claims(websocket: WebSocket) -> TokenClaims:
-    """Decode access-token claims during WebSocket handshake."""
+async def _verify_access_session(
+    claims: TokenClaims, token_repo: RefreshTokenRepository | None
+) -> None:
+    """Shared revocation gate for HTTP and WebSocket access tokens.
+
+    ``sid=None`` (stateless impersonation) skips the store by design; any
+    session-bound token must resolve to a live session whose authorization
+    revision still matches — a missing ``authz_revision`` fails closed.
+    """
+    if claims.sid is None:
+        return
+    if token_repo is None:
+        raise InfrastructureException(
+            detail="Session store unavailable",
+            retryable=True,
+            data={"operation": "session_verification"},
+        )
+    session_result = await token_repo.get_session(claims.sid)
+    if isinstance(session_result, Failure):
+        error = session_result.failure()
+        if isinstance(error, AuthInfrastructureError):
+            raise InfrastructureException(
+                detail="Session store unavailable",
+                error_code=error.code,
+                retryable=error.retryable,
+                data=error.details,
+            )
+        msg = "Unable to verify session"
+        raise UnauthorizedException(msg)
+    session = session_result.unwrap()
+    if (
+        session is None
+        or session.user_id != claims.sub
+        or session.expires_at <= datetime.now(UTC)
+        or claims.authz_revision is None
+        or session.authz_revision != claims.authz_revision
+    ):
+        msg = "Session expired or revoked"
+        raise UnauthorizedException(msg)
+
+
+async def get_websocket_token_claims(
+    websocket: WebSocket,
+    token_repo: Annotated[
+        RefreshTokenRepository | None, Depends(get_optional_refresh_token_repository)
+    ] = None,
+) -> TokenClaims:
+    """Decode access-token claims during WebSocket handshake.
+
+    Runs the same revocation gate as HTTP, so a revoked session cannot open
+    a socket that the sweeper would only close later.
+    """
     raw_token = extract_raw_token_from_connection(websocket)
     claims = decode_token(raw_token)
     if claims.token_type != _ACCESS_TOKEN_TYPE:
         msg = "Expected an access token"
         raise UnauthorizedException(msg)
+    await _verify_access_session(claims, token_repo)
     set_request_actor(claims.sub)
     return claims
 

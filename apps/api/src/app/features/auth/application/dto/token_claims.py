@@ -12,6 +12,7 @@ class TokenClaims(BaseModel):
     role: str
     permissions: list[str]
     token_type: str
+    scope: str = ""
     authz_revision: int | None = None
     device_id: str | None = None
     impersonated_by: str | None = None  # impersonation provenance

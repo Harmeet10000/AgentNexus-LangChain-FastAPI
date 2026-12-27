@@ -73,6 +73,8 @@ class Settings(BaseSettings):
 
     _jwt_private_rsa_key: RSAKey | None = PrivateAttr(default=None)
     _jwt_public_rsa_key: RSAKey | None = PrivateAttr(default=None)
+    _jwt_previous_private_rsa_key: RSAKey | None = PrivateAttr(default=None)
+    _jwt_previous_public_rsa_key: RSAKey | None = PrivateAttr(default=None)
 
     # Pydantic will now automatically look for the exact UPPERCASE name
     # defined in the class (e.g., Settings.APP_NAME will look for the APP_NAME env var).
@@ -118,6 +120,12 @@ class Settings(BaseSettings):
                 raise ValueError(message) from error
 
         return ",".join(sorted(normalized_entries))
+
+    @field_validator("ENVIRONMENT", mode="after")
+    @classmethod
+    def normalize_environment(cls, value: str) -> str:
+        """Production gates compare lowercase; normalize once at load."""
+        return value.strip().lower()
 
     @model_validator(mode="before")
     @classmethod
@@ -713,12 +721,19 @@ class Settings(BaseSettings):
     # --- JWT Authentication ---
     JWT_SECRET_KEY: SecretStr = Field(default=SecretStr("super-secret-change-this-in-production"))
     JWT_ISSUER: str = Field(default="your-app")
+    JWT_AUDIENCE: str = Field(default="auth", min_length=1, max_length=128)
     JWT_ALGORITHM: Literal["HS256", "RS256", "PS256"] = Field(default="HS256")
     JWT_KEY_ID: str = Field(default="primary", min_length=1, max_length=128)
     JWT_PRIVATE_KEY: SecretStr | None = Field(default=None)
     JWT_PUBLIC_KEY: SecretStr | None = Field(default=None)
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15)
-    REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=30)
+    # Key-rotation overlap: the previous key verifies (never signs) until it
+    # is retired after the longest outstanding token lifetime has elapsed.
+    JWT_PREVIOUS_KEY_ID: str | None = Field(default=None, max_length=128)
+    JWT_PREVIOUS_SECRET_KEY: SecretStr | None = Field(default=None)
+    JWT_PREVIOUS_PRIVATE_KEY: SecretStr | None = Field(default=None)
+    JWT_PREVIOUS_PUBLIC_KEY: SecretStr | None = Field(default=None)
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15, ge=1, le=60)
+    REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=30, ge=1, le=90)
     REFRESH_TOKEN_ROTATION_GRACE_SECONDS: int = Field(default=10, ge=0, le=60)
     PASSWORD_RESET_EXPIRE_MINUTES: int = Field(default=30)
 
@@ -729,6 +744,10 @@ class Settings(BaseSettings):
     @property
     def jwt_public_rsa_key(self) -> RSAKey | None:
         return self._jwt_public_rsa_key
+
+    @property
+    def jwt_previous_public_rsa_key(self) -> RSAKey | None:
+        return self._jwt_previous_public_rsa_key
 
     # --- OAuth Configuration ---
     OAUTH_STATE_SECRET: SecretStr = Field(default=SecretStr("your-oauth-state-secret"))
@@ -889,6 +908,74 @@ class Settings(BaseSettings):
     OTEL_ENABLED: bool = Field(default=False)
     OTEL_SAMPLE_RATE: float = Field(default=1.0, ge=0.0, le=1.0)
 
+    def _validate_jwt_previous_keys(self) -> None:
+        """Fail fast on a misconfigured key-rotation overlap (verify-only key).
+
+        Blank env values (``JWT_PREVIOUS_*=`` in templates) count as unset.
+        """
+
+        def _present(value: SecretStr | None) -> bool:
+            return value is not None and bool(value.get_secret_value().strip())
+
+        has_secret = _present(self.JWT_PREVIOUS_SECRET_KEY)
+        has_private = _present(self.JWT_PREVIOUS_PRIVATE_KEY)
+        has_public = _present(self.JWT_PREVIOUS_PUBLIC_KEY)
+        if not (has_secret or has_private or has_public):
+            return
+        previous_kid = (self.JWT_PREVIOUS_KEY_ID or "").strip()
+        if not previous_kid:
+            message = "JWT_PREVIOUS_KEY_ID is required when previous key material is configured"
+            raise RuntimeError(message)
+        if previous_kid == self.JWT_KEY_ID:
+            message = "JWT_PREVIOUS_KEY_ID must differ from JWT_KEY_ID"
+            raise RuntimeError(message)
+        if self.JWT_ALGORITHM == "HS256":
+            if has_private or has_public:
+                message = "Previous RSA keys require JWT_ALGORITHM=RS256 or PS256"
+                raise RuntimeError(message)
+            previous_secret = self.JWT_PREVIOUS_SECRET_KEY
+            if previous_secret is None or (
+                len(previous_secret.get_secret_value().encode("utf-8")) < _JWT_SECRET_MIN_BYTES
+            ):
+                message = "JWT_PREVIOUS_SECRET_KEY must be at least 32 bytes"
+                raise RuntimeError(message)
+            if (
+                previous_secret.get_secret_value().strip()
+                in PRODUCTION_SECRET_FIELDS["JWT_SECRET_KEY"]
+            ):
+                message = "JWT_PREVIOUS_SECRET_KEY must not be a known default secret"
+                raise RuntimeError(message)
+            if previous_secret.get_secret_value() == self.JWT_SECRET_KEY.get_secret_value():
+                message = "JWT_PREVIOUS_SECRET_KEY must differ from JWT_SECRET_KEY"
+                raise RuntimeError(message)
+            return
+        if has_secret:
+            message = "JWT_PREVIOUS_SECRET_KEY requires JWT_ALGORITHM=HS256"
+            raise RuntimeError(message)
+        previous_private = self.JWT_PREVIOUS_PRIVATE_KEY
+        previous_public = self.JWT_PREVIOUS_PUBLIC_KEY
+        if previous_private is None or previous_public is None or not has_private or not has_public:
+            message = (
+                "Previous RSA key rotation requires both "
+                "JWT_PREVIOUS_PRIVATE_KEY and JWT_PREVIOUS_PUBLIC_KEY"
+            )
+            raise RuntimeError(message)
+        previous_private_key, previous_public_key = _load_jwt_rsa_key_pair(
+            previous_private.get_secret_value(),
+            previous_public.get_secret_value(),
+        )
+        current_public = self.jwt_public_rsa_key
+        if (
+            current_public is not None
+            and previous_public_key.public_key is not None
+            and previous_public_key.public_key.public_numbers()
+            == current_public.public_key.public_numbers()
+        ):
+            message = "Previous RSA key must differ from the current RSA key"
+            raise RuntimeError(message)
+        self._jwt_previous_private_rsa_key = previous_private_key
+        self._jwt_previous_public_rsa_key = previous_public_key
+
     @override
     def model_post_init(self, __context: object) -> None:
         bad_fields: list[str] = []
@@ -918,6 +1005,11 @@ class Settings(BaseSettings):
             if not value.strip():
                 bad_fields.append(field_name)
 
+        if not self.JWT_ISSUER.strip() or self.JWT_ISSUER.strip().lower() == "your-app":
+            bad_fields.append("JWT_ISSUER")
+        if not self.JWT_AUDIENCE.strip():
+            bad_fields.append("JWT_AUDIENCE")
+
         if self.JWT_ALGORITHM in {"RS256", "PS256"}:
             missing_key_fields = [
                 field_name
@@ -943,6 +1035,8 @@ class Settings(BaseSettings):
             )
             self._jwt_private_rsa_key = private_key
             self._jwt_public_rsa_key = public_key
+
+        self._validate_jwt_previous_keys()
 
         if self.ENVIRONMENT == "production" and bad_fields:
             error_lines = "\n".join(f"  - {f}" for f in bad_fields)
