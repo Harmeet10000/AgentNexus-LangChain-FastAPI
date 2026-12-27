@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Annotated, NamedTuple, NoReturn, assert_never
 
-from fastapi import Depends, Path, Request, WebSocket
+from fastapi import Depends, Path, Request, WebSocket, WebSocketException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from returns.result import Failure, Success
 from starlette.requests import HTTPConnection
@@ -313,6 +313,18 @@ async def _verify_access_session(
         raise UnauthorizedException(msg)
 
 
+async def _decode_and_verify_ws_token(
+    websocket: WebSocket, token_repo: RefreshTokenRepository | None
+) -> TokenClaims:
+    raw_token = extract_raw_token_from_connection(websocket)
+    claims = decode_token(raw_token)
+    if claims.token_type != _ACCESS_TOKEN_TYPE:
+        msg = "Expected an access token"
+        raise UnauthorizedException(msg)
+    await _verify_access_session(claims, token_repo)
+    return claims
+
+
 async def get_websocket_token_claims(
     websocket: WebSocket,
     token_repo: Annotated[
@@ -322,14 +334,19 @@ async def get_websocket_token_claims(
     """Decode access-token claims during WebSocket handshake.
 
     Runs the same revocation gate as HTTP, so a revoked session cannot open
-    a socket that the sweeper would only close later.
+    a socket that the sweeper would only close later. Rejections ride the
+    WebSocket close contract (1008 + the shared session-rejected reason the
+    Agent Saul handshake uses), not HTTP errors: the dependency runs before
+    the endpoint's own handshake checks, and browsers cannot read an HTTP
+    handshake failure's status or body.
     """
-    raw_token = extract_raw_token_from_connection(websocket)
-    claims = decode_token(raw_token)
-    if claims.token_type != _ACCESS_TOKEN_TYPE:
-        msg = "Expected an access token"
-        raise UnauthorizedException(msg)
-    await _verify_access_session(claims, token_repo)
+    try:
+        claims = await _decode_and_verify_ws_token(websocket, token_repo)
+    except (UnauthorizedException, InfrastructureException) as exc:
+        raise WebSocketException(
+            code=status.WS_1008_POLICY_VIOLATION,
+            reason="Session expired or revoked",
+        ) from exc
     set_request_actor(claims.sub)
     return claims
 
