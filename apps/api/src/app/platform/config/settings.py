@@ -130,10 +130,14 @@ class Settings(BaseSettings):
     @model_validator(mode="before")
     @classmethod
     def enable_otel_in_production(cls, values: dict[str, object]) -> dict[str, object]:
+        # Mode="before" sees the raw value; normalize exactly like the
+        # ENVIRONMENT field validator will, or " Production " slips past.
+        environment = values.get("ENVIRONMENT") if isinstance(values, dict) else None
         if (
             isinstance(values, dict)
             and "OTEL_ENABLED" not in values
-            and values.get("ENVIRONMENT") == "production"
+            and isinstance(environment, str)
+            and environment.strip().lower() == "production"
         ):
             values["OTEL_ENABLED"] = True
         return values

@@ -9,6 +9,7 @@ from returns.result import Failure
 from starlette.middleware import Middleware
 
 from app.features.auth.adapters.outbound.security.tokens import decode_token
+from app.features.auth.domain.errors import AuthInfrastructureError
 from app.platform.config import get_settings
 from app.platform.resilience.rate_limit import RateLimitService
 from app.utils import UnauthorizedException
@@ -109,29 +110,14 @@ class MCPAuthMiddleware:
 
         # Fail closed: without a wired session repo there is no revocation
         # check, so an enabled middleware must not authenticate anything.
-        try:
-            token_repo = (
-                self._session_token_repo_getter() if self._session_token_repo_getter else None
-            )
-        except Exception:  # noqa: BLE001 — store failure closes auth, never opens it
-            token_repo = None
-        if token_repo is None:
+        session, store_unavailable = await self._load_session(claims.sid)
+        if store_unavailable:
             await _send_json_response(
                 send,
                 status_code=503,
                 payload={"detail": "Session store unavailable"},
             )
             return
-        try:
-            session_result = await token_repo.get_session(claims.sid)
-        except Exception:  # noqa: BLE001 — store failure closes auth, never opens it
-            await _send_json_response(
-                send,
-                status_code=503,
-                payload={"detail": "Session store unavailable"},
-            )
-            return
-        session = None if isinstance(session_result, Failure) else session_result.unwrap()
         if (
             session is None
             or session.user_id != claims.sub
@@ -152,6 +138,32 @@ class MCPAuthMiddleware:
         state["mcp_claims"] = claims
         state["mcp_subject"] = claims.sub
         await self.app(scope, receive, send)
+
+    async def _load_session(self, sid: str) -> tuple[Any | None, bool]:
+        """Return (session, store_unavailable); fail closed on store outage.
+
+        Mirrors the HTTP revocation gate: the repository returns
+        ``Failure(AuthInfrastructureError)`` for Redis errors instead of
+        raising, and an outage is 503 — never disguised as "revoked".
+        A non-infrastructure failure yields ``(None, False)`` (no session).
+        """
+        try:
+            token_repo = (
+                self._session_token_repo_getter() if self._session_token_repo_getter else None
+            )
+        except Exception:  # noqa: BLE001 — store failure closes auth, never opens it
+            return None, True
+        if token_repo is None:
+            return None, True
+        try:
+            session_result = await token_repo.get_session(sid)
+        except Exception:  # noqa: BLE001 — store failure closes auth, never opens it
+            return None, True
+        if isinstance(session_result, Failure):
+            if isinstance(session_result.failure(), AuthInfrastructureError):
+                return None, True
+            return None, False
+        return session_result.unwrap(), False
 
 
 class MCPRateLimitMiddleware:
@@ -217,6 +229,14 @@ def _client_ip(scope: dict[str, Any]) -> str:
 
 def build_mcp_http_middleware(parent_app: Any | None) -> list[Middleware]:
     settings = get_settings()
+    if parent_app is None and settings.MCP_REQUIRE_AUTH:
+        # Auth needs the parent app's session store (app.state.redis); a
+        # parentless build could only 503 every request. Fail fast instead.
+        message = (
+            "parent_app is required when MCP_REQUIRE_AUTH is enabled: "
+            "the session store is read from the parent app's state"
+        )
+        raise ValueError(message)
 
     def get_redis() -> Any | None:
         if parent_app is None:
@@ -227,7 +247,7 @@ def build_mcp_http_middleware(parent_app: Any | None) -> list[Middleware]:
         redis = get_redis()
         if redis is None:
             return None
-        from app.features.auth.adapters.outbound.mongodb.account_repository import (  # noqa: PLC0415
+        from app.features.auth.adapters.outbound.mongodb.account_repository import (  # noqa: PLC0415 — deferred: auth persistence stack must not load at MCP middleware import time
             RedisRefreshTokenRepository,
         )
 
